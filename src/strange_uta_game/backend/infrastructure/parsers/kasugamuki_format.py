@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 from copy import deepcopy
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterator, List, Optional, Tuple
 
 from strange_uta_game.backend.domain.entities import Sentence
 from strange_uta_game.backend.domain.models import (
@@ -40,10 +40,11 @@ _LONG_VOWEL = set("ー")
 
 _KRL_TIMESTAMP_RE = re.compile(r"\[(\d{1,3}:\d{2}:\d{2,3})\]")
 _KRL_CONFIG_START_RE = re.compile(r"\A\ufeff?\s*config\s*\{", re.IGNORECASE)
-# 行首角色标签：【@角色名】，`+` 连接表示合唱（如 【@miku+rin】）。
-# 标签不属于歌词正文；未标注的行沿用上一个角色。
+# 角色标签：【@角色名】，可出现在行首或行中（Kirakara 在行中同样按角色
+# 标签处理），`+` 连接表示合唱（如 【@miku+rin】）。
+# 标签不属于歌词正文；未标注处沿用上一个角色。
 _KRL_ROLE_TAG_RE = re.compile(r"\A\s*【@([^【】\r\n]+)】")
-_KRL_ROLE_TOKEN_RE = re.compile(r"【@[^】\r\n]+】")
+_KRL_ROLE_TOKEN_RE = re.compile(r"【@([^】\r\n]+)】")
 _KRL_INLINE_BLOCK_RE = re.compile(r"\{[^|]+\|[^}]+\}")
 
 
@@ -120,6 +121,42 @@ def _join_krl_segments(segments: List[Tuple[str, bool]]) -> str:
             ordinary.append(text)
     flush_ordinary()
     return "".join(result)
+
+
+def _iter_krl_role_tags(line: str) -> Iterator[Tuple[int, int, str]]:
+    """Yield ``(start, end, name)`` for role tags in one KRL line, in order.
+
+    Kirakara treats an unescaped ``【@name】`` token as role metadata wherever
+    it appears in a line, not only at line start.  Two positions are lyric
+    text instead (the exporter escapes the first and keeps the second as one
+    block, so a round trip must not reinterpret them):
+
+    - ``\\【@name】``: the ``\\【`` escape makes the opening bracket literal;
+    - role-shaped text inside a ``{display|ruby}`` block.
+    """
+    pos = 0
+    length = len(line)
+    while pos < length:
+        char = line[pos]
+        if char == "{":
+            end = line.find("}", pos + 1)
+            if end < 0:
+                # 未闭合注音块：其后内容不按注音块消费，交回调用方处理。
+                pos += 1
+                continue
+            pos = end + 1
+            continue
+        if char == "\\":
+            # 顶层转义：``\\`` 是字面反斜杠，``\【`` 是字面左括号；两者都
+            # 吃掉紧跟的一个字符，避免其中的 ``【@`` 被当成标签。
+            pos += 2 if line.startswith(("\\\\", "\\【"), pos) else 1
+            continue
+        match = _KRL_ROLE_TOKEN_RE.match(line, pos)
+        if match is not None:
+            yield match.start(), match.end(), match.group(1).strip()
+            pos = match.end()
+            continue
+        pos += 1
 
 
 def strip_krl_config(content: str) -> str:
@@ -248,18 +285,30 @@ def _krl_block_to_characters(block: str, singer_id: str) -> List[Character]:
     return characters
 
 
-def sentence_from_kasugamuki(line: str, singer_id: str) -> Sentence:
-    """Parse one Kirakara/Kasugamuki lyric line."""
+def sentence_from_kasugamuki(
+    line: str,
+    singer_id: str,
+    name_to_singer_id: Optional[Dict[str, str]] = None,
+) -> Sentence:
+    """Parse one Kirakara/Kasugamuki lyric line.
+
+    Role tags are metadata wherever they appear in the line, not only at line
+    start: each tag switches the singer of the characters that follow it.
+    Untagged characters inherit *singer_id*.  A line is kept as one sentence
+    even when its singer changes mid-line, matching what the exporter writes
+    at a singer switch.
+    """
     characters: List[Character] = []
     pos = 0
     pending_timestamp: Optional[int] = None
+    current_singer = singer_id
     while pos < len(line):
         if line[pos] == "{":
             end = line.find("}", pos + 1)
             if end < 0:
                 raise ValueError("未闭合的 KRL 注音块")
             block_characters = _krl_block_to_characters(
-                line[pos + 1 : end], singer_id
+                line[pos + 1 : end], current_singer
             )
             first_character = block_characters[0]
             if pending_timestamp is not None and not first_character.timestamps:
@@ -270,6 +319,15 @@ def sentence_from_kasugamuki(line: str, singer_id: str) -> Sentence:
             pos = end + 1
             continue
 
+        # 角色标签不属于歌词正文：剥离并把后续字符切到对应演唱者。
+        role_match = _KRL_ROLE_TOKEN_RE.match(line, pos)
+        if role_match is not None:
+            name = role_match.group(1).strip()
+            if name and name_to_singer_id and name in name_to_singer_id:
+                current_singer = name_to_singer_id[name]
+            pos = role_match.end()
+            continue
+
         timestamp_match = _KRL_TIMESTAMP_RE.match(line, pos)
         if timestamp_match:
             timestamp = parse_timestamp(timestamp_match.group(1))
@@ -277,7 +335,9 @@ def sentence_from_kasugamuki(line: str, singer_id: str) -> Sentence:
             # A tag at line end or immediately before another block/tag is a
             # release checkpoint for the preceding lyric unit.
             if characters and (
-                next_pos == len(line) or line[next_pos] in "{["
+                next_pos == len(line)
+                or line[next_pos] in "{["
+                or _KRL_ROLE_TOKEN_RE.match(line, next_pos) is not None
             ):
                 previous = characters[-1]
                 previous.is_sentence_end = True
@@ -309,25 +369,29 @@ def sentence_from_kasugamuki(line: str, singer_id: str) -> Sentence:
             char=literal,
             check_count=1 if pending_timestamp is not None else 0,
             timestamps=[pending_timestamp] if pending_timestamp is not None else [],
-            singer_id=singer_id,
+            singer_id=current_singer,
         )
         pending_timestamp = None
         characters.append(character)
         pos += consumed
 
-    return Sentence(singer_id=singer_id, characters=characters)
+    # 行级演唱者 = 首字符的演唱者（行中换人只改后续字符，与 Nicokara 一致）；
+    # 纯标签行没有字符，行级演唱者取标签切到的角色，供下一行继承。
+    sentence_singer_id = characters[0].singer_id if characters else current_singer
+    return Sentence(singer_id=sentence_singer_id, characters=characters)
 
 
 def krl_role_names(content: str) -> List[str]:
-    """Collect distinct KRL role-tag names in file order (duet labels intact)."""
+    """Collect distinct KRL role-tag names in file order (duet labels intact).
+
+    Inline tags count too: Kirakara also switches roles in the middle of a
+    line, and the loader must create a singer for every tagged name.
+    """
     names: List[str] = []
     for line in strip_krl_config(content).splitlines():
-        match = _KRL_ROLE_TAG_RE.match(line)
-        if match is None:
-            continue
-        name = match.group(1).strip()
-        if name and name not in names:
-            names.append(name)
+        for _start, _end, name in _iter_krl_role_tags(line):
+            if name and name not in names:
+                names.append(name)
     return names
 
 
@@ -341,7 +405,10 @@ def sentences_from_kasugamuki(
     Leading ``【角色名】`` role tags are metadata, not lyric text: they are
     stripped from the line and, when ``name_to_singer_id`` provides a mapping,
     the line's singer is switched accordingly (duet labels like ``miku+rin``
-    map as one name).  Lines without a tag inherit the previous line's role.
+    map as one name).  Tags in the middle of a line switch the singer for the
+    characters after them.  A line without a leading tag inherits the previous
+    line's **last** singer, mirroring the exporter, which emits a tag at the
+    next change after a mid-line switch.
     """
     body = strip_krl_config(content)
     if not body:
@@ -355,7 +422,14 @@ def sentences_from_kasugamuki(
             line = line[match.end() :]
             if name and name_to_singer_id and name in name_to_singer_id:
                 current_singer = name_to_singer_id[name]
-        sentences.append(sentence_from_kasugamuki(line, current_singer))
+        sentence = sentence_from_kasugamuki(
+            line, current_singer, name_to_singer_id=name_to_singer_id
+        )
+        if sentence.characters:
+            current_singer = sentence.characters[-1].singer_id
+        else:
+            current_singer = sentence.singer_id
+        sentences.append(sentence)
     return sentences
 
 

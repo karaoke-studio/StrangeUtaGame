@@ -84,6 +84,86 @@ def test_parse_krl_role_tags_stripped_and_switch_singer():
     assert {sentence.singer_id for sentence in fallback} == {SINGER_ID}
 
 
+def test_parse_krl_midline_role_tag_stripped_and_switches_following_chars():
+    """行中【@角色名】同样是元数据：剥离并切换其后的字符。"""
+    content = (
+        "【@miku】{人|[00:30:82]hi}[00:31:41]\u3000【@rin】{変|[00:31:50]ka}[00:33:18]\n"
+        "{続|[00:33:40]tsu}\n"
+    )
+
+    sentences = sentences_from_kasugamuki(
+        content, SINGER_ID, name_to_singer_id={"miku": "s-m", "rin": "s-r"}
+    )
+
+    assert [sentence.text for sentence in sentences] == ["人\u3000変", "続"]
+    assert [c.singer_id for c in sentences[0].characters] == ["s-m", "s-m", "s-r"]
+    # 行级演唱者仍取首字符；行尾已切到 rin，下一无标签行继承行尾角色
+    assert sentences[0].singer_id == "s-m"
+    assert sentences[1].singer_id == "s-r"
+    assert sentences[1].characters[0].singer_id == "s-r"
+
+    # 无映射时标签仍剥离，正文不受影响
+    fallback = sentences_from_kasugamuki(content, SINGER_ID)
+    assert [sentence.text for sentence in fallback] == ["人\u3000変", "続"]
+    assert {sentence.singer_id for sentence in fallback} == {SINGER_ID}
+
+
+def test_parse_krl_midline_only_tag_keeps_line_singer_from_previous_line():
+    """行首无标签、行中才换人的行：行级演唱者仍取首字符的继承值。"""
+    content = (
+        "【@miku】{あ|>[00:01:00]a}[00:01:50]\n"
+        "{い|>[00:02:00]i}\u3000【@rin】{う|>[00:03:00]u}[00:03:50]\n"
+    )
+
+    sentences = sentences_from_kasugamuki(
+        content, SINGER_ID, name_to_singer_id={"miku": "s-m", "rin": "s-r"}
+    )
+
+    assert [sentence.text for sentence in sentences] == ["あ", "い\u3000う"]
+    assert [c.singer_id for c in sentences[1].characters] == ["s-m", "s-m", "s-r"]
+    assert sentences[1].singer_id == "s-m"
+
+
+def test_parse_krl_midline_role_tag_after_timestamp_keeps_release_point():
+    """`[ts]【@角色名】{...}` 的时间标签是前一单元的停顿点，不是下一个字的起点。"""
+    content = "【@miku】{人|[00:30:82]hi}[00:31:41]【@rin】{変|[00:31:50]ka}[00:33:18]\n"
+
+    sentences = sentences_from_kasugamuki(
+        content, SINGER_ID, name_to_singer_id={"miku": "s-m", "rin": "s-r"}
+    )
+
+    first, second = sentences[0].characters
+    assert sentences[0].text == "人変"
+    assert first.is_sentence_end
+    assert first.sentence_end_ts == 31410
+    assert second.timestamps == [31500]
+    assert second.singer_id == "s-r"
+
+
+def test_krl_role_names_include_midline_tags_and_ignore_literal_lookalikes():
+    content = (
+        "【@miku】{あ|>[00:01:00]a}【@rin】{い|>[00:02:00]i}\n"
+        "前\\【@chorus】{【@blocked】|コーラス}\n"
+    )
+
+    # 行中转义 \\【 与注音块内的 `【@...】` 都是歌词正文
+    assert krl_role_names(content) == ["miku", "rin"]
+
+
+def test_parse_lyric_content_krl_midline_role_tags_create_sug_singers():
+    content = "【@miku】{あ|>[00:01:00]a}【@rin】{い|>[00:02:00]i}\n"
+
+    sentences, is_nicokara, new_singers, _ = parse_lyric_content(content, SINGER_ID)
+
+    assert not is_nicokara
+    singer_ids = {s.name: s.id for s in new_singers}
+    assert list(singer_ids) == ["miku", "rin"]
+    assert [c.singer_id for c in sentences[0].characters] == [
+        singer_ids["miku"], singer_ids["rin"],
+    ]
+    assert sentences[0].text == "あい"
+
+
 def test_parse_lyric_content_krl_role_tags_create_sug_singers():
     content = (
         "【@miku】{そ|>[00:13:18]so}\n"

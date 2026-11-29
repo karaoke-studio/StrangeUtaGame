@@ -4,6 +4,9 @@ from strange_uta_game.backend.infrastructure.exporters import (
     KirakaraExporter,
     get_exporter_by_name,
 )
+from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
+    sentences_from_kasugamuki,
+)
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
 
 
@@ -132,3 +135,37 @@ def test_real_singer_tag_and_literal_role_text_are_distinguished(tmp_path):
     assert output.read_text(encoding="utf-8") == (
         "【@A】[00:01:00]\\【@chorus】X"
     )
+
+
+def test_midline_singer_switch_roundtrips_through_krl_import(tmp_path):
+    """导出器在行中插入的【@B】导入端必须识别：正文与逐字演唱者都不变。"""
+    project = Project()
+    singer_a = project.singers[0]
+    singer_a.name = "A"
+    singer_b = Singer(name="B", color="#00FF00")
+    project.add_singer(singer_b)
+    sentence = _timed_sentence("XY", singer_a.id)
+    sentence.characters[1].singer_id = singer_b.id
+    project.add_sentence(sentence)
+
+    output = tmp_path / "midline.krl"
+    KirakaraExporter().export(
+        project,
+        str(output),
+        insert_singer_tags=True,
+        singer_map={singer_a.id: "A", singer_b.id: "B"},
+        export_romaji=False,
+    )
+    content = output.read_text(encoding="utf-8")
+    assert content == "【@A】[00:01:00]X【@B】[00:02:00]Y"
+
+    reimported = sentences_from_kasugamuki(
+        content,
+        singer_a.id,
+        name_to_singer_id={"A": singer_a.id, "B": singer_b.id},
+    )
+    assert reimported[0].text == "XY"
+    assert [c.singer_id for c in reimported[0].characters] == [
+        singer_a.id,
+        singer_b.id,
+    ]
