@@ -17,7 +17,8 @@
   - `WaveformDisplay.set_time_tags()`（`frontend/editor/timing/timeline_widget.py:137`）消费 `char_id`
     后丢弃，最终存为 `_time_tags: List[(ts, label, ruby)]`，**无法反查到 `(line, char, cp)`**。
 - 鼠标语义已占满：左键单击=seek，左键拖动=pan，滚轮=pan，Ctrl+滚轮=zoom
-  （`timeline_widget.py:397-465`）。
+  （见 `timeline_widget.py` 的 `mousePressEvent`/`mouseMoveEvent`/`mouseReleaseEvent`/
+  `wheelEvent`）；后追加 Ctrl+左键拖动=框选多选把手（见 D3）。
 - 显示值 ≠ 存储值：波形显示的是 `global = timestamps[i] + _global_offset_ms`；
   存储/导出用的是 raw `Character.timestamps[]`。`_global_offset_ms` 是**项目级单一值**，
   通过对每个 Character 调 `ch.set_offset(同一值)` 统一施加（`timing_interface.py:1035` 等）。
@@ -43,7 +44,7 @@
 |---|---|---|
 | D1 | 命中方式 | **把手块**命中（位于波形竖直**中央**，与顶部字符/注音标签分离），不命中整条竖线；只扫可见窗 + 二分。命中带 = 中线 ±`_HANDLE_HIT_Y_BAND` |
 | D2 | 密度门控 | 相邻把手 < ~8px 不绘制（保留）。另外：**把手最后绘制、盖在标签之上**，确保把手不被相邻 tag 的长标签覆盖（用户诉求）；**标签文字**另做防重叠优先级布局（见 §4） |
-| D3 | 选择 | 单击把手 = seek + 选中；Ctrl+单击 = 多选切换；拖已选把手 = 改时间 |
+| D3 | 选择 | 单击把手 = seek + 选中；Ctrl+单击 = 多选切换；拖已选把手 = 改时间；**Ctrl+左键拖动 = 框选加选**（后追加，不清除已有选择） |
 | D4 | 批量拖动 | 多选 = 刚性平移，共享单一 `delta_ms` |
 | D5 | 越界 | **允许**越过相邻点，提交后自动重判为既有紫色非单调警告线 |
 | D6 | 停顿点 | **可拖**（走 `set_sentence_end_ts` 分支） |
@@ -86,6 +87,23 @@
     `seek_requested(ts)`；
   - 未命中把手且未平移 → 原 seek。
 - 拖拽期间临时忽略 Ctrl+wheel zoom（避免映射漂移）。
+- `Ctrl+左键拖动`（后加）：任意起点（空白 / 把手 / 双谱交界）先起手**框选**，
+  超过 4px 才进入框选态；拖动中只在动态层画选框与「将被选中」的把手高亮，
+  **松手才一次性提交**选中集（加选；框内无新增且仍覆盖起手把手时按 Ctrl+单击
+  切换）。未超阈值仍按 Ctrl+单击处理（按下时缓存的命中把手=切换，空白=seek）。
+  框选与平移互斥（Ctrl 拖动不再平移），总开关关闭时回退纯 pan；框选期间冻结
+  自动滚动与滚轮缩放/滚动。普通左键空白单击在 seek 的同时清空选中（重新框选
+  的入口）；Ctrl 拖动优先于双谱交界调高度，交界拖拽需不按 Ctrl。
+- **坐标口径（缩放/滚动）**：框选矩形存绘图区像素（已扣频率轴 gutter）；
+  命中成员与 x 均从模型现算：起手时按当前可见窗 + 密度门控收集可命中把手
+  （`_marquee_candidates`，不依赖绘制缓存），x 按 handle 的 ts 经当前可见窗
+  （`visible_start` / `visible_duration` / `plot_width`）换算。框选起手时冻结
+  可见窗映射（`_marquee_view_start_ms/_marquee_view_duration_ms`），居中播放头/
+  自动滚动不得在拖动中改变时间映射；松手后恢复跟随。`_ts_to_x` 的第三参是
+  **时长**而非结束时间——缩放/滚动场景必须按此契约传参；绘制、命中、框选共用
+  同一个精确 `visible_duration`（`_draw_time_tags` 不再用 `end - start` 反推，
+  否则浮点误差会在整数 x 边界差 1px、令密度门控相位翻转）。起手后外部新增的
+  标签不在本次候选集内（以起手成员为准；删除的句柄会被过滤）。
 
 选中态样式（见 §4）；选中集在外部数据变更时清空（见 §3.5）。
 
@@ -200,6 +218,12 @@ halo 右缘），保证行界竖线完整可见；普通标签维持 `x+2` 不�
 选中的标签无条件保留；其余按左边界从左到右贪心占位，与已占区间重叠则丢弃（左侧优先）。
 绘制顺序 线 → 标签 → 把手；把手自身仍受密度门控（D2）。
 
+**框选反馈（后加）**：Ctrl+左键拖动超过 4px 后，在动态层（静态缓存之上）画
+`accent_primary` 虚线边框 + alpha≈40 半透明填充，并把框内把手叠成
+`accent_secondary` 蓝色高亮作为「松手将选中」的预览；纯水平/纯垂直拖动会把
+零宽或零高的退化矩形撑到 1px，保证始终有反馈。拖动中不改 `_selected_handles`
+（避免每越过一个把手就重建静态层），松手才一次性提交并重绘一次。
+
 **缩放滑条抓手跟随**：滚轮缩放经 `zoom_changed → _on_zoom_changed → slider.setValue`。
 qfluentwidgets `Slider` 的抓手位置由 `valueChanged → _adjustHandlePos` 驱动，故**不能用
 `blockSignals`**（会让抓手不动），改用 `_suppress_zoom_slider` 标志位防回环。
@@ -228,6 +252,11 @@ qfluentwidgets `Slider` 的抓手位置由 `valueChanged → _adjustHandlePos` �
 - 命中测试：**限定可见窗内 + 二分**（业界 canvas 时间轴通行做法：area virtualization）。
 - 拖拽：过程**纯屏幕预览**（只移动选中把手几何 + 重绘），**松手才提交一次**；避免每帧
   O(N log N) 重排 + notify 全链路。
+- 框选：拖动中只改选框几何并重画动态层，**选中集松手才提交**——静态层缓存键含
+  `frozenset(_selected_handles)`，若按实时并入会在每次越过把手时整层重建
+  （5000 tag@1x 实测约 134ms/次）。标签防重叠的「选中优先」也设上限
+  （`_MAX_SELECTED_LABEL_PRIORITY=128`），超出者退回普通贪心，避免上千个选中标签
+  互相覆盖并拖垮绘制；已占区间用有序合并区间 + 二分判断重叠。
 - 波形峰值缓存不受影响（缓存键 = `(width, zoom, scroll, samples_id)`，拖 tag 不动这些）。
 
 ### 5.1 大项目优化（A：可见窗二分；B：顺序打轴增量）
@@ -308,6 +337,11 @@ test_timeline_tag_drag 提交槽 6 项不变式），全量 `tests/unit` 相对 
 
 - [x] 单击把手：seek + 选中蓝把手 + preview 选中同步（`tag_clicked` → `_sync_preview_to_handle`）。
 - [x] Ctrl 多选：多选切换；刚性拖动共享 delta（`tags_drag_committed` 携带 handles+delta）。
+- [x] Ctrl+左键框选（后加）：拖动中预览、松手一次性提交（加选，不清除已有选择），
+  零高/零宽选框仍绘制；`test_timeline_marquee` 覆盖预览/提交/不平移不 seek/
+  脏状态防御/声谱 gutter/双谱两 lane/自动滚动与滚轮冻结/绘制像素；
+  `test_timeline_marquee_zoom_extra` 覆盖 zoom×scroll×mode 矩阵、1px 框选、
+  控件外 release、居中播放头冻结、DPR 与框选后拖动提交。
 - [x] 拖 cp0 / 拖停顿点：ruby.timestamps 与 part.offset_ms 正确（test_timeline_tag_drag 覆盖）。
 - [x] 越界：提交后由 `set_time_tags` 按 running_max 自动重判为紫色非单调线。
 - [x] 组级 0 夹紧：`_clamp_drag_delta`（widget 预览）+ 提交槽逐 cp `max(0)` 安全网。

@@ -122,9 +122,18 @@ class WaveformDisplay(QWidget):
     # 行首/行尾标签文字的右移量（px）：竖线加粗后含 halo 半宽约 3.5px 且上端
     # 延进标签轨道，文字底板（左缘在 a-2）右移让开，保证竖线完整可见
     _EDGE_LABEL_DX = 6
+    # 选中标签「无条件优先绘制」的上限：框选整段时可能有上千个选中标签，全部
+    # 强制绘制既互相重叠成糊状，又让 _draw_label_plate 成为帧耗时主因。超出
+    # 上限的选中标签退回普通贪心布局（仍参与防重叠），把手高亮不受影响。
+    _MAX_SELECTED_LABEL_PRIORITY = 128
     # 双谱交界命中半宽（px）：刻意窄于把手命中带——把手在各 lane 中心
     # ±12px，交界 ±3px 不会侵占 tag 的可交互区
     _LANE_HIT_TOLERANCE = 3
+    # Ctrl+左键框选起手阈值（px）：超过才开始框选，避免点击时的微小抖动误选
+    _MARQUEE_DRAG_THRESHOLD = 4
+    # 「框选只覆盖起手把手」时按 Ctrl+单击切换的最大框尺寸（px）：更大的拖动
+    # 即使没有新增把手也应保持加选语义，不能把已选把手误取消
+    _MARQUEE_CLICK_SLOP = 8
 
     def _handle_center_y(self, h: int) -> float:
         """tag 把手竖直中心：恒在显示区中央（波形与任意高度的声谱一致），
@@ -264,6 +273,22 @@ class WaveformDisplay(QWidget):
         self._pan_start_scroll: float = 0.0
         self._is_panning: bool = False
 
+        # Ctrl+左键框选（橡皮筋多选把手）：坐标为绘图区坐标（已扣频率轴 gutter）
+        self._marquee_active: bool = False
+        self._marquee_start: Optional[QPointF] = None
+        self._marquee_current: Optional[QPointF] = None
+        self._marquee_moved: bool = False
+        self._marquee_base_selection: set = set()
+        # 按下时命中的把手：未拖出选框时按它做 Ctrl+单击切换（松手位置不再重测）
+        self._marquee_press_handle: Optional[TagHandle] = None
+        # 框选期间冻结的视窗映射（居中播放头模式下视窗会随播放移动，必须在
+        # 起手时冻结，否则框下的时间映射持续漂移）
+        self._marquee_view_start_ms: Optional[float] = None
+        self._marquee_view_duration_ms: Optional[float] = None
+        # 起手时从模型现算的可命中把手 [(handle, cy)]：不复用绘制缓存，
+        # 避免视窗变化后尚未重绘时丢掉新进入可见窗的把手
+        self._marquee_candidates: List[Tuple[TagHandle, int]] = []
+
         # 时间标签拖拽编辑（总开关 + 选中态 + 拖拽状态）
         self._tag_edit_enabled: bool = True
         # 是否在时间标签上显示本体字符 / 注音文本（两个独立开关）
@@ -271,7 +296,7 @@ class WaveformDisplay(QWidget):
         self._tag_ruby_enabled: bool = True
         self._selected_handles: set = set()           # set[TagHandle]
         self._handle_index: dict = {}                 # TagHandle -> TimeTag，set_time_tags 时重建
-        self._hit_boxes: List[Tuple[int, TagHandle, int]] = []  # (x_px, handle, ts)，每次绘制重建
+        self._hit_boxes: List[Tuple[int, TagHandle, int, int]] = []  # (x_px, handle, ts, cy)
         # 把手按下/拖拽运行态
         self._press_handle: Optional[TagHandle] = None
         self._press_handle_ts: int = 0
@@ -310,6 +335,9 @@ class WaveformDisplay(QWidget):
         self.update()
 
     def resizeEvent(self, event: Optional[QResizeEvent]) -> None:
+        # 框选锚点是像素坐标，控件尺寸变化后不重映射 → 直接取消框选
+        if getattr(self, "_marquee_active", False):
+            self._reset_marquee()
         self._invalidate_static_layer()
         super().resizeEvent(event)
 
@@ -332,6 +360,7 @@ class WaveformDisplay(QWidget):
         self._lane_press_global_y = None
         self._pan_start_x = None
         self._is_panning = False
+        self._reset_marquee()
         # Keep this method usable by the lightweight non-QWidget test double.
         self._static_layer = None
         self._static_layer_key = None
@@ -391,6 +420,11 @@ class WaveformDisplay(QWidget):
     def set_position(self, ms: int):
         old_scroll = self._scroll_position
         self._current_ms = ms
+        if self._marquee_active:
+            # 框选中冻结视窗：自动滚动/seek 只更新播放头，不移动框选坐标映射
+            # （否则已框住的把手会被静默取消/改变）
+            self.update()
+            return
         if self._center_playhead_mode and self._is_playing:
             self._sync_scroll_to_playhead()
         # 自动滚动保持播放头可见（用户手动操作后挂起）
@@ -586,7 +620,10 @@ class WaveformDisplay(QWidget):
         self._sample_view_cache = None
         self._sample_view_cache_key = None
         self._waveform_peak_levels.clear()
-        # 长音频换短音频时缩放上限收缩，旧 zoom 可能越界
+        # 长音频换短音频时缩放上限收缩，旧 zoom 可能越界；缩放变化会改变
+        # 框选的像素→时间映射，与 set_zoom 一样先取消框选
+        if self._marquee_active:
+            self._reset_marquee()
         self._zoom_factor = min(self._zoom_factor, self.zoom_cap())
         self._scroll_position = self._clamp_scroll(self._scroll_position)
         # 声谱缓存随音频作废；声谱模式下立即重启后台计算
@@ -615,10 +652,13 @@ class WaveformDisplay(QWidget):
         self._lane_press_global_y = None
         self._pan_start_x = None
         self._is_panning = False
+        self._reset_marquee()
         self._invalidate_static_layer()
         self.update()
 
     def set_zoom(self, zoom: float):
+        if getattr(self, "_marquee_active", False):
+            self._reset_marquee()
         self._zoom_factor = max(1.0, min(self.zoom_cap(), zoom))
         # 缩放变化后重新 clamp，避免当前滚动位置超出新的有效范围
         self._scroll_position = self._clamp_scroll(self._scroll_position)
@@ -629,6 +669,8 @@ class WaveformDisplay(QWidget):
         self._zoom_enabled = enabled
 
     def set_scroll_position(self, position: float):
+        if getattr(self, "_marquee_active", False):
+            self._reset_marquee()
         self._scroll_position = self._clamp_scroll(position)
         self._invalidate_static_layer()
         self.update()
@@ -643,6 +685,7 @@ class WaveformDisplay(QWidget):
         self._tag_edit_enabled = enabled
         if not enabled:
             self._reset_drag()
+            self._reset_marquee()
             self._selected_handles.clear()
             self._press_handle = None
             self._drag_armed = False
@@ -670,6 +713,7 @@ class WaveformDisplay(QWidget):
         """清空选中集（外部数据变更后调用，避免悬空句柄）。"""
         if self._is_dragging_tags:
             self._reset_drag()
+        self._reset_marquee()
         if self._selected_handles:
             self._selected_handles.clear()
             self._invalidate_static_layer()
@@ -683,11 +727,142 @@ class WaveformDisplay(QWidget):
         self._press_handle = None
         self._drag_armed = False
 
+    # ── Ctrl+左键框选（橡皮筋多选把手） ──
+
+    def _reset_marquee(self) -> None:
+        """清框选状态；若原本在框选中，顺带恢复光标并重绘（防残影）。"""
+        was_active = self._marquee_active
+        self._marquee_active = False
+        self._marquee_start = None
+        self._marquee_current = None
+        self._marquee_moved = False
+        self._marquee_base_selection = set()
+        self._marquee_press_handle = None
+        self._marquee_view_start_ms = None
+        self._marquee_view_duration_ms = None
+        self._marquee_candidates = []
+        if was_active:
+            self.unsetCursor()
+            self.update()
+
+    def _plot_point(self, x: float, y: float) -> QPointF:
+        """widget 坐标 → 绘图区坐标（扣频率轴 gutter，并夹在绘图区内）。"""
+        axis = self._spectrum_axis_width()
+        px = max(0.0, min(float(self._plot_width()), x - axis))
+        py = max(0.0, min(float(self.height()), y))
+        return QPointF(px, py)
+
+    def _marquee_rect(self) -> Optional[QRectF]:
+        if self._marquee_start is None or self._marquee_current is None:
+            return None
+        return QRectF(self._marquee_start, self._marquee_current).normalized()
+
+    def _collect_marquee_candidates(self) -> List[Tuple[TagHandle, int]]:
+        """按当前可见窗 + 密度门控从模型现算可命中的把手 [(handle, cy)]。
+
+        不复用 `_hit_boxes`（绘制缓存）：视窗刚变化（居中播放头推进、程序化
+        滚动）而尚未重绘时，缓存成员会缺少新进入可见窗的把手。可见性/密度
+        门控与 `_draw_time_tags` 的 pass 3 保持同一口径（同一常量与 lane 布局）。
+        拖动中若外部刷新增删标签，以起手时的成员为准；已删除的句柄会在
+        命中时按 `_handle_index` 过滤。
+        """
+        visible_start = self._visible_start_ms()
+        visible_duration = self._visible_duration_ms()
+        if visible_duration <= 0:
+            return []
+        visible_end = visible_start + visible_duration
+        plot_w = self._plot_width()
+        candidates: List[Tuple[TagHandle, int]] = []
+        for lane_top, lane_h, _is_spec in self._tag_lanes(self.height()):
+            cy = int(lane_top + lane_h / 2)
+            entries: List[Tuple[int, TagHandle]] = []
+            for tag in self._visible_slice(self._time_tags, visible_start, visible_end):
+                entries.append((self._ts_to_x(tag.ts, visible_start, visible_duration, plot_w),
+                                tag.handle))
+            for tag in self._visible_slice(self._warning_time_tags, visible_start, visible_end):
+                entries.append((self._ts_to_x(tag.ts, visible_start, visible_duration, plot_w),
+                                tag.handle))
+            # 与 _draw_time_tags 的 pass 3 同序：先 normal 后 warning，按 x 稳定
+            # 排序（同 x 时保持插入顺序），密度门控取同一批把手。
+            entries.sort(key=lambda item: item[0])
+            last_x: Optional[int] = None
+            for x, handle in entries:
+                if last_x is not None and (x - last_x) < self._MIN_HANDLE_SPACING:
+                    continue
+                last_x = x
+                candidates.append((handle, cy))
+        return candidates
+
+    def _handle_plot_x(self, handle: TagHandle) -> Optional[int]:
+        """句柄在当前视窗下的绘图区 x：按模型 ts 现算，不用可能过期的绘制缓存。"""
+        tag = self._handle_index.get(handle)
+        if tag is None:
+            return None
+        visible_start = self._visible_start_ms()
+        visible_duration = self._visible_duration_ms()
+        if visible_duration <= 0:
+            return None
+        return self._ts_to_x(
+            tag.ts, visible_start, visible_duration, self._plot_width()
+        )
+
+    def _handles_in_marquee(self, rect: QRectF) -> set:
+        """框内（与把手命中带相交）的句柄集，只统计当前可见且可命中的把手。
+
+        x 按模型 ts 与当前视窗重算（外部刷新/滚动后绘制缓存 _hit_boxes 可能
+        过期一帧）；y 沿用绘制时记录的把手所属 lane 中心。横向容差与点击
+        命中一致（_HANDLE_HALF_W），竖直容差沿用 _HANDLE_HIT_Y_BAND。
+        """
+        half_w = float(self._HANDLE_HALF_W)
+        half_h = float(self._HANDLE_HIT_Y_BAND)
+        hits = set()
+        for handle, cy in self._marquee_candidates:
+            hx = self._handle_plot_x(handle)
+            if hx is None:
+                continue
+            if (
+                rect.left() <= hx + half_w
+                and rect.right() >= hx - half_w
+                and rect.top() <= cy + half_h
+                and rect.bottom() >= cy - half_h
+            ):
+                hits.add(handle)
+        return hits
+
+    def _commit_marquee_selection(self) -> None:
+        """松手提交：起手选中集 ∪ 框内把手（Ctrl 语义，加选）。
+
+        特例：框仍覆盖起手把手、框内没有任何「新增」把手、且框本身只有轻微
+        抖动（≤ _MARQUEE_CLICK_SLOP）时，视为 Ctrl+单击 → 切换该把手；真实
+        拖动（如 90px 只框住起手把手）不会被误判为取消选中。
+        """
+        rect = self._marquee_rect()
+        if rect is None:
+            return
+        base = {h for h in self._marquee_base_selection if h in self._handle_index}
+        hits = self._handles_in_marquee(rect)
+        press_handle = self._marquee_press_handle
+        click_slop = float(self._MARQUEE_CLICK_SLOP)
+        if (
+            press_handle is not None
+            and press_handle in hits
+            and press_handle in base
+            and not (hits - base)
+            and rect.width() <= click_slop
+            and rect.height() <= click_slop
+        ):
+            new_selection = base - {press_handle}
+        else:
+            new_selection = base | hits
+        if new_selection != self._selected_handles:
+            self._selected_handles = new_selection
+
     def event(self, e) -> bool:
-        # 窗口失活（Alt+Tab 等）时统一清场：进行中的把手拖拽/pan/交界拖拽
-        # 状态残留会让下次点击复用过期锚点提交错误偏移。
-        if e.type() == QEvent.Type.WindowDeactivate:
+        # 窗口失活 / 隐藏（Alt+Tab、最小化等）时统一清场：进行中的把手拖拽/
+        # 框选/pan/交界拖拽状态残留会让下次点击复用过期锚点提交错误偏移。
+        if e.type() in (QEvent.Type.WindowDeactivate, QEvent.Type.Hide):
             self._reset_drag()
+            self._reset_marquee()
             self._lane_dragging = False
             self._lane_press_global_y = None
             self._pan_start_x = None
@@ -699,12 +874,18 @@ class WaveformDisplay(QWidget):
     # ── 视窗 / 坐标换算 ──
 
     def _visible_start_ms(self) -> float:
+        if self._marquee_active and self._marquee_view_start_ms is not None:
+            # 框选期间冻结视窗映射：居中播放头模式下视窗随播放移动，若继续
+            # 用实时映射，框住的时间范围会持续漂移。
+            return self._marquee_view_start_ms
         if self._center_playhead_mode and self._is_playing:
             # 不 clamp：开头/结尾保留半屏空白，播放头才能在整段播放期间严格居中。
             return self._current_ms - self._visible_duration_ms() / 2.0
         return self._scroll_position * self._duration_ms
 
     def _visible_duration_ms(self) -> float:
+        if self._marquee_active and self._marquee_view_duration_ms is not None:
+            return self._marquee_view_duration_ms
         return self._duration_ms / self._zoom_factor
 
     def _ts_to_x(self, ts: float, visible_start_ms: float, visible_duration_ms: float, w: int) -> int:
@@ -1069,6 +1250,8 @@ class WaveformDisplay(QWidget):
         """
         if mode not in ("waveform", "spectrum", "dual") or mode == self._display_mode:
             return
+        # 模式切换会改变频率轴 gutter 宽度（绘图区坐标整体平移），框选锚点失效
+        self._reset_marquee()
         self._display_mode = mode
         self._apply_display_height()
         self._spectrum_view_cache = None
@@ -1728,7 +1911,8 @@ class WaveformDisplay(QWidget):
             return
 
         visible_start_ms = self._visible_start_ms()
-        visible_duration_ms = self._duration_ms / self._zoom_factor
+        # 与命中/框选共用同一对（start, duration）：框选期间两者都是冻结值
+        visible_duration_ms = self._visible_duration_ms()
         visible_end_ms = visible_start_ms + visible_duration_ms
         device_pixel_ratio = max(1.0, float(self.devicePixelRatioF()))
 
@@ -1768,6 +1952,7 @@ class WaveformDisplay(QWidget):
                 if boundary is not None:
                     painter.setPen(QPen(theme.accent_primary, 2))
                     painter.drawLine(0, boundary, w - axis, boundary)
+            self._draw_marquee(painter, w - axis, h)
         finally:
             painter.restore()
 
@@ -1837,7 +2022,7 @@ class WaveformDisplay(QWidget):
             self._draw_playback_range(
                 painter, plot_w, h, visible_start_ms, visible_duration_ms
             )
-            self._draw_time_tags(painter, plot_w, h, visible_start_ms, visible_end_ms)
+            self._draw_time_tags(painter, plot_w, h, visible_start_ms, visible_duration_ms)
         finally:
             painter.restore()
         # 轴区：不透明背景 + 强度色卡 + 分隔线 + 频率刻度（双谱只标声谱 lane）。
@@ -2314,11 +2499,18 @@ class WaveformDisplay(QWidget):
             painter.drawText(x, label_y, text)
 
     def _draw_time_tags(self, painter: QPainter, w: int, h: int,
-                        visible_start_ms: float, visible_end_ms: float):
+                        visible_start_ms: float, visible_duration_ms: float):
+        """绘制时间标签/把手。
+
+        visible_duration_ms 与命中、框选共用**同一个精确值**（`_visible_duration_ms()`），
+        不要用 ``end - start`` 反推：两者在浮点下可差 1e-12，`int()` 截断会在整数
+        边界差 1px，密度门控的 `last_x` 随之翻转，导致框选集与绘制/可点击集错位。
+        """
         self._hit_boxes = []  # (x, handle, ts, cy)——cy 为把手所属 lane 的中心
-        visible_duration = visible_end_ms - visible_start_ms
+        visible_duration = visible_duration_ms
         if visible_duration <= 0:
             return
+        visible_end_ms = visible_start_ms + visible_duration
 
         font = painter.font()
         font.setPointSize(8)
@@ -2461,27 +2653,50 @@ class WaveformDisplay(QWidget):
         labels: ``(a, b, tag, color, text)`` 列表（a/b 为标签左右像素边界）。
         规则：选中的标签无条件保留；其余按左边界从左到右贪心占位，与已占用区间
         重叠则丢弃（左侧优先）。返回需要绘制的标签子集。
+
+        已占区间维护为「有序、合并后互不重叠」的列表，用二分判断重叠——大量
+        选中标签（框选整段）时避免逐个线性扫描已占区间（原先 O(S·N)）。
         """
         occupied: List[Tuple[int, int]] = []
 
-        def _fits(a: int, b: int) -> bool:
-            return all(b < oa or a > ob for oa, ob in occupied)
+        def _overlaps(a: int, b: int) -> bool:
+            i = bisect.bisect_left(occupied, (a, 0))
+            if i > 0 and occupied[i - 1][1] >= a:
+                return True
+            return i < len(occupied) and occupied[i][0] <= b
+
+        def _occupy(a: int, b: int) -> None:
+            i = bisect.bisect_left(occupied, (a, 0))
+            lo, hi = i, i
+            while lo > 0 and occupied[lo - 1][1] >= a:
+                lo -= 1
+            while hi < len(occupied) and occupied[hi][0] <= b:
+                hi += 1
+            if lo != hi:
+                a = min(a, occupied[lo][0])
+                b = max(b, occupied[hi - 1][1])
+            occupied[lo:hi] = [(a, b)]
 
         out = []
-        # 选中优先：无条件保留并占位
+        forced: set = set()
+        # 选中优先：最多 _MAX_SELECTED_LABEL_PRIORITY 个无条件保留并占位
+        # （彼此可能重叠，合并成区间并集）；其余选中标签退回普通贪心
+        priority_cap = getattr(self, "_MAX_SELECTED_LABEL_PRIORITY", 128)
         for item in labels:
             a, b, tag = item[0], item[1], item[2]
             if tag.handle in self._selected_handles:
-                out.append(item)
-                occupied.append((a, b))
-        # 其余：从左到右贪心，重叠则跳过（左侧优先）
+                if len(forced) < priority_cap:
+                    forced.add(tag.handle)
+                    out.append(item)
+                    _occupy(a, b)
+        # 其余（含未获得优先名额的选中标签）：从左到右贪心，重叠则跳过
         for item in sorted(labels, key=lambda L: L[0]):
             a, b, tag = item[0], item[1], item[2]
-            if tag.handle in self._selected_handles:
+            if tag.handle in forced:
                 continue
-            if _fits(a, b):
+            if not _overlaps(a, b):
                 out.append(item)
-                occupied.append((a, b))
+                _occupy(a, b)
         return out
 
     def _draw_playhead(self, painter: QPainter, w: int, h: int,
@@ -2549,6 +2764,62 @@ class WaveformDisplay(QWidget):
         if line2:
             painter.drawText(bx + pad, ty + line_h, line2)
 
+    def _draw_marquee(self, painter: QPainter, w: int, h: int) -> None:
+        """框选反馈：预选把手高亮 + 虚线框（动态层，不重建静态缓存）。
+
+        退化矩形（纯水平/纯垂直拖动）宽或高为 0 时撑到 1px——水平横扫正是
+        本功能最常用的手势，不能因为没有竖直位移就毫无反馈。拖动中只画
+        预览，选中集在松手时一次性提交，避免每越过一个把手就重建静态层。
+        """
+        rect = self._marquee_rect()
+        if not self._marquee_active or not self._marquee_moved or rect is None:
+            return
+        # 注意：必须先撑开退化矩形再与绘图区求交——QRectF.intersected() 对
+        # 零宽/零高矩形直接返回空矩形，先求交会把纯水平/纯垂直拖动整帧吞掉。
+        if rect.width() < 1.0:
+            rect.setLeft(rect.left() - 0.5)
+            rect.setRight(rect.right() + 0.5)
+        if rect.height() < 1.0:
+            rect.setTop(rect.top() - 0.5)
+            rect.setBottom(rect.bottom() + 0.5)
+        plot_rect = QRectF(0.0, 0.0, float(w), float(h))
+        rect = rect.intersected(plot_rect)
+        if rect.width() <= 0 or rect.height() <= 0:
+            return
+
+        # 预选把手：拖动中的即时反馈（把手本体在静态层，这里只叠高亮）
+        hits = self._handles_in_marquee(rect)
+        if hits:
+            half_w = float(self._HANDLE_SEL_HALF_W)
+            half_h = self._HANDLE_HEIGHT / 2.0
+            painter.setPen(QPen(theme.waveform_bg, 1))
+            painter.setBrush(QBrush(theme.accent_secondary))
+            for handle, cy in self._marquee_candidates:
+                if handle not in hits:
+                    continue
+                hx = self._handle_plot_x(handle)
+                if hx is None:
+                    continue
+                if handle[3]:
+                    painter.drawPolygon(QPolygonF([
+                        QPointF(hx, cy - half_h),
+                        QPointF(hx + half_w, cy),
+                        QPointF(hx, cy + half_h),
+                        QPointF(hx - half_w, cy),
+                    ]))
+                else:
+                    painter.drawRect(QRectF(
+                        hx - half_w, cy - half_h, half_w * 2, float(self._HANDLE_HEIGHT)
+                    ))
+
+        fill = QColor(theme.accent_primary)
+        fill.setAlpha(40)
+        painter.setBrush(QBrush(fill))
+        pen = QPen(theme.accent_primary, 1)
+        pen.setStyle(Qt.PenStyle.DashLine)
+        painter.setPen(pen)
+        painter.drawRect(rect)
+
     def mousePressEvent(self, a0: Optional[QMouseEvent]):
         if a0 is None or self._duration_ms <= 0:
             return
@@ -2556,6 +2827,37 @@ class WaveformDisplay(QWidget):
             return
         x = a0.position().x()
         y = a0.position().y()
+        # 新手势：无条件清掉失联 release 可能残留的框选/把手拖拽/交界拖拽/pan
+        # 状态。否则下一次空白拖动会复用旧锚点，提交错误的 timestamp 偏移。
+        self._reset_marquee()
+        self._reset_drag()
+        self._lane_dragging = False
+        self._lane_press_global_y = None
+        self._lane_boundary_hovered = False
+        self._pan_start_x = None
+        self._is_panning = False
+        ctrl = bool(a0.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        # Ctrl+左键：起手框选（优先于交界拖拽/把手命中/pan）。无论起点在
+        # 空白、把手还是交界上，Ctrl 语义都是"多选把手"，不再平移。
+        if self._tag_edit_enabled and ctrl:
+            # 先冻结当前视窗映射再进入框选态（此后 _visible_* 返回冻结值，
+            # 居中播放头/自动滚动都不会让框下的时间范围漂移）
+            self._marquee_view_start_ms = self._visible_start_ms()
+            self._marquee_view_duration_ms = self._visible_duration_ms()
+            self._marquee_active = True
+            self._marquee_start = self._plot_point(x, y)
+            self._marquee_current = self._marquee_start
+            self._marquee_moved = False
+            self._marquee_base_selection = set(self._selected_handles)
+            # 起手时从模型现算可命中把手（不依赖可能过期一帧的绘制缓存）
+            self._marquee_candidates = self._collect_marquee_candidates()
+            # 按下时缓存命中：未拖出选框时按它做切换（松手位置可能已漂出命中带）
+            hit = self._hit_test_handle(x, y)
+            self._marquee_press_handle = hit[0] if hit is not None else None
+            self._suspend_auto_scroll()
+            self.setCursor(Qt.CursorShape.CrossCursor)
+            a0.accept()
+            return
         # 最高优先：双谱交界窄命中带（几何手势，先于 tag 把手与 pan）
         if self._lane_hit_at(y):
             self._lane_dragging = True
@@ -2569,7 +2871,6 @@ class WaveformDisplay(QWidget):
             hit = self._hit_test_handle(x, y)
             if hit is not None:
                 handle, ts, _hx = hit
-                ctrl = bool(a0.modifiers() & Qt.KeyboardModifier.ControlModifier)
                 self._press_handle = handle
                 self._press_handle_ts = ts
                 self._press_x = x
@@ -2585,6 +2886,25 @@ class WaveformDisplay(QWidget):
     def mouseMoveEvent(self, a0: Optional[QMouseEvent]):
         if a0 is None:
             return
+        # Ctrl+左键框选中：只更新选框几何并重绘预览（选中集松手才提交，
+        # 避免拖动中逐帧重建静态层），不走 pan/把手分支
+        if self._marquee_active:
+            if a0.buttons() & Qt.MouseButton.LeftButton:
+                self._marquee_current = self._plot_point(
+                    a0.position().x(), a0.position().y()
+                )
+                if not self._marquee_moved:
+                    start = self._marquee_start
+                    if start is not None:
+                        dx = self._marquee_current.x() - start.x()
+                        dy = self._marquee_current.y() - start.y()
+                        if max(abs(dx), abs(dy)) > self._MARQUEE_DRAG_THRESHOLD:
+                            self._marquee_moved = True
+                self.update()
+                a0.accept()
+                return
+            # 左键已不在按下（release 丢失的兜底）：清场
+            self._reset_marquee()
         # 交界拖拽中：只发增量，不走把手/pan 分支（拖拽中时长可能被清空，
         # 放在 _duration_ms 守卫之前保证必能收到 release 前的 move）
         if self._lane_dragging:
@@ -2666,6 +2986,29 @@ class WaveformDisplay(QWidget):
             return
         if a0.button() != Qt.MouseButton.LeftButton:
             return
+        # Ctrl+左键框选收尾：拖动过 → 松手提交框选并集；未拖动 → 视为 Ctrl+单击
+        # （按按下时缓存的命中把手切换，空白则保持旧的 seek 语义）
+        if self._marquee_active:
+            # 以松手坐标补一次最新角点（事件合并时可能落后于最后一次 move）
+            self._marquee_current = self._plot_point(
+                a0.position().x(), a0.position().y()
+            )
+            if self._marquee_moved:
+                self._commit_marquee_selection()
+            else:
+                handle = self._marquee_press_handle
+                if handle is not None and handle in self._handle_index:
+                    if handle in self._selected_handles:
+                        self._selected_handles.discard(handle)
+                    else:
+                        self._selected_handles.add(handle)
+                else:
+                    self.seek_requested.emit(self._x_to_time(a0.position().x()))
+            self._reset_marquee()
+            self._reset_drag()
+            self.update()
+            a0.accept()
+            return
         # 把手拖拽提交
         if self._is_dragging_tags:
             if self._drag_delta_ms != 0 and self._selected_handles:
@@ -2701,6 +3044,11 @@ class WaveformDisplay(QWidget):
         # 回退：原 seek
         if not self._is_panning and self._pan_start_x is not None:
             self.seek_requested.emit(self._x_to_time(a0.position().x()))
+            # 空白单击 = 定位 + 清空选中：给「重新框一段」一个可发现的入口
+            # （否则加选语义下只能逐个 Ctrl+单击取消）
+            if self._selected_handles:
+                self._selected_handles.clear()
+                self.update()
         self._pan_start_x = None
         self._is_panning = False
         self.unsetCursor()
@@ -2714,6 +3062,11 @@ class WaveformDisplay(QWidget):
 
     def wheelEvent(self, a0: Optional[QWheelEvent]):
         if a0 is None:
+            return
+        # 框选/把手拖拽中冻结缩放与滚动：像素锚点和时间映射不能中途变化，
+        # 否则框住的内容会从框下滑走（与设计文档的既有约束一致）。
+        if self._marquee_active or self._is_dragging_tags:
+            a0.ignore()
             return
         if not self._zoom_enabled:
             a0.ignore()
