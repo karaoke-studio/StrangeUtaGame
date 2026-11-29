@@ -211,6 +211,49 @@ def _snap_end_with_backoff(start_ms: int, ctc_end_ms: int, cand_ms: int) -> int:
     return min(target, cand_ms)
 
 
+def _commit_frame_bounds(
+    commit: Tuple[int, int],
+    f0: int,
+    f1: int,
+    num_frames: int,
+    duration_ms: int,
+) -> Tuple[int, int]:
+    """提交范围（毫秒）→ 本窗内的提交帧区间 ``[cf_lo, cf_hi]``（闭区间）。
+
+    与解码窗自身的帧区间取交集：``cf_lo`` 不早于 ``f0``、``cf_hi`` 不晚于
+    ``f1``；换算后若上下界颠倒（极短窗的取整误差）收敛为共同边界。
+    """
+    cf_lo = max(f0, int(round(commit[0] * num_frames / duration_ms)))
+    cf_hi = min(f1, int(round(commit[1] * num_frames / duration_ms)))
+    if cf_hi < cf_lo:
+        cf_hi = cf_lo
+    return cf_lo, cf_hi
+
+
+def _clip_span_to_commit(
+    start_frame: int,
+    end_frame: int,
+    commit_lo: int,
+    commit_hi: int,
+) -> Tuple[int, int]:
+    """把窗口内 token 的帧区间**双向**夹进提交范围 ``[commit_lo, commit_hi]``。
+
+    单向的「终点不小于起点」收敛不够：CTC / bundle aligner 会把某些 token
+    整段对齐到窗口右侧的搜索边距里（提交上界之后），旧实现只能
+    ``end = max(end, start)`` 把终点抬到那个越界的起点上——整段 span 于是
+    留在提交范围之外。相邻窗的另一半再各自裁到同一提交边界时，前窗尾 token
+    的终点就压过了后窗首 token 的起点，跨窗拼接后触发
+    ``validate_result`` 的「token N 的起始时间早于前一 token，时间轴不单调」。
+    真实音频里「锚点略早于实际起唱」的窗口末行极易触发。
+
+    起点与终点都先夹进提交范围，再保证 ``start <= end``；整段落在边距内时
+    退化为落在提交边界上的零长 span——那段音频属于相邻窗的提交范围。
+    """
+    start = min(max(int(start_frame), commit_lo), commit_hi)
+    end = min(max(int(end_frame), start), commit_hi)
+    return start, end
+
+
 def normalize_latn_text(text: str) -> str:
     """把 token 文本归一化为对齐器可接受的 Latn 转写（同 yohane 口径）。
 
@@ -600,10 +643,11 @@ class _TorchProviderBase(ForcedAlignmentProvider):
         """按请求 windows 切 emission 帧区间做分窗 CTC 对齐。
 
         ms→帧换算用实际 emission 长度与音频时长比例（worker 侧完成，
-        宿主不感知帧）。窗口内局部 span 加回帧偏移，再各自裁到提交范围
-        （相邻窗重叠区中点，见 :func:`window_commit_ranges`），保证拼接
-        后全局时间轴单调。无窗/单窗覆盖整曲时与整曲解码路径逐位一致
-        （退化等价）。
+        宿主不感知帧）。窗口内局部 span 加回帧偏移，再各自**双向**裁到
+        提交范围（相邻窗重叠区中点，见 :func:`window_commit_ranges`；
+        整段落在搜索边距里的 span 也会被夹回边界，见
+        :func:`_clip_span_to_commit`），保证拼接后全局时间轴单调。无窗/
+        单窗覆盖整曲时与整曲解码路径逐位一致（退化等价）。
         """
         validate_windows(
             windows, n_tokens=len(token_groups), duration_ms=duration_ms
@@ -641,21 +685,19 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             sub_groups = list(token_groups[tlo:thi])
             sub_grouped = self._ctc_align_groups(sub, sub_groups, blank=blank)
             # 提交范围仲裁：窗口 end/相邻窗 start 带 margin 重叠（搜索边距），
-            # 双方 span 各自裁到重叠区中点以内，拼接后才满足全局单调
-            c_lo, c_hi = commit
-            cf_lo = max(f0, int(round(c_lo * num_frames / duration_ms)))
-            cf_hi = min(f1, int(round(c_hi * num_frames / duration_ms)))
-            if cf_hi < cf_lo:
-                cf_hi = cf_lo
+            # 双方 span 各自裁到重叠区中点以内，拼接后才满足全局单调。
+            # 注意必须双向裁剪：整段落在右搜索边距里的 span 若只把终点抬到
+            # 起点，会留在提交范围外并压过后窗首 token 的起点。
+            cf_lo, cf_hi = _commit_frame_bounds(
+                commit, f0, f1, num_frames, duration_ms
+            )
             for i, g in enumerate(sub_grouped):
                 if g[0] < 0:
                     grouped[tlo + i] = g
                 else:
-                    s = max(g[0] + f0, cf_lo)
-                    e = min(g[1] + f0, cf_hi)
-                    if e < s:
-                        e = s
-                    grouped[tlo + i] = (s, e)
+                    grouped[tlo + i] = _clip_span_to_commit(
+                        g[0] + f0, g[1] + f0, cf_lo, cf_hi
+                    )
         return grouped
 
     def _frame_energies(self, waveform: Any, num_frames: int) -> Any:
@@ -1286,23 +1328,19 @@ class MmsFaProvider(_TorchProviderBase):
                     sub_emission[0] if sub_emission.dim() > 1 else sub_emission,
                     sub_groups,
                 )
-                # 与 CTC 分窗同款提交范围仲裁：裁到重叠区中点以内，
-                # 保证拼接后全局时间轴单调
-                c_lo, c_hi = commit
-                cf_lo = max(f0, int(round(c_lo * num_frames / duration_ms)))
-                cf_hi = min(f1, int(round(c_hi * num_frames / duration_ms)))
-                if cf_hi < cf_lo:
-                    cf_hi = cf_lo
+                # 与 CTC 分窗同款提交范围仲裁：span 双向裁到重叠区中点以内，
+                # 保证拼接后全局时间轴单调（整段落在搜索边距里也必须夹回）
+                cf_lo, cf_hi = _commit_frame_bounds(
+                    commit, f0, f1, num_frames, duration_ms
+                )
                 span_iter = iter(token_spans)
                 for i, g in enumerate(groups[tlo:thi]):
                     if not g:
                         continue
                     sp = next(span_iter)
-                    s = max(sp[0].start + f0, cf_lo)
-                    e = min(sp[-1].end + f0, cf_hi)
-                    if e < s:
-                        e = s
-                    grouped[tlo + i] = (s, e)
+                    grouped[tlo + i] = _clip_span_to_commit(
+                        sp[0].start + f0, sp[-1].end + f0, cf_lo, cf_hi
+                    )
         else:
             non_empty = [g for g in groups if g]
             # bundle aligner 内部同样要求 emission/targets 同设备：统一 CPU

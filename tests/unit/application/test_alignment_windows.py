@@ -4,6 +4,7 @@ import pytest
 
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentRequest,
+    AlignmentResult,
     AlignmentToken,
     AlignmentValidationError,
     validate_result,
@@ -23,6 +24,8 @@ from strange_uta_game.backend.application.ai_timing.worker.providers import (
     AlignmentProviderError,
     FakeProvider,
     ForcedAlignmentProvider,
+    _clip_span_to_commit,
+    _commit_frame_bounds,
 )
 
 
@@ -348,6 +351,111 @@ class TestWindowedCtcEquivalence:
         for s, e in grouped:
             assert s >= prev_end, "分窗拼接后必须全局单调"
             prev_end = e
+
+    def test_span_in_right_search_margin_clamped_to_commit_boundary(self, monkeypatch):
+        """P1 回归（用户报告「token N 的起始时间早于前一 token」）：
+
+        真实音频里行锚点略早于实际起唱时，CTC 会把窗口末组**整段**对齐到
+        右侧搜索边距（提交上界之后）。旧实现只把终点抬到起点、起点仍留在
+        提交范围外，与后窗首 token（紧贴提交边界）拼接后，前窗尾 token 的
+        终点压过后窗首 token 的起点，validate_result 拒绝整份结果。修复后
+        起点与终点都必须夹回提交范围。
+        """
+        provider = self._provider()
+        calls = []
+
+        def fake_sub(emission, token_groups, blank):
+            i = len(calls)
+            calls.append(i)
+            if i == 0:
+                # 窗 0：末组 (52, 58) 整段越过提交上界 50 帧
+                return [(45, 48), (52, 58)]
+            # 窗 1：首组紧贴提交边界（绝对帧 50）
+            return [(10, 14), (14, 17)]
+
+        monkeypatch.setattr(provider, "_ctc_align_groups", fake_sub)
+
+        class _E:
+            frames = 100
+
+            def size(self, dim):
+                return self.frames if dim == 1 else 1
+
+            def cpu(self):
+                return self
+
+            def __getitem__(self, item):
+                return self
+
+        windows = [
+            {"start_ms": 0, "end_ms": 600, "token_lo": 0, "token_hi": 2},
+            {"start_ms": 400, "end_ms": 1000, "token_lo": 2, "token_hi": 4},
+        ]
+        grouped = provider._ctc_align_groups_windowed(
+            _E(), [[1], [2], [3], [4]], blank=0, windows=windows, duration_ms=1000
+        )
+        # 提交边界 = (600 + 400) // 2 = 500ms = 50 帧：
+        # 窗 0 末组被夹到 (50, 50)，窗 1 首组从 50 起
+        assert grouped == [(45, 48), (50, 50), (50, 54), (54, 57)]
+        prev_end = -1
+        for s, e in grouped:
+            assert s >= prev_end, "分窗拼接后必须全局单调"
+            prev_end = e
+        # 端到端：毫秒化后必须通过唯一校验入口（旧实现此处抛「不单调」）
+        tokens = [
+            AlignmentToken(
+                index=i, text=f"t{i}", raw_reading="r", location=(0, i, 0), line_idx=0
+            )
+            for i in range(4)
+        ]
+        request = AlignmentRequest(tokens=tokens, windows=windows)
+        spans = provider._frames_to_spans(
+            request,
+            grouped,
+            num_frames=100,
+            num_samples=1000,
+            sample_rate=1000,
+            tail_snap=False,
+            waveform=None,
+        )
+        validate_result(
+            AlignmentResult(
+                schema_version=request.schema_version,
+                annotation_digest=request.annotation_digest,
+                model_id="stub",
+                spans=spans,
+            ),
+            request,
+        )
+
+
+class TestCommitSpanClipping:
+    """提交范围裁剪：整段落在左/右搜索边距里的 span 也必须夹回边界。"""
+
+    def test_right_margin_span_collapses_to_ceiling(self):
+        # 旧实现返回 (52, 52)：终点抬到起点，整段留在提交范围外
+        assert _clip_span_to_commit(52, 58, 0, 50) == (50, 50)
+
+    def test_left_margin_span_collapses_to_floor(self):
+        assert _clip_span_to_commit(0, 3, 50, 100) == (50, 50)
+
+    def test_inside_span_untouched(self):
+        assert _clip_span_to_commit(45, 48, 0, 50) == (45, 48)
+
+    def test_straddling_ceiling_clipped(self):
+        assert _clip_span_to_commit(45, 80, 0, 50) == (45, 50)
+
+    def test_inverted_input_collapses(self):
+        assert _clip_span_to_commit(60, 55, 0, 50) == (50, 50)
+
+    def test_degenerate_commit_range(self):
+        assert _clip_span_to_commit(10, 20, 30, 30) == (30, 30)
+
+    def test_commit_frame_bounds_intersect_window(self):
+        # 1000ms 音频 → 100 帧；窗口帧 [40, 100)，提交 500..1000ms → [50, 100]
+        assert _commit_frame_bounds((500, 1000), 40, 100, 100, 1000) == (50, 100)
+        # 提交范围整段早于窗口（取整/极短窗）：收敛为窗口起点，不产生倒挂
+        assert _commit_frame_bounds((300, 300), 40, 100, 100, 1000) == (40, 40)
 
 
 class TestWindowCommitRanges:
