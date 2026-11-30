@@ -6,6 +6,12 @@
 import sys
 from pathlib import Path
 
+# Python 版本闸门：typing.override 等 API 需要 3.12+，低版本会在深层导入时
+# 抛出难以定位的 ImportError，故在最早处给出明确提示后直接退出。
+if sys.version_info < (3, 12):
+    print("StrangeUtaGame 需要 Python 3.12+，当前为 %s" % sys.version)
+    sys.exit(1)
+
 # 添加 src 到路径
 src_path = Path(__file__).parent / "src"
 sys.path.insert(0, str(src_path))
