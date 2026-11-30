@@ -1,15 +1,16 @@
 """磁盘缓存 TSM 渲染缓存。
 
 设计：
-- 切换播放速度（≠ 1.0x）时，后台 worker 用 Pedalboard 的 time_stretch 渲染，
-  结果保存到磁盘缓存文件，不占用大量内存。
+- 切换播放速度（≠ 1.0x）时，后台 worker 做 TSM 变速渲染：linux/macOS 且
+  系统 ffmpeg 可用时走 ffmpeg atempo 快档（约 20x 实时），否则用 Pedalboard
+  的 time_stretch 慢档，结果保存到磁盘缓存文件，不占用大量内存。
 - 播放时从磁盘缓存读取到内存。
 - 缓存文件位于程序所在目录下的 .cache 文件夹，更换歌曲或退出时自动清理。
 - 1.0x 特殊路径：直接返回原始 PCM 引用，零渲染开销。
 - 缓存文件采用 MP3 格式压缩，节省磁盘空间。
 
 分块并行渲染架构：
-- 最多同时渲染 2 个不同速度（MAX_SPEEDS）
+- 最多同时渲染 1 个不同速度（_MAX_SPEEDS=1，渲染池被单个速度独占）
 - 每个速度内部，音频按"低能量切点"分成多个块（音乐感知分块，块长 25~35s
   浮动），由多个 worker 并行处理
 - 块之间有 10% 渲染重叠保护 PV 端点质量，拼接时提取 core 区域直接硬切
@@ -24,6 +25,7 @@ from __future__ import annotations
 import ctypes
 import heapq
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -67,10 +69,17 @@ _CACHE_DIR_NAME = ".cache"
 _MP3_QUALITY = 128  # MP3 比特率 (kbps)
 
 # 分块渲染参数
-_MAX_SPEEDS = 2         # 最多同时渲染的速度数
+_MAX_SPEEDS = 1         # 最多同时渲染的速度数。1 = 渲染池被单个速度独占：
+                        # 用户新调速经 preempt 打断旧任务后立即全速渲染新速度，
+                        # 避免两个速度分时瓜分同一 worker 池导致各慢一倍；
+                        # 被打断的任务按原优先级重新入队，预热随后自动串行恢复。
 _CHUNK_SECONDS = 30     # 名义块秒数（实际块长会在 ±_SEARCH_RADIUS_SECONDS 内浮动）
 _OVERLAP_RATIO = 0.1    # 渲染重叠比例 10%，保证 TSM 渲染质量
 _CPU_USAGE_RATIO = 0.7  # CPU 使用比例上限
+
+# 任务优先级（数值越小越优先，作为速度队列元组首元素参与堆排序）
+_PRIO_USER_SPEED = -1   # 用户主动调速：永远最高，保证最新请求立即开渲。
+                        # 被抢占/被新调速取代的任务直接丢弃，不再降级补渲。
 
 # 音乐感知切点（低能量 splice point）参数
 _SEARCH_RADIUS_SECONDS = 5.0   # 名义边界 ±5s 内搜索 RMS 最低点
@@ -89,6 +98,88 @@ def _get_max_workers() -> int:
     import os
     cpu_count = os.cpu_count() or 4
     return max(1, int(cpu_count * _CPU_USAGE_RATIO))
+
+
+# ---- ffmpeg 快档变速（仅 linux/macOS；Windows 恒用 pedalboard）----
+_backend_lock = threading.Lock()
+_backend_is_ffmpeg: Optional[bool] = None
+
+
+def _use_ffmpeg_backend() -> bool:
+    """是否用 ffmpeg atempo 作为 TSM 变速后端（进程内解析一次，线程安全）。
+
+    仅非 Windows 平台且系统 ffmpeg 可用时启用：pedalboard(Rubber Band) 在
+    这些平台渲染极慢，atempo 与 Windows 端 BASS_FX 同属 WSOLA 家族，速度
+    快约一个数量级；Windows 保持 pedalboard 行为不变。
+    """
+    global _backend_is_ffmpeg
+    with _backend_lock:
+        if _backend_is_ffmpeg is None:
+            if sys.platform == "win32":
+                _backend_is_ffmpeg = False
+            else:
+                try:
+                    from .video_converter import is_ffmpeg_available
+                    _backend_is_ffmpeg = bool(is_ffmpeg_available())
+                except Exception:
+                    _backend_is_ffmpeg = False
+        return _backend_is_ffmpeg
+
+
+def _atempo_chain(speed: float) -> str:
+    """生成 atempo 滤镜链：单实例有效范围 [0.5, 2.0]，越界时串联。
+
+    例：0.2x → "atempo=0.5,atempo=0.5,atempo=0.8"；2.0x → "atempo=2.0"。
+    """
+    factors: List[float] = []
+    s = float(speed)
+    while s > 2.0 + 1e-9:
+        factors.append(2.0)
+        s /= 2.0
+    while s < 0.5 - 1e-9:
+        factors.append(0.5)
+        s /= 0.5
+    factors.append(round(s, 6))
+    return ",".join(f"atempo={f}" for f in factors)
+
+
+def _ffmpeg_stretch(pcm: np.ndarray, sample_rate: int, speed: float) -> np.ndarray:
+    """用 ffmpeg atempo 对 (n, ch) float32 PCM 做变速，管道进出、零临时文件。
+
+    输出长度逐采样精确 ≈ n / speed，与 pedalboard 的线性映射契约一致，
+    _merge_chunks 的 core 边界比例映射直接复用，无需改动。
+    """
+    if pcm.ndim == 1:
+        pcm = pcm.reshape(-1, 1)
+    ch = int(pcm.shape[1])
+    try:
+        from .video_converter import get_ffmpeg_path
+        ffmpeg_bin = get_ffmpeg_path() or "ffmpeg"
+    except Exception:
+        ffmpeg_bin = "ffmpeg"
+    cmd = [
+        ffmpeg_bin, "-hide_banner", "-loglevel", "error", "-nostdin",
+        "-f", "f32le", "-ar", str(sample_rate), "-ac", str(ch), "-i", "pipe:0",
+        "-filter:a", _atempo_chain(speed),
+        "-f", "f32le", "-c:a", "pcm_f32le", "pipe:1",
+    ]
+    proc = subprocess.Popen(
+        cmd,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    out, err = proc.communicate(pcm.astype("<f4", copy=False).tobytes())
+    if proc.returncode != 0 or not out:
+        raise RuntimeError(
+            f"ffmpeg atempo 失败 rc={proc.returncode}: "
+            f"{err[:200].decode('utf-8', 'replace')}"
+        )
+    flat = np.frombuffer(out, dtype="<f4")
+    usable = (flat.size // ch) * ch  # 丢弃按声道对齐后的不完整尾帧
+    if usable <= 0:
+        raise RuntimeError("ffmpeg atempo 输出为空")
+    return flat[:usable].reshape(-1, ch).astype(np.float32)
 
 
 def _quantize(speed: float) -> float:
@@ -316,31 +407,19 @@ class SpeedTask:
     results: Dict[int, np.ndarray] = field(default_factory=dict)  # {chunk_index: pcm}
     pending_chunks: Set[int] = field(default_factory=set)  # 待处理的块 index
     futures: List[Future] = field(default_factory=list)
+    # 本任务专用渲染池：抢占/取消时整体 shutdown，新调速任务的池立即满员
+    # 开工，不被旧任务未完成的长耗时块堵在共享 FIFO 队列里。
+    executor: Optional[ThreadPoolExecutor] = None
     lock: threading.Lock = field(default_factory=threading.Lock)
     completed: threading.Event = field(default_factory=threading.Event)
     cancelled: bool = False
 
-
-# 全局线程池（所有速度任务共享，总并发数不超过 CPU 70%）
-_executor: Optional[ThreadPoolExecutor] = None
-_executor_lock = threading.Lock()
 
 # 专用 finalizer 线程池：单线程，负责 merge + MP3 编码 + 磁盘写入。
 # 与 TSMWorker 池隔离，确保这些重操作不占用渲染 worker 槽，
 # 且 Worker 的 done_callback 只做检查和投递，立即返回。
 _finalizer_executor: Optional[ThreadPoolExecutor] = None
 _finalizer_lock = threading.Lock()
-
-
-def _get_executor() -> ThreadPoolExecutor:
-    """获取全局渲染线程池（懒初始化）。"""
-    global _executor
-    with _executor_lock:
-        if _executor is None:
-            max_workers = _get_max_workers()
-            _executor = ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="TSMWorker")
-            print(f"[TSM渲染池] 已初始化，最大 worker 数: {max_workers}")
-        return _executor
 
 
 def _get_finalizer_executor() -> ThreadPoolExecutor:
@@ -576,9 +655,11 @@ class TSMRenderCache:
     ) -> Optional[np.ndarray]:
         """确保 ``speed`` 对应的 PCM 就绪。
 
-        ``preempt=True``（UI 主动申请的当前速度）：打断正在渲染的其它速度任务、
-        让出 worker 槽，使本次以最高优先级立即开跑；被打断的任务按原优先级
-        重新入队，稍后继续。
+        ``preempt=True``（UI 主动申请的当前速度）：打断并**丢弃**正在渲染的
+        其它速度任务、清空队列中残留的旧调速请求，使本次立即独占渲染。
+        慢档后端一次整曲渲染耗时数分钟，逐个补渲历史速度会让最新请求长期
+        排队（表现为"抢占不生效、还在渲染前几次的变速"），因此被丢弃的
+        速度不再补渲；用户回到该速度时会重新以最高优先级派发。
 
         ``check_only=True``（预热路径）：只做存在性检查——内存缓存命中或磁盘
         缓存文件存在即视为就绪并返回 ``True``，未就绪则派发渲染任务并返回
@@ -646,11 +727,21 @@ class TSMRenderCache:
                 heapq.heapify(self._speed_queue)
                 print(f"[TSM调度] 速度 {q}x 已在队列中，提升优先级至 {priority}，替换回调")
 
-        # 抢占：让出当前正在渲染的其它速度，使本次请求立即获得 worker 槽。
+        # 抢占：打断并丢弃正在渲染的其它速度，使本次请求立即获得 worker 槽。
         if preempt:
             self._preempt_active(keep_speed=q)
 
         with self._queue_lock:
+            # 抢占模式下，队列里残留的其它调速请求一律视为过期丢弃：
+            # 用户已离开这些速度，慢档下逐个补渲它们只会拖慢最新请求。
+            dropped = [it for it in self._speed_queue if abs(it[1] - q) >= 1e-9]
+            if dropped:
+                self._speed_queue = [
+                    it for it in self._speed_queue if abs(it[1] - q) < 1e-9
+                ]
+                heapq.heapify(self._speed_queue)
+                for _, sp, _, _ in dropped:
+                    print(f"[TSM调度] 速度 {sp}x 的排队请求已被新调速取代，丢弃")
             heapq.heappush(self._speed_queue, (priority, q, progress_cb, done_cb))
             print(
                 f"[TSM调度] 速度 {q}x 入队，优先级 {priority}"
@@ -661,12 +752,17 @@ class TSMRenderCache:
         return None
 
     def _preempt_active(self, keep_speed: float) -> None:
-        """打断当前正在渲染的（除 ``keep_speed`` 外）速度任务。
+        """打断并丢弃当前正在渲染的（除 ``keep_speed`` 外）速度任务。
 
-        标记取消并取消其尚未开始的块 future（已运行的块靠 cancelled 标志早退），
-        从活跃表移除以释放速度槽，并按原优先级重新入队以便稍后续渲。
+        标记取消并取消其尚未开始的块 future（已运行的块靠 cancelled 标志在
+        渲染结束后早退丢弃），随后关闭该任务的专用渲染池、从活跃表移除以
+        释放速度槽。
+
+        与旧实现不同，被抢占的速度**不再重新入队补渲**：慢档后端（pedalboard）
+        一次整曲渲染耗时数分钟，用户快速连续调速时逐个补渲历史速度会让最新
+        请求长期排在后面——表现为"抢占不生效、还在渲染前几次的变速"。用户
+        回到被丢弃的速度时，``ensure(preempt=True)`` 会重新以最高优先级派发。
         """
-        requeue = []
         with self._active_lock:
             for spd, task in list(self._active_tasks.items()):
                 if abs(spd - keep_speed) < 1e-9:
@@ -674,27 +770,19 @@ class TSMRenderCache:
                 task.cancelled = True
                 for f in task.futures:
                     f.cancel()
-                # 清空已渲染的 chunk 数据，防止被抢占后残留的脏数据
-                # 在下次重新入队渲染时污染新 SpeedTask（闭包回调已绑定旧
-                # task，但旧 task.results 里的数据已无意义，及时释放内存）。
+                # 关闭专用渲染池：排队中的块不再执行，在跑的块跑完后线程退出。
+                # executor 可能在调度器尚未创建池时为 None——那时提交循环里的
+                # cancelled 检查会兜底关闭。
+                if task.executor is not None:
+                    try:
+                        task.executor.shutdown(wait=False, cancel_futures=True)
+                    except Exception:
+                        pass
+                # 清空已渲染的 chunk 数据，及时释放内存。
                 with task.lock:
                     task.results.clear()
-                # 被抢占的任务降级为预热任务：清除 done_cb 和 progress_cb。
-                # 理由：当前用户目标速度已经变成 keep_speed，这个任务的速度
-                # 对用户而言不再是"期望换源"的目标。若将来用户再次调到该
-                # 速度，set_speed() 会通过 ensure(preempt=True) 重新注入正确
-                # 的 done_cb；若用户从未再调到该速度，则它仅作后台预热存在。
-                # 保留原始优先级（非 -1）用于后续调度排序。
-                requeue.append((task.priority, spd, None, None))
                 del self._active_tasks[spd]
-
-        if not requeue:
-            return
-        with self._queue_lock:
-            for item in requeue:
-                if not any(abs(qs - item[1]) < 1e-9 for _, qs, _, _ in self._speed_queue):
-                    heapq.heappush(self._speed_queue, item)
-                    print(f"[TSM调度] 速度 {item[1]}x 被抢占，降级为预热任务，重新入队（优先级 {item[0]}）")
+                print(f"[TSM调度] 速度 {spd}x 被抢占，任务已取消并丢弃")
 
     # ---------- 调度 ----------
 
@@ -729,34 +817,41 @@ class TSMRenderCache:
             with self._lock:
                 current_version = self._render_version
 
-            # 占位 + 等待空闲速度槽位（原子）。
+            # 尝试占位速度槽（原子、单次尝试、不原地等待）。
             # 任务一旦出队，必须在放进 _active_tasks 之前完成耗时的 _load_source_pcm
             # 解码，否则这段窗口内该速度既不在队列也不在 active 表，并发的 ensure()
             # 会判定它"未在渲染"而重复派发 → 同一速度渲染两遍、向同一缓存文件写两次。
             # 这里在确认有空槽的同一把 _active_lock 内立即登记一个空 SpeedTask 占位，
             # 关闭该窗口；chunks 稍后填充（占位时尚未知）。
-            speed_task = SpeedTask(
-                speed=speed,
-                priority=priority,
-                progress_cb=progress_cb,
-                done_cb=done_cb,
-                version=current_version,
-            )
+            #
+            # 占不到槽（槽位被其它速度占用）时不原地等槽，而是塞回队列后进入
+            # 下一轮循环重新按优先级出队：否则先出队的预热任务会插在"被抢占后
+            # 重新入队的用户速度"前面等整曲渲染完，抢占语义被架空。
             reserved = False
-            while not self._scheduler_stop.is_set():
-                with self._active_lock:
-                    if speed in self._active_tasks:
-                        # 已被占（正常情况下 ensure 会先拦截重复派发）；放弃本次。
-                        break
-                    if len(self._active_tasks) < _MAX_SPEEDS:
-                        self._active_tasks[speed] = speed_task
-                        reserved = True
-                        break
-                time.sleep(0.05)
+            duplicated = False
+            with self._active_lock:
+                if speed in self._active_tasks:
+                    # 已被占（正常情况下 ensure 会先拦截重复派发）；放弃本次。
+                    duplicated = True
+                elif len(self._active_tasks) < _MAX_SPEEDS:
+                    speed_task = SpeedTask(
+                        speed=speed,
+                        priority=priority,
+                        progress_cb=progress_cb,
+                        done_cb=done_cb,
+                        version=current_version,
+                    )
+                    self._active_tasks[speed] = speed_task
+                    reserved = True
 
+            if duplicated:
+                continue
             if not reserved:
                 if self._scheduler_stop.is_set():
                     break
+                with self._queue_lock:
+                    heapq.heappush(self._speed_queue, task)
+                time.sleep(0.05)
                 continue
 
             def _release_reservation() -> None:
@@ -787,7 +882,7 @@ class TSMRenderCache:
                         core_start=0, core_end=len(source_pcm),
                     )]
                 self._chunk_plan = chunks
-            print(f"[TSM渲染] 速度 {speed}x 开始渲染，共 {len(chunks)} 块，提交至线程池")
+            print(f"[TSM渲染] 速度 {speed}x 开始渲染，共 {len(chunks)} 块，提交至任务专用渲染池")
 
             # 填充占位任务的分块信息（占位时 chunks 尚未知）。
             with speed_task.lock:
@@ -799,18 +894,44 @@ class TSMRenderCache:
                 _release_reservation()
                 continue
 
-            # 将所有块提交到全局线程池
+            # 为本任务创建专用渲染池并提交全部块。
+            # 专用池的意义：抢占时 shutdown(wait=False, cancel_futures=True)
+            # 之后，新调速任务的池立即满员开工，不会被旧任务未完成的长耗时块
+            # 堵在共享 FIFO 队列里（慢档 pedalboard 一个块要渲染数分钟）。
             # 使用闭包回调，直接绑定 speed_task 引用，避免通过 chunk_index
             # 反查活跃任务表时发生跨任务数据污染（尤其是抢占重入场景）。
-            executor = _get_executor()
+            executor = ThreadPoolExecutor(
+                max_workers=_get_max_workers(),
+                thread_name_prefix=f"TSMWorker-{speed}x",
+            )
+            speed_task.executor = executor
             chunk_done_cb = self._make_chunk_done_callback(speed_task)
+            submit_aborted = False
             for chunk in chunks:
-                future = executor.submit(
-                    self._render_chunk,
-                    speed_task, source_pcm, chunk, current_version,
-                )
+                if speed_task.cancelled or self._render_version != current_version:
+                    submit_aborted = True
+                    break
+                try:
+                    future = executor.submit(
+                        self._render_chunk,
+                        speed_task, source_pcm, chunk, current_version,
+                    )
+                except RuntimeError:
+                    # 池已并发地被抢占/全局取消关闭：任务已死，停止提交。
+                    submit_aborted = True
+                    break
                 future.add_done_callback(chunk_done_cb)
                 speed_task.futures.append(future)
+
+            if submit_aborted:
+                # 抢占/切歌发生在提交过程中：关闭专用池并释放速度槽占位。
+                # 已提交在跑的块靠 cancelled 标志在渲染结束后早退丢弃。
+                try:
+                    executor.shutdown(wait=False, cancel_futures=True)
+                except Exception:
+                    pass
+                _release_reservation()
+                continue
 
     def _render_chunk(
         self,
@@ -830,11 +951,24 @@ class TSMRenderCache:
             chunk_pcm = source_pcm[chunk.src_start:chunk.src_end]
             chunk_pcm = np.ascontiguousarray(chunk_pcm, dtype=np.float32)
 
-            rendered = time_stretch(
-                chunk_pcm,
-                float(self._sample_rate),
-                stretch_factor=task.speed,
-            )
+            if _use_ffmpeg_backend():
+                # linux/macOS 快档：ffmpeg atempo（WSOLA，约 20x 实时）。
+                # 失败时回落 pedalboard 慢档，保证功能始终可用。
+                try:
+                    rendered = _ffmpeg_stretch(chunk_pcm, self._sample_rate, task.speed)
+                except Exception as e:
+                    print(f"[TSM渲染] ffmpeg atempo 失败，回退 pedalboard: {e}")
+                    rendered = time_stretch(
+                        chunk_pcm,
+                        float(self._sample_rate),
+                        stretch_factor=task.speed,
+                    )
+            else:
+                rendered = time_stretch(
+                    chunk_pcm,
+                    float(self._sample_rate),
+                    stretch_factor=task.speed,
+                )
 
             if task.cancelled or self._render_version != render_version:
                 return None
@@ -958,6 +1092,13 @@ class TSMRenderCache:
         except Exception as e:
             print(f"[TSM渲染] 速度 {task.speed}x 合并出错: {e}")
         finally:
+            # 关闭本任务专用渲染池：正常完成时全部块已渲染完，池内线程空闲，
+            # shutdown 后线程立即退出。被抢占/取消路径已提前关闭，幂等。
+            if task.executor is not None:
+                try:
+                    task.executor.shutdown(wait=False)
+                except Exception:
+                    pass
             with self._active_lock:
                 # 仅当 active 表里登记的就是本 task 时才移除：被抢占后本 task 已
                 # 被 _preempt_active 从表中删除，调度器可能已为同一速度新建并登记
@@ -1072,10 +1213,15 @@ class TSMRenderCache:
                 task.cancelled = True
             tasks = list(self._active_tasks.values())
 
-        # 等待所有 future 完成
+        # 取消所有 future 并关闭各任务专用渲染池（在跑的块靠 cancelled 早退）
         for task in tasks:
             for future in task.futures:
                 future.cancel()
+            if task.executor is not None:
+                try:
+                    task.executor.shutdown(wait=False, cancel_futures=True)
+                except Exception:
+                    pass
 
         with self._active_lock:
             self._active_tasks.clear()

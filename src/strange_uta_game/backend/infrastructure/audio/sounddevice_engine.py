@@ -52,7 +52,12 @@ from .base import (
 )
 from .portaudio_refresh import refresh_portaudio_devices
 from .ring_buffer import RingBuffer
-from .tsm_cache import TSMRenderCache, LoadProgressCallback, _quantize
+from .tsm_cache import (
+    TSMRenderCache,
+    LoadProgressCallback,
+    _quantize,
+    _PRIO_USER_SPEED,
+)
 
 
 # ---- Windows 线程优先级工具 ----
@@ -488,6 +493,11 @@ class SoundDeviceEngine(IAudioEngine):
         - 同步更新 ``self._speed`` 与 ``_pending_speed``。
         - 若新速度的 PCM 已在缓存里，producer 在下一 tick 即原子切换；
           否则触发后台渲染，**继续用当前速度播放**直到渲染完成（无缝切）。
+        - preempt=True：打断并丢弃正在渲染的其它速度任务，同时清空队列中
+          残留的旧调速请求，令新速度立即独占渲染池；慢档后端不再逐个补渲
+          历史速度。
+        - priority=_PRIO_USER_SPEED：新调速在队列中永远最优先，快速连续调速
+          时最新请求立即开渲；被丢弃的旧速度在用户回到该速度时重新派发。
         - 永远非阻塞。
         """
         if not 0.2 <= speed <= 2.0:
@@ -498,13 +508,19 @@ class SoundDeviceEngine(IAudioEngine):
             self._pending_speed = self._speed
 
         # 触发后台渲染（如已缓存或 1.0x 则立即返回 ndarray，producer 下一
-        # tick 会自动 pickup；这里不在 UI 线程做切换以避免持锁等待）
+        # tick 会自动 pickup；这里不在 UI 线程做切换以避免持锁等待）。
+        # preempt=True：用户新调速打断并丢弃正在渲染的其它速度（旧任务不再
+        # 重新入队补渲），与 BassTsmEngine 的行为对齐。
+        # priority=_PRIO_USER_SPEED：新调速在队列中永远最优先，快速连续调速时
+        # 最新请求立即开渲。
         if self._original_data is not None:
             q = _quantize(self._speed)
             cb = self._render_progress_cb
             result = self._cache.ensure(
                 self._speed,
+                priority=_PRIO_USER_SPEED,
                 progress_cb=cb,
+                preempt=True,
             )
             # 命中缓存 / 1.0x 直通：立刻通知 UI "已就绪"
             if result is not None and cb is not None:
