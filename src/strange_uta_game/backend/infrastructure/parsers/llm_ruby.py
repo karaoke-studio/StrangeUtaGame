@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game import app_dirs
 from strange_uta_game.backend.infrastructure.parsers.ruby_analyzer import (
     KanaDistributingAnalyzer,
@@ -361,7 +362,7 @@ class LLMRubyClient:
         返回 ``(ok, message)``：成功时 message 含耗时；失败时为可读错误。
         """
         if not self._cfg.is_complete():
-            return (False, "连接信息不完整：请填写 Base URL、API Key 与模型")
+            return (False, ui_text("连接信息不完整：请填写 Base URL、API Key 与模型"))
         sample = "今日はいい天気"
         start = time.time()
         try:
@@ -377,13 +378,17 @@ class LLMRubyClient:
         if 0 not in result:
             return (
                 False,
-                "请求成功，但返回内容未能解析为该行的有效注音"
-                "（surface 与原文不匹配或行缺失）",
+                ui_text("请求成功，但返回内容未能解析为该行的有效注音（surface 与原文不匹配或行缺失）"),
             )
         readings = "".join(
             "".join(r) if isinstance(r, list) else r for _, r in result[0]
         )
-        return (True, f"连接成功（{elapsed:.1f}s，模型 {self._cfg.model}）：{sample} → {readings}")
+        return (True, ui_text("连接成功（{elapsed:.1f}s，模型 {model}）：{sample} → {readings}").format(
+            elapsed=elapsed,
+            model=self._cfg.model,
+            sample=sample,
+            readings=readings,
+        ))
 
     # 整首一次性发送是既定策略；未通过校验（字符不符 / 漏注音漢字）的行，
     # 收集后再整批发给 LLM 重试一轮，多轮仍缺才由调用方回退本地引擎。
@@ -402,7 +407,7 @@ class LLMRubyClient:
         行不进 mapping → 成为下一轮的 pending 行，整批重发给 LLM 再试。
         """
         if not self._cfg.is_complete():
-            return ({}, "连接信息不完整")
+            return ({}, ui_text("连接信息不完整"))
 
         n = len(lines)
         mapping: Dict[int, Pairs] = {}
@@ -412,9 +417,9 @@ class LLMRubyClient:
             sub_lines = [lines[i] for i in pending]
             is_retry = round_idx > 0
             if is_retry:
-                self._report(f"第 {round_idx + 1} 轮：为 {len(sub_lines)} 行缺失注音重试…")
+                self._report(ui_text("第 {attempt} 轮：为 {count} 行缺失注音重试…").format(attempt=round_idx + 1, count=len(sub_lines)))
             else:
-                self._report(f"正在请求 LLM 注音（{len(sub_lines)} 行）…")
+                self._report(ui_text("正在请求 LLM 注音（{count} 行）…").format(count=len(sub_lines)))
             llm_log_event(
                 "annotate_start", round=round_idx + 1, lines=len(sub_lines),
                 retry=is_retry,
@@ -439,7 +444,7 @@ class LLMRubyClient:
                 )
                 break
 
-            self._report("已返回，正在解析…")
+            self._report(ui_text("已返回，正在解析…"))
             try:
                 sub_mapping = _parse_payload(raw, sub_lines)
             except Exception as e:  # noqa: BLE001
@@ -448,7 +453,7 @@ class LLMRubyClient:
                 _dump_call(err_seq, "parse_error", raw or "", redactor=self._redact)
                 llm_log_event("parse_error", seq=err_seq, round=round_idx + 1, error=str(e))
                 if not is_retry:
-                    return ({}, f"返回内容解析失败：{e}；原始返回：{snippet}")
+                    return ({}, ui_text("返回内容解析失败：{e}；原始返回：{snippet}").format(e=e, snippet=snippet))
                 break
 
             # 子索引（sub_lines 内 0-based）→ 原始行索引
@@ -655,10 +660,13 @@ class LLMRubyClient:
                 llm_log_event(
                     "network_error", seq=seq, url=url, attempt=attempt + 1, error=str(e)
                 )
-                last_err = LLMRubyError(f"网络请求失败：{e}")
+                last_err = LLMRubyError(ui_text("网络请求失败：{e}").format(e=e))
                 if attempt < self._MAX_RETRIES:
                     self._report(
-                        f"网络异常，重试中（{attempt + 2}/{self._MAX_RETRIES + 1}）…"
+                        ui_text("网络异常，重试中（{attempt}/{total}）…").format(
+                            attempt=attempt + 2,
+                            total=self._MAX_RETRIES + 1,
+                        )
                     )
                     time.sleep(0.8 * (attempt + 1))
                     continue
@@ -679,11 +687,13 @@ class LLMRubyClient:
                             "network_error", seq=seq, url=url,
                             attempt=attempt + 1, error=str(e), streamed=True,
                         )
-                        last_err = LLMRubyError(f"网络请求失败：{e}")
+                        last_err = LLMRubyError(ui_text("网络请求失败：{e}").format(e=e))
                         if attempt < self._MAX_RETRIES:
                             self._report(
-                                "流式响应中断，重试中"
-                                f"（{attempt + 2}/{self._MAX_RETRIES + 1}）…"
+                                ui_text("流式响应中断，重试中（{attempt}/{total}）…").format(
+                                    attempt=attempt + 2,
+                                    total=self._MAX_RETRIES + 1,
+                                )
                             )
                             time.sleep(0.8 * (attempt + 1))
                             continue
@@ -715,14 +725,17 @@ class LLMRubyClient:
                 try:
                     return resp.json()
                 except ValueError as e:
-                    raise LLMRubyError(f"响应非 JSON：{e}") from e
+                    raise LLMRubyError(ui_text("响应非 JSON：{e}").format(e=e)) from e
 
             # 429 / 5xx 视为瞬时，退避重试
             if resp.status_code in self._TRANSIENT_STATUS and attempt < self._MAX_RETRIES:
                 last_err = LLMRubyError(f"HTTP {resp.status_code}：{text[:200]}")
                 self._report(
-                    f"服务端 {resp.status_code}，重试中"
-                    f"（{attempt + 2}/{self._MAX_RETRIES + 1}）…"
+                    ui_text("服务端 {status}，重试中（{attempt}/{total}）…").format(
+                        status=resp.status_code,
+                        attempt=attempt + 2,
+                        total=self._MAX_RETRIES + 1,
+                    )
                 )
                 time.sleep(0.8 * (attempt + 1))
                 continue
@@ -750,7 +763,7 @@ class LLMRubyClient:
         for raw_line in resp.iter_lines():
             if time.time() - started_at > self._cfg.total_timeout_sec:
                 raise LLMRubyError(
-                    f"LLM 请求超过总时限 {self._cfg.total_timeout_sec} 秒"
+                    ui_text("LLM 请求超过总时限 {timeout} 秒").format(timeout=self._cfg.total_timeout_sec)
                 )
             if not raw_line:
                 continue
@@ -780,21 +793,21 @@ class LLMRubyClient:
                     elapsed = max(now - generation_started_at, 0.05)
                     estimated_tokens = _estimate_token_count("".join(chunks))
                     self._report(
-                        "模型正在生成注音…"
-                        f"约 {estimated_tokens / elapsed:.1f} tokens/s"
+                        ui_text("模型正在生成注音…约 {rate:.1f} tokens/s").format(rate=estimated_tokens / elapsed)
                     )
                     last_rate_report_at = now
             elif is_reasoning and not reasoning_reported:
-                self._report("模型正在推理…")
+                self._report(ui_text("模型正在推理…"))
                 reasoning_reported = True
         result = "".join(chunks)
         if generation_started_at is not None:
             elapsed = max(time.time() - generation_started_at, 0.05)
             estimated_tokens = _estimate_token_count(result)
             self._report(
-                "LLM 返回完成："
-                f"约 {estimated_tokens:.0f} tokens，"
-                f"平均 {estimated_tokens / elapsed:.1f} tokens/s"
+                ui_text("LLM 返回完成：约 {estimated_tokens:.0f} tokens，平均 {rate:.1f} tokens/s").format(
+                    estimated_tokens=estimated_tokens,
+                    rate=estimated_tokens / elapsed,
+                )
             )
         return result
 
@@ -831,7 +844,7 @@ def _extract_content(data: dict, fmt: str) -> str:
         choices = data.get("choices") or []
         return choices[0]["message"]["content"]
     except (KeyError, IndexError, TypeError) as e:
-        raise LLMRubyError(f"响应结构异常：{e}") from e
+        raise LLMRubyError(ui_text("响应结构异常：{e}").format(e=e)) from e
 
 
 def _extract_stream_delta(data: dict, fmt: str) -> Tuple[str, bool]:
@@ -1073,7 +1086,7 @@ def _parse_payload(text: str, lines: List[str]) -> Dict[int, Pairs]:
     obj = _coerce_json(text)
     raw_lines = obj.get("lines")
     if not isinstance(raw_lines, list):
-        raise ValueError("缺少 lines 数组")
+        raise ValueError(ui_text("缺少 lines 数组"))
 
     mapping: Dict[int, Pairs] = {}
     for entry in raw_lines:

@@ -18,11 +18,14 @@ HF_HOME / HF_HUB_CACHE 指向同一位置，避免应用模型目录与 Hugging 
 默认缓存各存一份权重（§7.1、§10）。
 """
 
+from strange_uta_game.messages import ui_text
+
 import hashlib
 import json
 import re
 import time
 from abc import ABC, abstractmethod
+from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
@@ -59,6 +62,10 @@ def _is_weight_bin(filename: str) -> bool:
 
 class ModelRegistryError(RuntimeError):
     """模型注册表操作错误（中文消息）。"""
+
+
+class ModelDownloadCancelled(ModelRegistryError, CancelledError):
+    """用户取消模型下载，调用方仍可按注册表异常处理。"""
 
 
 def slugify_model_id(model_id: str) -> str:
@@ -201,13 +208,13 @@ class ModelRegistry:
         """
         model_dir = self.model_dir(model_id)
         if not model_dir.is_dir():
-            return ModelStatus(state="missing", model_dir=None, message="模型未安装")
+            return ModelStatus(state="missing", model_dir=None, message=ui_text("模型未安装"))
         manifest = self.read_manifest(model_id)
         if manifest is None:
             return ModelStatus(
                 state="incomplete",
                 model_dir=model_dir,
-                message="下载未完成（缺少 manifest）",
+                message=ui_text("下载未完成（缺少 manifest）"),
             )
         for entry in manifest.files:
             f = model_dir / entry.filename
@@ -216,14 +223,14 @@ class ModelRegistry:
                     state="corrupt",
                     model_dir=model_dir,
                     manifest=manifest,
-                    message=f"文件缺失：{entry.filename}",
+                    message=ui_text("文件缺失：{filename}").format(filename=entry.filename),
                 )
             if f.stat().st_size != entry.size:
                 return ModelStatus(
                     state="corrupt",
                     model_dir=model_dir,
                     manifest=manifest,
-                    message=f"文件大小不符：{entry.filename}",
+                    message=ui_text("文件大小不符：{filename}").format(filename=entry.filename),
                 )
         if deep:
             for entry in manifest.files:
@@ -233,7 +240,7 @@ class ModelRegistry:
                         state="corrupt",
                         model_dir=model_dir,
                         manifest=manifest,
-                        message=f"文件校验失败：{entry.filename}",
+                        message=ui_text("文件校验失败：{filename}").format(filename=entry.filename),
                     )
         return ModelStatus(state="ok", model_dir=model_dir, manifest=manifest)
 
@@ -389,7 +396,7 @@ class HfHubTransport(ModelDownloadTransport):
             resp.raise_for_status()
             entries = resp.json()
         except Exception as exc:
-            raise ModelRegistryError(f"获取模型文件列表失败：{exc}") from exc
+            raise ModelRegistryError(ui_text("获取模型文件列表失败：{error}").format(error=exc)) from exc
         result: List[Tuple[str, int]] = []
         for item in entries if isinstance(entries, list) else []:
             name = str(item.get("path", ""))
@@ -464,7 +471,7 @@ class HfHubTransport(ModelDownloadTransport):
                 offset = 0
             resp.raise_for_status()
         except Exception as exc:
-            raise ModelRegistryError(f"连接下载源失败：{exc}") from exc
+            raise ModelRegistryError(ui_text("连接下载源失败：{error}").format(error=exc)) from exc
 
         total = expected_size or int(resp.headers.get("Content-Length", 0)) + offset
         done_bytes = offset
@@ -476,7 +483,7 @@ class HfHubTransport(ModelDownloadTransport):
             with part.open(mode) as fh:
                 for chunk in resp.iter_content(chunk_size=self._CHUNK):
                     if cancel():
-                        raise ModelRegistryError("已取消")
+                        raise ModelDownloadCancelled(ui_text("已取消"))
                     if not chunk:
                         continue
                     fh.write(chunk)
@@ -490,20 +497,34 @@ class HfHubTransport(ModelDownloadTransport):
                         _m, _s = divmod(_eta, 60)
                         progress(
                             min(99, int(done_bytes * 100 / total)),
-                            f"下载 {filename}"
-                            f"({done_bytes // 1024 // 1024}MB / {total // 1024 // 1024}MB，{_rate:.1f}MB/s，预计剩余 {_m}:{_s:02d}）",
+                            ui_text(
+                                "下载 {filename}({done_mb}MB / {total_mb}MB，{rate:.1f}MB/s，预计剩余 {minutes}:{seconds:02d}）"
+                            ).format(
+                                filename=filename,
+                                done_mb=done_bytes // 1024 // 1024,
+                                total_mb=total // 1024 // 1024,
+                                rate=_rate,
+                                minutes=_m,
+                                seconds=_s,
+                            ),
                         )
         except ModelRegistryError:
             raise
         except Exception as exc:
-            raise ModelRegistryError(f"下载 {filename} 失败：{exc}") from exc
+            raise ModelRegistryError(ui_text("下载 {filename} 失败：{error}").format(filename=filename, error=exc)) from exc
 
         if total and done_bytes != total:
             raise ModelRegistryError(
-                f"下载 {filename} 不完整（{done_bytes}/{total} 字节），已保留断点"
+                ui_text(
+                    "下载 {filename} 不完整（{done_bytes}/{total} 字节），已保留断点"
+                ).format(
+                    filename=filename,
+                    done_bytes=done_bytes,
+                    total=total,
+                )
             )
         part.replace(dest)
-        progress(100, f"完成 {filename}")
+        progress(100, ui_text("完成 {filename}").format(filename=filename))
 
 
 class ModelDownloadService:
@@ -544,7 +565,7 @@ class ModelDownloadService:
 
         existing = self._registry.resolve_model_path(model_id)
         if existing is not None:
-            progress(100, "模型已安装")
+            progress(100, ui_text("模型已安装"))
             return existing
 
         import time as _time
@@ -589,19 +610,19 @@ class ModelDownloadService:
 
         existing = self._registry.resolve_model_path(model_id)
         if existing is not None:
-            progress(100, "模型已安装")
+            progress(100, ui_text("模型已安装"))
             return existing
 
         model_dir = self._registry.model_dir(model_id)
         model_dir.mkdir(parents=True, exist_ok=True)
-        progress(2, "获取模型文件列表")
+        progress(2, ui_text("获取模型文件列表"))
         # transport 条目兼容 (name, size) 与 (name, size, sha256)：
         # sha256 = 远端 LFS oid（可得时下载后必须比对）
         files = filter_model_files(
             list(self._transport.list_files(model_id, revision))
         )
         if not files:
-            raise ModelRegistryError(f"模型仓库中没有可下载的文件：{model_id}")
+            raise ModelRegistryError(ui_text("模型仓库中没有可下载的文件：{model_id}").format(model_id=model_id))
 
         entries: List[ModelFileEntry] = []
         # 远端未提供 LFS oid 的文件（非 LFS 小文件属正常；若镜像源整体
@@ -611,24 +632,36 @@ class ModelDownloadService:
             filename, size = str(item[0]), int(item[1])
             remote_sha = str(item[2]) if len(item) > 2 and item[2] else None
             if cancel():
-                raise ModelRegistryError("已取消")
+                raise ModelDownloadCancelled(ui_text("已取消"))
             base = int(5 + 90 * i / len(files))
             span = int(90 / len(files))
             part = model_dir / (filename + PART_SUFFIX)
             if part.is_file() and part.stat().st_size > 0:
                 progress(
                     base,
-                    f"检测到断点（{part.stat().st_size // 1024 // 1024}MB），"
-                    f"续传 {filename}（{i + 1}/{len(files)}）",
+                    ui_text(
+                        "检测到断点（{saved_mb}MB），续传 {filename}（{number}/{total}）"
+                    ).format(
+                        saved_mb=part.stat().st_size // 1024 // 1024,
+                        filename=filename,
+                        number=i + 1,
+                        total=len(files),
+                    ),
                 )
             else:
-                progress(base, f"下载 {filename}（{i + 1}/{len(files)}）")
+                progress(base, ui_text(
+                    "下载 {filename}（{number}/{total}）"
+                ).format(
+                    filename=filename,
+                    number=i + 1,
+                    total=len(files),
+                ))
             dest = model_dir / filename
             dest.parent.mkdir(parents=True, exist_ok=True)
             # The manifest is committed last. Reuse completed files after an
             # interrupted installation, but only with a known matching size.
             if size > 0 and dest.is_file() and dest.stat().st_size == size:
-                progress(base + span, f"复用已下载文件 {filename}")
+                progress(base + span, ui_text("复用已下载文件 {filename}").format(filename=filename))
             else:
                 extra = (
                     {"expected_sha256": remote_sha} if remote_sha else {}
@@ -646,10 +679,16 @@ class ModelDownloadService:
                     **extra,
                 )
             if not dest.is_file():
-                raise ModelRegistryError(f"下载后文件不存在：{filename}")
+                raise ModelRegistryError(ui_text("下载后文件不存在：{filename}").format(filename=filename))
             if size > 0 and dest.stat().st_size != size:
                 raise ModelRegistryError(
-                    f"下载 {filename} 大小不符（{dest.stat().st_size}/{size} 字节）"
+                    ui_text(
+                        "下载 {filename} 大小不符（{actual}/{size} 字节）"
+                    ).format(
+                        filename=filename,
+                        actual=dest.stat().st_size,
+                        size=size,
+                    )
                 )
             actual_sha = sha256_of_file(dest)
             if remote_sha and actual_sha != remote_sha:
@@ -659,8 +698,7 @@ class ModelDownloadService:
                 part = dest.with_name(dest.name + PART_SUFFIX)
                 part.unlink(missing_ok=True)
                 raise ModelRegistryError(
-                    f"下载 {filename} 完整性校验失败（与远端 sha256 不符，"
-                    "文件可能损坏或被篡改），请重试下载"
+                    ui_text("下载 {filename} 完整性校验失败（与远端 sha256 不符，文件可能损坏或被篡改），请重试下载").format(filename=filename)
                 )
             if remote_sha is None:
                 no_remote_sha.append(filename)
@@ -680,8 +718,8 @@ class ModelDownloadService:
                 "未与远端哈希比对",
             )
         if cancel():
-            raise ModelRegistryError("已取消")
-        progress(97, "写入模型清单")
+            raise ModelDownloadCancelled(ui_text("已取消"))
+        progress(97, ui_text("写入模型清单"))
         manifest = ModelManifest(
             model_id=model_id,
             provider=provider,
@@ -690,7 +728,7 @@ class ModelDownloadService:
             files=entries,
         )
         target = self._registry.register(manifest)
-        progress(100, "模型下载完成")
+        progress(100, ui_text("模型下载完成"))
         return target
 
 

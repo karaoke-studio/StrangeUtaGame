@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Ruby, RubyPart, Sentence
 from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     split_ruby_for_checkpoints,
@@ -1182,18 +1183,18 @@ def winrt_japanese_status() -> Tuple[bool, str]:
 
 def winrt_install_guidance() -> str:
     """缺少日语 IME 功能时的安装引导文案（面向用户）。"""
-    return (
+    return ui_text(
         "WinRT 日语注音需要 Windows 的日语功能（含日语 IME）。当前系统未安装。\n"
         "\n"
         "方式一（命令行，需管理员）：以管理员身份运行 PowerShell，执行\n"
-        f"    Add-WindowsCapability -Online -Name {WINRT_JA_CAPABILITY}\n"
+        "    Add-WindowsCapability -Online -Name {capability}\n"
         "需联网，约几十 MB，从 Windows Update 下载（非完整语言包）。\n"
         "\n"
         "方式二（图形界面）：设置 → 时间和语言 → 语言和区域 → 添加语言 →\n"
         "搜索「日本語」→ 安装（勾选「基本键入/Basic typing」即可）。\n"
         "\n"
         "安装后无需把日语设为显示语言，也无需加入语言列表，重启应用即可生效。"
-    )
+    ).format(capability=WINRT_JA_CAPABILITY)
 
 
 def install_winrt_japanese(timeout: int = 600) -> Tuple[bool, str]:

@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from strange_uta_game.messages import ui_text
+
 import logging
 import time
 from dataclasses import dataclass
@@ -37,11 +39,11 @@ def _build_check_error(attempts: List[Tuple[SourceId, str, str]]) -> str:
     """
     joined = " ".join(err for _sid, _url, err in attempts if err)
     if "403" in joined:
-        return (
+        return ui_text(
             "GitHub 访问频率超限：代理出口 IP 的未认证 API 配额（60 次/小时）已用尽。"
             "这通常是机场共享节点导致，请稍后重试或更换代理节点后再试。"
         )
-    return "无法访问任何更新源（请检查网络/代理）"
+    return ui_text("无法访问任何更新源（请检查网络/代理）")
 
 
 @dataclass
@@ -91,12 +93,12 @@ class _CheckRunnable(QObject):
             result = self._do_check()
         except Exception as e:  # pragma: no cover — 防御性兜底
             log.exception("更新检查异常")
-            result = CheckResult(ok=False, error=f"检查异常: {e}")
+            result = CheckResult(ok=False, error=ui_text("检查异常: {error}").format(error=e))
         self.finished.emit(result)
 
     def _do_check(self) -> CheckResult:
         if not self._settings.enabled:
-            return CheckResult(ok=False, error="更新功能已禁用")
+            return CheckResult(ok=False, error=ui_text("更新功能已禁用"))
 
         # 1) 代理
         _info, proxies = resolve_proxy(self._settings.proxy_mode, self._settings.proxy_manual_url)

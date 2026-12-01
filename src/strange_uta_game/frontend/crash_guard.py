@@ -49,7 +49,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from PyQt6.QtCore import QMetaObject, QObject, Qt, QThread, pyqtSlot
+from PyQt6.QtCore import QCoreApplication, QMetaObject, QObject, Qt, QThread, pyqtSlot
 
 __all__ = ["CrashGuard", "install_crash_guard"]
 
@@ -91,7 +91,7 @@ class _CrashReporter(QObject):
             title, content = reports[0]
         else:
             title, content = reports[-1]
-            content = f"（本次连续捕获 {len(reports)} 个未处理错误，以下为最近一个）\n\n{content}"
+            content = self.tr("（本次连续捕获 {count} 个未处理错误，以下为最近一个）\n\n{content}").format(count=len(reports), content=content)
         _show_error_notification(title, content)
 
 
@@ -133,7 +133,7 @@ def _show_error_dialog(title: str, content: str) -> None:
     try:
         from strange_uta_game.frontend.fluent_widgets import message_error
 
-        message_error(None, title, content, ok_text="继续运行", copyable=True)
+        message_error(None, title, content, ok_text=QCoreApplication.translate("CrashGuard", "继续运行"), copyable=True)
         return
     except Exception:
         pass
@@ -155,7 +155,7 @@ def _exception_signature(exc_type, exc_value, exc_tb) -> str:
 
 
 def _exception_headline(exc_value) -> str:
-    return f"{type(exc_value).__name__}: {exc_value}" if exc_value is not None else "未知异常"
+    return f"{type(exc_value).__name__}: {exc_value}" if exc_value is not None else QCoreApplication.translate("CrashGuard", "未知异常")
 
 
 class CrashGuard:
@@ -277,12 +277,11 @@ class CrashGuard:
         self._recent_dialog_keys[key] = now
 
         log_path = self.log_dir / _LOG_FILENAME
-        title = "程序遇到未处理的错误"
-        content = (
-            f"{_exception_headline(exc_value)}\n\n"
-            f"详细堆栈已记录到：{log_path}\n"
+        title = QCoreApplication.translate("CrashGuard", "程序遇到未处理的错误")
+        content = QCoreApplication.translate(
+            "CrashGuard", "{error}\n\n详细堆栈已记录到：{path}\n"
             "程序已自动继续运行；若反复出现请携带该日志反馈。"
-        )
+        ).format(error=_exception_headline(exc_value), path=log_path)
 
         in_app_thread = QThread.currentThread() is app.thread()
         if in_app_thread and self._main_loop_live():

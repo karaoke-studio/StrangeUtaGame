@@ -689,7 +689,7 @@ class SugConcatDialog(QDialog):
         name = self.edit_output_name.text().strip()
         if not name and self._cards:
             name = self._cards[0]._entry.display_name + "……"
-        return name or "拼接项目"
+        return name or self.tr("拼接项目")
 
     def get_uniform_offset(self) -> int:
         return _parse_int(self.edit_final_offset.text(), 0)

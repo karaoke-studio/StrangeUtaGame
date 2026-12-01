@@ -2,6 +2,7 @@
 """standalone 分离执行器：假子进程端到端测试（stdout 协议、取消、兜底轨名）。"""
 
 import io
+from concurrent.futures import CancelledError
 import json
 import os
 import threading
@@ -167,7 +168,7 @@ class TestStandaloneSeparator:
             calls["n"] += 1
             return calls["n"] > 1
 
-        with pytest.raises(RuntimeError, match="已取消"):
+        with pytest.raises(CancelledError, match="已取消"):
             sep.separate(tmp_path / "song.flac", lambda *a: None, cancel)
         assert proc.killed
 

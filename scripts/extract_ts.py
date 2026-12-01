@@ -100,6 +100,26 @@ class _Visitor(ast.NodeVisitor):
         return self.class_stack[-1] if self.class_stack else "Global"
 
     def visit_Call(self, node: ast.Call) -> None:
+        # 后端模板和子进程消息共享上下文。静态标签只标记，显示时才翻译。
+        name = node.func.id if isinstance(node.func, ast.Name) else None
+        context = None
+        source = None
+        if name in ("ui_text", "worker_text") and node.args:
+            context, source = "BackendMessages", _extract_string(node.args[0])
+        elif name == "translate_noop" and len(node.args) >= 2:
+            context, source = map(_extract_string, node.args[:2])
+        elif (
+            self.path.parts[-2:] == ("updater_app", "main.py")
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "log"
+            and node.func.attr in ("debug", "info", "warning", "error", "critical", "exception")
+            and node.args
+        ):
+            # 独立更新器会把这些日志显示在进度窗口中。
+            context, source = "UpdaterLog", _extract_string(node.args[0])
+        if context and source:
+            self.entries.append((context, source, node.lineno))
         # ── 形如 something.tr("...") ──────────────────────────
         if isinstance(node.func, ast.Attribute) and node.func.attr == "tr":
             if node.args:
@@ -130,12 +150,12 @@ class _Visitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def scan_dir(root: Path) -> dict[str, dict[str, list[tuple[Path, int]]]]:
+def scan_dir(root: Path, *extra_roots: Path) -> dict[str, dict[str, list[tuple[Path, int]]]]:
     """返回 {context: {source: [(file, lineno), ...]}}"""
     out: dict[str, dict[str, list[tuple[Path, int]]]] = {}
-    for path in sorted(root.rglob("*.py")):
+    for path in sorted(path for base in (root, *extra_roots) for path in base.rglob("*.py")):
         try:
-            text = path.read_text(encoding="utf-8")
+            text = path.read_text(encoding="utf-8-sig")
         except UnicodeDecodeError:
             print(f"skip non-utf8: {path}", file=sys.stderr)
             continue
@@ -225,7 +245,7 @@ def load_existing(ts_path: Path) -> dict[tuple[str, str], str]:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--src", type=Path, default=Path("src/strange_uta_game"))
+    p.add_argument("--src", type=Path, help="只扫描指定源码目录，默认包含应用及独立更新器")
     p.add_argument(
         "--ts",
         type=Path,
@@ -234,9 +254,10 @@ def main() -> None:
     p.add_argument("--language", default="ja_JP")
     args = p.parse_args()
 
-    catalog = scan_dir(args.src)
+    root = args.src or Path("src/strange_uta_game")
+    catalog = scan_dir(root) if args.src else scan_dir(root, Path("updater_app"))
     existing = load_existing(args.ts)
-    n = write_ts(catalog, args.ts, args.src, language=args.language, existing_translations=existing)
+    n = write_ts(catalog, args.ts, root, language=args.language, existing_translations=existing)
     print(f"wrote {n} messages across {len(catalog)} contexts → {args.ts}")
     if existing:
         print(f"preserved {len(existing)} existing translations")

@@ -27,6 +27,8 @@ location 元组序列化为 JSON 数组，反序列化时还原为元组。可�
 import json
 from typing import Any, Dict
 
+from strange_uta_game.backend.application.ai_timing.wire_text import worker_text
+
 from strange_uta_game.backend.application.ai_timing.alignment import (
     SCHEMA_VERSION,
     AlignmentRequest,
@@ -136,7 +138,7 @@ def deserialize_request(payload: Dict[str, Any]) -> AlignmentRequest:
             ),
         )
     except (KeyError, TypeError, ValueError) as exc:
-        raise WorkerProtocolError(f"对齐请求数据无效：{exc}") from exc
+        raise WorkerProtocolError(worker_text("对齐请求数据无效：{error}", error=exc)) from exc
 
 
 def serialize_result(result: AlignmentResult) -> Dict[str, Any]:
@@ -173,7 +175,7 @@ def deserialize_result(payload: Dict[str, Any]) -> AlignmentResult:
             ],
         )
     except (KeyError, TypeError, ValueError) as exc:
-        raise WorkerProtocolError(f"对齐结果数据无效：{exc}") from exc
+        raise WorkerProtocolError(worker_text("对齐结果数据无效：{error}", error=exc)) from exc
 
 
 # ──────────────────────────────────────────────
@@ -189,9 +191,9 @@ def decode_message(line: str) -> Dict[str, Any]:
     try:
         obj = json.loads(line)
     except json.JSONDecodeError as exc:
-        raise WorkerProtocolError(f"协议消息不是合法 JSON：{exc}") from exc
+        raise WorkerProtocolError(worker_text("协议消息不是合法 JSON：{error}", error=exc)) from exc
     if not isinstance(obj, dict) or "type" not in obj:
-        raise WorkerProtocolError("协议消息缺少 type 字段")
+        raise WorkerProtocolError(worker_text("协议消息缺少 type 字段"))
     return obj
 
 

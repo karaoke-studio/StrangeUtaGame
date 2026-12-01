@@ -15,6 +15,8 @@ ApplyAiTimingCommand 把校验通过的 AlignmentResult 一次性应用到 Proje
 from copy import deepcopy
 from typing import Dict, Optional
 
+from strange_uta_game.messages import ui_text
+
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentRequest,
     AlignmentResult,
@@ -46,7 +48,7 @@ class ApplyAiTimingCommand(Command):
         plan: PronunciationPlan,
         request: AlignmentRequest,
         result: AlignmentResult,
-        description: str = "AI 打轴",
+        description: Optional[str] = None,
     ):
         self._project = project
         self._plan = plan
@@ -83,7 +85,7 @@ class ApplyAiTimingCommand(Command):
 
     @property
     def description(self) -> str:
-        return self._description
+        return ui_text("AI 打轴") if self._description is None else self._description
 
     # ── 校验 ──
 
@@ -92,13 +94,17 @@ class ApplyAiTimingCommand(Command):
         if self._plan.pending_units:
             u = self._plan.pending_units[0]
             raise ProjectDriftError(
-                f"第 {u.line_idx + 1} 行「{u.char_text}」仍缺少读音，"
-                "不能应用 AI 打轴结果"
+                ui_text(
+                    "第 {line} 行「{character}」仍缺少读音，不能应用 AI 打轴结果"
+                ).format(
+                    line=u.line_idx + 1,
+                    character=u.char_text,
+                )
             )
         current_digest = compute_annotation_digest(self._project)
         if current_digest != self._plan.annotation_digest:
             raise ProjectDriftError(
-                "工程标注在 AI 打轴执行后发生了变化，结果已失效"
+                ui_text("工程标注在 AI 打轴执行后发生了变化，结果已失效")
             )
 
     # ── 写回 ──

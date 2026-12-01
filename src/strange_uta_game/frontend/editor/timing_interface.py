@@ -22,7 +22,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
-from PyQt6.QtCore import QEvent, QMimeData, QRect, Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QMimeData, QRect, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent
 from PyQt6.QtWidgets import (
     QApplication,
@@ -138,6 +138,11 @@ _SUG_INLINE_CLIPBOARD_MIME = "application/x-strange-uta-game-inline-lyrics"
 # ──────────────────────────────────────────────
 # 编辑器主界面
 # ──────────────────────────────────────────────
+
+def _tr(source: str) -> str:
+    """为编辑操作生成撤销历史和消息文本，允许无窗口的编辑调用复用。"""
+    return QCoreApplication.translate("EditorInterface", source)
+
 
 class EditorInterface(QWidget):
     """编辑器界面主容器"""
@@ -816,7 +821,7 @@ class EditorInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[TimingInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     @staticmethod
     def _mode_shortcut_defaults(mode_key: str) -> dict:
@@ -1751,7 +1756,7 @@ class EditorInterface(QWidget):
                 last = len(sentences) - 1
                 return last, 0, 0, "lyrics"
 
-            self._execute_structural_edit("粘贴内联格式", _load)
+            self._execute_structural_edit(_tr("粘贴内联格式"), _load)
             return
 
         # ── 已有歌词：插入光标处 ──
@@ -1817,7 +1822,7 @@ class EditorInterface(QWidget):
             last_char = max(0, len(project.sentences[last_line].characters) - 1)
             return last_line, last_char, 0, "lyrics"
 
-        self._execute_structural_edit("粘贴内联格式", _mutate_inline)
+        self._execute_structural_edit(_tr("粘贴内联格式"), _mutate_inline)
 
     def _resolve_copy_ranges(self) -> Optional[list[tuple[int, int, int]]]:
         """解析复制目标的行内区间列表 [(line_idx, start, end含)]。
@@ -2051,9 +2056,9 @@ class EditorInterface(QWidget):
                         s.insert_character(pos + off, ch)
                     return line_idx, pos + len(new_chars) - 1, 0, "lyrics"
 
-                self._execute_structural_edit("粘贴字符", _mutate)
+                self._execute_structural_edit(_tr("粘贴字符"), _mutate)
                 self._analyze_rubies_specs_async(
-                    [(line_idx, affected)], "粘贴字符注音分析",
+                    [(line_idx, affected)], _tr("粘贴字符注音分析"),
                     show_winrt_dialog=False,
                 )
                 return
@@ -2108,7 +2113,7 @@ class EditorInterface(QWidget):
                 last_char = max(0, len(last_sentence.characters) - 1)
                 return last_line, last_char, 0, "lyrics"
 
-            self._execute_structural_edit("粘贴字符", _mutate_multi)
+            self._execute_structural_edit(_tr("粘贴字符"), _mutate_multi)
             # 收集所有受影响行/范围，合并为一次异步分析，避免多个 InfoBar
             _paste_specs: list = []
             if lines_clusters[0]:
@@ -2124,7 +2129,7 @@ class EditorInterface(QWidget):
                 _paste_specs.append((line_idx + len(lines) - 1, _affected_last))
             if _paste_specs:
                 self._analyze_rubies_specs_async(
-                    _paste_specs, "粘贴字符注音分析",
+                    _paste_specs, _tr("粘贴字符注音分析"),
                     show_winrt_dialog=False,
                 )
 
@@ -3074,7 +3079,9 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    f"修改字符（第 {use_line + 1} 句 第 {start_idx + 1}-{end_idx + 1} 字）",
+                    _tr("修改字符（第 {line} 句 第 {start}-{end} 字）").format(
+                        line=use_line + 1, start=start_idx + 1, end=end_idx + 1
+                    ),
                 )
                 cursor_pos = (self._current_line_idx, self.preview._current_char_idx)
                 cmd.undo_position = cursor_pos
@@ -3099,11 +3106,13 @@ class EditorInterface(QWidget):
                 lines = []
                 for abs_idx, ch, reason in failures[:20]:
                     lines.append(
-                        f"  第 {use_line + 1} 句 第 {abs_idx + 1} 字「{ch}」：{reason}"
+                        _tr("  第 {line} 句 第 {pos} 字「{ch}」：{reason}").format(
+                            line=use_line + 1, pos=abs_idx + 1, ch=ch, reason=reason
+                        )
                     )
                 more = ""
                 if len(failures) > 20:
-                    more = f"\n...（还有 {len(failures) - 20} 项未显示）"
+                    more = _tr("\n...（还有 {count} 项未显示）").format(count=len(failures) - 20)
                 message_info(
                     self,
                     self.tr("部分连词设置未应用"),
@@ -3139,7 +3148,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    f"修改选中行（第 {line_idx + 1} 句）",
+                    _tr("修改选中行（第 {line} 句）").format(line=line_idx + 1),
                 )
                 cursor_pos = (self._current_line_idx, self.preview._current_char_idx)
                 cmd.undo_position = cursor_pos
@@ -3276,7 +3285,7 @@ class EditorInterface(QWidget):
             )
             if command_manager is not None:
                 command = SentenceSnapshotCommand(
-                    self._project, before_sentences, after_sentences, "按类型删除注音"
+                    self._project, before_sentences, after_sentences, _tr("按类型删除注音")
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)
@@ -3294,7 +3303,8 @@ class EditorInterface(QWidget):
             )
 
             labels = ", ".join(
-                label for ct, label in DeleteRubyByTypeDialog._TYPE_LABELS if ct in selected
+                QCoreApplication.translate("DeleteRubyByTypeDialog", label)
+                for ct, label in DeleteRubyByTypeDialog._TYPE_LABELS if ct in selected
             )
             InfoBar.success(
                 title=self.tr("删除完成"),
@@ -3403,7 +3413,7 @@ class EditorInterface(QWidget):
         )
         if command_manager is not None:
             command = SentenceSnapshotCommand(
-                self._project, before_sentences, after_sentences, "按类型删除节奏点"
+                self._project, before_sentences, after_sentences, _tr("按类型删除节奏点")
             )
             command.undo_position = undo_pos
             command.redo_position = (focus_line_idx, focus_char_idx)
@@ -3418,7 +3428,8 @@ class EditorInterface(QWidget):
         )
 
         labels = ", ".join(
-            label for ct, label in DeleteCheckpointByTypeDialog._TYPE_LABELS if ct in selected
+            QCoreApplication.translate("DeleteCheckpointByTypeDialog", label)
+            for ct, label in DeleteCheckpointByTypeDialog._TYPE_LABELS if ct in selected
         )
         InfoBar.success(
             title=self.tr("删除完成"),
@@ -3637,7 +3648,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "singers")
 
-        ok = self._execute_structural_edit("按行设置演唱者", _mutate)
+        ok = self._execute_structural_edit(_tr("按行设置演唱者"), _mutate)
         if not ok:
             InfoBar.info(
                 title=self.tr("无变化"),
@@ -3833,7 +3844,7 @@ class EditorInterface(QWidget):
             if not changed:
                 return None
             return (start_line, start_char, None, "singers")
-        ok = self._execute_structural_edit("应用演唱者", _mutate)
+        ok = self._execute_structural_edit(_tr("应用演唱者"), _mutate)
         if not ok:
             InfoBar.info(
                 title=self.tr("无变化"),
@@ -3881,7 +3892,7 @@ class EditorInterface(QWidget):
                 return None
             return (line_idx, start_idx, None, "singers")
 
-        ok = self._execute_structural_edit("应用演唱者", _mutate)
+        ok = self._execute_structural_edit(_tr("应用演唱者"), _mutate)
         if not ok:
             InfoBar.info(
                 title=self.tr("无变化"),
@@ -3944,7 +3955,7 @@ class EditorInterface(QWidget):
             first = ranges[0]
             return (first[0], first[1], None, "singers")
 
-        ok = self._execute_structural_edit("应用演唱者", _mutate)
+        ok = self._execute_structural_edit(_tr("应用演唱者"), _mutate)
         if not ok:
             # 分析任务可能在对话框打开期间启动：_execute_structural_edit 已
             # 弹过警告，这里不再叠“无变化”提示
@@ -4064,7 +4075,7 @@ class EditorInterface(QWidget):
                     return None
                 return (first_line, first_char, None, "timetags")
 
-            if self._execute_structural_edit("删除所选范围时间戳", _clear):
+            if self._execute_structural_edit(_tr("删除所选范围时间戳"), _clear):
                 InfoBar.success(
                     title=self.tr("删除完成"),
                     content=self.tr("已删除 {n} 个字符的时间戳").format(
@@ -4122,7 +4133,7 @@ class EditorInterface(QWidget):
             return None
 
         self._execute_structural_edit(
-            "跨字符选区操作", _mutate, move_cp=(action != "toggle_needs_guide")
+            _tr("跨字符选区操作"), _mutate, move_cp=(action != "toggle_needs_guide")
         )
 
     def _on_singer_manager_clicked(self):
@@ -4218,7 +4229,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    f"插入导唱符（第 {line_idx + 1} 句 第 {char_idx + 1} 字前）",
+                    _tr("插入导唱符（第 {line} 句 第 {pos} 字前）").format(line=line_idx + 1, pos=char_idx + 1),
                 )
                 cursor_pos = (self._current_line_idx, self.preview._current_char_idx)
                 cmd.undo_position = cursor_pos
@@ -4326,7 +4337,7 @@ class EditorInterface(QWidget):
                 self._project,
                 before_sentences,
                 after_sentences,
-                f"填充所有导唱待办（{filled} 处）",
+                _tr("填充所有导唱待办（{count} 处）").format(count=filled),
             )
             cursor_pos = (self._current_line_idx, self.preview._current_char_idx)
             cmd.undo_position = cursor_pos
@@ -4823,7 +4834,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("调整原始时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("调整原始时间戳"), _mutate)
         if ok:
             if hasattr(self, "_adjust_ts_dlg") and self._adjust_ts_dlg is not None:
                 self._adjust_ts_dlg.set_status(self.tr("已成功偏移 {delta:+d} ms").format(delta=delta_ms))
@@ -4910,7 +4921,7 @@ class EditorInterface(QWidget):
                 return None
             return (line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("按行调整原始时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("按行调整原始时间戳"), _mutate)
         if ok:
             if hasattr(self, "_adjust_ts_line_dlg") and self._adjust_ts_line_dlg is not None:
                 self._adjust_ts_line_dlg.set_status(self.tr("已成功偏移 {delta:+d} ms").format(delta=delta_ms))
@@ -5115,7 +5126,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("调整所选字符原始时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("调整所选字符原始时间戳"), _mutate)
         if ok:
             if hasattr(self, "_adjust_ts_sel_dlg") and self._adjust_ts_sel_dlg is not None:
                 self._adjust_ts_sel_dlg.set_status(self.tr("已成功偏移 {delta:+d} ms").format(delta=delta_ms))
@@ -5171,7 +5182,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("删除所有时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("删除所有时间戳"), _mutate)
         if ok:
             InfoBar.success(
                 title=self.tr("删除完成"),
@@ -5237,7 +5248,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("删除所有时间戳（保留行首）", _mutate)
+        ok = self._execute_structural_edit(_tr("删除所有时间戳（保留行首）"), _mutate)
         if ok:
             InfoBar.success(
                 title=self.tr("删除完成"),
@@ -5311,7 +5322,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
         scope_label = self._format_selected_scope_label(ranges)
-        ok = self._execute_structural_edit("删除所选范围时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("删除所选范围时间戳"), _mutate)
         if ok:
             InfoBar.success(
                 title=self.tr("删除完成"),
@@ -5583,7 +5594,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("补全时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("补全时间戳"), _mutate)
         if not ok:
             return 0
 
@@ -5679,7 +5690,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("分离符号时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("分离符号时间戳"), _mutate)
         if not ok:
             return 0, 0
         return post_count, pre_count
@@ -5835,7 +5846,7 @@ class EditorInterface(QWidget):
                 return None
             return (self._current_line_idx, self.preview._current_char_idx, None, "timetags")
 
-        ok = self._execute_structural_edit("分离符号时间戳", _mutate)
+        ok = self._execute_structural_edit(_tr("分离符号时间戳"), _mutate)
         if not ok:
             return 0, 0
         return post_count, pre_count
@@ -5876,7 +5887,7 @@ class EditorInterface(QWidget):
                 return None
             return line_idx, start_char, None, "lyrics"
 
-        ok = self._execute_structural_edit("划选设置演唱者", _mutate)
+        ok = self._execute_structural_edit(_tr("划选设置演唱者"), _mutate)
 
         if ok:
             InfoBar.success(
@@ -6961,7 +6972,7 @@ class EditorInterface(QWidget):
         """F2: show the configured compact or classic ruby editor."""
         if not self._project:
             return
-        edit_label = self.tr("编辑字符") if hasattr(self, "tr") else "编辑字符"
+        edit_label = _tr("编辑字符")
         target = EditorInterface._collapse_extended_selection_for_action(
             self, edit_label, notify=True
         )
@@ -7068,9 +7079,8 @@ class EditorInterface(QWidget):
                     else None
                 )
                 if command_manager is not None:
-                    desc = (
-                        f"编辑注音（第 {edit_line_idx + 1} 句 "
-                        f"第 {edit_char_idx + 1} 字）"
+                    desc = _tr("编辑注音（第 {line} 句 第 {pos} 字）").format(
+                        line=edit_line_idx + 1, pos=edit_char_idx + 1
                     )
                     cmd = CharacterSnapshotCommand(
                         self._project,
@@ -7254,12 +7264,11 @@ class EditorInterface(QWidget):
             after_sentences = deepcopy(self._project.sentences)
             word_start, word_end = sentence.get_word_char_range(char_idx)
             if word_end - word_start > 1:
-                desc = (
-                    f"编辑连词（第 {line_idx + 1} 句 "
-                    f"第 {word_start + 1}-{word_end} 字）"
+                desc = _tr("编辑连词（第 {line} 句 第 {start}-{end} 字）").format(
+                    line=line_idx + 1, start=word_start + 1, end=word_end
                 )
             else:
-                desc = f"编辑字符（第 {line_idx + 1} 句 第 {char_idx + 1} 字）"
+                desc = _tr("编辑字符（第 {line} 句 第 {pos} 字）").format(line=line_idx + 1, pos=char_idx + 1)
             cmd = SentenceSnapshotCommand(
                 self._project,
                 before_sentences,
@@ -7614,7 +7623,7 @@ class EditorInterface(QWidget):
         project = self._project
 
         self._execute_structural_edit(
-            "插入换行",
+            _tr("插入换行"),
             lambda: (
                 project.insert_line_break(line_idx, char_idx)
                 or (line_idx + 1, 0, 0, "lyrics")
@@ -7651,7 +7660,7 @@ class EditorInterface(QWidget):
                 total = len(self._project.sentences)
                 fl = max(0, min(start_line, total - 1)) if total > 0 else 0
                 return (fl, min(start_char, len(self._project.sentences[fl].characters) - 1) if self._project.sentences[fl].characters else 0, 0, "lyrics")
-            self._execute_structural_edit("删除字符", _multi_delete)
+            self._execute_structural_edit(_tr("删除字符"), _multi_delete)
             return
 
         if (
@@ -7668,7 +7677,7 @@ class EditorInterface(QWidget):
             end = start + 1
 
         self._execute_structural_edit(
-            "删除字符",
+            _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
         )
 
@@ -7690,7 +7699,7 @@ class EditorInterface(QWidget):
             return
 
         self._execute_structural_edit(
-            "切换停顿点",
+            _tr("切换停顿点"),
             lambda: (
                 sentence.toggle_sentence_end(char_idx)
                 or (line_idx, char_idx, 0, "checkpoints")
@@ -7721,7 +7730,7 @@ class EditorInterface(QWidget):
                 char.is_sentence_end = True
             return line_idx, char_idx, 0, "checkpoints"
 
-        self._execute_structural_edit("时间戳转停顿点", _mutate)
+        self._execute_structural_edit(_tr("时间戳转停顿点"), _mutate)
 
     def _tag_at_current_position_in_edit_mode(self):
         """编辑模式下打轴：读取当前进度条位置并写入当前节奏点，不启动音频。"""
@@ -7766,7 +7775,7 @@ class EditorInterface(QWidget):
                 first = ranges[0]
                 return first[0], first[1], 0, "checkpoints"
 
-            self._execute_structural_edit("清除所有节奏点", _mutate_ext)
+            self._execute_structural_edit(_tr("清除所有节奏点"), _mutate_ext)
             return
 
         # 多行选区：清除选区内每一行的字符
@@ -7792,7 +7801,7 @@ class EditorInterface(QWidget):
                 fc = min(start_char, len(chars) - 1) if chars else 0
                 return fl, fc, 0, "checkpoints"
 
-            self._execute_structural_edit("清除所有节奏点", _mutate_multi)
+            self._execute_structural_edit(_tr("清除所有节奏点"), _mutate_multi)
             return
 
         # 单行划选 / 单字符回退（与「连词」等窗口一致：focus 域优先）
@@ -7818,7 +7827,7 @@ class EditorInterface(QWidget):
                 _clear_one(use_line, ch_idx)
             return use_line, start_idx, 0, "checkpoints"
 
-        self._execute_structural_edit("清除所有节奏点", _mutate)
+        self._execute_structural_edit(_tr("清除所有节奏点"), _mutate)
 
     def _change_checkpoint(self, delta: int):
         """增加或减少"当前选中字符"的节奏点数量。
@@ -7856,7 +7865,7 @@ class EditorInterface(QWidget):
                 cp_idx = min(cp_idx, sentence.characters[char_idx].check_count)
             return line_idx, char_idx, cp_idx if cp_idx is not None else 0, "checkpoints"
 
-        self._execute_structural_edit("调整节奏点", _mutate)
+        self._execute_structural_edit(_tr("调整节奏点"), _mutate)
 
     def _toggle_line_end(self):
         """F6 切换当前字符的停顿点标记 (is_line_end)。
@@ -7878,7 +7887,7 @@ class EditorInterface(QWidget):
             return
 
         self._execute_structural_edit(
-            "切换停顿点",
+            _tr("切换停顿点"),
             lambda: (
                 sentence.toggle_sentence_end(char_idx)
                 or (line_idx, char_idx, 0, "checkpoints")
@@ -7969,7 +7978,7 @@ class EditorInterface(QWidget):
                     char_idx,
                     before_character,
                     ch,
-                    "连词" if new_linked else "取消连词",
+                    _tr("连词") if new_linked else _tr("取消连词"),
                 )
             )
         self.preview._update_display()
@@ -8008,7 +8017,7 @@ class EditorInterface(QWidget):
             return (line_idx, start_idx, 0, "checkpoints")
 
         self._execute_structural_edit(
-            "连词" if link else "取消连词",
+            _tr("连词") if link else _tr("取消连词"),
             _mutate,
             move_cp=False,
         )
@@ -8079,7 +8088,7 @@ class EditorInterface(QWidget):
 
         linked = sum(1 for decision in decisions if decision[3])
         unlinked = len(decisions) - linked
-        if not self._execute_structural_edit("连词", _mutate, move_cp=False):
+        if not self._execute_structural_edit(_tr("连词"), _mutate, move_cp=False):
             return
         InfoBar.success(
             title=self.tr("连词已更新"),
@@ -8501,7 +8510,7 @@ class EditorInterface(QWidget):
                 return None
             return (first_line, first_char, 0, "lyrics")
 
-        if self._execute_structural_edit("删除字符", _mutate, move_cp=False):
+        if self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=False):
             InfoBar.success(
                 title=self.tr("删除完成"),
                 content=self.tr("已删除 {n} 个字符").format(n=deleted_box[0]),
@@ -8517,7 +8526,7 @@ class EditorInterface(QWidget):
             self._on_delete_selection_ranges(self.preview.get_selected_char_ranges())
             return
         self._execute_structural_edit(
-            "删除字符",
+            _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
             move_cp=False,
         )
@@ -8541,7 +8550,7 @@ class EditorInterface(QWidget):
             total = len(self._project.sentences)
             fl = max(0, min(start_line, total - 1)) if total > 0 else 0
             return (fl, min(start_char, len(self._project.sentences[fl].characters) - 1) if self._project.sentences[fl].characters else 0, 0, "lyrics")
-        self._execute_structural_edit("删除字符", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=False)
 
     def _on_singer_change_multi_requested(self, start_line: int, start_char: int, end_line: int, end_char: int, singer_id: str):
         if not self._project:
@@ -8573,7 +8582,7 @@ class EditorInterface(QWidget):
             if not changed:
                 return None
             return (start_line, start_char, None, "singers")
-        self._execute_structural_edit("划选设置演唱者", _mutate)
+        self._execute_structural_edit(_tr("划选设置演唱者"), _mutate)
     def _on_delete_timestamp_requested(self, line_idx: int, char_idx: int):
         if not self._project or line_idx >= len(self._project.sentences):
             return
@@ -8592,7 +8601,7 @@ class EditorInterface(QWidget):
             # 当前字符有时间戳：删除当前字符时间戳，音频回退3秒，结束
             seek_ms = max(0, char.all_global_timestamps[0] - jump_before)
             self._delete_timestamp(line_idx, char_idx)
-            self._register_timestamp_undo(before_sentences, line_idx, char_idx, "删除时间戳")
+            self._register_timestamp_undo(before_sentences, line_idx, char_idx, _tr("删除时间戳"))
             if self._timing_service:
                 self._timing_service.move_to_checkpoint(line_idx, char_idx, 0, prefer_backward=True)
                 self._update_time_tags_display()
@@ -8609,7 +8618,7 @@ class EditorInterface(QWidget):
             prev = self._project.sentences[prev_line].get_character(prev_char_idx)
             seek_ms = max(0, prev.all_global_timestamps[0] - jump_before) if prev and prev.all_global_timestamps else None
             self._delete_timestamp(prev_line, prev_char_idx)
-            self._register_timestamp_undo(before_sentences, prev_line, prev_char_idx, "删除时间戳")
+            self._register_timestamp_undo(before_sentences, prev_line, prev_char_idx, _tr("删除时间戳"))
             if self._timing_service:
                 self._timing_service.move_to_checkpoint(prev_line, prev_char_idx, prev_cp_idx)
                 self._update_time_tags_display()
@@ -8650,7 +8659,7 @@ class EditorInterface(QWidget):
             sentence.insert_character(char_idx, new_char)
             return line_idx, char_idx, 0, "lyrics"
 
-        self._execute_structural_edit("在前插入空格", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("在前插入空格"), _mutate, move_cp=False)
 
     def _on_insert_space_after_requested(self, line_idx: int, char_idx: int):
         if not self._project:
@@ -8682,7 +8691,7 @@ class EditorInterface(QWidget):
             sentence.insert_character(char_idx + 1, new_char)
             return line_idx, char_idx + 1, 0, "lyrics"
 
-        self._execute_structural_edit("插入空格", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("插入空格"), _mutate, move_cp=False)
 
     def _insert_space_at_current(self):
         """在当前字符后插入空格（快捷键入口）。"""
@@ -8713,7 +8722,7 @@ class EditorInterface(QWidget):
             sentence.insert_character(char_idx + 1, new_char)
             return line_idx, char_idx + 1, 0, "lyrics"
 
-        self._execute_structural_edit("插入空格", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("插入空格"), _mutate, move_cp=False)
 
     def _merge_line_up_at_current(self):
         """将当前行合并到上一行（快捷键触发）。"""
@@ -8737,7 +8746,7 @@ class EditorInterface(QWidget):
             line_idx = target[0]
         project = self._project
         self._execute_structural_edit(
-            "合并上一行",
+            _tr("合并上一行"),
             lambda: (
                 (
                     line_idx - 1,
@@ -8770,7 +8779,7 @@ class EditorInterface(QWidget):
             new_line_idx = max(0, min(line_idx, len(project.sentences) - 1))
             return new_line_idx, 0, 0, "lyrics"
 
-        self._execute_structural_edit("删除本行", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("删除本行"), _mutate, move_cp=False)
 
     def _on_insert_blank_line_before_requested(self, line_idx: int):
         if not self._project:
@@ -8789,7 +8798,7 @@ class EditorInterface(QWidget):
                 singer_id = sentence.characters[-1].singer_id
 
         self._execute_structural_edit(
-            "在前插入空行",
+            _tr("在前插入空行"),
             lambda: ((project.insert_blank_line(line_idx - 1, singer_id=singer_id), 0, None, "lyrics")),
             move_cp=False,
         )
@@ -8811,7 +8820,7 @@ class EditorInterface(QWidget):
                 singer_id = sentence.characters[-1].singer_id
 
         self._execute_structural_edit(
-            "插入空行",
+            _tr("插入空行"),
             lambda: ((project.insert_blank_line(line_idx, singer_id=singer_id), 0, None, "lyrics")),
             move_cp=False,
         )
@@ -8831,7 +8840,7 @@ class EditorInterface(QWidget):
             )
             return line_idx, char_idx, 0, "checkpoints"
 
-        self._execute_structural_edit("增加节奏点", _mutate)
+        self._execute_structural_edit(_tr("增加节奏点"), _mutate)
 
     def _on_remove_checkpoint_requested(self, line_idx: int, char_idx: int):
         if not self._project or line_idx < 0 or line_idx >= len(self._project.sentences):
@@ -8844,7 +8853,7 @@ class EditorInterface(QWidget):
             sentence.remove_checkpoint(char_idx, force=True)
             return line_idx, char_idx, 0, "checkpoints"
 
-        self._execute_structural_edit("减少节奏点", _mutate)
+        self._execute_structural_edit(_tr("减少节奏点"), _mutate)
 
     def _on_toggle_sentence_end_requested(self, line_idx: int, char_idx: int):
         if not self._project or line_idx < 0 or line_idx >= len(self._project.sentences):
@@ -8852,7 +8861,7 @@ class EditorInterface(QWidget):
         project = self._project
 
         self._execute_structural_edit(
-            "切换停顿点",
+            _tr("切换停顿点"),
             lambda: (
                 project.sentences[line_idx].toggle_sentence_end(char_idx)
                 or (line_idx, char_idx, 0, "checkpoints")
@@ -8889,7 +8898,7 @@ class EditorInterface(QWidget):
             ch.needs_guide = not ch.needs_guide
             return line_idx, char_idx, None, "lyrics"
 
-        self._execute_structural_edit("切换导唱待办", _mutate, move_cp=False)
+        self._execute_structural_edit(_tr("切换导唱待办"), _mutate, move_cp=False)
         self._update_status()
 
     # ==================== 键盘 ====================
@@ -10461,7 +10470,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    "注音分析",
+                    _tr("注音分析"),
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)
@@ -10669,7 +10678,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    "拼音注音",
+                    _tr("拼音注音"),
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)
@@ -10815,7 +10824,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    "片假名注音",
+                    _tr("片假名注音"),
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)
@@ -10946,7 +10955,7 @@ class EditorInterface(QWidget):
                     self._project,
                     before_sentences,
                     after_sentences,
-                    "韩文注音",
+                    _tr("韩文注音"),
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)
@@ -11258,7 +11267,7 @@ class EditorInterface(QWidget):
                 parent=self,
             )
             return
-        label = "按行注音分析" if update_checkpoints else "按行注音分析（仅注音）"
+        label = _tr("按行注音分析") if update_checkpoints else _tr("按行注音分析（仅注音）")
         self._analyze_rubies_subset(
             line_idx, None, label, update_checkpoints=update_checkpoints
         )
@@ -11275,7 +11284,7 @@ class EditorInterface(QWidget):
         if not self._project:
             return
 
-        label = "注音分析所选字符" if update_checkpoints else "注音分析所选字符（仅注音）"
+        label = _tr("注音分析所选字符") if update_checkpoints else _tr("注音分析所选字符（仅注音）")
 
         # Ctrl 跨字符多选：按逐行分段整批提交（一次快照 / 一条撤销命令）
         if self._preview_has_extended_selection():
@@ -11471,7 +11480,7 @@ class EditorInterface(QWidget):
             )
             if command_manager is not None:
                 command = SentenceSnapshotCommand(
-                    self._project, before_sentences, after_sentences, "全部转为罗马字注音"
+                    self._project, before_sentences, after_sentences, _tr("全部转为罗马字注音")
                 )
                 command.undo_position = undo_pos
                 command.redo_position = (focus_line_idx, focus_char_idx)

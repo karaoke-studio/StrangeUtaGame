@@ -53,7 +53,6 @@ from ..network_dictionary_dialog import NetworkDictionaryDialog
 from .base import SubSettingInterface
 
 
-_LOCAL_LABEL = "📒 本地词典"
 _LOCAL_ID = "local"
 
 
@@ -98,7 +97,7 @@ class PriorityOrderDialog(QDialog):
 
         # 数据准备：sources -> id->name；source_order 补全缺失 id；保证 local 存在
         id_to_name = {s.get("id"): s.get("name", s.get("id", "")) for s in (sources or [])}
-        id_to_name[_LOCAL_ID] = _LOCAL_LABEL
+        id_to_name[_LOCAL_ID] = self.tr("📒 本地词典")
         order = list(source_order or [_LOCAL_ID])
         for s in sources or []:
             sid = s.get("id")

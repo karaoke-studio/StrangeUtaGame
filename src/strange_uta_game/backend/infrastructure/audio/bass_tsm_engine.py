@@ -35,6 +35,7 @@ import ctypes
 import numpy as np
 import soundfile as sf
 
+from strange_uta_game.messages import ui_text
 from .base import (
     AudioInfo,
     AudioLoadError,
@@ -181,13 +182,13 @@ class BassTsmEngine(IAudioEngine):
             self._ready_speed = None
 
             if not Path(file_path).is_file():
-                raise AudioLoadError(f"加载音频失败: 文件不存在: {file_path}")
+                raise AudioLoadError(ui_text("加载音频失败: 文件不存在: {file_path}").format(file_path=file_path))
             if not self._ensure_initialized():
                 err = _bass.BASS_ErrorGetCode()
-                raise AudioLoadError(f"BASS 初始化失败 (error {err})")
+                raise AudioLoadError(ui_text("BASS 初始化失败 (error {err})").format(err=err))
 
             if progress_cb:
-                progress_cb("读取音频...", 0.0)
+                progress_cb(ui_text("读取音频..."), 0.0)
 
             # Resolve a path BASS can open (convert unsupported containers).
             playback_path = self._resolve_source_path(file_path, progress_cb)
@@ -212,7 +213,7 @@ class BassTsmEngine(IAudioEngine):
             # survives because clear_cache runs before it is written). PCM was
             # already decoded above, so the deletion does not affect waveform.
             if progress_cb:
-                progress_cb("准备变速缓存...", 0.6)
+                progress_cb(ui_text("准备变速缓存..."), 0.6)
             song_name = Path(file_path).stem
             self._cache.set_source(song_name, pcm, sr)
 
@@ -238,7 +239,7 @@ class BassTsmEngine(IAudioEngine):
             self._pending_speed = None
             self._ready_speed = None
             if not self._build_stream_locked(target_original_ms=0, resume=False):
-                raise AudioLoadError(f"BASS 无法打开播放流: {playback_path}")
+                raise AudioLoadError(ui_text("BASS 无法打开播放流: {playback_path}").format(playback_path=playback_path))
 
             self._file_path = file_path
             self._state = PlaybackState.STOPPED
@@ -246,7 +247,7 @@ class BassTsmEngine(IAudioEngine):
             self._cache_output_latency()
 
             if progress_cb:
-                progress_cb("就绪", 1.0)
+                progress_cb(ui_text("就绪"), 1.0)
 
     def _resolve_source_path(self, file_path: str, progress_cb=None) -> str:
         """Open directly if BASS can; else convert (video extract / wav)."""
@@ -284,7 +285,7 @@ class BassTsmEngine(IAudioEngine):
             sf.write(str(wav_path), data, sr)
             return str(wav_path)
         except Exception as exc:
-            raise AudioLoadError(f"BASS 无法打开文件，且转换失败: {exc}") from exc
+            raise AudioLoadError(ui_text("BASS 无法打开文件，且转换失败: {exc}").format(exc=exc)) from exc
 
     @staticmethod
     def _decode_full_pcm(path: str) -> tuple[np.ndarray, int, int]:
@@ -302,13 +303,13 @@ class BassTsmEngine(IAudioEngine):
         try:
             info = BASS_CHANNELINFO()
             if not _bass.BASS_ChannelGetInfo(ds, ctypes.byref(info)):
-                raise AudioLoadError(f"BASS_ChannelGetInfo 失败: {path}")
+                raise AudioLoadError(ui_text("BASS_ChannelGetInfo 失败: {path}").format(path=path))
             byte_len = _bass.BASS_ChannelGetLength(ds, BASS_POS_BYTE)
             if byte_len == 0 or byte_len > (1 << 62):
                 # GetLength 失败时 BASS 返回 -1（c_uint64 下溢成 0xFFFF...），
                 # 直接 np.empty 会 MemoryError——照 bass_engine 同型守卫退回
                 # soundfile 解码。
-                raise AudioLoadError(f"BASS_ChannelGetLength 失败: {path}")
+                raise AudioLoadError(ui_text("BASS_ChannelGetLength 失败: {path}").format(path=path))
             total = int(byte_len // 4)
             raw = np.empty(max(total, 0), dtype=np.float32)
             off = 0
@@ -331,7 +332,7 @@ class BassTsmEngine(IAudioEngine):
                 data, sr = sf.read(str(path), dtype="float32")
             except Exception as exc:
                 raise AudioLoadError(
-                    f"BASS 读取音频元数据失败，且 soundfile 解码失败: {exc}"
+                    ui_text("BASS 读取音频元数据失败，且 soundfile 解码失败: {exc}").format(exc=exc)
                 ) from exc
             if data.ndim == 1:
                 data = data.reshape(-1, 1)
@@ -523,7 +524,7 @@ class BassTsmEngine(IAudioEngine):
         避免干扰 UI 层对渲染状态的判断。
         """
         if not 0.2 <= speed <= 2.0:
-            raise ValueError(f"速度 {speed} 超出范围 [0.2, 2.0]")
+            raise ValueError(ui_text("速度 {speed} 超出范围 [0.2, 2.0]").format(speed=speed))
         if self._stream == 0:
             self._speed = float(speed)
             return
@@ -725,7 +726,7 @@ class BassTsmEngine(IAudioEngine):
         with self._stream_lock:
             if self._stream == 0:
                 if not self._rebuild_stream():
-                    raise AudioPlaybackError("没有加载音频文件")
+                    raise AudioPlaybackError(ui_text("没有加载音频文件"))
             if self._state == PlaybackState.PLAYING:
                 return
             if not _bass.BASS_ChannelPlay(self._stream, 0):
@@ -735,10 +736,10 @@ class BassTsmEngine(IAudioEngine):
                 # 会让 play() 失去同步恢复机会、设备丢失后必抛错。
                 if not self._recover_device_sync("play failed"):
                     err = _bass.BASS_ErrorGetCode()
-                    raise AudioPlaybackError(f"BASS 播放失败 (error {err})")
+                    raise AudioPlaybackError(ui_text("BASS 播放失败 (error {err})").format(err=err))
                 if not _bass.BASS_ChannelPlay(self._stream, 0):
                     err = _bass.BASS_ErrorGetCode()
-                    raise AudioPlaybackError(f"BASS 播放失败 (error {err})")
+                    raise AudioPlaybackError(ui_text("BASS 播放失败 (error {err})").format(err=err))
             self._state = PlaybackState.PLAYING
 
     def pause(self) -> None:

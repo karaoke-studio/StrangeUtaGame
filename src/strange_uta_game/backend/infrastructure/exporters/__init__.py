@@ -3,6 +3,7 @@
 提供各种格式的歌词导出功能。
 """
 
+from strange_uta_game.messages import ui_text
 from .base import BaseExporter, ExportError, IExporter
 from .inline_exporter import InlineExporter
 from .kasugamuki_exporter import KasugamukiExporter
@@ -58,7 +59,7 @@ def get_exporter_by_name(name: str) -> IExporter:
         if exporter.name == resolved:
             return exporter
 
-    raise ValueError(f"未知的导出器: {name}")
+    raise ValueError(ui_text("未知的导出器: {name}").format(name=name))
 
 
 def get_exporter_by_extension(ext: str) -> IExporter:
@@ -80,7 +81,7 @@ def get_exporter_by_extension(ext: str) -> IExporter:
         if exporter.file_extension.lower() == ext:
             return exporter
 
-    raise ValueError(f"不支持的扩展名: {ext}")
+    raise ValueError(ui_text("不支持的扩展名: {ext}").format(ext=ext))
 
 
 def get_all_exporters():

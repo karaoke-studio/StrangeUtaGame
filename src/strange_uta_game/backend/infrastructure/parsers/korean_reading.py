@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.infrastructure.parsers.ruby_analyzer import (
     KoreanHanjaAnalyzer,
     RubyAnalyzer,
@@ -258,7 +259,7 @@ def _pronounce_run(chars: str):
 def korean_readings(text: str, style: str) -> Dict[int, str]:
     """整行 → 原字符索引到读音；空格、标点及未知汉字阻断音变。"""
     if style not in KOREAN_ANNOTATION_STYLES:
-        raise ValueError(f"未知的韩文注音风格: {style}")
+        raise ValueError(ui_text("未知的韩文注音风格: {style}").format(style=style))
     readings: Dict[int, str] = {}
     run = []
 
@@ -313,7 +314,7 @@ class KoreanReadingAnalyzer(RubyAnalyzer):
 
     def __init__(self, style: str = "katakana"):
         if style not in KOREAN_ANNOTATION_STYLES:
-            raise ValueError(f"未知的韩文注音风格: {style}")
+            raise ValueError(ui_text("未知的韩文注音风格: {style}").format(style=style))
         self._style = style
 
     @property

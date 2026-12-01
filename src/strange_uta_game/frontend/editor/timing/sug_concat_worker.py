@@ -294,7 +294,7 @@ class SugConcatWorker(QObject):
         for idx, entry in enumerate(self._entries):
             file_path = entry.file_path
             self.progress.emit(
-                f"读取 {Path(file_path).name} ({idx + 1}/{total})",
+                self.tr("读取 {filename}").format(filename=Path(file_path).name),
                 idx + 1,
                 total,
             )
@@ -339,10 +339,10 @@ class SugConcatWorker(QObject):
             accumulated_time_ms += entry.duration_ms + entry.gap_ms
 
         if not all_sentences:
-            self.error.emit("未能从任何 SUG 文件中读取到有效歌词数据。")
+            self.error.emit(self.tr("未能从任何 SUG 文件中读取到有效歌词数据。"))
             return
 
-        self.progress.emit("创建项目...", total, total)
+        self.progress.emit(self.tr("创建项目..."), total, total)
 
         from strange_uta_game.backend.application import ProjectService
 

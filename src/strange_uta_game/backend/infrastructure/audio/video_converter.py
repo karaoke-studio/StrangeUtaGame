@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 from typing import Callable, Optional
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game import app_dirs
 
 LoadProgressCallback = Callable[[str, float], None]  # (stage, 0.0~1.0)
@@ -281,16 +282,15 @@ def extract_audio(
         RuntimeError: FFmpeg 不可用或提取失败
     """
     if not Path(video_path).is_file():
-        raise FileNotFoundError(f"文件不存在: {video_path}")
+        raise FileNotFoundError(ui_text("文件不存在: {video_path}").format(video_path=video_path))
 
     if not is_ffmpeg_available():
         if is_embedded():
             raise RuntimeError(
-                "当前环境未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，"
-                "请检查工作台设置中的 FFmpeg 配置。"
+                ui_text("当前环境未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。")
             )
         raise RuntimeError(
-            "当前环境未检测到 FFmpeg，请在「设置 → 关于/语言」中配置 FFmpeg 可执行文件路径。"
+            ui_text("当前环境未检测到 FFmpeg，请在「设置 → 关于/语言」中配置 FFmpeg 可执行文件路径。")
         )
 
     clear_extracted_cache()
@@ -303,7 +303,7 @@ def extract_audio(
     temp_path = str(final_path)
 
     if progress_cb:
-        progress_cb("正在提取音频...", 0.1)
+        progress_cb(ui_text("正在提取音频..."), 0.1)
 
     ffmpeg = get_ffmpeg_path()
     cmd = [
@@ -333,30 +333,31 @@ def extract_audio(
         )
     except subprocess.TimeoutExpired:
         _silent_unlink(tmp_path)
-        raise RuntimeError("FFmpeg 提取超时（超过 10 分钟）")
+        raise RuntimeError(ui_text("FFmpeg 提取超时（超过 10 分钟）"))
     except FileNotFoundError:
         _silent_unlink(tmp_path)
         if is_embedded():
             raise RuntimeError(
-                f"找不到 FFmpeg 可执行文件: {ffmpeg}。嵌入式运行的 FFmpeg 由工作台统一管理，"
-                "请检查工作台设置中的 FFmpeg 配置。"
+                ui_text("找不到 FFmpeg 可执行文件: {ffmpeg}。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。").format(
+                    ffmpeg=ffmpeg,
+                )
             )
         raise RuntimeError(
-            f"找不到 FFmpeg 可执行文件: {ffmpeg}，请在「设置 → 关于/语言」中重新配置路径。"
+            ui_text("找不到 FFmpeg 可执行文件: {ffmpeg}，请在「设置 → 关于/语言」中重新配置路径。").format(ffmpeg=ffmpeg)
         )
 
     if result.returncode != 0:
         stderr = result.stderr.decode("utf-8", errors="replace")
         _silent_unlink(tmp_path)
-        raise RuntimeError(f"FFmpeg 提取失败:\n{stderr[-800:]}")
+        raise RuntimeError(ui_text("FFmpeg 提取失败:\n{detail}").format(detail=stderr[-800:]))
 
     if not tmp_path.is_file():
-        raise RuntimeError("FFmpeg 未生成输出文件，请确认视频文件包含音频流。")
+        raise RuntimeError(ui_text("FFmpeg 未生成输出文件，请确认视频文件包含音频流。"))
 
     try:
         os.replace(str(tmp_path), str(final_path))
     except OSError as exc:
-        raise RuntimeError(f"提取音频写入缓存失败: {exc}") from exc
+        raise RuntimeError(ui_text("提取音频写入缓存失败: {exc}").format(exc=exc)) from exc
 
     # 新产物已就位：清掉同 stem 的旧命名残留，并对整个目录做一次有界的
     # TTL 清理（正在播放的源文件与刚写入的目标产物跳过）。
@@ -364,6 +365,6 @@ def extract_audio(
     _prune_extracted_cache(cache_dir, keep=(keep_path, str(final_path)))
 
     if progress_cb:
-        progress_cb("音频提取完成", 1.0)
+        progress_cb(ui_text("音频提取完成"), 1.0)
 
     return temp_path

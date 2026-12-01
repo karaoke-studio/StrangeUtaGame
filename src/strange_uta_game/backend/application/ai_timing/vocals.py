@@ -24,6 +24,8 @@ manifest 校验通过（complete + 大小 + 摘要）才算命中；中断写入
 （正在运行）不参与清理；清理严格限定在 ai_timing 根目录内。
 """
 
+from strange_uta_game.messages import ui_text
+
 import hashlib
 import json
 import os
@@ -313,7 +315,7 @@ class AiCache:
         """把已完成的最终人声写入缓存（原子：.part → 改名 → manifest 最后）。"""
         vocal_path = Path(vocal_path)
         if not vocal_path.is_file():
-            raise AiCacheError(f"人声文件不存在：{vocal_path}")
+            raise AiCacheError(ui_text("人声文件不存在：{vocal_path}").format(vocal_path=vocal_path))
         key = cache_key(metadata)
         entry = self._ensure_entry("vocals", key, display_name)
         target = entry / "vocals.wav"
@@ -539,7 +541,7 @@ class VocalPreparationService:
             return VocalCandidate(
                 state="sibling",
                 path=Path(explicit_choice),
-                source_detail="用户选择的人声文件",
+                source_detail=ui_text("用户选择的人声文件"),
             )
         # ① 宿主会话人声（身份匹配由 finder 自行校验）
         if self._session_vocal_finder is not None:
@@ -548,7 +550,7 @@ class VocalPreparationService:
                 return VocalCandidate(
                     state="session",
                     path=Path(found),
-                    source_detail="工作台本次会话已分离的人声",
+                    source_detail=ui_text("工作台本次会话已分离的人声"),
                 )
 
         # ② AI 缓存
@@ -561,7 +563,7 @@ class VocalPreparationService:
         cached = self._cache.lookup_vocal(metadata)
         if cached is not None:
             return VocalCandidate(
-                state="cache", path=cached, source_detail="AI 打轴人声缓存"
+                state="cache", path=cached, source_detail=ui_text("AI 打轴人声缓存")
             )
 
         # ③ 同目录严格匹配
@@ -570,16 +572,16 @@ class VocalPreparationService:
             return VocalCandidate(
                 state="sibling",
                 path=siblings[0],
-                source_detail="原音频同目录的人声文件",
+                source_detail=ui_text("原音频同目录的人声文件"),
             )
         if len(siblings) > 1:
             return VocalCandidate(
-                state="needs_choice", choices=siblings, source_detail="多个严格匹配的人声文件"
+                state="needs_choice", choices=siblings, source_detail=ui_text("多个严格匹配的人声文件")
             )
 
         # ④ 需要分离
         return VocalCandidate(
-            state="separation", source_detail="无可复用人声，需要执行分离"
+            state="separation", source_detail=ui_text("无可复用人声，需要执行分离")
         )
 
     def register_separated_vocal(

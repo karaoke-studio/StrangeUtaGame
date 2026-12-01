@@ -20,6 +20,7 @@ from qfluentwidgets import (
 from strange_uta_game import app_dirs
 from strange_uta_game.__version__ import __version__ as _app_version
 from strange_uta_game.frontend.localization import (
+    AUTO_LANGUAGE_CODE,
     AVAILABLE_LANGUAGES,
     DEFAULT_LANGUAGE,
     localization,
@@ -38,8 +39,6 @@ class AboutSubInterface(SubSettingInterface):
 
     def _init_ui(self):
         # ── 语言设置 ────────────────────────────────────────────
-        # 当前仅注册简体中文 (zh_CN)；之后 EN/JA 翻译完成后扩展
-        # AVAILABLE_LANGUAGES 即可，本卡片自动出现新选项。
         self.language_group = SettingCardGroup(self.tr("语言"), self.scrollWidget)
         self._language_codes = [lang.code for lang in AVAILABLE_LANGUAGES]
         self._language_card = ComboSettingCard(
@@ -49,6 +48,7 @@ class AboutSubInterface(SubSettingInterface):
             [lang.native_name for lang in AVAILABLE_LANGUAGES],
             self.language_group,
         )
+        self._refresh_auto_language_label()
         self.language_group.addSettingCard(self._language_card)
         self.expandLayout.addWidget(self.language_group)
 
@@ -290,8 +290,8 @@ class AboutSubInterface(SubSettingInterface):
             if not path:
                 self._ffmpeg_path_label.setText(self.tr("（使用环境变量）"))
 
-        # 语言下拉项（native_name 是源数据，不走 tr——但 ComboSettingCard
-        # 内部的"当前值"显示需要刷新一下）
+        if hasattr(self, "_language_card"):
+            self._refresh_auto_language_label()
         if hasattr(self, "_language_card") and self._settings_ref is not None:
             current_code = self._settings_ref.get("ui.language", DEFAULT_LANGUAGE.code)
             try:
@@ -301,6 +301,11 @@ class AboutSubInterface(SubSettingInterface):
             self._language_card.combo.blockSignals(True)
             self._language_card.setCurrentIndex(idx)
             self._language_card.combo.blockSignals(False)
+
+    def _refresh_auto_language_label(self) -> None:
+        """仅翻译跟随系统的选项；各语言自称和用于保存的代号保持稳定。"""
+        index = self._language_codes.index(AUTO_LANGUAGE_CODE)
+        self._language_card.combo.setItemText(index, self.tr("自动 / Auto"))
 
     def _open_github(self):
         QDesktopServices.openUrl(QUrl(self._github_url))
@@ -426,8 +431,8 @@ class AboutSubInterface(SubSettingInterface):
     @staticmethod
     def _ffmpeg_file_filter() -> str:
         if sys.platform == "win32":
-            return "可执行文件 (ffmpeg.exe ffmpeg);;所有文件 (*.*)"
-        return "所有文件 (*)"
+            return AboutSubInterface.tr("可执行文件 (ffmpeg.exe ffmpeg);;所有文件 (*.*)")
+        return AboutSubInterface.tr("所有文件 (*)")
 
     @staticmethod
     def _ffmpeg_default_dir() -> str:
@@ -495,15 +500,16 @@ class AboutSubInterface(SubSettingInterface):
         )
 
     def _install_ffmpeg_windows(self):
+        import base64
         import ctypes
-        ps_args = (
-            "-NoExit -Command \""
-            "winget install Gyan.FFmpeg "
-            "--accept-package-agreements --accept-source-agreements; "
-            "Write-Host ''; "
-            "Write-Host '>>> 安装完成，可关闭此窗口。<<<' -ForegroundColor Green; "
-            "pause\""
+        # 用字符串字面量保存本地化提示，再编码完整命令，避免译文中的引号被终端解释。
+        note = self.tr("安装完成，可关闭此窗口。").replace("'", "''")
+        script = (
+            "winget install Gyan.FFmpeg --accept-package-agreements --accept-source-agreements; "
+            f"Write-Host ''; Write-Host '>>> {note} <<<' -ForegroundColor Green; pause"
         )
+        encoded = base64.b64encode(script.encode("utf-16le")).decode("ascii")
+        ps_args = f"-NoExit -EncodedCommand {encoded}"
         ret = ctypes.windll.shell32.ShellExecuteW(
             None, "runas", "powershell", ps_args, None, 1
         )
@@ -527,7 +533,10 @@ class AboutSubInterface(SubSettingInterface):
             subprocess.run(
                 [
                     "osascript", "-e",
-                    'tell app "Terminal" to do script "brew install ffmpeg && echo && echo \'>>> 安装完成，可关闭此窗口。<<<\' && read -p \'\'"',
+                    'on run argv\n'
+                    'tell app "Terminal" to do script "brew install ffmpeg && echo && echo " & '
+                    'quoted form of (item 1 of argv) & " && read -r _"\nend run',
+                    self.tr("安装完成，可关闭此窗口。"),
                 ],
                 check=True,
                 timeout=10,

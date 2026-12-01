@@ -18,6 +18,7 @@ import time
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Project,
     Sentence,
@@ -547,7 +548,7 @@ class TimingService:
             queue_delay_ms: 事件在 Qt 队列中的等待时间（毫秒）
         """
         if not self._project:
-            self._notify_error("NO_PROJECT", "未加载项目")
+            self._notify_error("NO_PROJECT", ui_text("未加载项目"))
             return
 
         if not self._audio_engine.is_playing():
@@ -582,7 +583,7 @@ class TimingService:
         薄 shim：自动启播 + 计算时间戳 + 转发核心逻辑（'pressed'）。
         """
         if not self._project:
-            self._notify_error("NO_PROJECT", "未加载项目")
+            self._notify_error("NO_PROJECT", ui_text("未加载项目"))
             return
 
         if not self._audio_engine.is_playing():
@@ -731,7 +732,7 @@ class TimingService:
             cmd = TagAndDeleteNextCommand(
                 project=self._project,
                 entries=entries,
-                description="打轴并删除下一节奏点",
+                description=ui_text("打轴并删除下一节奏点"),
             )
             cmd.undo_cp_idx = before_cp_idx
             cmd.undo_position = (old_line_idx, old_char_idx)
@@ -889,7 +890,10 @@ class TimingService:
                 self._backward_warned = True
                 self._notify_error(
                     "TIMESTAMP_BACKWARD",
-                    f"时间戳 {_format_clock(timestamp_ms)} 早于前一节奏点 {_format_clock(prev_ts)}",
+                    ui_text("时间戳 {current} 早于前一节奏点 {previous}").format(
+                        current=_format_clock(timestamp_ms),
+                        previous=_format_clock(prev_ts),
+                    ),
                 )
 
         is_tail = char.is_sentence_end_tail_cp(checkpoint_idx)
@@ -900,7 +904,7 @@ class TimingService:
         ):
             self._notify_error(
                 "TIMESTAMP_GAP",
-                f"已跳过前一节奏点（尚无时间戳），拒绝本次 {_format_clock(timestamp_ms)} 写入",
+                ui_text("已跳过前一节奏点（尚无时间戳），拒绝本次 {current} 写入").format(current=_format_clock(timestamp_ms)),
             )
             return False
         return True

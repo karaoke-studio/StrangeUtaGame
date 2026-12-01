@@ -26,13 +26,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
+from strange_uta_game.messages import translate_noop, ui_text
+
 from strange_uta_game.backend.application.ai_timing.models import (
     MANIFEST_NAME,
     ModelStatus,
 )
 
 # 用户可见的兼容性说明（弹窗与错误消息共用一句话，避免两处措辞漂移）
-LOCAL_MODEL_SUPPORT_HINT = (
+LOCAL_MODEL_SUPPORT_HINT = translate_noop(
+    "BackendMessages",
     "自定义模型仅支持 Wav2Vec2 家族（Wav2Vec2ForCTC 架构 + 拉丁字母/"
     "罗马字词表）；Whisper、NeMo 等其它架构，或假名/汉字词表无法用于"
     "本对齐流程"
@@ -256,14 +259,14 @@ def _check_compatibility(directory: Path) -> Optional[str]:
     """架构检查；不兼容时返回中文原因。"""
     config = _read_json(directory / "config.json")
     if config is None:
-        return "config.json 无法解析（不是有效的模型目录）"
+        return ui_text("config.json 无法解析（不是有效的模型目录）")
     architectures = _architecture_names(config)
     supported = {name.casefold() for name in _SUPPORTED_ARCHITECTURES}
     if architectures:
         if not any(arch.casefold() in supported for arch in architectures):
             return (
-                f"模型架构为 {'、'.join(architectures)}，不在支持范围内。"
-                + LOCAL_MODEL_SUPPORT_HINT
+                ui_text("模型架构为 {architectures}，不在支持范围内。").format(architectures='、'.join(architectures))
+                + ui_text(LOCAL_MODEL_SUPPORT_HINT)
             )
         return None
     model_type = str(config.get("model_type") or "").strip()
@@ -271,15 +274,14 @@ def _check_compatibility(directory: Path) -> Optional[str]:
         # 两个字段都没有：无法证明是 CTC 模型，宁可不放行（基座权重会被
         # 随机初始化分类头，不报错但产出噪声时间轴）
         return (
-            "config.json 既没有 architectures 也没有 model_type，"
-            "无法确认是 Wav2Vec2 家族的 CTC 模型。" + LOCAL_MODEL_SUPPORT_HINT
+            ui_text("config.json 既没有 architectures 也没有 model_type，无法确认是 Wav2Vec2 家族的 CTC 模型。") + ui_text(LOCAL_MODEL_SUPPORT_HINT)
         )
     if model_type.casefold() not in {
         item.casefold() for item in _SUPPORTED_MODEL_TYPES
     }:
         return (
-            f"模型类型为 {model_type}，不在支持范围内。"
-            + LOCAL_MODEL_SUPPORT_HINT
+            ui_text("模型类型为 {model_type}，不在支持范围内。").format(model_type=model_type)
+            + ui_text(LOCAL_MODEL_SUPPORT_HINT)
         )
     return None
 
@@ -287,18 +289,21 @@ def _check_compatibility(directory: Path) -> Optional[str]:
 def _check_weights(directory: Path) -> Optional[str]:
     weights = _weight_files(directory)
     if not weights:
-        return "缺少模型权重（model.safetensors 或 pytorch_model.bin）"
+        return ui_text("缺少模型权重（model.safetensors 或 pytorch_model.bin）")
     try:
         sizes = [(item, item.stat().st_size) for item in weights]
     except OSError as exc:  # pragma: no cover - 权限/文件消失
-        return f"无法读取模型权重（{exc}）"
+        return ui_text("无法读取模型权重（{error}）").format(error=exc)
     # 任一权重足够大即视为真实权重（分片模型可能带 index.json）
     if any(size >= _MIN_WEIGHT_BYTES for _, size in sizes):
         return None
-    shown = "、".join(f"{item.name}（{size} 字节）" for item, size in sizes)
+    shown = "、".join(ui_text("{name}（{size} 字节）").format(name=item.name, size=size) for item, size in sizes)
     return (
-        f"权重文件只有 {shown}，像是 Git LFS 指针或未下载完成的内容。"
-        "请把模型的实际权重文件复制进来（用 git clone 时需安装 Git LFS）"
+        ui_text(
+            "权重文件只有 {shown}，像是 Git LFS 指针或未下载完成的内容。请把模型的实际权重文件复制进来（用 git clone 时需安装 Git LFS）"
+        ).format(
+            shown=shown,
+        )
     )
 
 
@@ -307,23 +312,24 @@ def _check_tokenizer(directory: Path) -> Optional[str]:
     if tokenizer is None:
         if (directory / _SENTENCEPIECE_NAME).is_file():
             return (
-                "该模型的分词器是 SentencePiece 二进制词表（tokenizer.model），"
-                "本对齐流程需要 vocab.json 形式的 Wav2Vec2 CTC 分词器"
+                ui_text(
+                    "该模型的分词器是 SentencePiece 二进制词表（tokenizer.model），本对齐流程需要 vocab.json 形式的 Wav2Vec2 CTC 分词器"
+                )
             )
         return (
-            "缺少分词器文件（vocab.json / tokenizer.json / vocab.txt 任一）"
+            ui_text("缺少分词器文件（vocab.json / tokenizer.json / vocab.txt 任一）")
         )
     tokens = _vocab_tokens(tokenizer)
     if tokens is None:
         # 文件存在却读不出词表：不能当作通过，否则假名/汉字词表会漏检
-        return f"分词器文件无法解析（{tokenizer.name}），模型文件可能不完整"
+        return ui_text("分词器文件无法解析（{name}），模型文件可能不完整").format(name=tokenizer.name)
     if not tokens:
-        return "分词器词表为空，模型文件可能不完整"
+        return ui_text("分词器词表为空，模型文件可能不完整")
     coverage = _latn_coverage(tokens)
     if coverage < _LATN_MIN_COVERAGE:
         return (
-            f"模型词表只覆盖 {coverage} 个拉丁字母，不是罗马字/拉丁字母词表。"
-            + LOCAL_MODEL_SUPPORT_HINT
+            ui_text("模型词表只覆盖 {coverage} 个拉丁字母，不是罗马字/拉丁字母词表。").format(coverage=coverage)
+            + ui_text(LOCAL_MODEL_SUPPORT_HINT)
         )
     return None
 
@@ -338,14 +344,14 @@ def validate_local_model_dir(path: Path) -> ModelStatus:
     if not directory.is_dir():
         return ModelStatus(
             state="missing",
-            message=f"模型目录不存在：{directory}",
+            message=ui_text("模型目录不存在：{directory}").format(directory=directory),
         )
     config_path = directory / "config.json"
     if not config_path.is_file():
         return ModelStatus(
             state="corrupt",
             model_dir=directory,
-            message="不是模型目录（缺少 config.json）",
+            message=ui_text("不是模型目录（缺少 config.json）"),
         )
     reason = _check_compatibility(directory)
     if reason is not None:
@@ -359,7 +365,7 @@ def validate_local_model_dir(path: Path) -> ModelStatus:
     return ModelStatus(
         state="ok",
         model_dir=directory,
-        message="本地模型",
+        message=ui_text("本地模型"),
     )
 
 
@@ -436,7 +442,7 @@ def scan_local_models(
     candidates: List[LocalModelCandidate] = []
     if looks_like_model_dir(root):
         candidates.append(
-            LocalModelCandidate(path=root, label="（模型目录根）")
+            LocalModelCandidate(path=root, label=ui_text("（模型目录根）"))
         )
     for path in _walk_models(root, max_depth, [max_entries]):
         try:

@@ -15,6 +15,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from strange_uta_game.backend.application.ai_timing.wire_text import worker_text
+
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentRequest,
     AlignmentResult,
@@ -411,14 +413,14 @@ class FakeProvider(ForcedAlignmentProvider):
         progress: ProgressFn,
         cancel: CancelFn,
     ) -> None:
-        progress(10, "加载测试模型")
+        progress(10, worker_text("加载测试模型"))
         if model_spec.get("fake_crash"):
-            raise AlignmentProviderError("测试崩溃：模拟模型加载失败")
+            raise AlignmentProviderError(worker_text("测试崩溃：模拟模型加载失败"))
         if model_spec.get("fake_crash_process"):
             import os
 
             os._exit(3)
-        progress(50, "测试模型就绪")
+        progress(50, worker_text("测试模型就绪"))
 
     def align(
         self,
@@ -433,7 +435,7 @@ class FakeProvider(ForcedAlignmentProvider):
         delay = float(options.get("fake_delay_ms", 0))
         tokens = request.tokens
         if not tokens:
-            raise AlignmentProviderError("没有可对齐的 token")
+            raise AlignmentProviderError(worker_text("没有可对齐的 token"))
         if request.windows:
             validate_windows(
                 request.windows, n_tokens=len(tokens), duration_ms=duration
@@ -475,10 +477,10 @@ class FakeProvider(ForcedAlignmentProvider):
                     if progress_mode == "normal":
                         progress(
                             50 + int(50 * len(spans) / max(1, len(tokens))),
-                            f"对齐进度 {len(spans)}/{len(tokens)}",
+                            worker_text("对齐进度 {done}/{total}", done=len(spans), total=len(tokens)),
                         )
                     elif progress_mode == "static":
-                        progress(42, "对齐进度")
+                        progress(42, worker_text("对齐进度"))
             return AlignmentResult(
                 annotation_digest=request.annotation_digest,
                 model_id="fake",
@@ -499,10 +501,10 @@ class FakeProvider(ForcedAlignmentProvider):
             if progress_mode == "normal":
                 progress(
                     50 + int(50 * (i + 1) / len(tokens)),
-                    f"对齐进度 {i + 1}/{len(tokens)}",
+                    worker_text("对齐进度 {number}/{total}", number=i + 1, total=len(tokens)),
                 )
             elif progress_mode == "static":
-                progress(42, "对齐进度")
+                progress(42, worker_text("对齐进度"))
         return AlignmentResult(
             annotation_digest=request.annotation_digest,
             model_id="fake",
@@ -536,7 +538,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             mps = False
         device = resolve_device_pref(preference, cuda, mps)
         if device in ("cuda", "mps") and not (cuda if device == "cuda" else mps):
-            progress(18, f"未检测到可用的 {device.upper()}，回退 CPU 推理")
+            progress(18, worker_text("未检测到可用的 {device}，回退 CPU 推理", device=device.upper()))
             device = "cpu"
         try:
             from strange_uta_game.backend.application.ai_timing.ailog import (
@@ -560,7 +562,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             import torch
         except ImportError as exc:
             raise AlignmentProviderError(
-                "对齐运行环境未安装（缺少 PyTorch）。请先在 AI 打轴弹窗中下载对齐运行环境"
+                worker_text("对齐运行环境未安装（缺少 PyTorch）。请先在 AI 打轴弹窗中下载对齐运行环境")
             ) from exc
         return torch
 
@@ -571,14 +573,14 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             import soundfile as sf
         except ImportError as exc:
             raise AlignmentProviderError(
-                "对齐运行环境缺少 soundfile，无法读取音频"
+                worker_text("对齐运行环境缺少 soundfile，无法读取音频")
             ) from exc
         try:
             import numpy as np
 
             data, sample_rate = sf.read(audio_path, dtype="float32", always_2d=True)
         except Exception as exc:
-            raise AlignmentProviderError(f"读取音频失败：{exc}") from exc
+            raise AlignmentProviderError(worker_text("读取音频失败：{error}", error=exc)) from exc
         waveform = torch.from_numpy(data.T)  # [channels, samples]
         if waveform.size(0) > 1:
             waveform = waveform.mean(dim=0, keepdim=True)
@@ -603,7 +605,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
         torch = self._import_torch()
         flat = [t for group in token_groups for t in group]
         if not flat:
-            raise AlignmentProviderError("没有可对齐的 token")
+            raise AlignmentProviderError(worker_text("没有可对齐的 token"))
         # 新版 torchaudio 的 forced_align API：targets 必须是 [B, N] Tensor，
         # 且要求 input_lengths/target_lengths（yohane 基于旧版 list/None 签名）
         targets = torch.tensor([flat], dtype=torch.int64)
@@ -656,7 +658,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             emission = emission.cpu()
         num_frames = int(emission.size(1))
         if duration_ms <= 0 or num_frames <= 0:
-            raise AlignmentProviderError("分窗解码需要有效音频时长与 emission 帧")
+            raise AlignmentProviderError(worker_text("分窗解码需要有效音频时长与 emission 帧"))
         # 单窗覆盖整曲：直接走整曲路径，保证与 windows=None 逐位一致
         if (
             len(windows) == 1
@@ -923,7 +925,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
                 done = counter["done"]
                 progress(
                     lo + int((hi - lo) * done / n),
-                    f"模型推理中（编码器层 {done}/{n}）",
+                    worker_text("模型推理中（编码器层 {done}/{n}）", done=done, n=n),
                 )
 
             return _hook
@@ -968,7 +970,7 @@ class _TorchProviderBase(ForcedAlignmentProvider):
             del part
             progress(
                 65 + int(19 * (i + 1) / count),
-                f"模型分段推理中（{i + 1}/{count}）",
+                worker_text("模型分段推理中（{number}/{count}）", number=i + 1, count=count),
             )
         return torch.cat(pieces, dim=1)
 
@@ -996,7 +998,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
     def validate_model(self, model_spec: Dict[str, Any]) -> None:
         model_id = str(model_spec.get("model_id") or DEFAULT_WAV2VEC2_MODEL)
         if not model_id:
-            raise AlignmentProviderError("未指定对齐模型")
+            raise AlignmentProviderError(worker_text("未指定对齐模型"))
 
     def load(
         self,
@@ -1004,19 +1006,19 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
         progress: ProgressFn,
         cancel: CancelFn,
     ) -> None:
-        progress(12, "加载 PyTorch…（首次可能需要 1-3 分钟）")
+        progress(12, worker_text("加载 PyTorch…（首次可能需要 1-3 分钟）"))
         torch = self._import_torch()
-        progress(16, "加载 Transformers…（首次可能需要 1-3 分钟）")
+        progress(16, worker_text("加载 Transformers…（首次可能需要 1-3 分钟）"))
         try:
             from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
         except ImportError as exc:
             raise AlignmentProviderError(
-                "对齐运行环境未安装 Transformers，请先下载对齐运行环境"
+                worker_text("对齐运行环境未安装 Transformers，请先下载对齐运行环境")
             ) from exc
         self._model_id = str(model_spec.get("model_id") or DEFAULT_WAV2VEC2_MODEL)
         device = str(model_spec.get("device") or "auto")
         self._device = self._select_device(torch, device, progress)
-        progress(20, f"加载对齐模型 {self._model_id}")
+        progress(20, worker_text("加载对齐模型 {model}", model=self._model_id))
         _cancelled_check(cancel)
         try:
             self._processor = Wav2Vec2Processor.from_pretrained(self._model_id)
@@ -1027,7 +1029,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             # 的采样率/归一化参数，反而让对齐质量悄悄退化。
             if self._has_processor_config():
                 raise AlignmentProviderError(
-                    f"对齐模型加载失败：{exc}"
+                    worker_text("对齐模型加载失败：{error}", error=exc)
                 ) from exc
             try:
                 from transformers import Wav2Vec2CTCTokenizer, Wav2Vec2FeatureExtractor
@@ -1045,8 +1047,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
                 )
             except Exception as exc2:
                 raise AlignmentProviderError(
-                    "对齐模型加载失败（仅支持 Wav2Vec2 家族的 CTC 模型）："
-                    f"{exc2}"
+                    worker_text("对齐模型加载失败（仅支持 Wav2Vec2 家族的 CTC 模型）：{error}", error=exc2)
                 ) from exc2
         try:
             self._model, loading_info = Wav2Vec2ForCTC.from_pretrained(
@@ -1054,13 +1055,12 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             )
         except Exception as exc:
             raise AlignmentProviderError(
-                "对齐模型加载失败（仅支持 Wav2Vec2 家族的 CTC 模型）："
-                f"{exc}"
+                worker_text("对齐模型加载失败（仅支持 Wav2Vec2 家族的 CTC 模型）：{error}", error=exc)
             ) from exc
         self._reject_non_ctc_model(loading_info)
         self._ctc_blank = self._resolve_ctc_blank()
         self._model.to(self._device)
-        progress(50, "对齐模型就绪")
+        progress(50, worker_text("对齐模型就绪"))
 
     def _has_processor_config(self) -> bool:
         """模型目录里是否自带 processor/preprocessor 配置（决定能否兜底）。"""
@@ -1087,9 +1087,10 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             name.casefold() == "wav2vec2forctc" for name in names
         ):
             raise AlignmentProviderError(
-                "对齐模型不是 Wav2Vec2 CTC 模型"
-                f"（架构：{'、'.join(names)}），"
-                "仅支持 Wav2Vec2 家族的 Wav2Vec2ForCTC"
+                worker_text(
+                    "对齐模型不是 Wav2Vec2 CTC 模型（架构：{names}），仅支持 Wav2Vec2 家族的 Wav2Vec2ForCTC",
+                    names='、'.join(names),
+                )
             )
         missing = [
             str(key)
@@ -1099,8 +1100,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             # 分类头没权重 = 加载的是基座/非 CTC 检查点；from_pretrained
             # 只会警告并随机初始化，推理结果无法使用
             raise AlignmentProviderError(
-                "模型缺少 CTC 分类头权重（lm_head.*），不是训练好的 "
-                "Wav2Vec2ForCTC 模型，无法用于强制对齐"
+                worker_text("模型缺少 CTC 分类头权重（lm_head.*），不是训练好的 Wav2Vec2ForCTC 模型，无法用于强制对齐")
             )
 
     def _resolve_ctc_blank(self) -> int:
@@ -1111,15 +1111,19 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             blank = getattr(self._processor.tokenizer, "pad_token_id", None)
         if blank is None:
             raise AlignmentProviderError(
-                "模型未声明 CTC blank（config.pad_token_id 与分词器 pad 均为空），"
-                "无法进行强制对齐；请更换为训练好的 Wav2Vec2 CTC 模型"
+                worker_text(
+                    "模型未声明 CTC blank（config.pad_token_id 与分词器 pad 均为空），无法进行强制对齐；请更换为训练好的 Wav2Vec2 CTC 模型"
+                )
             )
         blank = int(blank)
         vocab_size = getattr(config, "vocab_size", None)
         if vocab_size and not 0 <= blank < int(vocab_size):
             raise AlignmentProviderError(
-                f"模型的 CTC blank（{blank}）超出词表范围（vocab_size="
-                f"{vocab_size}），分词器与模型不匹配"
+                worker_text(
+                    "模型的 CTC blank（{blank}）超出词表范围（vocab_size={vocab_size}），分词器与模型不匹配",
+                    blank=blank,
+                    vocab_size=vocab_size,
+                )
             )
         return blank
 
@@ -1132,11 +1136,11 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
     ) -> AlignmentResult:
         _require_windows_support(self, request)
         if self._model is None:
-            raise AlignmentProviderError("对齐模型尚未加载")
+            raise AlignmentProviderError(worker_text("对齐模型尚未加载"))
         torch = self._import_torch()
         from torchaudio.functional import resample
 
-        progress(55, "读取音频")
+        progress(55, worker_text("读取音频"))
         waveform, sample_rate = self._load_audio_mono(audio_path)
         _cancelled_check(cancel)
 
@@ -1151,7 +1155,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             tokenizer.encode(text, add_special_tokens=False) if text else []
             for text in texts
         ]
-        progress(65, "模型推理中")
+        progress(65, worker_text("模型推理中"))
         _cancelled_check(cancel)
         def _run_forward(part):
             inputs = self._processor(
@@ -1167,22 +1171,24 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
                 waveform, sample_rate, _run_forward, progress, cancel
             )
 
-        progress(85, "计算对齐区间")
+        progress(85, worker_text("计算对齐区间"))
         blank = self._ctc_blank
         if blank is None:
             blank = self._resolve_ctc_blank()
         num_classes = int(emission.size(-1))
         if not 0 <= blank < num_classes:
             raise AlignmentProviderError(
-                f"模型输出的分类维度（{num_classes}）与 CTC blank（{blank}）"
-                "不一致，分词器与模型不匹配"
+                worker_text(
+                    "模型输出的分类维度（{num_classes}）与 CTC blank（{blank}）不一致，分词器与模型不匹配",
+                    num_classes=num_classes,
+                    blank=blank,
+                )
             )
         if any(blank in group for group in groups):
             # tokenizer 把 blank 编进了待对齐文本：forced_align 会拒绝或
             # 静默错位，属于模型与分词器不配套
             raise AlignmentProviderError(
-                "分词器把 CTC blank token 编进了歌词文本（分词器与模型不匹配），"
-                "请更换为 Wav2Vec2 CTC 模型"
+                worker_text("分词器把 CTC blank token 编进了歌词文本（分词器与模型不匹配），请更换为 Wav2Vec2 CTC 模型")
             )
         duration_ms = int(round(waveform.size(1) / sample_rate * 1000))
         if request.windows:
@@ -1201,7 +1207,7 @@ class Wav2Vec2LatnProvider(_TorchProviderBase):
             tail_snap=bool((request.options or {}).get("tail_snap", True)),
             waveform=waveform,
         )
-        progress(100, "对齐完成")
+        progress(100, worker_text("对齐完成"))
         return AlignmentResult(
             annotation_digest=request.annotation_digest,
             model_id=self._model_id,
@@ -1216,7 +1222,7 @@ class MmsFaProvider(_TorchProviderBase):
 
     def validate_model(self, model_spec: Dict[str, Any]) -> None:
         if not str(model_spec.get("model_id") or "MMS_FA"):
-            raise AlignmentProviderError("未指定对齐模型")
+            raise AlignmentProviderError(worker_text("未指定对齐模型"))
 
     def load(
         self,
@@ -1230,7 +1236,7 @@ class MmsFaProvider(_TorchProviderBase):
         self._model_id = "MMS_FA"
         device = str(model_spec.get("device") or "auto")
         self._device = self._select_device(torch, device, progress)
-        progress(20, "加载 MMS_FA 对齐模型")
+        progress(20, worker_text("加载 MMS_FA 对齐模型"))
         _cancelled_check(cancel)
         try:
             self._bundle = MMS_FA
@@ -1238,9 +1244,9 @@ class MmsFaProvider(_TorchProviderBase):
             self._aligner = self._bundle.get_aligner()
             self._model = self._bundle.get_model()
         except Exception as exc:
-            raise AlignmentProviderError(f"MMS_FA 模型加载失败：{exc}") from exc
+            raise AlignmentProviderError(worker_text("MMS_FA 模型加载失败：{error}", error=exc)) from exc
         self._model.to(self._device)
-        progress(50, "MMS_FA 模型就绪")
+        progress(50, worker_text("MMS_FA 模型就绪"))
 
     def align(
         self,
@@ -1251,11 +1257,11 @@ class MmsFaProvider(_TorchProviderBase):
     ) -> AlignmentResult:
         _require_windows_support(self, request)
         if self._model is None:
-            raise AlignmentProviderError("对齐模型尚未加载")
+            raise AlignmentProviderError(worker_text("对齐模型尚未加载"))
         torch = self._import_torch()
         from torchaudio.functional import resample
 
-        progress(55, "读取音频")
+        progress(55, worker_text("读取音频"))
         waveform, sample_rate = self._load_audio_mono(audio_path)
         _cancelled_check(cancel)
 
@@ -1273,7 +1279,7 @@ class MmsFaProvider(_TorchProviderBase):
             list(ids) if text else [] for text, ids in zip(texts, encoded)
         ]
 
-        progress(65, "模型推理中")
+        progress(65, worker_text("模型推理中"))
         _cancelled_check(cancel)
 
         def _run_forward(part):
@@ -1285,7 +1291,7 @@ class MmsFaProvider(_TorchProviderBase):
                 waveform, sample_rate, _run_forward, progress, cancel
             )
 
-        progress(85, "计算对齐区间")
+        progress(85, worker_text("计算对齐区间"))
         duration_ms = int(round(waveform.size(1) / sample_rate * 1000))
         if request.windows:
             # bundle aligner 与 CTC 同为帧级 forced alignment：按窗切
@@ -1366,7 +1372,7 @@ class MmsFaProvider(_TorchProviderBase):
             tail_snap=bool((request.options or {}).get("tail_snap", True)),
             waveform=waveform,
         )
-        progress(100, "对齐完成")
+        progress(100, worker_text("对齐完成"))
         return AlignmentResult(
             annotation_digest=request.annotation_digest,
             model_id=self._model_id,
@@ -1392,7 +1398,11 @@ def create_provider(model_spec: Dict[str, Any]) -> ForcedAlignmentProvider:
     cls = _REGISTRY.get(provider_id)
     if cls is None:
         raise AlignmentProviderError(
-            f"未知的对齐 provider：{provider_id}（可用：{'、'.join(_REGISTRY)}）"
+            worker_text(
+                "未知的对齐 provider：{provider_id}（可用：{providers}）",
+                provider_id=provider_id,
+                providers='、'.join(_REGISTRY),
+            )
         )
     return cls()
 

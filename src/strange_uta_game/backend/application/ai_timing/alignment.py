@@ -16,6 +16,8 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from strange_uta_game.backend.application.ai_timing.wire_text import worker_text
+
 from strange_uta_game.backend.application.ai_timing.pronunciation import (
     PronunciationPlan,
 )
@@ -183,8 +185,12 @@ def _build_tokens_and_word_groups(
     if pending:
         u = pending[0]
         raise AlignmentValidationError(
-            f"第 {u.line_idx + 1} 行第 {u.char_idx + 1} 个字符「{u.char_text}」"
-            f"缺少读音，无法生成对齐 token"
+            worker_text(
+                "第 {line} 行第 {column} 个字符「{character}」缺少读音，无法生成对齐 token",
+                line=u.line_idx + 1,
+                column=u.char_idx + 1,
+                character=u.char_text,
+            )
         )
 
     from strange_uta_game.backend.application.ai_timing.pronunciation import (
@@ -375,37 +381,59 @@ def validate_windows(
             token_hi = int(w["token_hi"])
         except (KeyError, TypeError, ValueError) as exc:
             raise AlignmentValidationError(
-                f"分窗第 {i} 项字段无效：{exc}"
+                worker_text("分窗第 {i} 项字段无效：{error}", i=i, error=exc)
             ) from exc
         if start < 0:
-            raise AlignmentValidationError(f"分窗第 {i} 项 start_ms 为负：{start}")
+            raise AlignmentValidationError(worker_text("分窗第 {i} 项 start_ms 为负：{start}", i=i, start=start))
         if end <= start:
             raise AlignmentValidationError(
-                f"分窗第 {i} 项区间非法：[{start}, {end})"
+                worker_text("分窗第 {i} 项区间非法：[{start}, {end})", i=i, start=start, end=end)
             )
         if duration_ms is not None and end > duration_ms:
             raise AlignmentValidationError(
-                f"分窗第 {i} 项 end_ms {end} 超出音频时长 {duration_ms}"
+                worker_text(
+                    "分窗第 {i} 项 end_ms {end} 超出音频时长 {duration_ms}",
+                    i=i,
+                    end=end,
+                    duration_ms=duration_ms,
+                )
             )
         if start < prev_start:
             raise AlignmentValidationError(
-                f"分窗未按 start_ms 升序：第 {i} 项 {start} < 前项 {prev_start}"
+                worker_text(
+                    "分窗未按 start_ms 升序：第 {i} 项 {start} < 前项 {prev_start}",
+                    i=i,
+                    start=start,
+                    prev_start=prev_start,
+                )
             )
         if token_lo != prev_token_hi:
             raise AlignmentValidationError(
-                f"分窗 token 区间不连续：第 {i} 项 token_lo={token_lo}，"
-                f"期望 {prev_token_hi}"
+                worker_text(
+                    "分窗 token 区间不连续：第 {i} 项 token_lo={token_lo}，期望 {prev_token_hi}",
+                    i=i,
+                    token_lo=token_lo,
+                    prev_token_hi=prev_token_hi,
+                )
             )
         if token_hi < token_lo:
             raise AlignmentValidationError(
-                f"分窗第 {i} 项 token 区间非法：[{token_lo}, {token_hi})"
+                worker_text(
+                    "分窗第 {i} 项 token 区间非法：[{token_lo}, {token_hi})",
+                    i=i,
+                    token_lo=token_lo,
+                    token_hi=token_hi,
+                )
             )
         prev_start = start
         prev_token_hi = token_hi
     if prev_token_hi != n_tokens:
         raise AlignmentValidationError(
-            f"分窗 token 区间未覆盖全部 token：结束于 {prev_token_hi}，"
-            f"期望 {n_tokens}"
+            worker_text(
+                "分窗 token 区间未覆盖全部 token：结束于 {prev_token_hi}，期望 {n_tokens}",
+                prev_token_hi=prev_token_hi,
+                n_tokens=n_tokens,
+            )
         )
 
 
@@ -484,41 +512,47 @@ def validate_result(result: AlignmentResult, request: AlignmentRequest) -> None:
     """
     if result.schema_version != request.schema_version:
         raise AlignmentValidationError(
-            f"对齐结果协议版本不匹配（请求 {request.schema_version}，"
-            f"结果 {result.schema_version}）"
+            worker_text(
+                "对齐结果协议版本不匹配（请求 {request_version}，结果 {result_version}）",
+                request_version=request.schema_version,
+                result_version=result.schema_version,
+            )
         )
     if result.annotation_digest != request.annotation_digest:
-        raise AlignmentValidationError("对齐结果与请求的工程标注摘要不一致")
+        raise AlignmentValidationError(worker_text("对齐结果与请求的工程标注摘要不一致"))
     if len(result.spans) != len(request.tokens):
         raise AlignmentValidationError(
-            f"对齐结果覆盖不完整：期望 {len(request.tokens)} 个 token 的区间，"
-            f"实际 {len(result.spans)} 个"
+            worker_text(
+                "对齐结果覆盖不完整：期望 {expected} 个 token 的区间，实际 {actual} 个",
+                expected=len(request.tokens),
+                actual=len(result.spans),
+            )
         )
     seen = set()
     for span in result.spans:
         if span.token_index in seen:
             raise AlignmentValidationError(
-                f"token {span.token_index} 的对齐区间重复"
+                worker_text("token {index} 的对齐区间重复", index=span.token_index)
             )
         seen.add(span.token_index)
         if not 0 <= span.token_index < len(request.tokens):
             raise AlignmentValidationError(
-                f"token 索引 {span.token_index} 超出范围"
+                worker_text("token 索引 {index} 超出范围", index=span.token_index)
             )
         if span.start_ms < 0 or span.end_ms < 0:
             raise AlignmentValidationError(
-                f"token {span.token_index} 出现负时间戳"
+                worker_text("token {index} 出现负时间戳", index=span.token_index)
             )
         if span.start_ms > span.end_ms:
             raise AlignmentValidationError(
-                f"token {span.token_index} 的区间起点晚于终点"
+                worker_text("token {index} 的区间起点晚于终点", index=span.token_index)
             )
     prev_end = -1
     for token in request.tokens:
         span = next(s for s in result.spans if s.token_index == token.index)
         if span.start_ms < prev_end:
             raise AlignmentValidationError(
-                f"token {token.index} 的起始时间早于前一 token，时间轴不单调"
+                worker_text("token {index} 的起始时间早于前一 token，时间轴不单调", index=token.index)
             )
         prev_end = span.end_ms
 

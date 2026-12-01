@@ -6,6 +6,7 @@
 
 from copy import deepcopy
 from typing import Optional, Dict, Any, List, Tuple
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Project,
     Sentence,
@@ -44,10 +45,10 @@ class AddTimeTagCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
         char = sentence.get_character(self.char_idx)
         if not char:
-            raise ValueError(f"字符索引 {self.char_idx} 超出范围")
+            raise ValueError(ui_text("字符索引 {index} 超出范围").format(index=self.char_idx))
 
         self._old_timestamps = list(char.timestamps)
         self._old_sentence_end_ts = char.sentence_end_ts
@@ -69,7 +70,7 @@ class AddTimeTagCommand(Command):
 
     @property
     def description(self) -> str:
-        return f"添加时间标签 [{self.timestamp_ms}ms]"
+        return ui_text("添加时间标签 [{timestamp}ms]").format(timestamp=self.timestamp_ms)
 
 
 class RemoveTimeTagCommand(Command):
@@ -95,10 +96,10 @@ class RemoveTimeTagCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
         char = sentence.get_character(self.char_idx)
         if not char:
-            raise ValueError(f"字符索引 {self.char_idx} 超出范围")
+            raise ValueError(ui_text("字符索引 {index} 超出范围").format(index=self.char_idx))
 
         if char.is_sentence_end and self.checkpoint_idx >= char.check_count:
             self._removed_sentence_end_ts = char.sentence_end_ts
@@ -125,7 +126,7 @@ class RemoveTimeTagCommand(Command):
             else self._removed_sentence_end_ts
         )
         ts = ts if ts is not None else "?"
-        return f"删除时间标签 [{ts}ms]"
+        return ui_text("删除时间标签 [{ts}ms]").format(ts=ts)
 
 
 class ClearLineTimeTagsCommand(Command):
@@ -146,7 +147,7 @@ class ClearLineTimeTagsCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
 
         # 保存所有字符的时间戳
         self._old_timestamps = {
@@ -172,7 +173,7 @@ class ClearLineTimeTagsCommand(Command):
 
     @property
     def description(self) -> str:
-        return "清空行时间标签"
+        return ui_text("清空行时间标签")
 
 
 class UpdateCharacterCommand(Command):
@@ -210,10 +211,10 @@ class UpdateCharacterCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
         char = sentence.get_character(self.char_idx)
         if not char:
-            raise ValueError(f"字符索引 {self.char_idx} 超出范围")
+            raise ValueError(ui_text("字符索引 {index} 超出范围").format(index=self.char_idx))
 
         # 保存旧值
         for key in self.updates:
@@ -261,7 +262,7 @@ class UpdateCharacterCommand(Command):
     @property
     def description(self) -> str:
         attrs = ", ".join(f"{k}={v}" for k, v in self.updates.items())
-        return f"更新字符属性 (char_idx={self.char_idx}, {attrs})"
+        return ui_text("更新字符属性 (char_idx={index}, {attrs})").format(index=self.char_idx, attrs=attrs)
 
 
 class AddRubyCommand(Command):
@@ -286,10 +287,10 @@ class AddRubyCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
         char = sentence.get_character(self.char_idx)
         if not char:
-            raise ValueError(f"字符索引 {self.char_idx} 超出范围")
+            raise ValueError(ui_text("字符索引 {index} 超出范围").format(index=self.char_idx))
 
         self._old_ruby = char.ruby
         char.set_ruby(self.ruby)
@@ -303,7 +304,7 @@ class AddRubyCommand(Command):
 
     @property
     def description(self) -> str:
-        return f"添加注音 [{self.ruby.text}]"
+        return ui_text("添加注音 [{ruby}]").format(ruby=self.ruby.text)
 
 
 class RemoveRubyCommand(Command):
@@ -321,7 +322,7 @@ class RemoveRubyCommand(Command):
     def execute(self) -> None:
         sentence = self.project.get_sentence(self.sentence_id)
         if not sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
 
         self._removed_ruby = sentence.remove_ruby_from_char(self.char_idx)
 
@@ -336,7 +337,7 @@ class RemoveRubyCommand(Command):
     @property
     def description(self) -> str:
         text = self._removed_ruby.text if self._removed_ruby else "?"
-        return f"移除注音 [{text}]"
+        return ui_text("移除注音 [{text}]").format(text=text)
 
 
 class AddSentenceCommand(Command):
@@ -366,7 +367,7 @@ class AddSentenceCommand(Command):
 
     @property
     def description(self) -> str:
-        return f"添加歌词行 [{self.sentence.text[:10]}...]"
+        return ui_text("添加歌词行 [{text}...]").format(text=self.sentence.text[:10])
 
 
 class RemoveSentenceCommand(Command):
@@ -381,7 +382,7 @@ class RemoveSentenceCommand(Command):
     def execute(self) -> None:
         self._sentence = self.project.get_sentence(self.sentence_id)
         if not self._sentence:
-            raise ValueError(f"句子 {self.sentence_id} 不存在")
+            raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
 
         self._index = self.project.sentences.index(self._sentence)
         self.project.remove_sentence(self.sentence_id)
@@ -395,7 +396,7 @@ class RemoveSentenceCommand(Command):
 
     @property
     def description(self) -> str:
-        return "删除歌词行"
+        return ui_text("删除歌词行")
 
 
 class AddSingerCommand(Command):
@@ -416,7 +417,7 @@ class AddSingerCommand(Command):
 
     @property
     def description(self) -> str:
-        return f"添加演唱者 [{self.singer.name}]"
+        return ui_text("添加演唱者 [{name}]").format(name=self.singer.name)
 
 
 class RemoveSingerCommand(Command):
@@ -477,7 +478,7 @@ class RemoveSingerCommand(Command):
 
     @property
     def description(self) -> str:
-        return "删除演唱者"
+        return ui_text("删除演唱者")
 
 
 class TagAndDeleteNextCommand(SentenceSnapshotCommand):

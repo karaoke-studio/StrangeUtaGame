@@ -42,6 +42,7 @@ import numpy as np
 import sounddevice as sd
 import soundfile as sf
 
+from strange_uta_game.messages import ui_text
 from .base import (
     AudioInfo,
     AudioLoadError,
@@ -218,7 +219,7 @@ class SoundDeviceEngine(IAudioEngine):
 
         try:
             if progress_cb:
-                progress_cb("读取音频文件...", 0.0)
+                progress_cb(ui_text("读取音频文件..."), 0.0)
             data, sr = sf.read(file_path, dtype="float32")
             if data.ndim == 1:
                 data = data.reshape(-1, 1)
@@ -271,9 +272,9 @@ class SoundDeviceEngine(IAudioEngine):
             self._start_streaming()
 
         except FileNotFoundError:
-            raise AudioLoadError(f"文件不存在: {file_path}")
+            raise AudioLoadError(ui_text("文件不存在: {file_path}").format(file_path=file_path))
         except Exception as e:
-            raise AudioLoadError(f"加载音频失败: {e}")
+            raise AudioLoadError(ui_text("加载音频失败: {e}").format(e=e))
 
     def prewarm_speeds(
         self,
@@ -335,7 +336,7 @@ class SoundDeviceEngine(IAudioEngine):
 
     def play(self) -> None:
         if self._original_data is None:
-            raise AudioPlaybackError("没有加载音频文件")
+            raise AudioPlaybackError(ui_text("没有加载音频文件"))
 
         if self._state == PlaybackState.PLAYING:
             return
@@ -491,7 +492,7 @@ class SoundDeviceEngine(IAudioEngine):
         - 永远非阻塞。
         """
         if not 0.2 <= speed <= 2.0:
-            raise ValueError(f"速度 {speed} 超出范围 [0.2, 2.0]")
+            raise ValueError(ui_text("速度 {speed} 超出范围 [0.2, 2.0]").format(speed=speed))
         self._speed = float(speed)
 
         with self._state_lock:

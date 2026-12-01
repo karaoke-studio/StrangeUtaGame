@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
     QTextEdit,
     QDialog,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QRect, QSize, QEvent
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QRect, QSize, QEvent
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -773,7 +773,7 @@ class RubyInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[FulltextInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     def _refresh_ch_width_font(self):
         """设置变更时，重新读取卡拉OK主文字字体并应用到字宽统计。"""
@@ -1518,7 +1518,7 @@ class RubyInterface(QWidget):
                 content=self.tr("已删除 {count} 个注音（类型: {types}）").format(
                     count=removed_box[0],
                     types=", ".join(
-                        self.tr(label)
+                        QCoreApplication.translate("DeleteRubyByTypeDialog", label)
                         for ct, label in DeleteRubyByTypeDialog._TYPE_LABELS
                         if ct in selected
                     ),
@@ -1608,7 +1608,7 @@ class RubyInterface(QWidget):
                         auto_check._apply_english_and_endpoints(
                             sentence, check_counts
                         )
-                    progress_cb("更新节奏点", i + 1, total)
+                    progress_cb(self.tr("更新节奏点"), i + 1, total)
             else:
                 auto_check.update_checkpoints_for_project(
                     proj, progress_callback=progress_cb

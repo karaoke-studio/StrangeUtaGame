@@ -13,6 +13,8 @@
 | QWidget 子类（`self.tr` 可用） | `self.tr("中文源串")` |
 | 别名（频繁调用） | 函数顶部 `tr = self.tr` 然后 `tr("...")` |
 | 模块函数 / 非 QObject | `QCoreApplication.translate("Ctx", "...")` |
+| 后端产生的用户提示 | 从 `strange_uta_game.messages` 导入 `ui_text`，使用 `ui_text("无法读取歌词文件: {e}").format(e=exc)`。命令行独立运行时使用源文，界面启动后按当前语言翻译。 |
+| 静态选项和持久化标识 | 用 `translate_noop("上下文", "源串")` 标记可抽取的文本，界面显示时再翻译。 |
 | 一组工具函数共用同一上下文 | 定义 `def _tr(s): return QCoreApplication.translate("Ctx", s)`，后续 `_tr("...")` |
 
 **只有字符串字面量被自动抽取**。`self.tr(variable)` / `self.tr(some_dict[key])` 抽取器拿不到。

@@ -56,7 +56,6 @@ from strange_uta_game.frontend.fluent_widgets import message_question
 from strange_uta_game.frontend.window_sizing import fit_min_size
 
 
-_LOCAL_LABEL = "📒 本地词典"
 _LOCAL_ID = "local"
 
 
@@ -87,7 +86,7 @@ class _FetchWorker(QObject):
             try:
                 entries = fetch_source_entries(url, proxies=proxies)
                 results.append({"id": sid, "entries": entries, "ts": int(time.time())})
-                ok_msgs.append(f"{name}: {len(entries)} 条")
+                ok_msgs.append(self.tr("{name}: {count} 条").format(name=name, count=len(entries)))
             except Exception as e:
                 fail_msgs.append(f"{name}: {e}")
         self.finished.emit(results, ok_msgs, fail_msgs)

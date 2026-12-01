@@ -6,6 +6,7 @@ HH:MM:SS,mmm --> HH:MM:SS,mmm
 字幕文本
 """
 
+from strange_uta_game.messages import ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project
 
@@ -25,7 +26,7 @@ class SRTExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "通用字幕格式（SubRip）"
+        return ui_text("通用字幕格式（SubRip）")
 
     @property
     def file_extension(self) -> str:
@@ -33,7 +34,7 @@ class SRTExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "SRT 字幕文件 (*.srt)"
+        return ui_text("SRT 字幕文件 (*.srt)")
 
     def export(self, project: Project, file_path: str) -> None:
         """导出为 SRT 格式"""
@@ -84,7 +85,7 @@ class SRTExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n\n".join(blocks) + "\n")
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     def _format_srt_timestamp(self, timestamp_ms: int) -> str:
         """格式化 SRT 时间戳: HH:MM:SS,mmm

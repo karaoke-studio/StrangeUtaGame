@@ -18,7 +18,11 @@ import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import CancelledError
 from typing import Callable, Dict, List, Optional
+
+from strange_uta_game.messages import ui_text
+from strange_uta_game.backend.application.ai_timing.wire_text import render_worker_message
 
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentRequest,
@@ -41,11 +45,11 @@ class AlignmentWorkerError(RuntimeError):
     """worker 启动/协议/执行失败（中文消息）。"""
 
 
-class AlignmentWorkerCancelled(RuntimeError):
+class AlignmentWorkerCancelled(RuntimeError, CancelledError):
     """任务已取消。"""
 
-    def __init__(self, message: str = "已取消 AI 打轴"):
-        super().__init__(message)
+    def __init__(self, message: Optional[str] = None):
+        super().__init__(ui_text("已取消 AI 打轴") if message is None else message)
 
 
 class AlignmentWorkerTimeout(AlignmentWorkerError):
@@ -159,7 +163,7 @@ class AlignmentWorkerClient:
             return self._proc
         if not self._python_exe:
             raise AlignmentWorkerError(
-                "未配置对齐运行环境：请先在弹窗中「安装 / 修复」后再执行"
+                ui_text("未配置对齐运行环境：请先在弹窗中「安装 / 修复」后再执行")
             )
         # 注意：这里绝不 clear 取消标志（G10）——启动窗口期的 cancel()
         #（proc 尚为 None，cancel() 只置标志不发送）若在此被 clear 会
@@ -223,13 +227,13 @@ class AlignmentWorkerClient:
         except OSError as exc:
             # 启动失败同样回收刚创建的 stderr 临时文件
             self._discard_stderr_file()
-            raise AlignmentWorkerError(f"无法启动对齐进程：{exc}") from exc
+            raise AlignmentWorkerError(ui_text("无法启动对齐进程：{error}").format(error=exc)) from exc
         return self._proc
 
     def _send(self, obj: dict) -> None:
         proc = self._proc
         if proc is None or proc.stdin is None:
-            raise AlignmentWorkerError("对齐进程未启动")
+            raise AlignmentWorkerError(ui_text("对齐进程未启动"))
         try:
             with self._stdin_lock:
                 proc.stdin.write(encode_message(obj) + "\n")
@@ -323,7 +327,7 @@ class AlignmentWorkerClient:
                         stall_state["last_sig"] = sig
                         stall_state["last_change"] = time.monotonic()
                     if on_progress is not None:
-                        on_progress(sig[0], sig[1], sig[2])
+                        on_progress(sig[0], sig[1], render_worker_message(message))
                 elif mtype == "result":
                     self._finished.set()
                     return deserialize_result(message.get("payload") or {})
@@ -332,7 +336,7 @@ class AlignmentWorkerClient:
                     raise AlignmentWorkerCancelled()
                 elif mtype == "error":
                     self._finished.set()
-                    raise AlignmentWorkerError(str(message.get("message", "对齐失败")))
+                    raise AlignmentWorkerError(render_worker_message(message) or ui_text("对齐失败"))
             # stdout 关闭（进程退出）而无结果
             self._finished.set()
             returncode = proc.wait()
@@ -340,8 +344,7 @@ class AlignmentWorkerClient:
                 raise AlignmentWorkerCancelled()
             if timed_out.is_set():
                 raise AlignmentWorkerTimeout(
-                    f"对齐无进展超时（{int(timeout_s or 0) // 60} 分钟无进度"
-                    "更新），进程已终止"
+                    ui_text("对齐无进展超时（{minutes} 分钟无进度更新），进程已终止").format(minutes=int(timeout_s or 0) // 60)
                 )
             detail = ""
             try:
@@ -351,11 +354,16 @@ class AlignmentWorkerClient:
                 ) as fh:
                     tail = fh.read().strip().splitlines()[-6:]
                 if tail:
-                    detail = "；详情：" + " | ".join(tail)
+                    detail = ui_text("；详情：") + " | ".join(tail)
             except Exception:
                 pass
             raise AlignmentWorkerError(
-                f"对齐进程异常退出（返回码 {returncode}），未返回结果{detail}"
+                ui_text(
+                    "对齐进程异常退出（返回码 {returncode}），未返回结果{detail}"
+                ).format(
+                    returncode=returncode,
+                    detail=detail,
+                )
             )
         finally:
             if watchdog is not None:

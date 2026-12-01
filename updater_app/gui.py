@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from copy import copy
 import ctypes
 import logging
 import re
@@ -15,6 +16,7 @@ from typing import Callable, Optional
 
 from PyQt6.QtCore import (
     QCoreApplication,
+    QLibraryInfo,
     QEasingCurve,
     QPropertyAnimation,
     QRectF,
@@ -58,7 +60,7 @@ def _tr(s: str) -> str:
 class _SignalBridge(QWidget):
     """不可见 widget，仅用来承载跨线程 signal。"""
 
-    log_signal = pyqtSignal(str)
+    log_signal = pyqtSignal(str, str)
 
 
 class _SignalLogHandler(logging.Handler):
@@ -70,7 +72,11 @@ class _SignalLogHandler(logging.Handler):
 
     def emit(self, record: logging.LogRecord) -> None:
         try:
-            self._bridge.log_signal.emit(self.format(record))
+            # 文件日志保留原始诊断；GUI 单独翻译模板，参数仍由 logging 安全格式化。
+            localized = copy(record)
+            if isinstance(record.msg, str):
+                localized.msg = QCoreApplication.translate("UpdaterLog", record.msg)
+            self._bridge.log_signal.emit(self.format(localized), record.getMessage())
         except RuntimeError:
             pass
 
@@ -282,12 +288,13 @@ class _UpdaterWindow(QWidget):
 
     # ── 槽 ──
 
-    def append_log(self, text: str) -> None:
+    def append_log(self, text: str, source: str) -> None:
         self._log.append(text)
         sb = self._log.verticalScrollBar()
         if sb:
             sb.setValue(sb.maximum())
-        self._parse_progress(text)
+        # 原始阶段名驱动进度，不受当前显示语言影响。
+        self._parse_progress(source)
 
     def _parse_progress(self, text: str) -> None:
         m = re.search(r"(\d+)%", text)
@@ -397,19 +404,32 @@ class _UpdaterWindow(QWidget):
 # ───────────────────────── 翻译加载 ─────────────────────────
 
 
-def _load_translator(app: QApplication, app_dir: str, locale: str) -> Optional[QTranslator]:
+def _load_translator(app: QApplication, app_dir: str, locale: str, internal_name: str = "_internal") -> Optional[QTranslator]:
     """尝试从 app_dir/_internal/.../translations/ 加载 .qm 翻译文件。"""
-    if not locale or locale in ("zh_CN", "auto"):
+    # 独立启动和设置为“自动”时，沿用主程序的系统语言规则。
+    if not locale or locale == "auto":
+        from PyQt6.QtCore import QLocale
+        system = QLocale.system().name().split("_")[0]
+        locale = {"ja": "ja_JP", "zh": "zh_CN"}.get(system, "en_US")
+    if locale == "zh_CN":
         return None
 
+    relative = Path("strange_uta_game/frontend/localization/translations") / f"app.{locale}.qm"
+    # 打包版/临时迁移副本优先使用所安装的资源；源码运行时读取同一仓库的词表。
     qm_candidates = [
-        Path(app_dir) / "_internal" / "strange_uta_game" / "frontend"
-        / "localization" / "translations" / f"app.{locale}.qm",
+        Path(app_dir) / internal_name / relative,
+        Path(__file__).resolve().parents[1] / "src" / relative,
     ]
     for qm in qm_candidates:
         if qm.exists():
             translator = QTranslator(app)
             if translator.load(str(qm)):
+                if locale == "ja_JP":
+                    # 独立进程有自己的 Qt 翻译器，退出确认框也应显示日语标准按钮。
+                    standard = QTranslator(translator)
+                    qt_dir = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+                    if standard.load("qtbase_ja", qt_dir):
+                        app.installTranslator(standard)
                 app.installTranslator(translator)
                 return translator
     return None
@@ -473,7 +493,7 @@ def run_gui(args: object, run_func: Callable) -> int:
     # 加载翻译
     app_dir = str(getattr(args, "app_dir", ""))
     locale = getattr(args, "locale", "")
-    _translator = _load_translator(app, app_dir, locale)  # noqa: F841 prevent GC
+    _translator = _load_translator(app, app_dir, locale, getattr(args, "internal_name", "_internal"))  # noqa: F841 prevent GC
 
     version = getattr(args, "target_version", "")
     title = _tr("正在更新到 v{version}").format(version=version) if version else _tr("正在更新…")

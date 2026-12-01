@@ -534,7 +534,7 @@ def _update_updater_from_remote(
                     downloaded = True
                     break
                 except requests.RequestException as e:
-                    last_err = f"网络错误: {e}"
+                    last_err = _tr("网络错误: {error}").format(error=e)
                     log.warning("[self-update] %s from %s (attempt %d/%d)",
                                 last_err, source_id, attempt, _RETRY_COUNT)
                     if attempt < _RETRY_COUNT:
@@ -642,7 +642,7 @@ def launch_updater(plan: LaunchPlan, progress_cb=None) -> LaunchResult:
     if updater is None:
         return LaunchResult(
             launched=False,
-            reason=(
+            reason=_tr(
                 "未找到 Updater.exe。请重新下载完整安装包，或确保 "
                 "Updater.exe 与主程序位于同一目录。"
             ),
@@ -667,7 +667,7 @@ def launch_updater(plan: LaunchPlan, progress_cb=None) -> LaunchResult:
         return LaunchResult(
             launched=False,
             updater_path=str(updater),
-            reason=f"无法复制 Updater.exe 到临时目录: {e}",
+            reason=_tr("无法复制 Updater.exe 到临时目录: {error}").format(error=e),
         )
 
     args = plan.command_args(temp_copy, os.getpid())
@@ -699,7 +699,7 @@ def launch_updater(plan: LaunchPlan, progress_cb=None) -> LaunchResult:
             launched=False,
             updater_path=str(updater),
             temp_copy_path=str(temp_copy),
-            reason=f"启动 Updater 失败: {e}",
+            reason=_tr("启动 Updater 失败: {error}").format(error=e),
         )
 
     return LaunchResult(

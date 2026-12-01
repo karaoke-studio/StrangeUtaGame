@@ -7,6 +7,7 @@ Kirakara 沿用春日向注音语法，并可选择是否附加罗马音层。�
 from copy import deepcopy
 from typing import Dict, List, Optional, Set, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Character, Project, Sentence
 from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
     sentences_to_kasugamuki,
@@ -25,7 +26,7 @@ class KirakaraExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "Kirakara 注音格式（可选罗马音及演唱者标签）"
+        return ui_text("Kirakara 注音格式（可选罗马音及演唱者标签）")
 
     @property
     def file_extension(self) -> str:
@@ -33,7 +34,7 @@ class KirakaraExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "Kirakara 注音文件 (*.krl)"
+        return ui_text("Kirakara 注音文件 (*.krl)")
 
     @staticmethod
     def _default_singer_id(project: Project) -> Optional[str]:
@@ -203,7 +204,7 @@ class KirakaraExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as file:
                 file.write(content)
         except Exception as exc:
-            raise ExportError(f"导出 Kirakara 格式失败: {exc}") from exc
+            raise ExportError(ui_text("导出 Kirakara 格式失败: {exc}").format(exc=exc)) from exc
 
 
 # 保留旧类名，避免第三方代码的 import 在格式升级后立即失效。

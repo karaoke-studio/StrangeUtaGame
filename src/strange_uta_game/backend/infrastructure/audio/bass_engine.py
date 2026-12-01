@@ -18,6 +18,7 @@ from typing import Callable, Optional
 import numpy as np
 import soundfile as sf
 
+from strange_uta_game.messages import ui_text
 from .base import (
     AudioInfo,
     AudioLoadError,
@@ -336,16 +337,16 @@ class BassEngine(IAudioEngine):
             self._cleanup_generated_playback()
 
             if not Path(file_path).is_file():
-                raise AudioLoadError(f"加载音频失败: 文件不存在: {file_path}")
+                raise AudioLoadError(ui_text("加载音频失败: 文件不存在: {file_path}").format(file_path=file_path))
 
             if not self._ensure_initialized():
                 err = _bass.BASS_ErrorGetCode()
-                raise AudioLoadError(f"BASS 初始化失败 (error {err})")
+                raise AudioLoadError(ui_text("BASS 初始化失败 (error {err})").format(err=err))
 
             if progress_cb:
-                progress_cb("读取音频...", 0.0)
+                progress_cb(ui_text("读取音频..."), 0.0)
             if progress_cb:
-                progress_cb("创建 BASS 流...", 0.3)
+                progress_cb(ui_text("创建 BASS 流..."), 0.3)
 
             # Common path: open the file directly (single PRESCAN). Only fall
             # back to conversion when BASS itself cannot decode the container.
@@ -383,7 +384,7 @@ class BassEngine(IAudioEngine):
             self._cache_output_latency()
 
             if progress_cb:
-                progress_cb("就绪", 1.0)
+                progress_cb(ui_text("就绪"), 1.0)
 
     def _convert_for_bass(self, file_path: str, progress_cb=None) -> str:
         """Convert a file BASS cannot open into a path it can.
@@ -418,7 +419,7 @@ class BassEngine(IAudioEngine):
             self._generated_playback_path = str(wav_path)
             return str(wav_path)
         except Exception as exc:
-            raise AudioLoadError(f"BASS 无法打开文件，且转换失败: {exc}") from exc
+            raise AudioLoadError(ui_text("BASS 无法打开文件，且转换失败: {exc}").format(exc=exc)) from exc
 
     @staticmethod
     def _fallback_cache_dir() -> Path:
@@ -472,7 +473,10 @@ class BassEngine(IAudioEngine):
         )
         if not self._decode_stream:
             err = _bass.BASS_ErrorGetCode()
-            raise AudioLoadError(f"BASS 无法打开文件 (error {err}): {playback_path}")
+            raise AudioLoadError(ui_text("BASS 无法打开文件 (error {err}): {playback_path}").format(
+                err=err,
+                playback_path=playback_path,
+            ))
 
         self._tempo_stream = _bass_fx.BASS_FX_TempoCreate(
             self._decode_stream, BASS_FX_FREESOURCE
@@ -481,7 +485,7 @@ class BassEngine(IAudioEngine):
             err = _bass.BASS_ErrorGetCode()
             _bass.BASS_StreamFree(self._decode_stream)
             self._decode_stream = 0
-            raise AudioLoadError(f"BASS_FX_TempoCreate 失败 (error {err})")
+            raise AudioLoadError(ui_text("BASS_FX_TempoCreate 失败 (error {err})").format(err=err))
         self._decode_stream = 0
         self._apply_tempo_options()
 
@@ -631,17 +635,17 @@ class BassEngine(IAudioEngine):
             # Rebuild from it instead of forcing the user to reload the file.
             if self._tempo_stream == 0:
                 if not self._rebuild_streams():
-                    raise AudioPlaybackError("没有加载音频文件")
+                    raise AudioPlaybackError(ui_text("没有加载音频文件"))
             if self._state == PlaybackState.PLAYING:
                 return
             if not _bass.BASS_ChannelPlay(self._tempo_stream, 0):
                 # Play failed — attempt a synchronous full device recovery once.
                 if not self._recover_device_sync("play failed"):
                     err = _bass.BASS_ErrorGetCode()
-                    raise AudioPlaybackError(f"BASS 播放失败 (error {err})")
+                    raise AudioPlaybackError(ui_text("BASS 播放失败 (error {err})").format(err=err))
                 if not _bass.BASS_ChannelPlay(self._tempo_stream, 0):
                     err = _bass.BASS_ErrorGetCode()
-                    raise AudioPlaybackError(f"BASS 播放失败 (error {err})")
+                    raise AudioPlaybackError(ui_text("BASS 播放失败 (error {err})").format(err=err))
             self._state = PlaybackState.PLAYING
 
     def pause(self) -> None:
@@ -892,7 +896,7 @@ class BassEngine(IAudioEngine):
 
     def set_speed(self, speed: float) -> None:
         if not 0.2 <= speed <= 2.0:
-            raise ValueError(f"速度 {speed} 超出范围 [0.2, 2.0]")
+            raise ValueError(ui_text("速度 {speed} 超出范围 [0.2, 2.0]").format(speed=speed))
         self._speed = float(speed)
         self._apply_speed()
         if self._render_progress_cb is not None:

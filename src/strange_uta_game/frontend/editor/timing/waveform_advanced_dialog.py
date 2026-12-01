@@ -63,6 +63,7 @@ from strange_uta_game.frontend.fluent_widgets import (
     RangeSlider,
     WorkspaceSwitcher,
 )
+from strange_uta_game.messages import translate_noop
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 from strange_uta_game.frontend.workers import BpmDetectWorker
 
@@ -84,13 +85,13 @@ _MODE_DUAL = "dual"
 
 # ID 顺序与后端公开列表一致；文本留在 UI 层以便翻译。
 _COLORMAP_LABELS = {
-    "inferno": "项目默认（Inferno）",
-    "magma": "Magma（暖色）",
-    "viridis": "Viridis",
-    "cividis": "Cividis（色弱友好）",
-    "blue_on_black": "蓝黑",
-    "grayscale": "灰度",
-    "turbo": "Turbo（彩虹）",
+    "inferno": translate_noop("WaveformAdvancedDialog", "项目默认（Inferno）"),
+    "magma": translate_noop("WaveformAdvancedDialog", "Magma（暖色）"),
+    "viridis": translate_noop("WaveformAdvancedDialog", "Viridis"),
+    "cividis": translate_noop("WaveformAdvancedDialog", "Cividis（色弱友好）"),
+    "blue_on_black": translate_noop("WaveformAdvancedDialog", "蓝黑"),
+    "grayscale": translate_noop("WaveformAdvancedDialog", "灰度"),
+    "turbo": translate_noop("WaveformAdvancedDialog", "Turbo（彩虹）"),
 }
 
 

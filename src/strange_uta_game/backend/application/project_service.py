@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Optional, Callable, List
 from dataclasses import dataclass
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Project, Singer, Sentence
 from strange_uta_game.backend.infrastructure.persistence.sug_io import (
     SugProjectParser,
@@ -94,11 +95,11 @@ class ProjectService:
 
         except SugParseError as e:
             if self._callbacks.on_error:
-                self._callbacks.on_error(f"打开项目失败: {e}")
+                self._callbacks.on_error(ui_text("打开项目失败: {e}").format(e=e))
             return None
         except Exception as e:
             if self._callbacks.on_error:
-                self._callbacks.on_error(f"未知错误: {e}")
+                self._callbacks.on_error(ui_text("未知错误: {e}").format(e=e))
             return None
 
     def save_project(self, file_path: str) -> bool:
@@ -112,7 +113,7 @@ class ProjectService:
         """
         if not self._current_project:
             if self._callbacks.on_error:
-                self._callbacks.on_error("没有当前项目可保存")
+                self._callbacks.on_error(ui_text("没有当前项目可保存"))
             return False
 
         try:
@@ -125,11 +126,11 @@ class ProjectService:
 
         except SugParseError as e:
             if self._callbacks.on_error:
-                self._callbacks.on_error(f"保存项目失败: {e}")
+                self._callbacks.on_error(ui_text("保存项目失败: {e}").format(e=e))
             return False
         except Exception as e:
             if self._callbacks.on_error:
-                self._callbacks.on_error(f"未知错误: {e}")
+                self._callbacks.on_error(ui_text("未知错误: {e}").format(e=e))
             return False
 
     def import_lyrics(self, file_path: str, singer_id: str = None) -> List[Sentence]:
@@ -146,7 +147,7 @@ class ProjectService:
         """
         if not self._current_project:
             if self._callbacks.on_error:
-                self._callbacks.on_error("没有当前项目")
+                self._callbacks.on_error(ui_text("没有当前项目"))
             return []
 
         # 获取演唱者ID
@@ -173,7 +174,7 @@ class ProjectService:
 
         except Exception as e:
             if self._callbacks.on_error:
-                self._callbacks.on_error(f"导入歌词失败: {e}")
+                self._callbacks.on_error(ui_text("导入歌词失败: {e}").format(e=e))
             return []
 
     def validate_project(self) -> List[str]:
@@ -183,7 +184,7 @@ class ProjectService:
             错误信息列表（为空表示验证通过）
         """
         if not self._current_project:
-            return ["没有当前项目"]
+            return [ui_text("没有当前项目")]
 
         return self._current_project.validate()
 

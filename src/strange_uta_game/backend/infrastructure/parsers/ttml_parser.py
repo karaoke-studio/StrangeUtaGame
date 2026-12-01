@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import AuxTrack, Character, Sentence
 
 from .lyric_parser import LyricParser, ParseError, ParsedLine, parse_to_sentences
@@ -662,17 +663,17 @@ class TTMLParser(LyricParser):
         if content:
             content = content.lstrip("\ufeff")
         if not content or not content.strip():
-            raise ParseError("TTML 内容为空")
+            raise ParseError(ui_text("TTML 内容为空"))
         if "<!DOCTYPE" in content.upper() or "<!ENTITY" in content.upper():
-            raise ParseError("TTML 不允许 DOCTYPE / ENTITY 声明")
+            raise ParseError(ui_text("TTML 不允许 DOCTYPE / ENTITY 声明"))
 
         try:
             root = ET.fromstring(content)
         except ET.ParseError as exc:
-            raise ParseError(f"TTML XML 解析失败: {exc}") from exc
+            raise ParseError(ui_text("TTML XML 解析失败: {exc}").format(exc=exc)) from exc
 
         if _local(root.tag) != "tt":
-            raise ParseError("不是 TTML 文件：根元素不是 <tt>")
+            raise ParseError(ui_text("不是 TTML 文件：根元素不是 <tt>"))
 
         document = TTMLDocument(language=_attr(root, "lang", XML_NS))
         time_values: List[str] = []
@@ -698,7 +699,7 @@ class TTMLParser(LyricParser):
                     )
                 except RecursionError as exc:
                     raise ParseError(
-                        "TTML 嵌套层级过深，无法安全解析"
+                        ui_text("TTML 嵌套层级过深，无法安全解析")
                     ) from exc
                 if line is not None:
                     document.lines.append(line)
@@ -762,30 +763,30 @@ class TTMLParser(LyricParser):
                 if namespace == TTS_NS and attr != "ruby":
                     if elem is root and attr == "extent":
                         continue
-                    note("字体、颜色、位置、图片等 tts 样式")
+                    note(ui_text("字体、颜色、位置、图片等 tts 样式"))
             if local == "itunesmetadata":
-                note("Apple Music 头部元数据（songwriters / 翻译 / 音译 sidecar 等）")
+                note(ui_text("Apple Music 头部元数据（songwriters / 翻译 / 音译 sidecar 等）"))
             elif local in ("translations", "transliterations"):
-                note("Apple Music 头部翻译 / 音译 sidecar")
+                note(ui_text("Apple Music 头部翻译 / 音译 sidecar"))
             elif local in ("styling", "style"):
-                note("TTML 样式表（styling / style）")
+                note(ui_text("TTML 样式表（styling / style）"))
             elif local in ("layout", "region"):
-                note("TTML 布局 / 区域（layout / region）")
+                note(ui_text("TTML 布局 / 区域（layout / region）"))
             elif local in ("image", "audio", "font"):
-                note("TTML 外部资源（图片 / 音频 / 字体）")
+                note(ui_text("TTML 外部资源（图片 / 音频 / 字体）"))
             elif local == "meta":
                 key_name = _attr(elem, "key")
                 if key_name in ("obscene", "empty-beat"):
-                    note(f"AMLL 元数据 {key_name}")
+                    note(ui_text("AMLL 元数据 {key_name}").format(key_name=key_name))
             elif local in ("copyright", "desc", "set", "metadata-item"):
-                note("其他 ttm 元数据（版权 / 描述等）")
+                note(ui_text("其他 ttm 元数据（版权 / 描述等）"))
             if _is_aux_element(elem) and any(
                 _is_aux_element(child)
                 for child in elem.iter()
                 if child is not elem
             ):
                 note(
-                    "嵌套在辅助轨内的其他辅助 role（导入后会提升为主行同级 span）"
+                    ui_text("嵌套在辅助轨内的其他辅助 role（导入后会提升为主行同级 span）")
                 )
         document.dropped_features = labels
 

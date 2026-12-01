@@ -19,6 +19,7 @@ LRC 格式是通用歌词格式：
 """
 
 from typing import List, Optional
+from strange_uta_game.messages import translate_noop, ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project, Sentence
 
@@ -33,11 +34,11 @@ class LRCExporter(BaseExporter):
 
     @property
     def name(self) -> str:
-        return "LRC (增强型)"
+        return translate_noop("BackendMessages", "LRC (增强型)")
 
     @property
     def description(self) -> str:
-        return "增强型 LRC 格式，逐字时间标签使用尖括号"
+        return ui_text("增强型 LRC 格式，逐字时间标签使用尖括号")
 
     @property
     def file_extension(self) -> str:
@@ -45,7 +46,7 @@ class LRCExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "LRC 歌词文件 (*.lrc)"
+        return ui_text("LRC 歌词文件 (*.lrc)")
 
     def export(self, project: Project, file_path: str) -> None:
         """导出为 LRC 格式"""
@@ -78,7 +79,7 @@ class LRCExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     # ── 辅助：定位停顿点拖音时间戳 ──
 
@@ -144,11 +145,11 @@ class LRCLineExporter(LRCExporter):
 
     @property
     def name(self) -> str:
-        return "LRC (逐行)"
+        return translate_noop("BackendMessages", "LRC (逐行)")
 
     @property
     def description(self) -> str:
-        return "LRC 逐行格式，每行一个时间标签"
+        return ui_text("LRC 逐行格式，每行一个时间标签")
 
     def _export_sentence(self, sentence: Sentence) -> str:
         """导出一行歌词（逐行格式，只取行起始时间）"""
@@ -172,11 +173,11 @@ class LRCWordExporter(LRCExporter):
 
     @property
     def name(self) -> str:
-        return "LRC (逐字)"
+        return translate_noop("BackendMessages", "LRC (逐字)")
 
     @property
     def description(self) -> str:
-        return "LRC 逐字格式，每个字符一个时间标签"
+        return ui_text("LRC 逐字格式，每个字符一个时间标签")
 
     def _export_sentence(self, sentence: Sentence) -> str:
         """导出一行歌词（逐字格式，方括号时间标签）
@@ -223,7 +224,7 @@ class KRAExporter(LRCExporter):
 
     @property
     def description(self) -> str:
-        return "卡拉 OK 专用格式（同 LRC）"
+        return ui_text("卡拉 OK 专用格式（同 LRC）")
 
     @property
     def file_extension(self) -> str:
@@ -231,4 +232,4 @@ class KRAExporter(LRCExporter):
 
     @property
     def file_filter(self) -> str:
-        return "KRA 卡拉 OK 文件 (*.kra)"
+        return ui_text("KRA 卡拉 OK 文件 (*.kra)")

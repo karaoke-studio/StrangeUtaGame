@@ -85,6 +85,8 @@ v1 范围（刻意不做，对照 plan_lrc 逐项）：
 第 355-357 行：``left_margin_ms = right_margin_ms = 1500``）。
 """
 
+from strange_uta_game.messages import ui_text
+
 import hashlib
 import json
 from dataclasses import dataclass
@@ -189,7 +191,7 @@ def plan_windows(
     for line_idx, start_ms, _end_ms in lines:
         if prev_idx is not None and line_idx <= prev_idx:
             raise ValueError(
-                f"行索引必须严格递增：{line_idx} 不晚于前一行 {prev_idx}"
+                ui_text("行索引必须严格递增：{line_idx} 不晚于前一行 {prev_idx}").format(line_idx=line_idx, prev_idx=prev_idx)
             )
         prev_idx = line_idx
         # exclude：锚点超出音频 [0, 时长) 的行整行不参与（对照 validate_anchors）

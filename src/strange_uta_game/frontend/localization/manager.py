@@ -6,7 +6,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from PyQt6.QtCore import QCoreApplication, QLocale, QTranslator
+from PyQt6.QtCore import QCoreApplication, QLibraryInfo, QLocale, QTranslator
+
+from strange_uta_game.messages import set_message_translator
+
+# 同一入口也适用于宿主提供的 Qt 翻译器；后端无需持有窗口或依赖 Qt。
+set_message_translator(QCoreApplication.translate)
 
 
 class _Signal:
@@ -265,6 +270,7 @@ class LocalizationManager:
         self._app_translator: Optional[QTranslator] = None
         self._fluent_translator: Optional[QTranslator] = None
         self._fallback_translator: Optional[QTranslator] = None
+        self._qt_translator: Optional[QTranslator] = None
         self._current: Language = DEFAULT_LANGUAGE
         self._effective_code: str = DEFAULT_LANGUAGE.code
 
@@ -320,6 +326,9 @@ class LocalizationManager:
         if self._fallback_translator is not None:
             app.removeTranslator(self._fallback_translator)
             self._fallback_translator = None
+        if self._qt_translator is not None:
+            app.removeTranslator(self._qt_translator)
+            self._qt_translator = None
 
         # ── 安装 fallback translator（先装，Qt 按 LIFO 倒序查找，
         # fallback 作为兜底**最后**才被检查）─────────────────────────
@@ -329,6 +338,14 @@ class LocalizationManager:
             if fb.load_from_ts(effective):
                 app.installTranslator(fb)
                 self._fallback_translator = fb
+
+        # 文件选择框和标准按钮使用 Qt 自己的词库；让应用译文仍有更高优先级。
+        if effective.code == "ja_JP":
+            qt_tr = QTranslator()
+            qt_dir = QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)
+            if qt_tr.load("qtbase_ja", qt_dir):
+                app.installTranslator(qt_tr)
+                self._qt_translator = qt_tr
 
         # ── 安装 app translator ─────────────────────────────────────
         # pseudo 走自己的可视化分支，其余按 .qm 文件加载（zh_CN 没 .qm 时

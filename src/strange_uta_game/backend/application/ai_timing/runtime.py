@@ -17,6 +17,7 @@ import json
 import re
 import subprocess
 import sys
+from concurrent.futures import CancelledError
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
@@ -102,6 +103,8 @@ RUNTIME_VARIANT_CPU = "windows-cpu"
 RUNTIME_VARIANT_CUDA = "windows-cu128"
 # cu128 wheel 需要的最低 NVIDIA 驱动（与工作台同口径）
 CUDA_12_8_MIN_WINDOWS_DRIVER = (570, 65)
+
+from strange_uta_game.messages import ui_text
 
 from strange_uta_game.backend.application.ai_timing.ailog import ailog
 from strange_uta_game.backend.infrastructure.windows import (
@@ -362,25 +365,29 @@ def explain_release_variant() -> Tuple[str, str]:
     gpu = detect_nvidia_gpu()
     if not gpu:
         adapters = ", ".join(a["name"] for a in _wmi_adapters() if a["name"])
-        detail = f"（本机适配器：{adapters}）" if adapters else ""
+        detail = ui_text("（本机适配器：{adapters}）").format(adapters=adapters) if adapters else ""
         return (
             RUNTIME_VARIANT_CPU,
-            f"未检测到 NVIDIA 显卡{detail}",
+            ui_text("未检测到 NVIDIA 显卡{detail}").format(detail=detail),
         )
     driver = _nvidia_driver_version()
     if not nvidia_driver_supports_cu128():
-        shown = driver or "未知版本"
+        shown = driver or ui_text("未知版本")
         return (
             RUNTIME_VARIANT_CPU,
-            f"检测到 NVIDIA 显卡（{gpu}），但驱动 {shown} 低于"
-            f" {_min_driver_text()}（CUDA 12.8 最低要求），已安装 CPU 版；"
-            f"更新 NVIDIA 驱动到 {_min_driver_text()} 以上后，点「安装 / 修复」"
-            "即可升级 CUDA 版",
+            ui_text(
+                "检测到 NVIDIA 显卡（{gpu}），但驱动 {shown} 低于 {minimum}（CUDA 12.8 最低要求），已安装 CPU 版；更新 NVIDIA 驱动到 {minimum} 以上后，点「安装 / 修复」即可升级 CUDA 版"
+            ).format(
+                gpu=gpu,
+                shown=shown,
+                minimum=_min_driver_text(),
+            ),
         )
     return (
         RUNTIME_VARIANT_CUDA,
-        f"检测到 NVIDIA 显卡（{gpu}），驱动 {driver or '（版本未知，已达标准入）'}"
-        "满足 CUDA 版要求",
+        ui_text("检测到 NVIDIA 显卡（{gpu}），驱动 {driver}满足 CUDA 版要求").format(
+            gpu=gpu, driver=driver or ui_text("（版本未知，已达标准入）")
+        ),
     )
 
 
@@ -506,14 +513,14 @@ def fetch_runtime_release_manifest(
             errors.append(f"{cand_url}: {exc}")
     if manifest is None:
         raise AiRuntimeError(
-            f"获取运行环境清单失败（已尝试 {len(attempts)} 个下载源）："
+            ui_text("获取运行环境清单失败（已尝试 {sources} 个下载源）：").format(sources=len(attempts))
             + "；".join(errors[-3:])
         )
     if manifest.get("schema") != 1:
-        raise AiRuntimeError("运行环境清单格式不受支持")
+        raise AiRuntimeError(ui_text("运行环境清单格式不受支持"))
     parts = ((manifest.get("archive") or {}).get("parts")) or []
     if not parts:
-        raise AiRuntimeError("运行环境清单缺少下载分片")
+        raise AiRuntimeError(ui_text("运行环境清单缺少下载分片"))
     return manifest
 
 
@@ -544,7 +551,7 @@ def _replace_dir_with_retry(src: Path, dst: Path) -> None:
         except OSError as exc:
             last = exc
             _time.sleep(0.5)
-    raise AiRuntimeError(f"替换运行环境目录失败：{last}")
+    raise AiRuntimeError(ui_text("替换运行环境目录失败：{last}").format(last=last))
 
 
 INSTALL_LOG_NAME = "install.log"
@@ -644,7 +651,7 @@ def _download_verified(
         return digest.hexdigest() == expected_sha256
 
     if _ok(dest):
-        progress(base_pct + span_pct, f"{label}已存在且校验通过，复用")
+        progress(base_pct + span_pct, ui_text("{label}已存在且校验通过，复用").format(label=label))
         return
 
     part = dest.with_name(dest.name + ".part")
@@ -657,8 +664,13 @@ def _download_verified(
         if attempt_idx:
             progress(
                 base_pct,
-                f"{label}下载源失败，切换备用源重试"
-                f"（{attempt_idx + 1}/{len(attempts)}）",
+                ui_text(
+                    "{label}下载源失败，切换备用源重试（{number}/{sources}）"
+                ).format(
+                    label=label,
+                    number=attempt_idx + 1,
+                    sources=len(attempts),
+                ),
             )
         sha = hashlib.sha256()
         try:
@@ -681,7 +693,7 @@ def _download_verified(
             with resp, part.open("wb") as fh:
                 for chunk in resp.iter_content(chunk_size=1024 * 1024):
                     if cancel and cancel():
-                        raise AiRuntimeError("已取消")
+                        raise AiRuntimeCancelled(ui_text("已取消"))
                     if not chunk:
                         continue
                     fh.write(chunk)
@@ -706,18 +718,21 @@ def _download_verified(
                             + int(
                                 span_pct * min(1.0, done / max(1, expected_size))
                             ),
-                            f"{label}{done // 1024 // 1024}MB/"
-                            f"{expected_size // 1024 // 1024}MB"
-                            f"（{rate:.1f}MB/s，预计剩余 {m}:{s:02d}）",
+                            ui_text(
+                                "{label}{done_mb}MB/{size_mb}MB（{rate:.1f}MB/s，预计剩余 {m}:{s:02d}）"
+                            ).format(
+                                label=label,
+                                done_mb=done // 1024 // 1024,
+                                size_mb=expected_size // 1024 // 1024,
+                                rate=rate,
+                                m=m,
+                                s=s,
+                            ),
                         )
-        except AiRuntimeError as exc:
-            if str(exc) == "已取消":
-                # .part 每个源全新写入、无断点复用价值：取消即清，
-                # 否则 staging 残留最多 ~3.2GB 死重并干扰磁盘预检
-                part.unlink(missing_ok=True)
-                raise
-            errors.append(f"{cand_url}: {exc}")
-            continue
+        except CancelledError:
+            # 该分片不能跨源续传，用户取消时直接清理并停止重试。
+            part.unlink(missing_ok=True)
+            raise
         except Exception as exc:
             errors.append(f"{cand_url}: {exc}")
             continue
@@ -725,7 +740,7 @@ def _download_verified(
         if sha.hexdigest() != expected_sha256 or (
             expected_size and done != expected_size
         ):
-            errors.append(f"{cand_url}: 下载校验失败")
+            errors.append(ui_text("{cand_url}: 下载校验失败").format(cand_url=cand_url))
             continue
         part.replace(dest)
         return
@@ -734,13 +749,17 @@ def _download_verified(
     # staging 供重试复用），再向上抛中文错误
     part.unlink(missing_ok=True)
     raise AiRuntimeError(
-        f"下载失败（{label or url}），已尝试 {len(attempts)} 个下载源："
+        ui_text("下载失败（{source}），已尝试 {sources} 个下载源：").format(source=label or url, sources=len(attempts))
         + "；".join(errors[-3:])
     )
 
 
 class AiRuntimeError(RuntimeError):
     """Runtime 操作错误（中文消息）。"""
+
+
+class AiRuntimeCancelled(AiRuntimeError, CancelledError):
+    """环境安装或下载由用户取消，保留既有 Runtime 异常契约。"""
 
 
 class PipInstallError(AiRuntimeError):
@@ -781,7 +800,7 @@ class RuntimeStatus:
     @property
     def summary(self) -> str:
         if not self.available:
-            return self.message or "对齐运行环境不可用"
+            return self.message or ui_text("对齐运行环境不可用")
         device = "CUDA" if self.cuda_available else "CPU"
         return (
             f"PyTorch {self.torch_version} · Transformers "
@@ -795,12 +814,11 @@ def _attach_gpu_note(status: RuntimeStatus) -> RuntimeStatus:
         gpu = detect_nvidia_gpu()
         if gpu:
             variant, reason = explain_release_variant()
-            if variant == RUNTIME_VARIANT_CPU and "低于" in reason:
+            if variant == RUNTIME_VARIANT_CPU:
                 status.note = reason
             else:
                 status.note = (
-                    f"当前为 CPU 版运行环境；检测到 NVIDIA 显卡（{gpu}），"
-                    "点「安装 / 修复」可升级 CUDA 版"
+                    ui_text("当前为 CPU 版运行环境；检测到 NVIDIA 显卡（{gpu}），点「安装 / 修复」可升级 CUDA 版").format(gpu=gpu)
                 )
     return status
 
@@ -1005,14 +1023,14 @@ class AiRuntimeManager:
             return RuntimeStatus(
                 available=False,
                 python_path="",
-                message="尚未安装对齐运行环境，请点击「安装 / 修复」",
+                message=ui_text("尚未安装对齐运行环境，请点击「安装 / 修复」"),
             )
         if not Path(exe).is_file() and exe != sys.executable:
             _log_probe_outcome(exe, "解释器路径不存在")
             return RuntimeStatus(
                 available=False,
                 python_path=exe,
-                message=f"Python 路径不存在：{exe}",
+                message=ui_text("Python 路径不存在：{exe}").format(exe=exe),
             )
         try:
             completed = subprocess.run(
@@ -1032,19 +1050,19 @@ class AiRuntimeManager:
                 return self.probe(exe, timeout_s=90.0)
             _log_probe_outcome(exe, f"探测超时（>{timeout_s:.0f}s）")
             return RuntimeStatus(
-                available=False, python_path=exe, message="探测超时，请重试"
+                available=False, python_path=exe, message=ui_text("探测超时，请重试")
             )
         except OSError as exc:
             _log_probe_outcome(exe, f"无法启动 Python：{exc}")
             return RuntimeStatus(
-                available=False, python_path=exe, message=f"无法启动 Python：{exc}"
+                available=False, python_path=exe, message=ui_text("无法启动 Python：{error}").format(error=exc)
             )
         if completed.returncode != 0:
             missing = self._parse_missing_module(completed.stderr or "")
             message = (
-                f"缺少对齐依赖（{missing}），请下载对齐运行环境"
+                ui_text("缺少对齐依赖（{missing}），请下载对齐运行环境").format(missing=missing)
                 if missing
-                else "对齐运行环境校验失败"
+                else ui_text("对齐运行环境校验失败")
             )
             _log_probe_outcome(
                 exe,
@@ -1065,7 +1083,7 @@ class AiRuntimeManager:
                 f"stderr={(completed.stderr or '').strip()[-500:]}"
             )
             return RuntimeStatus(
-                available=False, python_path=exe, message="探测输出无法解析"
+                available=False, python_path=exe, message=ui_text("探测输出无法解析")
             )
         status = RuntimeStatus(
             available=True,
@@ -1128,8 +1146,7 @@ class AiRuntimeManager:
             # 提示（源码运行的 macOS 走上面的 venv 路径，完全可用）
             if sys.platform != "win32":
                 raise AiRuntimeError(
-                    "macOS 打包版暂不支持自动安装运行环境；"
-                    "源码运行的 macOS 可直接使用（安装/修复走 venv 路径）"
+                    ui_text("macOS 打包版暂不支持自动安装运行环境；源码运行的 macOS 可直接使用（安装/修复走 venv 路径）")
                 )
             return self.install_from_release(
                 target_dir,
@@ -1156,7 +1173,7 @@ class AiRuntimeManager:
         gpu_name = detect_nvidia_gpu()
         use_cuda = bool(gpu_name) and nvidia_driver_supports_cu128()
         if use_cuda:
-            progress(2, f"检测到 NVIDIA GPU（{gpu_name}），安装 CUDA 版运行环境")
+            progress(2, ui_text("检测到 NVIDIA GPU（{gpu_name}），安装 CUDA 版运行环境").format(gpu_name=gpu_name))
             ailog("install", f"use_cuda=True（{gpu_name}）")
             import shutil as _shutil
 
@@ -1169,10 +1186,12 @@ class AiRuntimeManager:
                 )
                 if free_gb < CUDA_RUNTIME_DISK_GB:
                     raise AiRuntimeError(
-                        f"CUDA 版运行环境安装期间（含下载缓存）约需"
-                        f"{CUDA_RUNTIME_DISK_GB}GB 磁盘，当前剩余 "
-                        f"{free_gb:.1f}GB（完成后实际占用约 5GB）。"
-                        "请清理磁盘后重试"
+                        ui_text(
+                            "CUDA 版运行环境安装期间（含下载缓存）约需{cuda_runtime_disk_gb}GB 磁盘，当前剩余 {free_gb:.1f}GB（完成后实际占用约 5GB）。请清理磁盘后重试"
+                        ).format(
+                            cuda_runtime_disk_gb=CUDA_RUNTIME_DISK_GB,
+                            free_gb=free_gb,
+                        )
                     )
             except AiRuntimeError:
                 raise
@@ -1184,13 +1203,18 @@ class AiRuntimeManager:
                 # 不再让用户对着「安装成功却是 CPU」猜哪里出了问题
                 # （最终提示由 probe 的 _attach_gpu_note 统一附上）
                 _, reason = explain_release_variant()
-                progress(2, f"检测到 NVIDIA GPU（{gpu_name}），但驱动低于 {_min_driver_text()}，安装 CPU 版运行环境")
+                progress(2, ui_text(
+                    "检测到 NVIDIA GPU（{gpu_name}），但驱动低于 {minimum}，安装 CPU 版运行环境"
+                ).format(
+                    gpu_name=gpu_name,
+                    minimum=_min_driver_text(),
+                ))
                 ailog("install", f"use_cuda=False：{reason}")
             else:
-                progress(2, "未检测到 NVIDIA GPU，安装 CPU 版运行环境")
+                progress(2, ui_text("未检测到 NVIDIA GPU，安装 CPU 版运行环境"))
                 ailog("install", "use_cuda=False：未检测到 NVIDIA 显卡")
 
-        progress(4, f"创建虚拟环境：{target_dir}")
+        progress(4, ui_text("创建虚拟环境：{target_dir}").format(target_dir=target_dir))
         try:
             # 懒加载：嵌入式 Python 发行版（托管 PyMSS runtime）没有 venv
             # 模块——worker 子进程也会导入本模块，顶层 import 会让对齐
@@ -1198,20 +1222,19 @@ class AiRuntimeManager:
             import venv
         except ImportError as exc:
             raise AiRuntimeError(
-                "该解释器是嵌入式发行版，不支持创建虚拟环境；"
-                "请使用共享运行环境安装（install_shared）"
+                ui_text("该解释器是嵌入式发行版，不支持创建虚拟环境；请使用共享运行环境安装（install_shared）")
             ) from exc
         try:
             venv.create(target_dir, with_pip=True, clear=False)
         except (OSError, ValueError) as exc:
-            raise AiRuntimeError(f"创建虚拟环境失败：{exc}") from exc
+            raise AiRuntimeError(ui_text("创建虚拟环境失败：{error}").format(error=exc)) from exc
 
         python_exe = self._venv_python(target_dir)
         if not python_exe.is_file():
-            raise AiRuntimeError("虚拟环境创建后未找到 python.exe")
+            raise AiRuntimeError(ui_text("虚拟环境创建后未找到 python.exe"))
 
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(ui_text("已取消"))
 
         # pip 参数一次构建：dry-run 预估与正式安装复用同一组参数
         # （此前 dry-run 引用了尚未定义的 args，UnboundLocalError 被静默
@@ -1327,9 +1350,11 @@ class AiRuntimeManager:
                 wants_cuda = variant_now == RUNTIME_VARIANT_CUDA
                 if wants_cuda and torch_tag != TORCH_CUDA_TAG:
                     msg = (
-                        f"现有运行环境为 CPU 版（torch {torch_ver}），"
-                        f"本机已具备 CUDA 条件，重新下载 CUDA 版运行环境"
-                        f"（无需手动删除旧环境）"
+                        ui_text(
+                            "现有运行环境为 CPU 版（torch {torch_ver}），本机已具备 CUDA 条件，重新下载 CUDA 版运行环境（无需手动删除旧环境）"
+                        ).format(
+                            torch_ver=torch_ver,
+                        )
                     )
                     progress(2, msg)
                     ailog("install", f"快路径放弃（升级）：{msg}")
@@ -1345,7 +1370,7 @@ class AiRuntimeManager:
                         f"复用现有 torch {torch_ver}+{torch_tag}",
                     )
                 if not (wants_cuda and torch_tag != TORCH_CUDA_TAG):
-                    progress(60, "检测到已安装的运行环境，跳过下载")
+                    progress(60, ui_text("检测到已安装的运行环境，跳过下载"))
 
                     def _scaled(p: int, m: str) -> None:
                         progress(60 + int(p * 0.39), m)
@@ -1358,7 +1383,7 @@ class AiRuntimeManager:
                         cancel=cancel,
                         log=log,
                     )
-                    progress(100, "运行环境就绪")
+                    progress(100, ui_text("运行环境就绪"))
                     ailog(
                         "install",
                         f"增量维护完成：{status.summary}"
@@ -1370,7 +1395,7 @@ class AiRuntimeManager:
         gpu = detect_nvidia_gpu()
         if variant == RUNTIME_VARIANT_CUDA:
             progress(
-                2, f"检测到 NVIDIA GPU（{gpu}），下载 CUDA 版托管运行环境"
+                2, ui_text("检测到 NVIDIA GPU（{gpu}），下载 CUDA 版托管运行环境").format(gpu=gpu)
             )
             # cu128 路线峰值预检：底座 + torch wheel 下载缓存 + 解压安装
             # 双份（完成后约 6GB，staging 自动清理）
@@ -1387,17 +1412,19 @@ class AiRuntimeManager:
                 )
                 if free_gb < RUNTIME_RELEASE_CUDA_PEAK_GB:
                     raise AiRuntimeError(
-                        f"CUDA 版运行环境安装期间（含底座与 torch wheel "
-                        f"下载缓存）峰值约 {RUNTIME_RELEASE_CUDA_PEAK_GB}GB，"
-                        f"当前剩余 {free_gb:.1f}GB（完成后实际占用约 6GB，"
-                        "缓存会自动清理）。请清理磁盘后重试"
+                        ui_text(
+                            "CUDA 版运行环境安装期间（含底座与 torch wheel 下载缓存）峰值约 {runtime_release_cuda_peak_gb}GB，当前剩余 {free_gb:.1f}GB（完成后实际占用约 6GB，缓存会自动清理）。请清理磁盘后重试"
+                        ).format(
+                            runtime_release_cuda_peak_gb=RUNTIME_RELEASE_CUDA_PEAK_GB,
+                            free_gb=free_gb,
+                        )
                     )
             except AiRuntimeError:
                 raise
             except Exception:
                 pass  # 空间查询失败不阻断，交给 pip 自身的磁盘错误
         else:
-            progress(2, f"{variant_reason}，下载 CPU 版托管运行环境")
+            progress(2, ui_text("{variant_reason}，下载 CPU 版托管运行环境").format(variant_reason=variant_reason))
             if gpu:
                 # 有 NVIDIA 显卡但驱动不达标：原因进进度与日志；最终
                 # 提示由 probe 的 _attach_gpu_note 统一附上（同一口径）
@@ -1406,7 +1433,7 @@ class AiRuntimeManager:
         fetch = manifest_fetch or fetch_runtime_release_manifest
         manifest = fetch(variant, proxy=proxy)
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(ui_text("已取消"))
         parts = manifest["archive"]["parts"]
         torch_info = (manifest.get("torch") or {}).get("wheel") or {}
         total_bytes = sum(int(p.get("size") or 0) for p in parts) + int(
@@ -1436,7 +1463,7 @@ class AiRuntimeManager:
                 proxy=proxy,
                 progress=_part_progress,
                 cancel=cancel,
-                label=f"底座分卷 {idx + 1}/{len(parts)} ",
+                label=ui_text("底座分卷 {number}/{total} ").format(number=idx + 1, total=len(parts)),
             )
             zip_parts.append(part_dest)
             done_bytes += int(part_info.get("size") or 0)
@@ -1466,7 +1493,7 @@ class AiRuntimeManager:
         # 拼接分卷 → 解压校验（60-75）
         import io as _io
 
-        progress(60, "解压运行环境底座…")
+        progress(60, ui_text("解压运行环境底座…"))
         payload = staging / "payload"
         if payload.exists():
             import shutil as _shutil
@@ -1486,20 +1513,20 @@ class AiRuntimeManager:
                         target = _safe_extract_path(payload, member.filename)
                         if target is None:
                             raise AiRuntimeError(
-                                f"运行环境底座包含非法路径条目：{member.filename}"
+                                ui_text("运行环境底座包含非法路径条目：{filename}").format(filename=member.filename)
                             )
                         zf.extract(member, payload)
         except Exception as exc:
-            raise AiRuntimeError(f"解压运行环境失败：{exc}") from exc
+            raise AiRuntimeError(ui_text("解压运行环境失败：{error}").format(error=exc)) from exc
 
         files = manifest.get("files") or []
         for entry in files:
             rel = str(entry.get("path", ""))
             target = _safe_extract_path(payload, rel)
             if target is None or not target.is_file():
-                raise AiRuntimeError(f"运行环境底座缺少文件：{rel}")
+                raise AiRuntimeError(ui_text("运行环境底座缺少文件：{rel}").format(rel=rel))
             if entry.get("size") and target.stat().st_size != int(entry["size"]):
-                raise AiRuntimeError(f"运行环境底座文件大小不符：{rel}")
+                raise AiRuntimeError(ui_text("运行环境底座文件大小不符：{rel}").format(rel=rel))
         # KS 契约（separation/runtime.py 的 _safe_member）：底座 zip 条目
         # 与 files[].path 均带 runtime/ 前缀——python 落在 payload/runtime/
         # 下，搬运也只取该子目录。此前按「无前缀」口径校验，打包版安装
@@ -1508,7 +1535,7 @@ class AiRuntimeManager:
         payload_python = payload_runtime / python_exe.relative_to(runtime_dir)
         if not payload_python.is_file():
             raise AiRuntimeError(
-                "运行环境底座缺少 python.exe（清单与实际不符）"
+                ui_text("运行环境底座缺少 python.exe（清单与实际不符）")
             )
 
         # 替换正式 runtime 目录（60-75 末）：只搬 runtime/ 子目录，
@@ -1517,7 +1544,7 @@ class AiRuntimeManager:
 
         # torch wheel 安装（75-85）：底座自带 pip，依赖走常规索引
         if wheel_dest is not None:
-            progress(75, "安装 PyTorch（体积较大）…")
+            progress(75, ui_text("安装 PyTorch（体积较大）…"))
             pip_args = [
                 str(python_exe),
                 "-m",
@@ -1535,15 +1562,15 @@ class AiRuntimeManager:
                 str(python_exe),
                 pip_args[1:],
                 lambda line: progress(
-                    80, line.strip()[:80] if line.strip() else "安装 PyTorch…"
+                    80, line.strip()[:80] if line.strip() else ui_text("安装 PyTorch…")
                 ),
                 cancel,
             )
             if cancel():
-                raise AiRuntimeError("已取消")
+                raise AiRuntimeCancelled(ui_text("已取消"))
             if returncode != 0:
                 raise AiRuntimeError(
-                    f"PyTorch 安装失败（pip 返回码 {returncode}）"
+                    ui_text("PyTorch 安装失败（pip 返回码 {returncode}）").format(returncode=returncode)
                 )
 
         # AI 增量依赖（85-99）：torch 已就位，动态配对 torchaudio
@@ -1564,7 +1591,7 @@ class AiRuntimeManager:
         import shutil as _shutil
 
         _shutil.rmtree(staging, ignore_errors=True)
-        progress(100, "运行环境就绪")
+        progress(100, ui_text("运行环境就绪"))
         ailog(
             "install",
             f"安装完成（release 路线，{variant}）：{status.summary}"
@@ -1607,9 +1634,9 @@ class AiRuntimeManager:
         cancel = cancel or (lambda: False)
         exe = Path(python_exe)
         if not exe.is_file():
-            raise AiRuntimeError(f"托管运行环境解释器不存在：{python_exe}")
+            raise AiRuntimeError(ui_text("托管运行环境解释器不存在：{python_exe}").format(python_exe=python_exe))
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(ui_text("已取消"))
         if log is None:
             # 日志落在解释器的上级目录（<ai_runtime>/ 或工作台安装目录）
             log = open_install_log(exe.resolve().parents[1])
@@ -1619,8 +1646,7 @@ class AiRuntimeManager:
         build = detect_torch_build(str(exe))
         if build is None:
             raise AiRuntimeError(
-                "托管运行环境缺少 PyTorch：请先在工作台「音频分离」页"
-                "完成环境安装，再使用 AI 打轴"
+                ui_text("托管运行环境缺少 PyTorch：请先在工作台「音频分离」页完成环境安装，再使用 AI 打轴")
             )
         torch_version, torch_tag = build
         # torchaudio 必须与 torch 同版本同变体（混装不受支持）；CPU 变体
@@ -1636,8 +1662,12 @@ class AiRuntimeManager:
         ]
         progress(
             2,
-            f"复用工作台运行环境（PyTorch {torch_version}+{torch_tag}），"
-            "仅安装 AI 增量依赖（不重复下载 torch，预计新增约 0.5GB）",
+            ui_text(
+                "复用工作台运行环境（PyTorch {torch_version}+{torch_tag}），仅安装 AI 增量依赖（不重复下载 torch，预计新增约 0.5GB）"
+            ).format(
+                torch_version=torch_version,
+                torch_tag=torch_tag,
+            ),
         )
         ailog(
             "install",
@@ -1679,16 +1709,21 @@ class AiRuntimeManager:
             fallback_version, fallback_requirements, replaces_torch = fallback
             if replaces_torch:
                 message = (
-                    f"PyTorch {torch_version} 没有可配对的 torchaudio"
-                    f"（官方最高 {fallback_version}），"
-                    f"改为对齐安装 torch/torchaudio {fallback_version}"
-                    f"（会替换工作台的共享 torch）…"
+                    ui_text(
+                        "PyTorch {torch_version} 没有可配对的 torchaudio（官方最高 {fallback_version}），改为对齐安装 torch/torchaudio {fallback_version}（会替换工作台的共享 torch）…"
+                    ).format(
+                        torch_version=torch_version,
+                        fallback_version=fallback_version,
+                    )
                 )
             else:
                 message = (
-                    f"PyTorch {torch_version} 没有同版本 torchaudio，"
-                    f"改用最新版 torchaudio {fallback_version}"
-                    f"（保留现有 torch，不重下大文件）…"
+                    ui_text(
+                        "PyTorch {torch_version} 没有同版本 torchaudio，改用最新版 torchaudio {fallback_version}（保留现有 torch，不重下大文件）…"
+                    ).format(
+                        torch_version=torch_version,
+                        fallback_version=fallback_version,
+                    )
                 )
             progress(20, message)
             ailog(
@@ -1752,7 +1787,7 @@ class AiRuntimeManager:
                 text = line.strip()
                 if text:
                     dry_lines += 1
-                    progress(min(9, 5 + dry_lines // 3), f"解析依赖：{text}")
+                    progress(min(9, 5 + dry_lines // 3), ui_text("解析依赖：{text}").format(text=text))
 
             dry_rc = self._pip_runner(
                 python_exe,
@@ -1779,17 +1814,22 @@ class AiRuntimeManager:
                 )
                 # 部分pip版本的 report 不含体积字段：仅在确有数值时展示
                 if total_mb >= 1:
-                    size_text = f"，总下载量约 {total_mb:.0f}MB"
+                    size_text = ui_text("，总下载量约 {total_mb:.0f}MB").format(total_mb=total_mb)
         except Exception:
             total_packages = 0
             size_text = ""
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(ui_text("已取消"))
 
         if total_packages:
-            progress(10, f"共 {total_packages} 个包{size_text}，开始安装")
+            progress(10, ui_text(
+                "共 {total_packages} 个包{size_text}，开始安装"
+            ).format(
+                total_packages=total_packages,
+                size_text=size_text,
+            ))
         else:
-            progress(10, "安装对齐依赖（体积较大，可能需要数分钟）")
+            progress(10, ui_text("安装对齐依赖（体积较大，可能需要数分钟）"))
 
         started = _time.monotonic()
         fetched = 0
@@ -1820,9 +1860,14 @@ class AiRuntimeManager:
                     elapsed_min = max(0.02, (_time.monotonic() - started) / 60)
                     progress(
                         min(94, 10 + int(85 * fetched / total_packages)),
-                        f"获取依赖 {min(fetched, total_packages)}/"
-                        f"{total_packages}"
-                        f"（{fetched / elapsed_min:.1f} 包/分）：{text}",
+                        ui_text(
+                            "获取依赖 {done}/{total_packages}（{rate:.1f} 包/分）：{text}"
+                        ).format(
+                            done=min(fetched, total_packages),
+                            total_packages=total_packages,
+                            rate=fetched / elapsed_min,
+                            text=text,
+                        ),
                     )
                     return
                 # 其他输出（Collecting/元数据/安装）：转发但不推进百分比，
@@ -1837,7 +1882,7 @@ class AiRuntimeManager:
 
         returncode = self._pip_runner(python_exe, args, _on_line, cancel)
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(ui_text("已取消"))
         if returncode != 0:
             detail = _pip_failure_detail(tail)
             command = _pip_command_summary(args)
@@ -1852,16 +1897,16 @@ class AiRuntimeManager:
                 f"｜{command}",
             )
             raise PipInstallError(
-                f"依赖安装失败（pip 返回码 {returncode}）"
+                ui_text("依赖安装失败（pip 返回码 {returncode}）").format(returncode=returncode)
                 + (f"：{detail}" if detail else ""),
                 returncode=returncode,
                 tail=tail,
                 command=command,
             )
 
-        progress(97, "校验运行环境")
+        progress(97, ui_text("校验运行环境"))
         status = self.probe(str(python_exe))
-        progress(100, "运行环境就绪" if status.available else "运行环境校验未通过")
+        progress(100, ui_text("运行环境就绪") if status.available else ui_text("运行环境校验未通过"))
         if not status.available:
             raise AiRuntimeError(status.message)
         return status

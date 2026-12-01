@@ -16,6 +16,7 @@ from pathlib import Path
 from datetime import datetime
 from uuid import uuid4
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Project,
     ProjectMetadata,
@@ -291,7 +292,7 @@ class SugProjectParser:
         """
         try:
             if progress_cb:
-                progress_cb("正在序列化项目数据...")
+                progress_cb(ui_text("正在序列化项目数据..."))
             data = SugProjectParser.serialize(
                 project, nicokara_tags=nicokara_tags, media_path=media_path
             )
@@ -299,7 +300,7 @@ class SugProjectParser:
         except SugParseError:
             raise
         except Exception as e:
-            raise SugParseError(f"保存项目失败: {e}")
+            raise SugParseError(ui_text("保存项目失败: {error}").format(error=e))
 
     @staticmethod
     def serialize(
@@ -329,7 +330,7 @@ class SugProjectParser:
         path = Path(file_path)
         path.parent.mkdir(parents=True, exist_ok=True)
         if progress_cb:
-            progress_cb("正在写入文件...")
+            progress_cb(ui_text("正在写入文件..."))
         temp_path = path.with_name(path.name + ".tmp")
         try:
             with open(temp_path, "w", encoding="utf-8") as f:
@@ -384,7 +385,7 @@ class SugProjectParser:
         path = Path(file_path)
 
         if not path.exists():
-            raise SugParseError(f"文件不存在: {file_path}")
+            raise SugParseError(ui_text("文件不存在: {path}").format(path=file_path))
 
         try:
             # 先按字节整读（读盘系统调用期间释放 GIL，UI 线程可继续派发事件），
@@ -396,9 +397,9 @@ class SugProjectParser:
             data = json.loads(path.read_bytes())
 
         except json.JSONDecodeError as e:
-            raise SugParseError(f"JSON 解析错误: {e}")
+            raise SugParseError(ui_text("JSON 解析错误: {error}").format(error=e))
         except Exception as e:
-            raise SugParseError(f"读取文件失败: {e}")
+            raise SugParseError(ui_text("读取文件失败: {error}").format(error=e))
 
         # extras 必须在版本迁移前提取：旧版本迁移（如 v1.0）会重建
         # 字典丢弃附加字段
@@ -420,7 +421,7 @@ class SugProjectParser:
         except SugParseError:
             raise
         except Exception as e:
-            raise SugParseError(f"项目数据解析失败: {e}") from e
+            raise SugParseError(ui_text("项目数据解析失败: {error}").format(error=e)) from e
 
         return project, extras
 

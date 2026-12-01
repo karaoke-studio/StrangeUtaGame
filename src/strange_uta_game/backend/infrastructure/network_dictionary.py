@@ -35,6 +35,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.infrastructure.parsers.rl_dictionary import (
     parse_rl_dictionary,
     read_rl_dictionary_file,
@@ -248,7 +249,7 @@ def fetch_source_entries(
 
     body = raw.decode("utf-8", errors="replace")
     if not body.startswith("[success]"):
-        raise ValueError(f"网络词典响应非 [success] 开头：{body[:64]!r}")
+        raise ValueError(ui_text("网络词典响应非 [success] 开头：{sample!r}").format(sample=body[:64]))
     text = body[len("[success]"):]
     return parse_rl_dictionary(text)
 
@@ -486,17 +487,18 @@ def auto_update_enabled_sources(
             )
             src["entries"] = entries
             src["last_fetched"] = int(time.time())
-            ok_msgs.append(f"{src.get('name', src.get('id', '?'))}: {len(entries)} 条")
+            ok_msgs.append(ui_text("{name}: {count} 条").format(
+                name=src.get('name', src.get('id', '?')),
+                count=len(entries),
+            ))
             if diag.get("insecure_fallback"):
                 # 降级事件对用户可见（拉取成功但跳过了证书验证）
                 ok_msgs.append(
-                    f"{src.get('name', src.get('id', '?'))}: "
-                    "证书验证失败，已降级为无验证拉取（请检查系统证书链）"
+                    ui_text("{name}: 证书验证失败，已降级为无验证拉取（请检查系统证书链）").format(name=src.get('name', src.get('id', '?')))
                 )
             elif diag.get("http_fallback"):
                 ok_msgs.append(
-                    f"{src.get('name', src.get('id', '?'))}: "
-                    "https 拉取失败，已降级为 http 拉取"
+                    ui_text("{name}: https 拉取失败，已降级为 http 拉取").format(name=src.get('name', src.get('id', '?')))
                 )
         except Exception as e:
             fail_msgs.append(f"{src.get('name', src.get('id', '?'))}: {e}")

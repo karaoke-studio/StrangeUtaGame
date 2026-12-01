@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QFileDialog,
 )
-from PyQt6.QtCore import QEvent, Qt, QThread, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent
 from qfluentwidgets import (
     PushButton,
@@ -148,7 +148,7 @@ class HomeInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[HomeInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     def dragEnterEvent(self, a0: Optional[QDragEnterEvent]):
         if a0 is None:
@@ -737,9 +737,9 @@ class HomeInterface(QWidget):
             try:
                 return path.read_text(encoding="shift_jis")
             except Exception as e:
-                raise RuntimeError(f"无法解码文件: {e}")
+                raise RuntimeError(QCoreApplication.translate("HomeInterface", "无法解码文件: {error}").format(error=e))
         except Exception as e:
-            raise RuntimeError(f"读取文件失败: {e}")
+            raise RuntimeError(QCoreApplication.translate("HomeInterface", "读取文件失败: {error}").format(error=e))
 
     def _detect_format(self, content: str) -> str:
         """从文本内容自动检测歌词格式

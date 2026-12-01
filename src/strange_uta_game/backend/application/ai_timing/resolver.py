@@ -14,6 +14,8 @@ PronunciationResolver 把 Project 展开为 PronunciationPlan，分两步执行�
 
 from typing import Dict, List, Optional, Set, Tuple
 
+from strange_uta_game.messages import ui_text
+
 from strange_uta_game.backend.application.ai_timing.pronunciation import (
     PronunciationPlan,
     PronunciationSource,
@@ -131,7 +133,7 @@ class PronunciationResolver:
         current = compute_annotation_digest(project)
         if plan.annotation_digest != current:
             raise ProjectDriftError(
-                "工程标注在生成执行快照后发生了变化，请重新执行 AI 打轴"
+                ui_text("工程标注在生成执行快照后发生了变化，请重新执行 AI 打轴")
             )
 
         chinese = self._effective_chinese_mode(project)
@@ -254,7 +256,7 @@ class PronunciationResolver:
             results = analyzer.analyze(text)
         except Exception as exc:  # 分析器故障不应中断整个 plan 的收集
             plan.generation_errors.append(
-                f"第 {line_idx + 1} 行自动注音失败：{exc}"
+                ui_text("第 {line} 行自动注音失败：{error}").format(line=line_idx + 1, error=exc)
             )
             return {}
 
@@ -369,7 +371,7 @@ class PronunciationResolver:
                     self._korean_analyzer = create_korean_analyzer()
                 except ImportError as exc:
                     plan.generation_errors.append(
-                        f"韩文汉字分析器不可用（{exc}），无法为汉字缺口补注音"
+                        ui_text("韩文汉字分析器不可用（{error}），无法为汉字缺口补注音").format(error=exc)
                     )
                     return None
             return self._korean_analyzer
@@ -383,7 +385,7 @@ class PronunciationResolver:
                     self._chinese_analyzer = create_pinyin_analyzer()
                 except ImportError as exc:
                     plan.generation_errors.append(
-                        f"中文拼音分析器不可用（{exc}），无法为汉字缺口补注音"
+                        ui_text("中文拼音分析器不可用（{error}），无法为汉字缺口补注音").format(error=exc)
                     )
                     return None
             return self._chinese_analyzer

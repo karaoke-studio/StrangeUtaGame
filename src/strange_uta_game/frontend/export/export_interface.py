@@ -649,7 +649,7 @@ class ExportInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[ExportInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     def _sync_default_format(self):
         """将 format_list 的选中项与配置中的 default_format 同步。"""
@@ -782,7 +782,7 @@ class ExportInterface(QWidget):
                 else:
                     # 空 = 全部演唱者（过滤器「不勾选则导出全部」口径）
                     names = self.tr("全部")
-                prefix = "主·" if group.is_primary else ""
+                prefix = self.tr("主·") if group.is_primary else ""
                 parts.append(f"{prefix}{group.name}（{names}）")
             text = self.tr("共 {n} 组：{parts}").format(
                 n=len(groups), parts=" ｜ ".join(parts)
@@ -1305,7 +1305,7 @@ class ExportInterface(QWidget):
             multi = len(axis_groups) > 1
             export_jobs = []
             for idx, group in enumerate(axis_groups):
-                gname = sanitize_export_basename(group.name or f"轴{idx + 1}")
+                gname = sanitize_export_basename(group.name or self.tr("轴{n}").format(n=idx + 1))
                 filename = base_name + (f"_{gname}" if multi else "") + ext
                 export_jobs.append((filename, group, group is primary))
 

@@ -315,7 +315,7 @@ class SingerEditDialog(QDialog):
         )
 
     def _on_pick_solid(self):
-        color = QColorDialog.getColor(QColor(self._color), self, "选择演唱者颜色")
+        color = QColorDialog.getColor(QColor(self._color), self, self.tr("选择演唱者颜色"))
         if color.isValid():
             self._color = color.name()
             self._refresh_solid_swatch()
@@ -1107,7 +1107,7 @@ class SingerManagerInterface(QWidget):
                     "[SingerInterface] changeEvent(LanguageChange) 失败: %s",
                     e, exc_info=True)
                 if getattr(self, "_store", None) is not None:
-                    self._store.error_notify.emit("界面重建异常", str(e))
+                    self._store.error_notify.emit(self.tr("界面重建异常"), str(e))
         super().changeEvent(event)
 
     def _init_ui(self):
@@ -1309,7 +1309,7 @@ class SingerManagerInterface(QWidget):
             # 父弹通知——加载工程时本页通常不可见，parent=self 会被埋掉
             shown = "；".join(f"{old} → {new}" for old, new in repairs[:3])
             if len(repairs) > 3:
-                shown += f"；等 {len(repairs)} 个"
+                shown += self.tr("；等 {count} 个").format(count=len(repairs))
             InfoBar.warning(
                 title=self.tr("演唱者名称已自动修复"),
                 content=self.tr(
@@ -1347,7 +1347,7 @@ class SingerManagerInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[SingerInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     # ==================== 列表刷新 ====================
 
@@ -1670,10 +1670,10 @@ class SingerManagerInterface(QWidget):
 
     def _on_add_singer(self):
         if not self._project:
-            self._warn("未加载项目", "请先打开或创建一个项目")
+            self._warn(self.tr("未加载项目"), self.tr("请先打开或创建一个项目"))
             return
         if not self._singer_service:
-            self._warn("服务未就绪", "演唱者服务尚未初始化，请稍后重试")
+            self._warn(self.tr("服务未就绪"), self.tr("演唱者服务尚未初始化，请稍后重试"))
             return
 
         dialog = SingerEditDialog(

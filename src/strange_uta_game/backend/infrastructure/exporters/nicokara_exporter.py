@@ -15,6 +15,7 @@ import re
 from collections import OrderedDict
 from typing import List, Optional, Dict, Any, Set, Tuple
 
+from strange_uta_game.messages import translate_noop, ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project, Sentence, Singer
 
@@ -92,7 +93,7 @@ class NicokaraExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "Nicokara 逐字 LRC 格式（ニコカラメーカー用）"
+        return ui_text("Nicokara 逐字 LRC 格式（ニコカラメーカー用）")
 
     @property
     def file_extension(self) -> str:
@@ -100,7 +101,7 @@ class NicokaraExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "Nicokara LRC 文件 (*.lrc)"
+        return ui_text("Nicokara LRC 文件 (*.lrc)")
 
     def export(
         self,
@@ -185,7 +186,7 @@ class NicokaraExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(output_lines))
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
     @staticmethod
     def _get_default_singer_id(project: Project) -> Optional[str]:
         """获取项目的默认演唱者 ID"""
@@ -404,11 +405,11 @@ class NicokaraWithRubyExporter(NicokaraExporter):
 
     @property
     def name(self) -> str:
-        return "Nicokara (带注音)"
+        return translate_noop("BackendMessages", "Nicokara (带注音)")
 
     @property
     def description(self) -> str:
-        return "Nicokara 逐字 LRC 格式（含 @Ruby 注音标签）"
+        return ui_text("Nicokara 逐字 LRC 格式（含 @Ruby 注音标签）")
 
     def validate_ruby_parts(self, project: Project) -> List[dict]:
         """校验项目中所有字符的 rubyPart 数量与 checkCount 是否匹配
@@ -607,7 +608,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
             with open(file_path, "w", encoding="utf-8-sig", newline="") as f:
                 f.write("\r\n".join(output_lines) + "\r\n")
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     # ------------------------------------------------------------------
     # @Ruby 生成

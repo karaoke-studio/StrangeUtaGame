@@ -366,10 +366,8 @@ class EmojiTagDialog(QDialog):
         ctrls: Dict[str, Any] = {}
 
         ctrls["zoom_mode"] = ComboBox()
-        # "未指定" 是显示标签；同时是 _on_accept 里 "zoom_mode_text != '未指定'" 的
-        # 判断常量。tr 后内部判断也得用 tr 版，否则切语言后判定恒为不等。
-        # 为避免该耦合，这里保留中文 sentinel；UI 上的"未指定"暂不本地化。
-        ctrls["zoom_mode"].addItems(["未指定", "Zoom", "Fix"])
+        # 下拉框的显示语言独立于写入导出参数的 Zoom / Fix 标识。
+        ctrls["zoom_mode"].addItems([self.tr("未指定"), "Zoom", "Fix"])
         ctrls["zoom_mode"].setMinimumWidth(96)
         if default_opts["zoom_mode"] == "Fix":
             ctrls["zoom_mode"].setCurrentText("Fix")
@@ -677,7 +675,7 @@ class EmojiTagDialog(QDialog):
 
             zoom_mode_text = row["zoom_mode"].currentText()
             opts = {
-                "zoom_mode": zoom_mode_text if zoom_mode_text != "未指定" else None,
+                "zoom_mode": zoom_mode_text if zoom_mode_text in ("Zoom", "Fix") else None,
                 "zoom_value": _int(row["zoom_value"].text(), 100),
                 "nodecor": row["nodecor"].isChecked(),
                 "forcewipedecor": row["forcewipedecor"].isChecked(),

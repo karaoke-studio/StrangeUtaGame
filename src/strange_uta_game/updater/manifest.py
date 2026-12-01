@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+from strange_uta_game.messages import ui_text
+
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -145,22 +147,22 @@ def fetch_latest_release(
     for source_id, url in candidates:
         result = http_client.get_json(url, proxies=proxies)
         if not result.ok or not isinstance(result.body, dict):
-            attempts.append((source_id, url, result.error or "未知错误"))
+            attempts.append((source_id, url, result.error or ui_text("未知错误")))
             continue
         try:
             release = _parse_release_json(result.body)  # type: ignore[arg-type]
         except Exception as e:
-            attempts.append((source_id, url, f"解析失败: {e}"))
+            attempts.append((source_id, url, ui_text("解析失败: {error}").format(error=e)))
             continue
         # release.html_url 走的是 github.com，没问题；但是
         # 资产的 download_url 也来自 GitHub，可能需要替换为镜像。
         # 我们暂不在这里改写；让调用方使用 :func:`override_assets_with_source`
         # 决定是否替换。
         if not release.tag:
-            attempts.append((source_id, url, "缺少 tag_name"))
+            attempts.append((source_id, url, ui_text("缺少 tag_name")))
             continue
         if release.prerelease and not include_prerelease:
-            attempts.append((source_id, url, "命中预发布版本，已跳过"))
+            attempts.append((source_id, url, ui_text("命中预发布版本，已跳过")))
             continue
         attempts.append((source_id, url, ""))
         return release, attempts
@@ -189,7 +191,7 @@ def fetch_latest_release_via_redirect(
     attempts: List[Tuple[SourceId, str, str]] = []
     result = http_client.get_redirect_location(url, proxies=proxies)
     if not result.ok or not isinstance(result.body, str):
-        attempts.append(("github-redirect", url, result.error or "未知错误"))  # type: ignore[arg-type]
+        attempts.append(("github-redirect", url, result.error or ui_text("未知错误")))  # type: ignore[arg-type]
         return None, attempts
 
     location = result.body
@@ -197,7 +199,7 @@ def fetch_latest_release_via_redirect(
     tag = location.rstrip("/").rsplit("/tag/", 1)[-1] if "/tag/" in location else ""
     if not tag:
         attempts.append(
-            ("github-redirect", url, f"无法从跳转地址解析 tag: {location}")  # type: ignore[arg-type]
+            ("github-redirect", url, ui_text("无法从跳转地址解析 tag: {location}").format(location=location))  # type: ignore[arg-type]
         )
         return None, attempts
 
@@ -234,7 +236,7 @@ def fetch_releases_since(
     for source_id, url in candidates:
         result = http_client.get_json(url, proxies=proxies)
         if not result.ok or not isinstance(result.body, list):
-            attempts.append((source_id, url, result.error or "未知错误"))
+            attempts.append((source_id, url, result.error or ui_text("未知错误")))
             continue
         try:
             releases: List[LatestRelease] = []
@@ -254,7 +256,7 @@ def fetch_releases_since(
             attempts.append((source_id, url, ""))
             return releases, attempts
         except Exception as e:
-            attempts.append((source_id, url, f"解析失败: {e}"))
+            attempts.append((source_id, url, ui_text("解析失败: {error}").format(error=e)))
             continue
     return [], attempts
 

@@ -8,6 +8,7 @@ from typing import List, Optional, Dict, Any, Tuple
 from uuid import uuid4
 from datetime import datetime
 
+from strange_uta_game.messages import ui_text
 from .models import Character, DomainError, ValidationError
 from .entities import Singer, AxisGroup, Sentence
 
@@ -95,7 +96,7 @@ class Project:
 
     def __post_init__(self) -> None:
         if not self.id:
-            raise ValidationError("项目ID不能为空")
+            raise ValidationError(ui_text("项目ID不能为空"))
 
         # 确保至少有一个默认演唱者
         if not self.singers:
@@ -112,7 +113,7 @@ class Project:
         # 确保只有一个默认演唱者
         default_singers = [s for s in self.singers if s.is_default]
         if len(default_singers) > 1:
-            raise ValidationError("只能有一个默认演唱者")
+            raise ValidationError(ui_text("只能有一个默认演唱者"))
 
         self._normalize_axis_groups()
 
@@ -148,11 +149,11 @@ class Project:
             transfer_to: 将其歌词转移到的演唱者ID（如果为 None 则级联删除歌词）
         """
         if len(self.singers) <= 1:
-            raise ValidationError("必须至少保留一个演唱者")
+            raise ValidationError(ui_text("必须至少保留一个演唱者"))
 
         singer = self.get_singer(singer_id)
         if not singer:
-            raise DomainError(f"演唱者 {singer_id} 不存在")
+            raise DomainError(ui_text("演唱者 {singer_id} 不存在").format(singer_id=singer_id))
 
         # 默认演唱者保护：删除后项目必须仍持有默认演唱者，否则 validate()
         # 必然报错。调用方须先把其他演唱者设为默认（如导入预设流程的
@@ -160,14 +161,14 @@ class Project:
         if singer.is_default and not any(
             s.is_default and s.id != singer_id for s in self.singers
         ):
-            raise ValidationError("不能删除默认演唱者，请先将其他演唱者设为默认")
+            raise ValidationError(ui_text("不能删除默认演唱者，请先将其他演唱者设为默认"))
 
         if transfer_to:
             if transfer_to == singer_id:
-                raise ValidationError("转移目标不能是被删除的演唱者自身")
+                raise ValidationError(ui_text("转移目标不能是被删除的演唱者自身"))
             target = self.get_singer(transfer_to)
             if not target:
-                raise DomainError(f"目标演唱者 {transfer_to} 不存在")
+                raise DomainError(ui_text("目标演唱者 {transfer_to} 不存在").format(transfer_to=transfer_to))
 
             for sentence in self.sentences:
                 if sentence.singer_id == singer_id:
@@ -211,7 +212,7 @@ class Project:
         for singer in self.singers:
             if singer.is_default:
                 return singer
-        raise DomainError("没有默认演唱者")
+        raise DomainError(ui_text("没有默认演唱者"))
 
     def reorder_singers(self, ordered_ids: List[str]) -> None:
         """按给定 ID 顺序重排演唱者列表。
@@ -225,10 +226,13 @@ class Project:
         """
         if len(ordered_ids) != len(self.singers):
             raise ValidationError(
-                f"reorder_singers: 数量不匹配（期望 {len(self.singers)}, 实际 {len(ordered_ids)}）"
+                ui_text("reorder_singers: 数量不匹配（期望 {expected}, 实际 {actual}）").format(
+                    expected=len(self.singers),
+                    actual=len(ordered_ids),
+                )
             )
         if len(set(ordered_ids)) != len(ordered_ids):
-            raise ValidationError("reorder_singers: ID 列表存在重复")
+            raise ValidationError(ui_text("reorder_singers: ID 列表存在重复"))
 
         id_to_singer = {s.id: s for s in self.singers}
         current_ids = set(id_to_singer.keys())
@@ -236,7 +240,10 @@ class Project:
             missing = current_ids - set(ordered_ids)
             extra = set(ordered_ids) - current_ids
             raise ValidationError(
-                f"reorder_singers: ID 集合不一致 (missing={missing}, extra={extra})"
+                ui_text("reorder_singers: ID 集合不一致 (missing={missing}, extra={extra})").format(
+                    missing=missing,
+                    extra=extra,
+                )
             )
 
         new_list: List[Singer] = []
@@ -309,7 +316,7 @@ class Project:
             after_sentence_id: 插入到指定句子之后
         """
         if not self.get_singer(sentence.singer_id):
-            raise ValidationError(f"演唱者 {sentence.singer_id} 不存在，无法添加句子")
+            raise ValidationError(ui_text("演唱者 {singer} 不存在，无法添加句子").format(singer=sentence.singer_id))
 
         if after_sentence_id:
             for i, s in enumerate(self.sentences):
@@ -319,7 +326,7 @@ class Project:
             else:
                 # 参考句不存在时不静默追加到末尾——那会把插入语义悄悄变成
                 # 追加语义，调用方应修正传入的 after_sentence_id。
-                raise DomainError(f"参考句子 {after_sentence_id} 不存在")
+                raise DomainError(ui_text("参考句子 {after_sentence_id} 不存在").format(after_sentence_id=after_sentence_id))
         else:
             self.sentences.append(sentence)
 
@@ -336,7 +343,7 @@ class Project:
         self.sentences = [s for s in self.sentences if s.id != sentence_id]
 
         if len(self.sentences) == original_len:
-            raise DomainError(f"句子 {sentence_id} 不存在")
+            raise DomainError(ui_text("句子 {sentence_id} 不存在").format(sentence_id=sentence_id))
 
         self._update_timestamp()
 
@@ -371,10 +378,10 @@ class Project:
         ``new_position`` 处原句子的位置，原句后移/前移让位）。"""
         sentence = self.get_sentence(sentence_id)
         if not sentence:
-            raise DomainError(f"句子 {sentence_id} 不存在")
+            raise DomainError(ui_text("句子 {sentence_id} 不存在").format(sentence_id=sentence_id))
 
         if new_position < 0 or new_position >= len(self.sentences):
-            raise ValidationError(f"位置 {new_position} 超出范围")
+            raise ValidationError(ui_text("位置 {new_position} 超出范围").format(new_position=new_position))
 
         old_position = self.sentences.index(sentence)
         if old_position == new_position:
@@ -427,7 +434,7 @@ class Project:
     def delete_line(self, line_idx: int) -> None:
         """按索引删除整行。"""
         if line_idx < 0 or line_idx >= len(self.sentences):
-            raise ValidationError(f"行索引 {line_idx} 超出范围")
+            raise ValidationError(ui_text("行索引 {line_idx} 超出范围").format(line_idx=line_idx))
 
         self.sentences.pop(line_idx)
         self._update_timestamp()
@@ -435,7 +442,7 @@ class Project:
     def insert_blank_line(self, after_line_idx: int, singer_id: str = "") -> int:
         """在指定行后插入空行，返回新行索引。"""
         if after_line_idx < -1 or after_line_idx >= len(self.sentences):
-            raise ValidationError(f"行索引 {after_line_idx} 超出范围")
+            raise ValidationError(ui_text("行索引 {after_line_idx} 超出范围").format(after_line_idx=after_line_idx))
 
         if singer_id:
             resolved_singer_id = singer_id
@@ -466,11 +473,11 @@ class Project:
     def insert_line_break(self, line_idx: int, char_idx: int) -> None:
         """在指定字符后插入换行。"""
         if line_idx < 0 or line_idx >= len(self.sentences):
-            raise ValidationError(f"行索引 {line_idx} 超出范围")
+            raise ValidationError(ui_text("行索引 {line_idx} 超出范围").format(line_idx=line_idx))
 
         sentence = self.sentences[line_idx]
         if char_idx < 0 or char_idx >= len(sentence.characters):
-            raise ValidationError(f"字符索引 {char_idx} 超出范围")
+            raise ValidationError(ui_text("字符索引 {char_idx} 超出范围").format(char_idx=char_idx))
 
         new_sentence = sentence.split_at(char_idx)
         if new_sentence.characters:
@@ -670,16 +677,19 @@ class Project:
         errors = []
 
         if not self.singers:
-            errors.append("必须至少有一个演唱者")
+            errors.append(ui_text("必须至少有一个演唱者"))
 
         if not any(s.is_default for s in self.singers):
-            errors.append("必须有一个默认演唱者")
+            errors.append(ui_text("必须有一个默认演唱者"))
 
         singer_ids = {s.id for s in self.singers}
         for sentence in self.sentences:
             if sentence.singer_id not in singer_ids:
                 errors.append(
-                    f"句子 {sentence.id} 的 singer_id {sentence.singer_id} 无效"
+                    ui_text("句子 {sentence} 的 singer_id {singer} 无效").format(
+                        sentence=sentence.id,
+                        singer=sentence.singer_id,
+                    )
                 )
 
         return errors

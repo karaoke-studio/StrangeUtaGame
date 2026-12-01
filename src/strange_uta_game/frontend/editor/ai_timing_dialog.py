@@ -24,6 +24,7 @@ from __future__ import annotations
 import re
 import sys
 import time
+from concurrent.futures import CancelledError
 from pathlib import Path
 from typing import Callable, List, Optional
 
@@ -86,12 +87,6 @@ DEFAULT_WAV2VEC2_MODEL_ID = "NextFire/mms-300m-ForcedAligner-karaoke-ja-Latn"
 MODEL_PAGE_URL = (
     "https://huggingface.co/NextFire/mms-300m-ForcedAligner-karaoke-ja-Latn"
 )
-MODEL_LICENSE_TEXT = (
-    f'<a href="{MODEL_PAGE_URL}">默认模型 {DEFAULT_WAV2VEC2_MODEL_ID}</a>'
-    "（CC-BY-NC-SA-4.0，仅限非商业使用，仅随默认微调模型）"
-)
-CREDIT_TEXT = "对齐思路参考开源项目 FA-Kara 与 yohane（本项目不内嵌其代码）"
-
 # 磁盘占用估算（2026-08 实测口径：CUDA venv 4.88GB / 模型 1.18GB /
 # 共享增量合计约 0.4GB；CPU venv 按去掉 CUDA torch 加 CPU torch 推算）
 DISK_EST_VENV_CUDA_GB = 5.0
@@ -120,9 +115,9 @@ def _install_log_file_for(mode: str, target) -> Optional[Path]:
 # 上游进度消息中的速度/剩余时间片段（下载 MB/s、分离 s/块、pip 包/分）；
 # ETA 优先采信上游自带值，百分比推算只作为无值阶段的兜底
 _SPEED_PATTERN = re.compile(
-    r"[0-9]+(?:\.[0-9]+)?\s*(?:MB/s|KB/s|GB/s|包/分|s/块|it/s)"
+    r"[0-9]+(?:\.[0-9]+)?\s*(?:MB/s|KB/s|GB/s|包/分|s/块|パッケージ/分|秒/ブロック|it/s)"
 )
-_ETA_PATTERN = re.compile(r"预计剩余\s*([0-9]+):([0-9]{2})")
+_ETA_PATTERN = re.compile(r"(?:预计剩余|残り約|残り)\s*([0-9]+):([0-9]{2})")
 
 
 class _TaskWorker(QObject):
@@ -131,6 +126,7 @@ class _TaskWorker(QObject):
     progress = pyqtSignal(str, int, str)
     finished = pyqtSignal(object)
     failed = pyqtSignal(str)
+    cancelled = pyqtSignal()
 
     def __init__(self, fn: Callable):
         super().__init__()
@@ -147,6 +143,8 @@ class _TaskWorker(QObject):
         try:
             result = self._fn(_progress, lambda: self._cancelled)
             self.finished.emit(result)
+        except CancelledError:
+            self.cancelled.emit()
         except Exception as exc:  # noqa: BLE001 — 所有后台错误统一回主线程
             self.failed.emit(str(exc))
 
@@ -336,7 +334,13 @@ class AiTimingDialog(QDialog):
         self.warn_overlap.setStyleSheet("color:#f5a623;font-weight:bold;")
         layout.addWidget(self.warn_overlap)
         # 默认模型说明（许可证 + 非商业）——属说明信息，放说明区
-        model_credit = CaptionLabel(MODEL_LICENSE_TEXT, content)
+        model_credit = CaptionLabel(
+            self.tr(
+                '<a href="{url}">默认模型 {model}</a>'
+                '（CC-BY-NC-SA-4.0，仅限非商业使用，仅随默认微调模型）'
+            ).format(url=MODEL_PAGE_URL, model=DEFAULT_WAV2VEC2_MODEL_ID),
+            content,
+        )
         model_credit.setOpenExternalLinks(True)
         model_credit.setWordWrap(True)
         layout.addWidget(model_credit)
@@ -614,7 +618,9 @@ class AiTimingDialog(QDialog):
         outer.addLayout(run_row)
 
         # 参考标注（用户要求：UI 内标注参考 FA-Kara）
-        credit = BodyLabel(CREDIT_TEXT, self)
+        credit = BodyLabel(
+            self.tr("对齐思路参考开源项目 FA-Kara 与 yohane（本项目不内嵌其代码）"), self
+        )
         credit.setStyleSheet("color:#888888;")
         outer.addWidget(credit)
 
@@ -658,10 +664,11 @@ class AiTimingDialog(QDialog):
         self._worker.progress.connect(self._on_task_progress)
         # cleanup 先连：_done/_on_task_failed 执行时 busy 已复位，
         # 其内部的 refresh() 才不会被挡掉（安装完成状态不刷新的根因）
-        for sig in (self._worker.finished, self._worker.failed):
+        for sig in (self._worker.finished, self._worker.failed, self._worker.cancelled):
             sig.connect(self._cleanup_task)
         self._worker.finished.connect(on_done)
         self._worker.failed.connect(self._on_task_failed)
+        self._worker.cancelled.connect(self._on_task_cancelled)
         # 线程结束后延迟销毁 worker 与线程对象（同 fulltext_interface）：
         # 长会话反复跑任务时不再累积 QThread/QObject
         self._thread.finished.connect(self._worker.deleteLater)
@@ -726,7 +733,11 @@ class AiTimingDialog(QDialog):
         if eta is not None:
             # 上游自带剩余时间（模型下载 / 分离 tqdm）：直接采信，随消息刷新
             self._eta_kind = "transport"
-            parts = [f"预计剩余 {eta.group(1)}:{eta.group(2)}"]
+            parts = [
+                self.tr("预计剩余 {m}:{s:02d}").format(
+                    m=int(eta.group(1)), s=int(eta.group(2))
+                )
+            ]
             if self._speed_text:
                 parts.append(self._speed_text)
             self._last_eta_text = "　·　".join(parts)
@@ -819,30 +830,33 @@ class AiTimingDialog(QDialog):
         minutes, seconds = divmod(int(remaining), 60)
         return self.tr("预计剩余 {m}:{s:02d}").format(m=minutes, s=seconds)
 
+    def _on_task_cancelled(self) -> None:
+        """取消完成后显示提醒；真正的错误仍展示后端详情。"""
+        self.progress.setValue(0)
+        InfoBar.warning(
+            title=self.tr("已取消"),
+            content=self.tr("AI 打轴已取消，未应用任何结果。"),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP,
+            duration=3000,
+            parent=self,
+        )
+        self.status_label.setText(self.tr("已取消"))
+        self.refresh()
+
     def _on_task_failed(self, message: str) -> None:
         self.progress.setValue(0)
-        if "取消" in message:
-            InfoBar.warning(
-                title=self.tr("已取消"),
-                content=self.tr("AI 打轴已取消，未应用任何结果。"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=3000,
-                parent=self,
-            )
-            self.status_label.setText(self.tr("已取消"))
-        else:
-            InfoBar.error(
-                title=self.tr("AI 打轴失败"),
-                content=message,
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=8000,
-                parent=self,
-            )
-            self.status_label.setText(self.tr("失败"))
+        InfoBar.error(
+            title=self.tr("AI 打轴失败"),
+            content=message,
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP,
+            duration=8000,
+            parent=self,
+        )
+        self.status_label.setText(self.tr("失败"))
         self.refresh()
 
     # ── 设置读写 ──
@@ -1234,7 +1248,12 @@ class AiTimingDialog(QDialog):
             duration = ""
             if self._audio_duration_ms > 0:
                 secs = self._audio_duration_ms / 1000
-                duration = f"，时长 {int(secs // 60)}:{int(secs % 60):02d}"
+                duration = self.tr(
+                    "，时长 {minutes}:{seconds:02d}"
+                ).format(
+                    minutes=int(secs // 60),
+                    seconds=int(secs % 60),
+                )
             self.row_audio.set_state(
                 "ok", Path(snapshot.audio_path).name + duration
             )
@@ -1250,8 +1269,13 @@ class AiTimingDialog(QDialog):
                     3, len(snapshot.pending_units_detail)
                 )
                 if more > 0:
-                    detail = f"{detail} 等 {snapshot.pending_units} 处".strip()
-                text = f"{snapshot.pending_units} 个节奏点缺少读音"
+                    detail = self.tr(
+                        "{detail} 等 {pending_units} 处"
+                    ).format(
+                        detail=detail,
+                        pending_units=snapshot.pending_units,
+                    ).strip()
+                text = self.tr("{pending_units} 个节奏点缺少读音").format(pending_units=snapshot.pending_units)
                 if detail:
                     text += f"：{detail}"
                 gen = "、".join(snapshot.generation_errors[:2])
@@ -1406,7 +1430,7 @@ class AiTimingDialog(QDialog):
         reasons = list(snapshot.blocking_reasons)
         if custom_empty:
             reasons.append(
-                "自定义模型未选择：请填写仓库 ID 或从本地模型列表选择"
+                self.tr("自定义模型未选择：请填写仓库 ID 或从本地模型列表选择")
             )
         if reasons:
             self.blocking_label.setText(
@@ -1781,6 +1805,9 @@ class AiTimingDialog(QDialog):
                         progress=lambda p, m: progress_cb("runtime", p, m),
                         cancel=cancel_check,
                     )
+            except CancelledError:
+                # 保留取消类型，避免被带日志路径的通用错误包装。
+                raise
             except Exception as exc:
                 # 失败原因补进安装日志，并把日志路径附给错误弹窗——
                 # 状态行只留最后一行且会丢失，排查全靠日志
@@ -2058,7 +2085,7 @@ class AiTimingDialog(QDialog):
             try:
                 self._on_applied(command)
             except Exception as exc:  # noqa: BLE001
-                self._on_task_failed(f"应用结果失败：{exc}")
+                self._on_task_failed(self.tr("应用结果失败：{error}").format(error=exc))
                 return
             # 不自动关窗：成功提示与保存提醒必须可见（此前挂在本弹窗上
             # 随 close 瞬间消失，造成“静默失败”错觉；数据实际已应用）。

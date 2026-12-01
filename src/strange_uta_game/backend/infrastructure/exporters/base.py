@@ -6,6 +6,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Project
 
 
@@ -68,10 +69,10 @@ class BaseExporter(IExporter):
     def _validate_project(self, project: Project) -> None:
         """验证项目是否可导出"""
         if not project:
-            raise ExportError("项目为空")
+            raise ExportError(ui_text("项目为空"))
 
         if not project.sentences:
-            raise ExportError("项目没有歌词行")
+            raise ExportError(ui_text("项目没有歌词行"))
 
     def _format_timestamp(self, timestamp_ms: int, format_type: str = "lrc",
                           precision_ms: bool = False) -> str:

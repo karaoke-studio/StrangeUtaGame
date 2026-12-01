@@ -8,6 +8,7 @@ from typing import Any, Optional, Callable, List, Set, Dict
 from dataclasses import dataclass
 from pathlib import Path
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Project
 from strange_uta_game.backend.infrastructure.exporters import (
     IExporter,
@@ -171,7 +172,9 @@ class ExportService:
 
             # 报告进度
             if self._progress_callback:
-                self._progress_callback(0, f"开始导出为 {exporter.name} 格式...")
+                # 格式名同时是工程配置中的标识，只在进度提示里翻译它。
+                label = ui_text(exporter.name)
+                self._progress_callback(0, ui_text("开始导出为 {name} 格式...").format(name=label))
 
             # 执行导出（Nicokara 格式传递演唱者参数）
             from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
@@ -228,7 +231,7 @@ class ExportService:
 
             # 报告完成
             if self._progress_callback:
-                self._progress_callback(100, "导出完成")
+                self._progress_callback(100, ui_text("导出完成"))
 
             return ExportResult(
                 success=True,
@@ -238,7 +241,7 @@ class ExportService:
 
         except ExportError as e:
             if self._progress_callback:
-                self._progress_callback(0, f"导出失败: {e}")
+                self._progress_callback(0, ui_text("导出失败: {e}").format(e=e))
 
             return ExportResult(
                 success=False,
@@ -247,11 +250,11 @@ class ExportService:
 
         except Exception as e:
             if self._progress_callback:
-                self._progress_callback(0, f"导出失败: {e}")
+                self._progress_callback(0, ui_text("导出失败: {e}").format(e=e))
 
             return ExportResult(
                 success=False,
-                error_message=f"未知错误: {e}",
+                error_message=ui_text("未知错误: {e}").format(e=e),
             )
 
     def validate_before_export(self, project: Project) -> List[str]:
@@ -266,16 +269,16 @@ class ExportService:
         errors = []
 
         if not project:
-            errors.append("项目为空")
+            errors.append(ui_text("项目为空"))
             return errors
 
         if not project.sentences:
-            errors.append("项目没有歌词行")
+            errors.append(ui_text("项目没有歌词行"))
 
         # 检查是否有时间标签
         sentences_with_tags = sum(1 for s in project.sentences if s.has_timetags)
         if sentences_with_tags == 0:
-            errors.append("没有时间标签，导出的歌词将没有时间信息")
+            errors.append(ui_text("没有时间标签，导出的歌词将没有时间信息"))
 
         # 统计信息
         stats = project.get_timing_statistics()
@@ -283,7 +286,10 @@ class ExportService:
         completed_lines = stats.get("completed_lines", 0)
 
         if completed_lines < total_lines:
-            errors.append(f"只有 {completed_lines}/{total_lines} 行完成打轴")
+            errors.append(ui_text("只有 {completed_lines}/{total_lines} 行完成打轴").format(
+                completed_lines=completed_lines,
+                total_lines=total_lines,
+            ))
             # 找出未完成打轴的行
             untimed_info = self._get_untimed_lines_info(project)
             if untimed_info:
@@ -303,15 +309,15 @@ class ExportService:
             if getattr(s, "aux_role", ""):
                 continue
             if any(c.total_timing_points > 0 for c in s.characters) and not s.is_fully_timed():
-                untimed.append(f"第{i + 1}行「{s.text}」")
+                untimed.append(ui_text("第{line}行「{text}」").format(line=i + 1, text=s.text))
 
         if not untimed:
             return ""
 
         if len(untimed) <= 10:
-            return "未打轴行: " + "、".join(untimed)
+            return ui_text("未打轴行: ") + "、".join(untimed)
         else:
-            return "未打轴行: " + "、".join(untimed[:10]) + f" 等{len(untimed)}行"
+            return ui_text("未打轴行: ") + "、".join(untimed[:10]) + ui_text(" 等{total}行").format(total=len(untimed))
 
     def validate_ruby_parts(self, project: Project) -> List[dict]:
         """校验项目中所有字符的 rubyPart 数量与 checkCount 是否匹配
@@ -357,14 +363,17 @@ class ExportService:
         for m in mismatches[:max_display]:
             parts_str = ",".join(m["ruby_parts"])
             mismatch_lines.append(
-                f"行 {m['sentence_idx'] + 1} 字符 '{m['char']}': "
-                f"check_count={m['check_count']} "
-                f"ruby_parts={m['ruby_parts_count']} "
-                f"注音='{''.join(m['ruby_parts'])}' "
-                f"拆分=[{parts_str}]"
+                ui_text("行 {line} 字符 '{char}': check_count={check_count} ruby_parts={count} 注音='{ruby}' 拆分=[{parts_str}]").format(
+                    line=m['sentence_idx'] + 1,
+                    char=m['char'],
+                    check_count=m['check_count'],
+                    count=m['ruby_parts_count'],
+                    ruby=''.join(m['ruby_parts']),
+                    parts_str=parts_str,
+                )
             )
         if len(mismatches) > max_display:
-            mismatch_lines.append(f"...还有 {len(mismatches) - max_display} 个不匹配")
+            mismatch_lines.append(ui_text("...还有 {remaining} 个不匹配").format(remaining=len(mismatches) - max_display))
 
         limited = mismatches[:max_display]
         char_lines = []
@@ -372,7 +381,11 @@ class ExportService:
         for m in limited:
             full_text = "".join(m["ruby_parts"])
             cc = m["check_count"]
-            label = f"行 {m['sentence_idx'] + 1} 字符 '{m['char']}': check_count={cc}"
+            label = ui_text("行 {line} 字符 '{char}': check_count={cc}").format(
+                line=m['sentence_idx'] + 1,
+                char=m['char'],
+                cc=cc,
+            )
 
             clean_chars = list(full_text.replace(",", ""))
             if clean_chars and cc > 0:
@@ -382,12 +395,12 @@ class ExportService:
                 char_split = [full_text] if full_text else [""]
                 mora_split = [full_text] if full_text else [""]
 
-            char_lines.append(f"{label} 拆分=[{','.join(char_split)}]")
-            mora_lines.append(f"{label} 拆分=[{','.join(mora_split)}]")
+            char_lines.append(ui_text("{label} 拆分=[{parts}]").format(label=label, parts=','.join(char_split)))
+            mora_lines.append(ui_text("{label} 拆分=[{parts}]").format(label=label, parts=','.join(mora_split)))
 
         if len(mismatches) > max_display:
-            char_lines.append(f"...还有 {len(mismatches) - max_display} 个")
-            mora_lines.append(f"...还有 {len(mismatches) - max_display} 个")
+            char_lines.append(ui_text("...还有 {remaining} 个").format(remaining=len(mismatches) - max_display))
+            mora_lines.append(ui_text("...还有 {remaining} 个").format(remaining=len(mismatches) - max_display))
 
         return {
             "mismatches": mismatches,

@@ -14,6 +14,7 @@ import contextlib
 from typing import Iterator, List, Tuple, Optional, Dict, Any
 from dataclasses import dataclass
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Project,
     Sentence,
@@ -1716,7 +1717,7 @@ class AutoCheckService:
         # 交给 worker 的宽 except 吞成难懂的失败信号
         if self._analyzer is None:
             raise RuntimeError(
-                "当前为中文歌词模式，未加载日文注音分析器，无法执行该分析"
+                ui_text("当前为中文歌词模式，未加载日文注音分析器，无法执行该分析")
             )
 
         split_config = split_config or SplitConfig()
@@ -2652,7 +2653,7 @@ class AutoCheckService:
             if before != after:
                 changed += 1
             if progress_callback is not None:
-                progress_callback("罗马音转换", i + 1, total)
+                progress_callback(ui_text("罗马音转换"), i + 1, total)
         return changed
 
     def _apply_user_dictionary_to_sentence(
@@ -2925,7 +2926,7 @@ class AutoCheckService:
                     continue
                 self._apply_korean_to_sentence(sentence, keep_existing_timetags)
                 if progress_callback is not None:
-                    progress_callback("注音分析", i + 1, total)
+                    progress_callback(ui_text("注音分析"), i + 1, total)
             project.shift_selected_checkpoint_if_lost()
             return
         if self._chinese_mode:
@@ -2934,7 +2935,7 @@ class AutoCheckService:
                     continue
                 self._apply_chinese_to_sentence(sentence, keep_existing_timetags)
                 if progress_callback is not None:
-                    progress_callback("注音分析", i + 1, total)
+                    progress_callback(ui_text("注音分析"), i + 1, total)
             project.shift_selected_checkpoint_if_lost()
             return
         for i, sentence in enumerate(sentences):
@@ -2945,7 +2946,7 @@ class AutoCheckService:
                 apply_user_dict=apply_user_dict, skip_romanize=skip_romanize,
             )
             if progress_callback is not None:
-                progress_callback("注音分析", i + 1, total)
+                progress_callback(ui_text("注音分析"), i + 1, total)
         project.shift_selected_checkpoint_if_lost()
 
     def apply_user_dict_to_project(
@@ -2979,7 +2980,7 @@ class AutoCheckService:
                 if not skip_romanize:
                     self._romanize_sentence_ruby(sentence)
             if progress_callback is not None:
-                progress_callback("应用用户词典", i + 1, total)
+                progress_callback(ui_text("应用用户词典"), i + 1, total)
 
     def update_checkpoints_from_rubies(
         self,
@@ -3143,7 +3144,7 @@ class AutoCheckService:
                 sentence, split_config, preserve_ruby_segments=preserve_ruby_segments
             )
             if progress_callback is not None:
-                progress_callback("更新节奏点", i + 1, total)
+                progress_callback(ui_text("更新节奏点"), i + 1, total)
 
     def analyze_and_apply_pipeline(
         self,
@@ -3495,7 +3496,7 @@ def delete_rubies_by_type_names(
                         sentence.characters[idx - 1].linked_to_next = False
                 removed += 1
         if progress_callback is not None:
-            progress_callback("删除注音", si + 1, total)
+            progress_callback(ui_text("删除注音"), si + 1, total)
 
     return removed
 

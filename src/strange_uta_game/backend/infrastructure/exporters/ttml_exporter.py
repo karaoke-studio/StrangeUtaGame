@@ -24,6 +24,7 @@ from contextvars import ContextVar
 from typing import Dict, Iterable, List, Optional, Sequence, Set
 from xml.etree import ElementTree as ET
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Character,
     Project,
@@ -285,7 +286,7 @@ class TTMLExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "AMLL TTML 逐词歌词（交换格式，Beta）"
+        return ui_text("AMLL TTML 逐词歌词（交换格式，Beta）")
 
     @property
     def file_extension(self) -> str:
@@ -293,7 +294,7 @@ class TTMLExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "TTML 歌词文件（Beta） (*.ttml)"
+        return ui_text("TTML 歌词文件（Beta） (*.ttml)")
 
     def export(
         self,
@@ -321,7 +322,7 @@ class TTMLExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8", newline="\n") as f:
                 f.write(content)
         except Exception as exc:
-            raise ExportError(f"写入 TTML 文件失败: {exc}") from exc
+            raise ExportError(ui_text("写入 TTML 文件失败: {exc}").format(exc=exc)) from exc
 
     def export_to_text(
         self,
@@ -406,7 +407,7 @@ class TTMLExporter(BaseExporter):
     ) -> ET.Element:
         plan = self._filter_sentences(project, singer_ids)
         if not plan:
-            raise ExportError("导出范围内没有歌词行")
+            raise ExportError(ui_text("导出范围内没有歌词行"))
         all_sentences = [main for main, _aux in plan]
         all_sentences.extend(
             aux for _main, aux_list in plan for aux in aux_list

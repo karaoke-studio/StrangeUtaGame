@@ -13,10 +13,13 @@
 执行器）通过可调用对象注入（阶段 G 的 AiTimingHost 在此接线）。
 """
 
+from concurrent.futures import CancelledError
 from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Event, Thread
 from typing import Callable, List, Optional
+
+from strange_uta_game.messages import ui_text
 
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentRequest,
@@ -88,6 +91,10 @@ class AiTimingError(RuntimeError):
         self.vocal_choices = vocal_choices or []
 
 
+class AiTimingCancelled(AiTimingError, CancelledError):
+    """对齐任务已取消，与执行失败通过异常类型区分。"""
+
+
 class WorkerLike:
     """worker 客户端最小接口（AlignmentWorkerClient 满足）。"""
 
@@ -137,25 +144,30 @@ class AiTimingSnapshot:
     def blocking_reasons(self) -> List[str]:
         reasons: List[str] = []
         if not self.project_ok:
-            reasons.append("当前没有可对齐的工程")
+            reasons.append(ui_text("当前没有可对齐的工程"))
         elif not self.has_content:
-            reasons.append("工程中没有歌词正文")
+            reasons.append(ui_text("工程中没有歌词正文"))
         if not self.audio_ok:
-            reasons.append("未加载音频")
+            reasons.append(ui_text("未加载音频"))
         if self.pending_units:
             detail = ""
             if self.pending_units_detail:
                 shown = "、".join(self.pending_units_detail)
                 more = self.pending_units - len(self.pending_units_detail)
                 if more > 0:
-                    shown += f" 等 {self.pending_units} 处"
+                    shown += ui_text(" 等 {pending_units} 处").format(pending_units=self.pending_units)
                 detail = f"（{shown}）"
             reasons.append(
-                f"{self.pending_units} 个节奏点缺少读音，无法对齐{detail}"
+                ui_text(
+                    "{pending_units} 个节奏点缺少读音，无法对齐{detail}"
+                ).format(
+                    pending_units=self.pending_units,
+                    detail=detail,
+                )
             )
         reasons.extend(self.generation_errors)
         if self.vocal is not None and self.vocal.state == "needs_choice":
-            reasons.append("同目录存在多个人声文件，请先选择")
+            reasons.append(ui_text("同目录存在多个人声文件，请先选择"))
         elif (
             self.vocal is not None
             and self.vocal.state == "separation"
@@ -163,14 +175,12 @@ class AiTimingSnapshot:
         ):
             # 分离可用时不阻断：执行阶段会自动分离（§6.1 ④）
             reasons.append(
-                "没有可复用的人声，且分离组件未就绪：请点击「对齐环境 → "
-                "安装 / 修复」自动补装（已装过环境只会补缺失组件），"
-                "之后即可一键自动分离并对齐"
+                ui_text("没有可复用的人声，且分离组件未就绪：请点击「对齐环境 → 安装 / 修复」自动补装（已装过环境只会补缺失组件），之后即可一键自动分离并对齐")
             )
         if self.runtime is not None and not self.runtime.available:
-            reasons.append(self.runtime.message or "对齐运行环境不可用")
+            reasons.append(self.runtime.message or ui_text("对齐运行环境不可用"))
         if self.model is not None and not self.model.is_ready:
-            reasons.append(self.model.message or "对齐模型未就绪")
+            reasons.append(self.model.message or ui_text("对齐模型未就绪"))
         return reasons
 
     @property
@@ -282,7 +292,7 @@ class AiTimingService:
     def model_status(self) -> ModelStatus:
         """当前模型可用性（managed 注册表 / 本地目录 / MMS_FA 三路）。"""
         if self._settings.provider == "mms_fa":
-            return ModelStatus(state="ok", message="随对齐环境自动获取")
+            return ModelStatus(state="ok", message=ui_text("随对齐环境自动获取"))
         local = self.local_model_path
         if local is not None:
             return validate_local_model_dir(local)
@@ -290,16 +300,18 @@ class AiTimingService:
             return ModelStatus(
                 state="missing",
                 message=(
-                    "本地模型目录不可用（不存在或缺少 config.json）："
-                    f"{self._settings.wav2vec2_model_id}"
+                    ui_text(
+                        "本地模型目录不可用（不存在或缺少 config.json）：{wav2vec2_model_id}"
+                    ).format(
+                        wav2vec2_model_id=self._settings.wav2vec2_model_id,
+                    )
                 ),
             )
         if is_url_reference(self._settings.wav2vec2_model_id):
             return ModelStatus(
                 state="missing",
                 message=(
-                    "模型 ID 不能填网页地址：请填 Hugging Face 仓库 ID"
-                    "（作者/仓库名），或选择本地模型目录"
+                    ui_text("模型 ID 不能填网页地址：请填 Hugging Face 仓库 ID（作者/仓库名），或选择本地模型目录")
                 ),
             )
         status = self._registry.validate(self.effective_model_id)
@@ -313,7 +325,7 @@ class AiTimingService:
                     state="corrupt",
                     model_dir=status.model_dir,
                     manifest=status.manifest,
-                    message=f"自定义模型不兼容：{compatibility.message}",
+                    message=ui_text("自定义模型不兼容：{reason}").format(reason=compatibility.message),
                 )
         return status
 
@@ -358,7 +370,13 @@ class AiTimingService:
             plan = self._resolver.resolve_project(project, fill_missing=True)
             snap.pending_units = len(plan.pending_units)
             snap.pending_units_detail = [
-                f"第 {u.line_idx + 1} 行第 {u.char_idx + 1} 字「{u.char_text}」"
+                ui_text(
+                    "第 {line} 行第 {column} 字「{character}」"
+                ).format(
+                    line=u.line_idx + 1,
+                    column=u.char_idx + 1,
+                    character=u.char_text,
+                )
                 for u in plan.pending_units[:5]
             ]
             snap.generation_errors = list(plan.generation_errors)
@@ -445,7 +463,7 @@ class AiTimingService:
         # 封顶在 95，进度条依赖这条收尾信号走满（缓存命中路径已发过
         # align 100，重复无害）
         if on_progress is not None:
-            on_progress("apply", 100, "AI 打轴完成")
+            on_progress("apply", 100, ui_text("AI 打轴完成"))
         return command
 
     def _execute_impl(
@@ -464,19 +482,19 @@ class AiTimingService:
 
         def _check_cancel():
             if cancel():
-                raise AiTimingError("已取消 AI 打轴")
+                raise AiTimingCancelled(ui_text("已取消 AI 打轴"))
 
         # §8.1-1/3：工程与音频
         if project is None or not any(
             len(s.characters) > 0 and not getattr(s, "aux_role", "")
             for s in project.sentences
         ):
-            raise AiTimingError("当前工程没有可对齐的歌词正文")
+            raise AiTimingError(ui_text("当前工程没有可对齐的歌词正文"))
         if not audio_path or not Path(audio_path).is_file():
-            raise AiTimingError("音频文件不可用，请先加载音频")
+            raise AiTimingError(ui_text("音频文件不可用，请先加载音频"))
         vocal_source = Path(audio_path)
         if not vocal_source.is_file():
-            raise AiTimingError(f"音频文件不存在：{audio_path}")
+            raise AiTimingError(ui_text("音频文件不存在：{audio_path}").format(audio_path=audio_path))
 
         # §8.1-6/7：工作目录清理与冲突检查（对话框单任务互斥由 UI 保证）
         try:
@@ -494,13 +512,12 @@ class AiTimingService:
             model_status = self.model_status()
             if not model_status.is_ready:
                 raise AiTimingError(
-                    f"对齐模型未就绪：{model_status.message}。"
-                    "请在弹窗「高级选项 → 对齐模型」中检查"
+                    ui_text("对齐模型未就绪：{reason}。请在弹窗「高级选项 → 对齐模型」中检查").format(reason=model_status.message)
                 )
         runtime_python = self._worker_python()
         if runtime_python and not Path(runtime_python).is_file():
             raise AiTimingError(
-                f"对齐运行环境解释器不存在：{runtime_python}。请重新安装对齐环境"
+                ui_text("对齐运行环境解释器不存在：{runtime_python}。请重新安装对齐环境").format(runtime_python=runtime_python)
             )
 
         # §8.1-6：磁盘空间预检（模型 ~1.3GB + 分离人声 wav + 对齐缓存，余量按 3GB）
@@ -510,8 +527,11 @@ class AiTimingService:
             free = _shutil.disk_usage(vocal_source.anchor).free
             if free < 3 * 1024 * 1024 * 1024:
                 raise AiTimingError(
-                    f"磁盘剩余空间不足（可用 {free // 1024 // 1024 // 1024}GB，"
-                    "至少需要 3GB 用于模型/人声与缓存）"
+                    ui_text(
+                        "磁盘剩余空间不足（可用 {free_gb}GB，至少需要 3GB 用于模型/人声与缓存）"
+                    ).format(
+                        free_gb=free // 1024 // 1024 // 1024,
+                    )
                 )
         except AiTimingError:
             raise
@@ -519,19 +539,24 @@ class AiTimingService:
             pass  # 空间查询失败不阻断
 
         # §8.1-2：标注解析（缺口在此时阻断）
-        progress("prepare", 2, "分析歌词标注")
+        progress("prepare", 2, ui_text("分析歌词标注"))
         plan = self._resolver.resolve_project(project, fill_missing=True)
         if plan.generation_errors:
             raise AiTimingError("；".join(plan.generation_errors))
         if plan.pending_units:
             u = plan.pending_units[0]
             raise AiTimingError(
-                f"第 {u.line_idx + 1} 行第 {u.char_idx + 1} 个字符"
-                f"「{u.char_text}」缺少读音，无法对齐"
+                ui_text(
+                    "第 {line} 行第 {column} 个字符「{character}」缺少读音，无法对齐"
+                ).format(
+                    line=u.line_idx + 1,
+                    column=u.char_idx + 1,
+                    character=u.char_text,
+                )
             )
 
         # 媒体指纹
-        progress("fingerprint", 5, "校验音频内容")
+        progress("fingerprint", 5, ui_text("校验音频内容"))
         media_sha = sha256_of_path(vocal_source)
         _check_cancel()
 
@@ -540,7 +565,7 @@ class AiTimingService:
         separation_model = str(identity.get("model", ""))
         stem = str(identity.get("stem", ""))
         params = identity.get("params") or {}
-        progress("vocal", 8, "查找可复用人声")
+        progress("vocal", 8, ui_text("查找可复用人声"))
         candidate = self._vocal_service.find_vocal(
             vocal_source,
             media_sha256=media_sha,
@@ -551,17 +576,16 @@ class AiTimingService:
         )
         if candidate.state == "needs_choice":
             raise AiTimingError(
-                "原音频同目录存在多个人声文件，请在弹窗中选择要使用的一个",
+                ui_text("原音频同目录存在多个人声文件，请在弹窗中选择要使用的一个"),
                 vocal_choices=candidate.choices,
             )
         if candidate.state == "separation":
             if self._separation_executor is None:
                 raise AiTimingError(
-                    "没有可复用的人声。请先在人声分离页完成分离，"
-                    "或配置分离能力后重试"
+                    ui_text("没有可复用的人声。请先在人声分离页完成分离，或配置分离能力后重试")
                 )
             log(f"无可复用人声，触发人声分离：{vocal_source.name}")
-            progress("vocal", 12, "执行人声分离")
+            progress("vocal", 12, ui_text("执行人声分离"))
 
             def _sep_progress(_stage: str, percent: int, message: str) -> None:
                 # 分离内部 0-100 压进 12-14 区间：整体进度全程单调，
@@ -595,15 +619,15 @@ class AiTimingService:
                     vocal_path=Path(vocal_path),
                     display_name=vocal_source.stem,
                 ),
-                source_detail="本次分离的人声",
+                source_detail=ui_text("本次分离的人声"),
             )
         vocal_path = candidate.path
         if vocal_path is None or not Path(vocal_path).is_file():
-            raise AiTimingError("人声文件不可用")
+            raise AiTimingError(ui_text("人声文件不可用"))
         _check_cancel()
 
         # 对齐请求
-        progress("prepare", 15, "构建对齐请求")
+        progress("prepare", 15, ui_text("构建对齐请求"))
         # audio_speed（音频倍速预处理）尚未实现：不进选项与缓存键，
         # 避免用户以为设置生效（实现于 worker 后再接入）
         # FA-Kara 默认仅对 MMS_FA 做尾音后处理；HF 微调模型保留原始端点。
@@ -675,12 +699,12 @@ class AiTimingService:
             annotation_digest=plan.annotation_digest,
             options=cache_options,
         )
-        progress("cache", 18, "检查对齐缓存")
+        progress("cache", 18, ui_text("检查对齐缓存"))
         cached = self._cache.lookup_alignment(cache_meta)
         if cached is not None:
             log("命中对齐缓存，跳过推理")
             result = self._result_from_cache(cached, request)
-            progress("align", 100, "命中对齐缓存")
+            progress("align", 100, ui_text("命中对齐缓存"))
             return self._build_command(project, plan, request, result)
 
         # 模型路径：自定义/本地目录直接用该目录；受控下载 → 注册表目录；
@@ -698,7 +722,7 @@ class AiTimingService:
         }
 
         worker = self._worker_factory(self._worker_python())
-        progress("align", 20, "启动对齐进程")
+        progress("align", 20, ui_text("启动对齐进程"))
         _check_cancel()
 
         def _map_worker_progress(stage: str, percent: int, message: str) -> None:
@@ -735,9 +759,9 @@ class AiTimingService:
                 timeout_s=WORKER_RUN_TIMEOUT_S,
             )
         except Exception as exc:  # worker 层已转换中文错误
-            if "取消" in str(exc):
+            if isinstance(exc, CancelledError) or cancel():
                 log(f"worker 已取消：{exc}")
-                raise AiTimingError(str(exc)) from exc
+                raise AiTimingCancelled(str(exc)) from exc
             if request.windows and "不支持分窗" in str(exc):
                 # 降级：去掉 windows 再执行一次。结果不写入含
                 # windows_digest 的缓存键——用无 windows 的原键缓存
@@ -758,14 +782,14 @@ class AiTimingService:
                         timeout_s=WORKER_RUN_TIMEOUT_S,
                     )
                 except Exception as exc2:
-                    if "取消" in str(exc2):
+                    if isinstance(exc2, CancelledError) or cancel():
                         log(f"worker 已取消：{exc2}")
-                        raise AiTimingError(str(exc2)) from exc2
+                        raise AiTimingCancelled(str(exc2)) from exc2
                     log(f"worker 降级执行失败：{exc2}")
-                    raise AiTimingError(f"AI 打轴执行失败：{exc2}") from exc2
+                    raise AiTimingError(ui_text("AI 打轴执行失败：{error}").format(error=exc2)) from exc2
             else:
                 log(f"worker 执行失败：{exc}")
-                raise AiTimingError(f"AI 打轴执行失败：{exc}") from exc
+                raise AiTimingError(ui_text("AI 打轴执行失败：{error}").format(error=exc)) from exc
         finally:
             cancel_done.set()
             cancel_watcher.join(timeout=3)
@@ -780,11 +804,11 @@ class AiTimingService:
         _check_cancel()
 
         # 校验与缓存
-        progress("apply", 96, "校验对齐结果")
+        progress("apply", 96, ui_text("校验对齐结果"))
         try:
             validate_result(result, request)
         except AlignmentValidationError as exc:
-            raise AiTimingError(f"对齐结果未通过校验：{exc}") from exc
+            raise AiTimingError(ui_text("对齐结果未通过校验：{error}").format(error=exc)) from exc
         self._cache.store_alignment(
             cache_meta,
             {
@@ -803,7 +827,7 @@ class AiTimingService:
             },
             display_name=vocal_source.stem,
         )
-        progress("apply", 99, "准备应用结果")
+        progress("apply", 99, ui_text("准备应用结果"))
         return self._build_command(project, plan, request, result)
 
     # ── 内部 ──
@@ -867,10 +891,15 @@ class AiTimingService:
                 token_lo = expected_lo
                 token_hi = expected_lo
             assert token_lo == expected_lo, (
-                f"token 分区不连续：窗口 {w} token_lo={token_lo}，"
-                f"期望 {expected_lo}"
+                ui_text(
+                    "token 分区不连续：窗口 {w} token_lo={token_lo}，期望 {expected_lo}"
+                ).format(
+                    w=w,
+                    token_lo=token_lo,
+                    expected_lo=expected_lo,
+                )
             )
-            assert token_hi <= n, f"token_hi {token_hi} 越界（共 {n}）"
+            assert token_hi <= n, ui_text("token_hi {token_hi} 越界（共 {n}）").format(token_hi=token_hi, n=n)
             payloads.append(
                 {
                     "start_ms": int(w.start_ms),
@@ -881,7 +910,7 @@ class AiTimingService:
             )
             expected_lo = token_hi
         assert expected_lo == n, (
-            f"token 分区未覆盖全部 token：结束于 {expected_lo}，期望 {n}"
+            ui_text("token 分区未覆盖全部 token：结束于 {expected_lo}，期望 {n}").format(expected_lo=expected_lo, n=n)
         )
         return payloads
 
@@ -905,7 +934,7 @@ class AiTimingService:
                 ],
             )
         except (KeyError, TypeError, ValueError) as exc:
-            raise AiTimingError(f"对齐缓存数据无效，请重新执行：{exc}") from exc
+            raise AiTimingError(ui_text("对齐缓存数据无效，请重新执行：{error}").format(error=exc)) from exc
         validate_result(result, request)
         return result
 
@@ -919,7 +948,7 @@ class AiTimingService:
         # 应用前最后一次漂移检查（构建命令内部 execute 时仍会复核）
         if compute_annotation_digest(project) != plan.annotation_digest:
             raise AiTimingError(
-                "工程标注在执行期间发生了变化，请重新执行 AI 打轴"
+                ui_text("工程标注在执行期间发生了变化，请重新执行 AI 打轴")
             )
         return ApplyAiTimingCommand(project, plan, request, result)
 

@@ -13,6 +13,8 @@
 
 from __future__ import annotations
 
+from strange_uta_game.messages import ui_text
+
 import time
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, List, Optional, Tuple
@@ -74,13 +76,13 @@ def get_json(
             allow_redirects=True,
         )
     except requests.RequestException as e:
-        return HttpResult(ok=False, error=f"网络错误: {e}")
+        return HttpResult(ok=False, error=ui_text("网络错误: {error}").format(error=e))
     if resp.status_code != 200:
         return HttpResult(ok=False, status=resp.status_code, error=f"HTTP {resp.status_code}")
     try:
         data = resp.json()
     except ValueError as e:
-        return HttpResult(ok=False, status=resp.status_code, error=f"JSON 解析失败: {e}")
+        return HttpResult(ok=False, status=resp.status_code, error=ui_text("JSON 解析失败: {error}").format(error=e))
     return HttpResult(ok=True, status=resp.status_code, body=data)
 
 
@@ -108,12 +110,12 @@ def get_redirect_location(
             allow_redirects=False,
         )
     except requests.RequestException as e:
-        return HttpResult(ok=False, error=f"网络错误: {e}")
+        return HttpResult(ok=False, error=ui_text("网络错误: {error}").format(error=e))
     if resp.status_code in (301, 302, 303, 307, 308):
         loc = resp.headers.get("Location") or ""
         if loc:
             return HttpResult(ok=True, status=resp.status_code, body=loc)
-        return HttpResult(ok=False, status=resp.status_code, error="重定向缺少 Location 头")
+        return HttpResult(ok=False, status=resp.status_code, error=ui_text("重定向缺少 Location 头"))
     return HttpResult(ok=False, status=resp.status_code, error=f"HTTP {resp.status_code}")
 
 
@@ -133,7 +135,7 @@ def get_text(
             allow_redirects=True,
         )
     except requests.RequestException as e:
-        return HttpResult(ok=False, error=f"网络错误: {e}")
+        return HttpResult(ok=False, error=ui_text("网络错误: {error}").format(error=e))
     if resp.status_code != 200:
         return HttpResult(ok=False, status=resp.status_code, error=f"HTTP {resp.status_code}")
     return HttpResult(ok=True, status=resp.status_code, body=resp.text)
@@ -214,7 +216,7 @@ def download(
                 with open(dest_path, mode) as f:
                     for chunk in resp.iter_content(CHUNK_SIZE):
                         if cancel_check and cancel_check():
-                            return HttpResult(ok=False, error="用户取消")
+                            return HttpResult(ok=False, error=ui_text("用户取消"))
                         if not chunk:
                             continue
                         f.write(chunk)
@@ -226,9 +228,9 @@ def download(
                                 pass
             return HttpResult(ok=True, status=200, file_path=dest_path)
         except requests.RequestException as e:
-            last_error = f"网络错误: {e}"
+            last_error = ui_text("网络错误: {error}").format(error=e)
         except OSError as e:
-            last_error = f"写文件失败: {e}"
+            last_error = ui_text("写文件失败: {error}").format(error=e)
 
         if attempt < DOWNLOAD_RETRY_COUNT:
             time.sleep(DOWNLOAD_RETRY_INTERVAL)

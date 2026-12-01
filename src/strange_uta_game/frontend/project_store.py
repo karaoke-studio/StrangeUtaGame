@@ -509,7 +509,7 @@ class ProjectStore(QObject):
         # 主线程构建纯 dict 快照（几 ms），取代旧方案 deepcopy（大项目几十 ms 冻结）。
         # dict 不引用 domain 对象，后台写盘期间 UI 继续编辑不影响快照内容。
         if not is_background:
-            self.save_progress.emit("正在序列化项目数据...")
+            self.save_progress.emit(self.tr("正在序列化项目数据..."))
         data = SugProjectParser.serialize(
             self._project,
             nicokara_tags=self._get_nicokara_tags_for_save(),

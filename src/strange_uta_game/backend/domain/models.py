@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 from enum import Enum, auto
 
+from strange_uta_game.messages import ui_text
+
 
 # ──────────────────────────────────────────────
 # 错误类
@@ -179,9 +181,9 @@ class Ruby:
 
     def __post_init__(self) -> None:
         if not self.parts:
-            raise ValidationError("Ruby 分段不能为空")
+            raise ValidationError(ui_text("Ruby 分段不能为空"))
         if any(not isinstance(p, RubyPart) for p in self.parts):
-            raise ValidationError("Ruby.parts 元素必须是 RubyPart")
+            raise ValidationError(ui_text("Ruby.parts 元素必须是 RubyPart"))
 
     @property
     def text(self) -> str:
@@ -268,9 +270,9 @@ class Character:
 
     def __post_init__(self) -> None:
         if not self.char:
-            raise ValidationError("字符不能为空")
+            raise ValidationError(ui_text("字符不能为空"))
         if self.check_count < 0:
-            raise ValidationError(f"节奏点数量不能为负数: {self.check_count}")
+            raise ValidationError(ui_text("节奏点数量不能为负数: {count}").format(count=self.check_count))
         # 初始化渲染/导出偏移时间戳（确保从文件加载的 Character 也有正确的派生数据）
         self._update_offset_timestamps()
 
@@ -306,9 +308,9 @@ class Character:
                 无任何时间戳可回填空位
         """
         if timestamp_ms < 0:
-            raise ValidationError(f"时间戳不能为负数: {timestamp_ms}")
+            raise ValidationError(ui_text("时间戳不能为负数: {timestamp_ms}").format(timestamp_ms=timestamp_ms))
         if checkpoint_idx >= self.check_count:
-            raise ValidationError("普通节奏点索引超出范围")
+            raise ValidationError(ui_text("普通节奏点索引超出范围"))
         if checkpoint_idx >= 0:
             # 稀疏打轴（跳过前面 cp 直接写后位）需要回填空位：
             # 用前一 cp 的时间戳填充，避免产生破坏单调性的 0ms 伪时间戳；
@@ -316,8 +318,9 @@ class Character:
             if len(self.timestamps) < checkpoint_idx:
                 if not self.timestamps:
                     raise ValidationError(
-                        f"稀疏打轴被拒绝：cp {checkpoint_idx} 之前的节奏点尚未打轴，"
-                        "无时间戳可回填空位"
+                        ui_text("稀疏打轴被拒绝：cp {checkpoint_idx} 之前的节奏点尚未打轴，无时间戳可回填空位").format(
+                            checkpoint_idx=checkpoint_idx,
+                        )
                     )
                 self.timestamps.extend(
                     [self.timestamps[-1]] * (checkpoint_idx - len(self.timestamps))
@@ -360,9 +363,9 @@ class Character:
     def set_sentence_end_ts(self, ts: int) -> None:
         """设置停顿点时间戳"""
         if ts < 0:
-            raise ValidationError(f"时间戳不能为负数: {ts}")
+            raise ValidationError(ui_text("时间戳不能为负数: {ts}").format(ts=ts))
         if not self.is_sentence_end:
-            raise ValidationError("当前字符未标记为停顿点")
+            raise ValidationError(ui_text("当前字符未标记为停顿点"))
         self.sentence_end_ts = ts
         self._update_offset_timestamps()
         self.push_to_ruby()
@@ -407,7 +410,7 @@ class Character:
             RubyMoraDegradeError: new_count==0 且 ruby 非空且 !force
         """
         if new_count < 0:
-            raise ValidationError(f"节奏点数量不能为负数: {new_count}")
+            raise ValidationError(ui_text("节奏点数量不能为负数: {new_count}").format(new_count=new_count))
 
         # mora 退化告知保护
         if (
@@ -417,8 +420,9 @@ class Character:
             and not force
         ):
             raise RubyMoraDegradeError(
-                f"将 check_count 减至 0 会使字符 '{self.char}' 的注音从有 mora 退化为"
-                f"Nicokara 无 mora 格式（ruby 文本保留），需用户确认后传入 force=True"
+                ui_text("将 check_count 减至 0 会使字符 '{char}' 的注音从有 mora 退化为Nicokara 无 mora 格式（ruby 文本保留），需用户确认后传入 force=True").format(
+                    char=self.char,
+                )
             )
 
         old_count = self.check_count

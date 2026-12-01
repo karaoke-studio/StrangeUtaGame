@@ -186,6 +186,14 @@ def parse_args(argv: Optional[List[str]] = None) -> Args:
     )
 
 
+def _tr(source: str) -> str:
+    """GUI 模式下按运行中的 Qt 语言翻译诊断，纯控制台仍可不安装 Qt。"""
+    if "PyQt6.QtCore" not in sys.modules:
+        return source
+    from PyQt6.QtCore import QCoreApplication
+    return QCoreApplication.translate("UpdaterLog", source)
+
+
 # ───────────────────────── 日志 ─────────────────────────
 
 
@@ -347,7 +355,7 @@ def _relaunch_from_temp(args: "Args", *, log: Optional[logging.Logger] = None) -
         )
     except Exception as e:
         import traceback
-        err_msg = f"搬迁失败: {e}\n{traceback.format_exc()}"
+        err_msg = _tr("搬迁失败: {error}\n{traceback}").format(error=e, traceback=traceback.format_exc())
         if log is not None:
             log.error(err_msg)
         else:
@@ -619,9 +627,9 @@ def download_one(
                                 last_pct = pct
             return True, ""
         except requests.RequestException as e:
-            last_error = f"网络异常: {e}"
+            last_error = _tr("网络异常: {error}").format(error=e)
         except OSError as e:
-            last_error = f"写文件失败: {e}"
+            last_error = _tr("写文件失败: {error}").format(error=e)
 
         if attempt < DOWNLOAD_RETRY_COUNT:
             log.warning("  下载失败: %s，%.1fs 后重试 (%d/%d)",
@@ -864,9 +872,9 @@ def apply_update(
 
     # 容错：有些发布把所有文件平铺在 new_root，没有 _internal 子目录 —— 这种情况说明源包不完整
     if not new_exe.exists():
-        return False, f"更新包中找不到 {app_exe}"
+        return False, _tr("更新包中找不到 {app_exe}").format(app_exe=app_exe)
     if not new_internal.exists() or not new_internal.is_dir():
-        return False, f"更新包中找不到 {internal_name}/"
+        return False, _tr("更新包中找不到 {internal_name}/").format(internal_name=internal_name)
 
     # 备份 _internal —— 用重试包裹，应对 Windows 异步释放 DLL 句柄的常见延迟
     backup_internal = app_dir / f"{internal_name}.old"
@@ -878,13 +886,13 @@ def apply_update(
         log.info("备份 %s → %s", cur_internal.name, backup_internal.name)
         try:
             _retry_on_permission_error(
-                f"备份 {internal_name}",
+                _tr("备份 {internal_name}").format(internal_name=internal_name),
                 lambda: os.rename(str(cur_internal), str(backup_internal)),
                 log,
             )
         except OSError as e:
             return False, (
-                f"备份 {internal_name} 失败: {e}（主程序可能仍未完全释放文件句柄）"
+                _tr("备份 {internal_name} 失败: {error}（主程序可能仍未完全释放文件句柄）").format(internal_name=internal_name, error=e)
             )
 
     # 备份 EXE（保存为 .old，更新成功后删除，失败时可用于恢复）
@@ -900,7 +908,7 @@ def apply_update(
         log.info("备份 %s → %s", cur_exe.name, backup_exe.name)
         try:
             _retry_on_permission_error(
-                "备份 EXE",
+                _tr("备份 EXE"),
                 lambda: os.rename(str(cur_exe), str(backup_exe)),
                 log,
             )
@@ -911,7 +919,7 @@ def apply_update(
                     os.rename(str(backup_internal), str(cur_internal))
             except OSError:
                 pass
-            return False, f"备份 EXE 失败: {e}（主程序可能未完全退出）"
+            return False, _tr("备份 EXE 失败: {error}（主程序可能未完全退出）").format(error=e)
 
     # 自更新 Updater.exe / UpdaterEx.exe：rename 为 .old（Windows 允许
     # rename 运行中的 exe），复制新的；下次启动时 _cleanup_old_files 会删除 .old。
@@ -935,13 +943,13 @@ def apply_update(
     log.info("写入新 %s/", internal_name)
     try:
         _retry_on_permission_error(
-            f"写入 {internal_name}",
+            _tr("写入 {internal_name}").format(internal_name=internal_name),
             lambda: shutil.copytree(str(new_internal), str(cur_internal)),
             log,
         )
         log.info("写入新 %s", app_exe)
         _retry_on_permission_error(
-            f"写入 {app_exe}",
+            _tr("写入 {app_exe}").format(app_exe=app_exe),
             lambda: shutil.copy2(str(new_exe), str(cur_exe)),
             log,
         )
@@ -969,12 +977,12 @@ def apply_update(
             log.error("回滚 %s 失败: %s（备份保留在 %s）", app_exe, re, backup_exe)
             rollback_ok = False
         if not rollback_ok:
-            return False, (
-                f"写入失败: {e}\n"
-                f"回滚也遇到问题，旧版本备份文件：{backup_exe} / {backup_internal}\n"
-                f"请手动将 .old 文件恢复为原文件名。"
-            )
-        return False, f"写入失败: {e}（旧版本已恢复）"
+            return False, _tr(
+                "写入失败: {error}\n"
+                "回滚也遇到问题，旧版本备份文件：{backup_exe} / {backup_internal}\n"
+                "请手动将 .old 文件恢复为原文件名。"
+            ).format(error=e, backup_exe=backup_exe, backup_internal=backup_internal)
+        return False, _tr("写入失败: {error}（旧版本已恢复）").format(error=e)
 
     # 删除备份（用户数据保留）
     try:
@@ -1182,7 +1190,7 @@ def _apply_part(
         with zipfile.ZipFile(str(part_zip)) as zf:
             zf.extractall(str(extract_dir))
     except (zipfile.BadZipFile, OSError) as e:
-        return False, f"解压 part {part_id} 失败: {e}"
+        return False, _tr("解压 part {part_id} 失败: {error}").format(part_id=part_id, error=e)
 
     backups: List[Tuple[Path, Path, bool]] = []  # (orig_path, backup_path, is_dir)
 
@@ -1241,7 +1249,7 @@ def _apply_part(
 
             if orig.exists():
                 _retry_on_permission_error(
-                    f"备份 {rel}",
+                    _tr("备份 {rel}").format(rel=rel),
                     lambda o=orig, b=bak: os.rename(str(o), str(b)),
                     log,
                 )
@@ -1251,20 +1259,20 @@ def _apply_part(
             orig.parent.mkdir(parents=True, exist_ok=True)
             if is_dir:
                 _retry_on_permission_error(
-                    f"写入 {rel}/",
+                    _tr("写入 {rel}/").format(rel=rel),
                     lambda s=new_src, o=orig: shutil.copytree(str(s), str(o)),
                     log,
                 )
             else:
                 _retry_on_permission_error(
-                    f"写入 {rel}",
+                    _tr("写入 {rel}").format(rel=rel),
                     lambda s=new_src, o=orig: shutil.copy2(str(s), str(o)),
                     log,
                 )
     except (OSError, shutil.Error) as e:
         log.error("[%s] 应用更新失败: %s", part_id, e)
         _rollback()
-        return False, f"应用 part {part_id} 失败: {e}"
+        return False, _tr("应用 part {part_id} 失败: {error}").format(part_id=part_id, error=e)
 
     # 2) 成功 → 清理备份
     for _orig, bak, is_dir in backups:
@@ -1743,7 +1751,7 @@ def _fatal_pause(exc: BaseException) -> int:
             from PyQt6.QtWidgets import QApplication, QMessageBox
             app = QApplication.instance() or QApplication(sys.argv[:1])
             msg = "".join(traceback.format_exception(exc))
-            QMessageBox.critical(None, "Updater 致命错误", msg)
+            QMessageBox.critical(None, _tr("Updater 致命错误"), msg)
         except Exception:
             pass
         return 99

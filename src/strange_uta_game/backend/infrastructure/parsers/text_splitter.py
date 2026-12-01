@@ -14,6 +14,7 @@ from abc import ABC, abstractmethod
 from typing import List, Tuple
 from enum import Enum, auto
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain.graphemes import (
     grapheme_base,
     split_graphemes,
@@ -167,7 +168,7 @@ def get_char_type(char: str) -> CharType:
         归 MODIFIER。空串仍抛 ``ValueError``（保持历史行为）。
     """
     if not char:
-        raise ValueError(f"必须是单个字符: {char}")
+        raise ValueError(ui_text("必须是单个字符: {char}").format(char=char))
     if len(char) == 1:
         return _classify_single(char)
     # 多码点：取基字（先 NFC 合成，分解形假名可得到正确分类）

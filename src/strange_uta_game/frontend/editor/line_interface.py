@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
     QAbstractItemView,
     QLineEdit,
 )
-from PyQt6.QtCore import Qt, QEvent
+from PyQt6.QtCore import QCoreApplication, Qt, QEvent
 from PyQt6.QtGui import QFont, QColor, QKeyEvent, QKeySequence
 from strange_uta_game.frontend.font_utils import ui_font
 from qfluentwidgets import (
@@ -98,7 +98,7 @@ def _row_cells_from_chars(
             time_segs.append("")
     time_str = ",".join(time_segs) if any_ts else ""
 
-    end_str = "是" if last.is_sentence_end else ""
+    end_str = QCoreApplication.translate("LineDetailDialog", "是") if last.is_sentence_end else ""
     singer_str = ",".join(
         (singer_map.get(c.singer_id, "") if c.singer_id else "") for c in chars
     )
@@ -800,7 +800,7 @@ class LineDetailDialog(QDialog):
 
         glyphs = split_graphemes(cell(0))
         if not glyphs:
-            errors.append(f"行 {row_idx + 1}: 字符不能为空")
+            errors.append(self.tr("行 {row}: 字符不能为空").format(row=row_idx + 1))
             return None, errors
         n = len(glyphs)
 
@@ -814,8 +814,9 @@ class LineDetailDialog(QDialog):
                 n = len(glyphs)
             else:
                 errors.append(
-                    f"行 {row_idx + 1}: 节奏点列需 {n} 项（与字符数一致），当前 "
-                    f"{len(cp_tokens)} 项"
+                    self.tr("行 {row}: 节奏点列需 {n} 项（与字符数一致），当前 {actual} 项").format(
+                        row=row_idx + 1, n=n, actual=len(cp_tokens)
+                    )
                 )
                 return None, errors
         check_counts: List[int] = []
@@ -824,13 +825,14 @@ class LineDetailDialog(QDialog):
             try:
                 check_counts.append(max(0, int(token)))
             except ValueError:
-                errors.append(f"行 {row_idx + 1}: 节奏点 '{token}' 不是整数")
+                errors.append(self.tr("行 {row}: 节奏点 '{token}' 不是整数").format(row=row_idx + 1, token=token))
         if errors:
             return None, errors
         total_cp = sum(check_counts)
 
         # --- 停顿点 (col 3) —— 末字 ---
-        is_sentence_end = cell(3).strip() == "是"
+        # 兼容中文界面复制的旧表格，同时接受当前界面提示的标记。
+        is_sentence_end = cell(3).strip() in ("是", self.tr("是"))
 
         # --- 注音 (col 1) —— 全行展平，每段一个 mora；段数须 == K ---
         ruby_text = cell(1)
@@ -842,14 +844,17 @@ class LineDetailDialog(QDialog):
             expected_min = total_cp + cc0_count
             if len(mora_flat) < total_cp:
                 errors.append(
-                    f"行 {row_idx + 1}: 注音段数 {len(mora_flat)} 少于节奏点总数 "
-                    f"{total_cp}"
+                    self.tr("行 {row}: 注音段数 {count} 少于节奏点总数 {total}").format(
+                        row=row_idx + 1, count=len(mora_flat), total=total_cp
+                    )
                 )
                 return None, errors
             if len(mora_flat) > expected_min:
                 errors.append(
-                    f"行 {row_idx + 1}: 注音段数 {len(mora_flat)} 超过预期 "
-                    f"{expected_min}（节奏点 {total_cp} + cc=0 字符 {cc0_count}）"
+                    self.tr("行 {row}: 注音段数 {count} 超过预期 {expected}（节奏点 {total} + cc=0 字符 {zero}）").format(
+                        row=row_idx + 1, count=len(mora_flat), expected=expected_min,
+                        total=total_cp, zero=cc0_count
+                    )
                 )
                 return None, errors
 
@@ -861,9 +866,10 @@ class LineDetailDialog(QDialog):
             max_allowed = total_cp + (1 if is_sentence_end else 0)
             if len(segs) > max_allowed:
                 errors.append(
-                    f"行 {row_idx + 1}: 时间戳个数 {len(segs)} 超过上限 "
-                    f"{max_allowed}（节奏点 {total_cp}"
-                    f"{'+停顿点1' if is_sentence_end else ''}）"
+                    self.tr("行 {row}: 时间戳个数 {count} 超过上限 {limit}（节奏点 {total}{pause}）").format(
+                        row=row_idx + 1, count=len(segs), limit=max_allowed, total=total_cp,
+                        pause=self.tr("+停顿点1") if is_sentence_end else "",
+                    )
                 )
                 return None, errors
             for seg in segs:
@@ -873,7 +879,7 @@ class LineDetailDialog(QDialog):
                 else:
                     ms = _parse_time(seg)
                     if ms is None:
-                        errors.append(f"行 {row_idx + 1}: 无法解析时间 '{seg}'")
+                        errors.append(self.tr("行 {row}: 无法解析时间 '{value}'").format(row=row_idx + 1, value=seg))
                     else:
                         ts_flat.append(ms)
             if errors:
@@ -1015,7 +1021,7 @@ class EditInterface(QWidget):
             logging.getLogger(__name__).warning(
                 "[LineInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     def _update_table(self, *, force: bool = False):
         # 隐藏期间跳过重建（默认隐藏的遗留页）；显示时 showEvent(force=True) 补刷
@@ -1073,7 +1079,7 @@ class EditInterface(QWidget):
                     if singer_ids_seen
                     else None
                 )
-                singer_display = s.name if s else "未知"
+                singer_display = s.name if s else self.tr("未知")
             else:
                 names = []
                 for sid in singer_ids_seen:
@@ -1117,9 +1123,9 @@ class EditInterface(QWidget):
                     last_time = _fmt_time(end_ms)
                     time_range = f"{first_time} ~ {last_time}"
                 else:
-                    time_range = "未打轴"
+                    time_range = self.tr("未打轴")
             else:
-                time_range = "未打轴"
+                time_range = self.tr("未打轴")
 
             item_range = QTableWidgetItem(time_range)
             item_range.setFlags(item_range.flags() & ~Qt.ItemFlag.ItemIsEditable)

@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import Qt, QThread
+from PyQt6.QtCore import QCoreApplication, Qt, QThread
 from PyQt6.QtWidgets import QFileDialog
 from strange_uta_game.frontend.fluent_widgets import message_choice
 from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
@@ -79,6 +79,11 @@ class FileLoader:
     _AUDIO_EXTENSIONS = AUDIO_EXTENSIONS
     _LYRIC_EXTENSIONS = LYRIC_EXTENSIONS
     _PROJECT_EXTENSIONS = PROJECT_EXTENSIONS
+
+    @staticmethod
+    def tr(source: str) -> str:
+        """文件对话框与后台结果均使用抽取器登记的 FileLoader 上下文。"""
+        return QCoreApplication.translate("FileLoader", source)
 
     def __init__(self, editor: EditorInterface):
         self._editor = editor
@@ -282,8 +287,8 @@ class FileLoader:
             if hasattr(self._editor, "toolbar"):
                 self._editor.toolbar.set_recent_projects(paths)
             InfoBar.warning(
-                title=self._editor.tr("文件不存在"),
-                content=self._editor.tr("最近打开的项目已被移动或删除。"),
+                title=self.tr("文件不存在"),
+                content=self.tr("最近打开的项目已被移动或删除。"),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP,
@@ -299,8 +304,8 @@ class FileLoader:
             return
         init_dir = self._store.working_dir if self._store else ""
         path, _ = QFileDialog.getOpenFileName(
-            self._editor, self._editor.tr("打开项目"), init_dir,
-            self._editor.tr("StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)"),
+            self._editor, self.tr("打开项目"), init_dir,
+            self.tr("StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)"),
         )
         if path:
             self._save_last_dir(path)
@@ -310,8 +315,8 @@ class FileLoader:
         """弹出文件选择框加载音频或视频"""
         init_dir = self._store.working_dir if self._store else ""
         path, _ = QFileDialog.getOpenFileName(
-            self._editor, self._editor.tr("选择音频或视频文件"), init_dir,
-            self._editor.tr("音频/视频文件 (*.mp3 *.wav *.flac *.ogg *.mp4 *.mkv *.m4a *.avi *.mov *.wmv *.flv *.webm *.m4v *.mpg *.mpeg *.ts *.3gp *.vob *.mts *.m2ts *.rm *.rmvb *.asf *.f4v *.ogv *.m4b *.aac *.wma *.opus *.ape *.ac3 *.dts);;所有文件 (*.*)"),
+            self._editor, self.tr("选择音频或视频文件"), init_dir,
+            self.tr("音频/视频文件 (*.mp3 *.wav *.flac *.ogg *.mp4 *.mkv *.m4a *.avi *.mov *.wmv *.flv *.webm *.m4v *.mpg *.mpeg *.ts *.3gp *.vob *.mts *.m2ts *.rm *.rmvb *.asf *.f4v *.ogv *.m4b *.aac *.wma *.opus *.ape *.ac3 *.dts);;所有文件 (*.*)"),
         )
         if path:
             if is_video_file(path):
@@ -336,8 +341,8 @@ class FileLoader:
             return
         init_dir = self._store.working_dir if self._store else ""
         path, _ = QFileDialog.getOpenFileName(
-            self._editor, self._editor.tr("选择歌词文件"), init_dir,
-            self._editor.tr("歌词文件 (*.lrc *.txt *.kra *.krl *.srt *.ass *.ttml);;TTML（Beta） (*.ttml);;所有文件 (*.*)"),
+            self._editor, self.tr("选择歌词文件"), init_dir,
+            self.tr("歌词文件 (*.lrc *.txt *.kra *.krl *.srt *.ass *.ttml);;TTML（Beta） (*.ttml);;所有文件 (*.*)"),
         )
         if path:
             self.load_lyrics(path, check_unsaved=False)
@@ -357,11 +362,11 @@ class FileLoader:
         if not is_ffmpeg_available():
             # embedded 下「工具配置」入口被隐藏（EMBEDDING §5），指引工作台
             if is_embedded():
-                content = self._editor.tr("未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。")
+                content = self.tr("未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。")
             else:
-                content = self._editor.tr("未检测到 FFmpeg，请在「设置 → 关于/语言 → 工具配置」中浏览并设置 FFmpeg 路径。")
+                content = self.tr("未检测到 FFmpeg，请在「设置 → 关于/语言 → 工具配置」中浏览并设置 FFmpeg 路径。")
             InfoBar.error(
-                title=self._editor.tr("无法读取视频文件"),
+                title=self.tr("无法读取视频文件"),
                 content=content,
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=7000,
@@ -370,7 +375,7 @@ class FileLoader:
             return
 
         # 创建状态提示
-        self._state_tooltip = StateToolTip(self._editor.tr("正在处理视频"), self._editor.tr("正在检查 FFmpeg 环境..."), self._editor)
+        self._state_tooltip = StateToolTip(self.tr("正在处理视频"), self.tr("正在检查 FFmpeg 环境..."), self._editor)
         green = theme.status_complete.name()
         self._state_tooltip.setStyleSheet(f"""
             StateToolTip {{
@@ -428,7 +433,7 @@ class FileLoader:
             return
         if self._state_tooltip:
             self._state_tooltip.setState(True)
-            self._state_tooltip.setContent(self._editor.tr("加载完成"))
+            self._state_tooltip.setContent(self.tr("加载完成"))
             self._state_tooltip.close()
             self._state_tooltip = None
 
@@ -495,7 +500,7 @@ class FileLoader:
         self._editor._reload_keysound_after_audio()
 
         InfoBar.success(
-            title=self._editor.tr("音频已加载"),
+            title=self.tr("音频已加载"),
             content=Path(original_path).name,
             orient=Qt.Orientation.Horizontal,
             isClosable=True,
@@ -541,7 +546,7 @@ class FileLoader:
             self._state_tooltip = None
 
         InfoBar.error(
-            title=self._editor.tr("视频处理失败"),
+            title=self.tr("视频处理失败"),
             content=error_msg,
             orient=Qt.Orientation.Horizontal,
             isClosable=True,
@@ -582,12 +587,12 @@ class FileLoader:
         if store and store.dirty:
             choice = message_choice(
                 self._editor,
-                self._editor.tr("保存当前项目"),
-                self._editor.tr("当前项目有未保存的更改，是否保存？"),
+                self.tr("保存当前项目"),
+                self.tr("当前项目有未保存的更改，是否保存？"),
                 [
-                    self._editor.tr("保存"),
-                    self._editor.tr("放弃"),
-                    self._editor.tr("取消"),
+                    self.tr("保存"),
+                    self.tr("放弃"),
+                    self.tr("取消"),
                 ],
                 default=0,
             )
@@ -613,7 +618,7 @@ class FileLoader:
         from strange_uta_game.frontend.theme import theme
 
         # 创建状态提示
-        self._state_tooltip = StateToolTip(self._editor.tr("正在加载项目"), self._editor.tr("正在解析项目数据..."), self._editor)
+        self._state_tooltip = StateToolTip(self.tr("正在加载项目"), self.tr("正在解析项目数据..."), self._editor)
         green = theme.status_complete.name()
         self._state_tooltip.setStyleSheet(f"""
             StateToolTip {{
@@ -686,7 +691,7 @@ class FileLoader:
         """项目加载完成的回调"""
         if self._state_tooltip:
             self._state_tooltip.setState(True)
-            self._state_tooltip.setContent(self._editor.tr("加载完成"))
+            self._state_tooltip.setContent(self.tr("加载完成"))
             self._state_tooltip.close()
             self._state_tooltip = None
 
@@ -775,8 +780,8 @@ class FileLoader:
                 media_exists = Path(media_path).exists()
         if not media_exists:
             InfoBar.warning(
-                title=self._editor.tr("媒体文件未找到"),
-                content=self._editor.tr("上次关联的媒体文件不存在：{name}").format(name=Path(media_path).name),
+                title=self.tr("媒体文件未找到"),
+                content=self.tr("上次关联的媒体文件不存在：{name}").format(name=Path(media_path).name),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP,
@@ -836,7 +841,7 @@ class FileLoader:
             self._state_tooltip = None
 
         InfoBar.error(
-            title=self._editor.tr("打开失败"), content=error_msg,
+            title=self.tr("打开失败"), content=error_msg,
             orient=Qt.Orientation.Horizontal, isClosable=True,
             position=InfoBarPosition.TOP, duration=5000,
             parent=self._editor,
@@ -875,14 +880,14 @@ class FileLoader:
         """歌词解析完成的回调（主线程）。"""
         if self._lyric_tooltip:
             self._lyric_tooltip.setState(True)
-            self._lyric_tooltip.setContent(self._editor.tr("解析完成"))
+            self._lyric_tooltip.setContent(self.tr("解析完成"))
             self._lyric_tooltip.close()
             self._lyric_tooltip = None
 
         # 身份校验：解析期间用户可能已打开/新建了其他项目，迟到的旧歌词
         # 不得覆盖新项目（worker 结果在提交时携带项目身份）。
         if self._lyric_target_project is not None and self._project is not self._lyric_target_project:
-            self._notify_ttml_import_finished(False, "项目已切换，本次歌词导入已取消")
+            self._notify_ttml_import_finished(False, self.tr("项目已切换，本次歌词导入已取消"))
             return
 
         sentences = result["sentences"]
@@ -930,7 +935,7 @@ class FileLoader:
             self._lyric_tooltip = None
 
         InfoBar.error(
-            title=self._editor.tr("加载失败"), content=error_msg,
+            title=self.tr("加载失败"), content=error_msg,
             orient=Qt.Orientation.Horizontal, isClosable=True,
             position=InfoBarPosition.TOP, duration=5000,
             parent=self._editor,
@@ -994,12 +999,12 @@ class FileLoader:
 
         if not sentences:
             InfoBar.warning(
-                title=self._editor.tr("解析结果为空"), content=self._editor.tr("歌词文件未解析出有效内容"),
+                title=self.tr("解析结果为空"), content=self.tr("歌词文件未解析出有效内容"),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=3000,
                 parent=self._editor,
             )
-            self._notify_ttml_import_finished(False, "歌词文件未解析出有效内容")
+            self._notify_ttml_import_finished(False, self.tr("歌词文件未解析出有效内容"))
             return
 
         self._project.sentences.clear()
@@ -1016,8 +1021,8 @@ class FileLoader:
         self._editor.refresh_lyric_display()
 
         InfoBar.success(
-            title=self._editor.tr("歌词已加载"),
-            content=self._editor.tr("已加载 {n} 行歌词").format(n=len(sentences)),
+            title=self.tr("歌词已加载"),
+            content=self.tr("已加载 {n} 行歌词").format(n=len(sentences)),
             orient=Qt.Orientation.Horizontal, isClosable=True,
             position=InfoBarPosition.TOP, duration=3000,
             parent=self._editor,
@@ -1026,13 +1031,13 @@ class FileLoader:
         # 先通知宿主“导入已完成”，再做提示弹窗/注音交互；否则宿主的
         # ttml_import_finished 会被 SUG 自己的模态提示挡住。
         self._notify_ttml_import_finished(
-            True, self._editor.tr("已加载 {n} 行歌词").format(n=len(sentences))
+            True, self.tr("已加载 {n} 行歌词").format(n=len(sentences))
         )
 
         warnings = (parse_meta or {}).get("warnings")
         if warnings:
             InfoBar.warning(
-                title=self._editor.tr("TTML 导入提示（Beta）"),
+                title=self.tr("TTML 导入提示（Beta）"),
                 content="\n".join(str(item) for item in warnings),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
@@ -1069,12 +1074,12 @@ class FileLoader:
         """
         if not content or not content.strip():
             InfoBar.warning(
-                title=self._editor.tr("剪贴板为空"), content=self._editor.tr("剪贴板中没有文本内容"),
+                title=self.tr("剪贴板为空"), content=self.tr("剪贴板中没有文本内容"),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=3000,
                 parent=self._editor,
             )
-            self._notify_ttml_import_finished(False, "歌词内容为空")
+            self._notify_ttml_import_finished(False, self.tr("歌词内容为空"))
             return
 
         # SUG 项目格式：JSON 解析毫秒级，且需要走 load_project 流程，保持同步
@@ -1085,7 +1090,7 @@ class FileLoader:
 
         # 若已有解析正在进行，忽略本次请求
         if self._lyric_thread is not None:
-            self._notify_ttml_import_finished(False, "已有歌词解析正在进行")
+            self._notify_ttml_import_finished(False, self.tr("已有歌词解析正在进行"))
             return
 
         from strange_uta_game.frontend.theme import theme
@@ -1101,12 +1106,12 @@ class FileLoader:
                 self._reset_nicokara_tags_to_defaults()
             else:
                 InfoBar.warning(
-                    title=self._editor.tr("无法加载"), content=self._editor.tr("请先创建或打开一个项目"),
+                    title=self.tr("无法加载"), content=self.tr("请先创建或打开一个项目"),
                     orient=Qt.Orientation.Horizontal, isClosable=True,
                     position=InfoBarPosition.TOP, duration=3000,
                     parent=self._editor,
                 )
-                self._notify_ttml_import_finished(False, "请先创建或打开一个项目")
+                self._notify_ttml_import_finished(False, self.tr("请先创建或打开一个项目"))
                 return
 
         # 在主线程预读 settings
@@ -1123,7 +1128,7 @@ class FileLoader:
         project_singers = list(self._project.singers)
 
         self._start_lyric_worker(
-            "", content=content, tooltip_hint=self._editor.tr("正在解析内容..."),
+            "", content=content, tooltip_hint=self.tr("正在解析内容..."),
             default_singer_id=default_singer_id,
             project_singers=project_singers,
             software_compensation_ms=software_compensation_ms,
@@ -1158,8 +1163,8 @@ class FileLoader:
         if not self._store:
             if not self._project:
                 InfoBar.warning(
-                    title=self._editor.tr("无法加载"),
-                    content=self._editor.tr("请先创建或打开一个项目"),
+                    title=self.tr("无法加载"),
+                    content=self.tr("请先创建或打开一个项目"),
                     orient=Qt.Orientation.Horizontal, isClosable=True,
                     position=InfoBarPosition.TOP, duration=3000,
                     parent=self._editor,
@@ -1201,7 +1206,7 @@ class FileLoader:
             document = TTMLParser().parse_document(content)
         except Exception as exc:
             InfoBar.error(
-                title=self._editor.tr("TTML 文件无效"),
+                title=self.tr("TTML 文件无效"),
                 content=str(exc),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
@@ -1212,8 +1217,8 @@ class FileLoader:
             return False
         if not document.lines:
             InfoBar.warning(
-                title=self._editor.tr("TTML 文件没有歌词"),
-                content=self._editor.tr(
+                title=self.tr("TTML 文件没有歌词"),
+                content=self.tr(
                     "没有解析到可导入的歌词行，当前项目保持不变。"
                 ),
                 orient=Qt.Orientation.Horizontal,
@@ -1261,7 +1266,7 @@ class FileLoader:
         project_singers = list(self._project.singers)
 
         self._start_lyric_worker(
-            path, tooltip_hint=self._editor.tr("正在读取文件..."),
+            path, tooltip_hint=self.tr("正在读取文件..."),
             default_singer_id=default_singer_id,
             project_singers=project_singers,
             software_compensation_ms=software_compensation_ms,
@@ -1275,7 +1280,7 @@ class FileLoader:
         file_path: str,
         *,
         content: str | None = None,
-        tooltip_hint: str = "正在读取文件...",
+        tooltip_hint: str | None = None,
         default_singer_id: str,
         project_singers: list,
         software_compensation_ms: int,
@@ -1287,7 +1292,11 @@ class FileLoader:
         from strange_uta_game.frontend.theme import theme
         from strange_uta_game.frontend.workers import LyricParseWorker
 
-        self._lyric_tooltip = StateToolTip(self._editor.tr("正在解析歌词"), tooltip_hint, self._editor)
+        self._lyric_tooltip = StateToolTip(
+            self.tr("正在解析歌词"),
+            tooltip_hint if tooltip_hint is not None else self.tr("正在读取文件..."),
+            self._editor,
+        )
         green = theme.status_complete.name()
         self._lyric_tooltip.setStyleSheet(f"""
             StateToolTip {{
@@ -1335,7 +1344,7 @@ class FileLoader:
                     self._reset_nicokara_tags_to_defaults()
                 else:
                     InfoBar.warning(
-                        title=self._editor.tr("无法加载"), content=self._editor.tr("请先创建或打开一个项目"),
+                        title=self.tr("无法加载"), content=self.tr("请先创建或打开一个项目"),
                         orient=Qt.Orientation.Horizontal, isClosable=True,
                         position=InfoBarPosition.TOP, duration=3000,
                         parent=self._editor,
@@ -1372,8 +1381,8 @@ class FileLoader:
 
             if not sentences:
                 InfoBar.warning(
-                    title=self._editor.tr("解析结果为空"),
-                    content=self._editor.tr("歌词文件未解析出有效内容"),
+                    title=self.tr("解析结果为空"),
+                    content=self.tr("歌词文件未解析出有效内容"),
                     orient=Qt.Orientation.Horizontal, isClosable=True,
                     position=InfoBarPosition.TOP, duration=3000,
                     parent=self._editor,
@@ -1397,8 +1406,8 @@ class FileLoader:
             self._editor.refresh_lyric_display()
 
             InfoBar.success(
-                title=self._editor.tr("歌词已加载"),
-            content=self._editor.tr("已加载 {n} 行歌词").format(n=len(sentences)),
+                title=self.tr("歌词已加载"),
+            content=self.tr("已加载 {n} 行歌词").format(n=len(sentences)),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=3000,
                 parent=self._editor,
@@ -1413,14 +1422,14 @@ class FileLoader:
                 self._load_sug_from_text(content)
             else:
                 InfoBar.error(
-                    title=self._editor.tr("加载失败"), content=str(e),
+                    title=self.tr("加载失败"), content=str(e),
                     orient=Qt.Orientation.Horizontal, isClosable=True,
                     position=InfoBarPosition.TOP, duration=5000,
                     parent=self._editor,
                 )
         except Exception as e:
             InfoBar.error(
-                title=self._editor.tr("加载失败"), content=str(e),
+                title=self.tr("加载失败"), content=str(e),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=5000,
                 parent=self._editor,
@@ -1464,8 +1473,8 @@ class FileLoader:
             self._apply_nicokara_tags_from_data(data)
 
             InfoBar.success(
-                title=self._editor.tr("项目已加载"),
-                content=self._editor.tr("从剪贴板加载了 SUG 项目（保存时需选择路径）"),
+                title=self.tr("项目已加载"),
+                content=self.tr("从剪贴板加载了 SUG 项目（保存时需选择路径）"),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=3000,
                 parent=self._editor,
@@ -1474,8 +1483,8 @@ class FileLoader:
             self._notify_main_window_frameless_refresh()
         except Exception as e:
             InfoBar.error(
-                title=self._editor.tr("加载失败"),
-                content=self._editor.tr("解析 SUG 项目失败: {err}").format(err=e),
+                title=self.tr("加载失败"),
+                content=self.tr("解析 SUG 项目失败: {err}").format(err=e),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
                 position=InfoBarPosition.TOP, duration=5000,
                 parent=self._editor,
@@ -1492,7 +1501,7 @@ class FileLoader:
         if is_nicokara:
             self._prompt_import_ruby_choice(
                 "Nicokara",
-                self._editor.tr("检测到 Nicokara 格式歌词（已包含注音）。"),
+                self.tr("检测到 Nicokara 格式歌词（已包含注音）。"),
             )
         elif parse_meta.get("format") == "utaten":
             self._update_utaten_checkpoints_as_imported()
@@ -1500,13 +1509,13 @@ class FileLoader:
             fmt = str(parse_meta.get("format") or "")
             if fmt == "ass":
                 label = "ASS"
-                detected = self._editor.tr("检测到含卡拉OK时间轴/注音的 ASS 字幕。")
+                detected = self.tr("检测到含卡拉OK时间轴/注音的 ASS 字幕。")
             elif fmt == "krl":
-                label = self._editor.tr("春日向/KRL")
-                detected = self._editor.tr("检测到春日向/KRL 格式歌词（已包含注音）。")
+                label = self.tr("春日向/KRL")
+                detected = self.tr("检测到春日向/KRL 格式歌词（已包含注音）。")
             else:
-                label = fmt or self._editor.tr("歌词")
-                detected = self._editor.tr("检测到自带注音的歌词文件。")
+                label = fmt or self.tr("歌词")
+                detected = self.tr("检测到自带注音的歌词文件。")
             self._prompt_import_ruby_choice(label, detected)
         else:
             self._editor._auto_analyze_rubies(only_noruby=True, auto_detect_chinese=True)
@@ -1523,18 +1532,18 @@ class FileLoader:
         """
         choice = message_choice(
             self._editor,
-            self._editor.tr("{format} 格式检测").format(format=format_label),
+            self.tr("{format} 格式检测").format(format=format_label),
             detected_text + "\n\n"
-            + self._editor.tr(
+            + self.tr(
                 "「保留原有注音」使用文件中的注音与逐字时间轴。\n"
                 "「全部重新分析」清除原有注音，使用自动分析；文件时间戳"
                 "将按音节位置复用，无法对齐的会被忽略。\n"
                 "「仅分析未注音字符」保留已有注音，补充缺失的。"
             ),
             [
-                self._editor.tr("保留原有注音"),
-                self._editor.tr("全部重新分析"),
-                self._editor.tr("仅分析未注音字符"),
+                self.tr("保留原有注音"),
+                self.tr("全部重新分析"),
+                self.tr("仅分析未注音字符"),
             ],
             default=0,
         )

@@ -6,6 +6,7 @@
 """
 
 from typing import List, Optional
+from strange_uta_game.messages import ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project, Sentence
 
@@ -22,7 +23,7 @@ class TXTExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "纯文本时间标签格式"
+        return ui_text("纯文本时间标签格式")
 
     @property
     def file_extension(self) -> str:
@@ -30,7 +31,7 @@ class TXTExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "TXT 文本文件 (*.txt)"
+        return ui_text("TXT 文本文件 (*.txt)")
 
     def __init__(self, include_checkpoints: bool = True, include_rubies: bool = False):
         """
@@ -79,7 +80,7 @@ class TXTExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     def _export_sentence(self, sentence: Sentence, line_number: int) -> str:
         """导出一行歌词"""

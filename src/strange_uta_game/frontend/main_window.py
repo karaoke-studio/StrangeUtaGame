@@ -7,7 +7,8 @@
 from copy import deepcopy
 import sys
 
-from PyQt6.QtCore import Qt, QTimer, QEvent, pyqtSignal
+from strange_uta_game.messages import ui_text
+from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QFileDialog
 
@@ -239,8 +240,6 @@ class MainWindow(MSFluentWindow):
 
         configure_korean_font_fallback()
 
-        self._report_progress(5, self.tr("正在初始化翻译器..."))
-
         # 翻译器安装：必须在 super().__init__() 与任何 widget 构造之前——
         # 否则首次构造的 widget 用源串渲染，再依赖 LanguageChange 事件二次
         # 刷新，时序上既慢又脆（被 retranslate 漏到的字符串就永远是源串）。
@@ -259,6 +258,7 @@ class MainWindow(MSFluentWindow):
             set_ui_font_override(_interface_font)
             install_translators(_lang)
 
+        self._report_progress(5, self.tr("正在初始化翻译器..."))
         self._report_progress(10, self.tr("正在初始化窗口框架..."))
         super().__init__()
 
@@ -674,7 +674,7 @@ class MainWindow(MSFluentWindow):
             logging.getLogger(__name__).warning(
                 "[MainWindow] _on_theme_changed 失败: %s",
                 e, exc_info=True)
-            self._store.error_notify.emit("主题切换异常", str(e))
+            self._store.error_notify.emit(self.tr("主题切换异常"), str(e))
 
     def _on_error_notify(self, title: str, message: str):
         """全局兜底错误通知：攒批 3 秒，只展示最新一条，避免信号风暴弹出多个 toasts。"""
@@ -1015,7 +1015,7 @@ class MainWindow(MSFluentWindow):
             logging.getLogger(__name__).warning(
                 "[MainWindow] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit("数据刷新异常", str(e))
+            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     def _on_command_state_changed(self) -> None:
         try:
@@ -1026,7 +1026,7 @@ class MainWindow(MSFluentWindow):
             logging.getLogger(__name__).warning(
                 "[MainWindow] _on_command_state_changed 失败: %s",
                 e, exc_info=True)
-            self._store.error_notify.emit("命令状态异常", str(e))
+            self._store.error_notify.emit(self.tr("命令状态异常"), str(e))
 
     # ==================== 音频引擎选择 ====================
 
@@ -1373,7 +1373,7 @@ class MainWindow(MSFluentWindow):
                 pass
 
             primary_source = getattr(result, "primary_source", "")
-            source_label = SOURCE_LABELS.get(primary_source, "") if primary_source else ""
+            source_label = ui_text(SOURCE_LABELS.get(primary_source, "")) if primary_source else ""
 
             dlg = UpdateAvailableDialog(
                 release,
@@ -2133,7 +2133,7 @@ class MainWindow(MSFluentWindow):
             宿主需要全新项目时请先自行新建/保存。
         """
         if not content or not str(content).strip():
-            self._show_ttml_import_error("TTML 内容为空")
+            self._show_ttml_import_error(QCoreApplication.translate("MainWindow", "TTML 内容为空"))
             return False
         try:
             from strange_uta_game.backend.infrastructure.parsers.ttml_parser import (
@@ -2145,17 +2145,17 @@ class MainWindow(MSFluentWindow):
             self._show_ttml_import_error(str(exc))
             return False
         if not document.lines:
-            self._show_ttml_import_error("TTML 中没有可导入的歌词行")
+            self._show_ttml_import_error(QCoreApplication.translate("MainWindow", "TTML 中没有可导入的歌词行"))
             return False
 
         file_loader = getattr(
             getattr(self, "editorInterface", None), "_file_loader", None
         )
         if file_loader is None:
-            self._show_ttml_import_error("打轴编辑器尚未准备好")
+            self._show_ttml_import_error(QCoreApplication.translate("MainWindow", "打轴编辑器尚未准备好"))
             return False
         if getattr(file_loader, "_lyric_thread", None) is not None:
-            self._show_ttml_import_error("正在解析另一份歌词，请稍后再试")
+            self._show_ttml_import_error(QCoreApplication.translate("MainWindow", "正在解析另一份歌词，请稍后再试"))
             return False
 
         project = getattr(getattr(self, "_store", None), "project", None)
@@ -2167,7 +2167,7 @@ class MainWindow(MSFluentWindow):
             and self.has_unsaved_changes()
         ):
             self._show_ttml_import_error(
-                "当前项目有未保存歌词。请先保存，或传 force=True 强制替换。"
+                QCoreApplication.translate("MainWindow", "当前项目有未保存歌词。请先保存，或传 force=True 强制替换。")
             )
             return False
 
@@ -2256,7 +2256,7 @@ class MainWindow(MSFluentWindow):
         if file_loader is None:
             InfoBar.error(
                 title=self.tr("无法导入"),
-                content=self.tr("打轴编辑器尚未准备好"),
+                content=self.tr(QCoreApplication.translate("MainWindow", "打轴编辑器尚未准备好")),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP,

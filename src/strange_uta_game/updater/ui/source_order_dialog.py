@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import List, Optional
 
+from strange_uta_game.messages import ui_text
 from PyQt6.QtCore import Qt, QCoreApplication
 from strange_uta_game.frontend.font_utils import ui_font
 
@@ -92,7 +93,7 @@ class SourceOrderDialog(MessageBoxBase):
         self.list_widget.setMinimumHeight(180)
         self.list_widget.setAlternatingRowColors(True)
         for sid in self._initial:
-            item = QListWidgetItem(SOURCE_LABELS.get(sid, sid))
+            item = QListWidgetItem(ui_text(SOURCE_LABELS.get(sid, sid)))
             item.setData(Qt.ItemDataRole.UserRole, sid)
             self.list_widget.addItem(item)
         body_layout.addWidget(self.list_widget, 1)
@@ -156,7 +157,7 @@ class SourceOrderDialog(MessageBoxBase):
     def _on_reset(self) -> None:
         self.list_widget.clear()
         for sid in SOURCE_IDS:
-            item = QListWidgetItem(SOURCE_LABELS.get(sid, sid))
+            item = QListWidgetItem(ui_text(SOURCE_LABELS.get(sid, sid)))
             item.setData(Qt.ItemDataRole.UserRole, sid)
             self.list_widget.addItem(item)
         self.list_widget.setCurrentRow(0)

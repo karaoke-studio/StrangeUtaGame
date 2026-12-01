@@ -495,6 +495,47 @@ class TestPathChangeAppliesImmediately:
 
 
 class TestAiTimingDialog:
+    def test_japanese_cancel_and_error_notifications(self, qapp, tmp_path, monkeypatch):
+        """日语取消走警告提示；真实错误中即便有“取消”字样也要报错。"""
+        from strange_uta_game.backend.application.ai_timing.runtime import AiRuntimeCancelled
+        from strange_uta_game.frontend.editor import ai_timing_dialog as view
+        from strange_uta_game.frontend.localization import install_translators, localization
+
+        previous = localization.current_code
+        install_translators("ja_JP")
+        try:
+            dialog, _ = _make_dialog(qapp, tmp_path, _ready_snapshot(), [])
+            # 单独验证后台信号和提示控件，避免通知后自动刷新覆盖底部状态。
+            monkeypatch.setattr(dialog, "refresh", lambda: None)
+            notifications = []
+            for kind in ("warning", "error"):
+                monkeypatch.setattr(
+                    view.InfoBar, kind,
+                    lambda *, title, content, _kind=kind, **kw: notifications.append(
+                        (_kind, title, content)
+                    ),
+                )
+
+            def cancelled(progress, cancel):
+                raise AiRuntimeCancelled("ボーカル分離をキャンセルしました")
+
+            def failed(progress, cancel):
+                raise RuntimeError("ファイルを開けません：取消.wav")
+
+            for task in (cancelled, failed):
+                dialog._run_task(task, lambda _: None, "")
+                TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+
+            assert [(n[0], n[1]) for n in notifications] == [
+                ("warning", dialog.tr("已取消")),
+                ("error", dialog.tr("AI 打轴失败")),
+            ]
+            assert "キャンセル" in notifications[0][2]
+            assert notifications[1][2] == "ファイルを開けません：取消.wav"
+            dialog.close()
+        finally:
+            install_translators(previous)
+
     def test_ready_snapshot_enables_run(self, qapp, tmp_path):
         snap = _ready_snapshot()
         dialog, _ = _make_dialog(qapp, tmp_path, snap, [])

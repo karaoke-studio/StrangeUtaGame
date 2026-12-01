@@ -3,6 +3,7 @@
 导出为单注音内联文本格式，仅包含假名读音层。
 """
 
+from strange_uta_game.messages import translate_noop, ui_text
 from strange_uta_game.backend.domain import Project
 from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
     sentences_to_kasugamuki,
@@ -19,11 +20,11 @@ class KasugamukiExporter(BaseExporter):
 
     @property
     def name(self) -> str:
-        return "春日向注音"
+        return translate_noop("BackendMessages", "春日向注音")
 
     @property
     def description(self) -> str:
-        return "春日向单注音格式（假名读音）"
+        return ui_text("春日向单注音格式（假名读音）")
 
     @property
     def file_extension(self) -> str:
@@ -31,7 +32,7 @@ class KasugamukiExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "春日向注音文本 (*.txt)"
+        return ui_text("春日向注音文本 (*.txt)")
 
     def export(self, project: Project, file_path: str) -> None:
         self._validate_project(project)
@@ -41,4 +42,4 @@ class KasugamukiExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(content)
         except Exception as e:
-            raise ExportError(f"导出春日向注音格式失败: {e}") from e
+            raise ExportError(ui_text("导出春日向注音格式失败: {e}").format(e=e)) from e

@@ -485,9 +485,10 @@ class AxisGroupDialog(QDialog):
         """生成下一个不与现有组名冲突的默认名「轴N」。"""
         used = {c.group_name() for c in self._cards}
         n = 1
-        while f"轴{n}" in used:
+        template = self.tr("轴{n}")
+        while template.format(n=n) in used:
             n += 1
-        return f"轴{n}"
+        return template.format(n=n)
 
     # ==================== 结果读取 ====================
 

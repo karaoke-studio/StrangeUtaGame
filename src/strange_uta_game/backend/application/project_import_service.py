@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain.entities import Sentence
 
 
@@ -72,9 +73,9 @@ class ProjectImportService:
             # 公共编码回退链（E1）：不再纯 utf-8 读一遍使后续回退失效
             content, _encoding = decode_lyric_bytes(Path(path).read_bytes())
         except OSError as e:
-            raise ProjectImportError(f"无法读取歌词文件: {e}") from e
+            raise ProjectImportError(ui_text("无法读取歌词文件: {e}").format(e=e)) from e
         except UnicodeDecodeError as e:
-            raise ProjectImportError(f"无法解码歌词文件: {e}") from e
+            raise ProjectImportError(ui_text("无法解码歌词文件: {e}").format(e=e)) from e
 
         try:
             suffix = Path(path).suffix.lower()
@@ -114,7 +115,7 @@ class ProjectImportService:
         except ProjectImportError:
             raise
         except Exception as e:  # parser 异常统一包装
-            raise ProjectImportError(f"歌词解析失败: {e}") from e
+            raise ProjectImportError(ui_text("歌词解析失败: {e}").format(e=e)) from e
 
     @staticmethod
     def load_lyrics_and_meta_from_file(
@@ -155,9 +156,9 @@ class ProjectImportService:
             # 公共编码回退链（E1）：不再纯 utf-8 读一遍使后续回退失效
             content, _encoding = decode_lyric_bytes(Path(path).read_bytes())
         except OSError as e:
-            raise ProjectImportError(f"无法读取歌词文件: {e}") from e
+            raise ProjectImportError(ui_text("无法读取歌词文件: {e}").format(e=e)) from e
         except UnicodeDecodeError as e:
-            raise ProjectImportError(f"无法解码歌词文件: {e}") from e
+            raise ProjectImportError(ui_text("无法解码歌词文件: {e}").format(e=e)) from e
 
         meta: Dict[str, object] = {}
 
@@ -210,4 +211,4 @@ class ProjectImportService:
         except ProjectImportError:
             raise
         except Exception as e:
-            raise ProjectImportError(f"歌词解析失败: {e}") from e
+            raise ProjectImportError(ui_text("歌词解析失败: {e}").format(e=e)) from e

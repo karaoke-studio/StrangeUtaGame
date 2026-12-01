@@ -107,3 +107,81 @@ class TestApplyLanguageState:
             assert received[-1] == "zh_CN"
         finally:
             localization.language_changed.disconnect(conn)
+
+
+def test_packaged_japanese_catalog_matches_sources(qapp):
+    """逐项核对抽取结果、非空译文和发行版 QM，避免新增提示只进入源码。"""
+    from pathlib import Path
+    import importlib.util
+    import xml.etree.ElementTree as ET
+    from PyQt6.QtCore import QTranslator
+
+    root = Path(__file__).resolve().parents[3]
+    spec = importlib.util.spec_from_file_location("extract_ts", root / "scripts/extract_ts.py")
+    extractor = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(extractor)
+    catalog = extractor.scan_dir(root / "src/strange_uta_game", root / "updater_app")
+    extracted = {(context, source) for context, sources in catalog.items() for source in sources}
+    prefix = root / "src/strange_uta_game/frontend/localization/translations/app.ja_JP.ts"
+    compiled = QTranslator()
+    assert compiled.load(str(prefix.with_suffix(".qm")))
+    published = set()
+    for context in ET.parse(prefix).getroot().findall("context"):
+        name = context.findtext("name")
+        for message in context.findall("message"):
+            source = message.findtext("source")
+            target = message.find("translation")
+            assert target is not None and not target.get("type") and (target.text or "").strip(), (name, source)
+            # QTranslator 的底层接口接收 UTF-8 字节串，直接检查二进制可排除 TS 回退干扰。
+            assert compiled.translate(name.encode(), source.encode()) == target.text, (name, source)
+            published.add((name, source))
+    assert published == extracted
+
+
+class TestJapaneseEditorPaths:
+    @pytest.fixture(autouse=True)
+    def _japanese_catalog(self, qapp):
+        """直接安装发行版 QM，验证真正编译进语言包的文案，并在测试后卸载。"""
+        from importlib.resources import files
+        from PyQt6.QtCore import QTranslator
+
+        catalog = files("strange_uta_game.frontend.localization") / "translations" / "app.ja_JP.qm"
+        translator = QTranslator()
+        assert translator.load(str(catalog))
+        assert qapp.installTranslator(translator)
+        try:
+            yield
+        finally:
+            qapp.removeTranslator(translator)
+
+    def test_line_pause_marker_round_trip(self):
+        """日语表格里的「はい」和从中文表格粘贴的「是」都应保存为同一布尔标志。"""
+        from strange_uta_game.backend.domain import Character, Sentence
+        from strange_uta_game.frontend.editor.line_interface import LineDetailDialog
+
+        char = Character(char="歌", check_count=1, is_sentence_end=True)
+        dialog = LineDetailDialog(Sentence(singer_id="lead", characters=[char]))
+        try:
+            marker = dialog.table.item(0, 3)
+            assert marker.text() == "はい"
+            for text, expected in (("はい", True), ("是", True), ("", False)):
+                marker.setText(text)
+                data, errors = dialog._parse_row(0, {})
+                assert not errors
+                assert data["is_sentence_end"] is expected
+        finally:
+            dialog.close()
+
+    def test_concat_uses_japanese_and_preserves_filename(self, tmp_path):
+        """缺失工程也会上报读取阶段，动态文件名必须原样显示。"""
+        from strange_uta_game.frontend.editor.timing.sug_concat_dialog import SugEntry
+        from strange_uta_game.frontend.editor.timing.sug_concat_worker import SugConcatWorker
+
+        filename = "自定义文件.sug"
+        worker = SugConcatWorker([SugEntry(file_path=str(tmp_path / filename))], "", 0)
+        progress, errors = [], []
+        worker.progress.connect(lambda message, current, total: progress.append((message, current, total)))
+        worker.error.connect(errors.append)
+        worker.run()
+        assert progress == [(f"{filename} を読み込み中", 1, 1)]
+        assert errors == ["どの SUG ファイルからも有効な歌詞データを読み込めませんでした。"]

@@ -85,6 +85,25 @@ class TestProtocol:
         line = encode_message({"type": "progress", "percent": 50, "message": "中文"})
         assert decode_message(line)["message"] == "中文"
 
+    def test_localized_worker_error_preserves_arguments_and_original(self, monkeypatch):
+        """worker 没有 Qt；主进程在收到完整模板后才翻译，并保留模型名。"""
+        from strange_uta_game.backend.application.ai_timing import wire_text
+
+        source = "加载对齐模型 {model}"
+        model = "我的{模型}"
+        monkeypatch.setattr(wire_text, "ui_text", lambda text: text)
+        error = ValueError(wire_text.worker_text(source, model=model))
+        packet = decode_message(encode_message(wire_text.encode_worker_message(
+            {"type": "error", "message": error}
+        )))
+        assert packet["message"] == "加载对齐模型 我的{模型}"
+        monkeypatch.setattr(
+            wire_text, "ui_text", lambda text: "モデル {model} を読込中" if text == source else text
+        )
+        assert wire_text.render_worker_message(packet) == "モデル 我的{模型} を読込中"
+        # 老 worker 只发送 message，文件名和诊断原样保留。
+        assert wire_text.render_worker_message({"message": model}) == model
+
     def test_invalid_json_rejected(self):
         with pytest.raises(WorkerProtocolError):
             decode_message("not-json")

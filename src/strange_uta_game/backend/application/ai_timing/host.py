@@ -63,8 +63,8 @@ class AiTimingHost(Protocol):
     ) -> Path:
         """执行一次人声分离（阻塞；完成后返回人声文件路径）。
 
-        取消：``is_cancelled`` 返回 True 时应尽快停止并抛出异常
-        （消息含「取消」）；失败抛异常（中文消息）。
+        取消：``is_cancelled`` 返回 True 时应尽快停止，可抛出标准库的
+        ``concurrent.futures.CancelledError``。其他异常作为失败原因展示。
         """
         ...
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from strange_uta_game.messages import translate_noop
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog,
@@ -25,9 +27,9 @@ DEFAULT_MARKERS = {
 
 # 三行两列的布局定义：(配置key, 行标签, 列0=已打轴, 列1=未打轴)
 _LAYOUT = [
-    ("cp_first",        "首节奏点",   "cp_first_timed",          "cp_first_empty"),
-    ("cp_multi",        "后续节奏点", "cp_multi_timed",          "cp_multi_empty"),
-    ("cp_sentence_end", "停顿点标记",   "cp_sentence_end_timed",   "cp_sentence_end_empty"),
+    ("cp_first",        translate_noop("CheckpointMarkerDialog", "首节奏点"),   "cp_first_timed",          "cp_first_empty"),
+    ("cp_multi",        translate_noop("CheckpointMarkerDialog", "后续节奏点"), "cp_multi_timed",          "cp_multi_empty"),
+    ("cp_sentence_end", translate_noop("CheckpointMarkerDialog", "停顿点标记"),   "cp_sentence_end_timed",   "cp_sentence_end_empty"),
 ]
 
 

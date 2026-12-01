@@ -23,6 +23,7 @@
 """
 
 from typing import Dict, List, Optional, Tuple
+from strange_uta_game.messages import ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project, Sentence
 
@@ -40,7 +41,7 @@ class Txt2AssExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "用于生成 ASS 字幕的格式"
+        return ui_text("用于生成 ASS 字幕的格式")
 
     @property
     def file_extension(self) -> str:
@@ -48,7 +49,7 @@ class Txt2AssExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "txt2ass 文件 (*.txt)"
+        return ui_text("txt2ass 文件 (*.txt)")
 
     def export(self, project: Project, file_path: str) -> None:
         """导出为 txt2ass 格式"""
@@ -74,7 +75,7 @@ class Txt2AssExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     def _export_sentence(self, sentence: Sentence) -> str:
         """导出一行歌词
@@ -116,7 +117,7 @@ class ASSDirectExporter(BaseExporter):
 
     @property
     def description(self) -> str:
-        return "ASS 字幕格式（Advanced SubStation Alpha）"
+        return ui_text("ASS 字幕格式（Advanced SubStation Alpha）")
 
     @property
     def file_extension(self) -> str:
@@ -124,7 +125,7 @@ class ASSDirectExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "ASS 字幕文件 (*.ass)"
+        return ui_text("ASS 字幕文件 (*.ass)")
 
     def export(self, project: Project, file_path: str) -> None:
         """导出为 ASS 格式"""
@@ -148,7 +149,7 @@ class ASSDirectExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines))
         except Exception as e:
-            raise ExportError(f"写入文件失败: {e}")
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
 
     def _generate_header(self, project: Project) -> List[str]:
         title = project.metadata.title if project.metadata else "Untitled"

@@ -304,7 +304,10 @@ def apply_linked_with_validation(
         abs_idx = start_abs_idx + i
         is_last_in_sentence = abs_idx >= total_after - 1
         if req_linked and (is_last_in_sentence or ch.is_line_end):
-            reason = "最后一个字符" if is_last_in_sentence else "行尾"
+            reason = (
+                QCoreApplication.translate("ModifyCharacterDialog", "最后一个字符")
+                if is_last_in_sentence else QCoreApplication.translate("ModifyCharacterDialog", "行尾")
+            )
             failures.append((abs_idx, ch.char, reason))
             ch.linked_to_next = False
         else:
@@ -1762,7 +1765,7 @@ class SetSingerByLineDialog(QDialog):
         names = []
         for sid in singer_ids:
             singer = self._singer_map.get(sid)
-            names.append(singer.name if singer else "未知")
+            names.append(singer.name if singer else self.tr("未知"))
         return ", ".join(names)
 
     def _select_all(self):
@@ -1887,7 +1890,7 @@ class SetSingerByLineDialog(QDialog):
 
         # 更新表格中已应用行的当前演唱者显示
         singer = self._singer_map.get(singer_id)
-        singer_name = singer.name if singer else "未知"
+        singer_name = singer.name if singer else self.tr("未知")
         for line_idx in selected_lines:
             item = self.table.item(line_idx, 3)
             if item:
@@ -2823,7 +2826,7 @@ def execute_auto_interlude_guide(
     audio_duration_ms = max(0, int(audio_duration_ms))
 
     if not project.sentences:
-        return {"inserted": 0, "skipped": 0, "message": "项目中没有歌词行"}
+        return {"inserted": 0, "skipped": 0, "message": QCoreApplication.translate("AutoGenerateInterludeGuideDialog", "项目中没有歌词行")}
 
     # 纯文本导入等路径下字符级 singer_id 可能为空，行级 singer_id 由
     # Sentence 不变式保证非空，作为回退（与导出器 effective_id 逻辑一致）。
@@ -2868,7 +2871,7 @@ def execute_auto_interlude_guide(
             gaps.append((si, ci, pos, ch.sentence_end_ts, gap_end))
 
     if not gaps:
-        return {"inserted": 0, "skipped": 0, "message": "未找到符合条件的间奏间隙"}
+        return {"inserted": 0, "skipped": 0, "message": QCoreApplication.translate("AutoGenerateInterludeGuideDialog", "未找到符合条件的间奏间隙")}
 
     gaps.sort(key=lambda g: (g[0], g[1]), reverse=True)
 

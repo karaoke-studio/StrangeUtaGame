@@ -15,6 +15,8 @@ stderr 留给 provider/依赖的原生日志（不干扰协议通道）。
 import sys
 import threading
 
+from strange_uta_game.backend.application.ai_timing.wire_text import encode_worker_message, worker_text
+
 from strange_uta_game.backend.application.ai_timing.alignment import (
     AlignmentValidationError,
 )
@@ -34,7 +36,7 @@ from strange_uta_game.backend.application.ai_timing.worker.providers import (
 
 
 def _emit(obj: dict) -> None:
-    sys.stdout.write(encode_message(obj) + "\n")
+    sys.stdout.write(encode_message(encode_worker_message(obj)) + "\n")
     sys.stdout.flush()
 
 
@@ -80,7 +82,7 @@ def main(argv=None) -> int:
     try:
         line = sys.stdin.readline()
         if not line:
-            _emit({"type": "error", "message": "worker 未收到任务指令"})
+            _emit({"type": "error", "message": worker_text("worker 未收到任务指令")})
             return 1
         message = decode_message(line)
         if message.get("type") == "validate":
@@ -92,18 +94,21 @@ def main(argv=None) -> int:
                 _emit({"type": "result", "payload": {"valid": True}})
             except Exception as exc:
                 ailog("worker", f"validate 失败：{exc}")
-                _emit({"type": "error", "message": str(exc)})
+                _emit({"type": "error", "message": exc})
             return 0
         if message.get("type") != "align":
-            _emit({"type": "error", "message": "worker 期望首条消息为 align"})
+            _emit({"type": "error", "message": worker_text("worker 期望首条消息为 align")})
             return 1
         if int(message.get("protocol", 0)) != PROTOCOL_VERSION:
             _emit(
                 {
                     "type": "error",
                     "message": (
-                        f"进程协议版本不匹配（宿主 {message.get('protocol')}，"
-                        f"worker {PROTOCOL_VERSION}）"
+                        worker_text(
+                            "进程协议版本不匹配（宿主 {host}，worker {protocol_version}）",
+                            host=message.get('protocol'),
+                            protocol_version=PROTOCOL_VERSION,
+                        )
                     ),
                 }
             )
@@ -118,7 +123,7 @@ def main(argv=None) -> int:
         request = deserialize_request(payload.get("request") or {})
 
         if not audio_path:
-            _emit({"type": "error", "message": "未提供音频文件路径"})
+            _emit({"type": "error", "message": worker_text("未提供音频文件路径")})
             return 1
 
         ailog(
@@ -152,7 +157,7 @@ def main(argv=None) -> int:
                 "type": "progress",
                 "stage": "load",
                 "percent": 5,
-                "message": "初始化对齐环境",
+                "message": worker_text("初始化对齐环境"),
             }
         )
         provider.load(model_spec, progress, cancel_state)
@@ -178,10 +183,10 @@ def main(argv=None) -> int:
         if provider is not None:
             provider.unload()
         ailog("worker", f"对齐失败：{exc}")
-        _emit({"type": "error", "message": str(exc)})
+        _emit({"type": "error", "message": exc})
         return 1
     except WorkerProtocolError as exc:
-        _emit({"type": "error", "message": str(exc)})
+        _emit({"type": "error", "message": exc})
         return 1
     except Exception as exc:  # 崩溃隔离：worker 内部异常不拖垮宿主
         import traceback as _tb
@@ -191,7 +196,7 @@ def main(argv=None) -> int:
             f"对齐进程内部错误：{type(exc).__name__}: {exc}｜"
             + _tb.format_exc().replace("\n", " ⏎ ")[-1500:],
         )
-        _emit({"type": "error", "message": f"对齐进程内部错误：{exc}"})
+        _emit({"type": "error", "message": worker_text("对齐进程内部错误：{error}", error=exc)})
         return 1
 
 

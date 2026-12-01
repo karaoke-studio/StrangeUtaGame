@@ -38,6 +38,7 @@ import soundfile as sf
 from pedalboard import time_stretch
 from pedalboard.io import AudioFile
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game import app_dirs
 
 
@@ -406,7 +407,7 @@ class TSMRenderCache:
         self._cancel_all_and_wait()
         with self._lock:
             if progress_cb:
-                progress_cb("清理旧缓存...", 0.0)
+                progress_cb(ui_text("清理旧缓存..."), 0.0)
             clear_cache()
             with self._mem_cache_lock:
                 self._memory_cache.clear()
@@ -416,7 +417,7 @@ class TSMRenderCache:
             channels = int(original_pcm.shape[1]) if original_pcm.ndim > 1 else 1
 
             if progress_cb:
-                progress_cb("转换为 MP3...", 0.1)
+                progress_cb(ui_text("转换为 MP3..."), 0.1)
             source_path = _get_source_mp3_path(song_name)
             actual_sr = self._save_source_as_mp3(
                 original_pcm, sample_rate, channels, source_path, progress_cb
@@ -454,7 +455,7 @@ class TSMRenderCache:
                 self._chunk_plan = None
 
             if progress_cb:
-                progress_cb("完成", 1.0)
+                progress_cb(ui_text("完成"), 1.0)
             print(f"[TSM缓存] 源音频已保存为 MP3: {source_path} ({actual_sr}Hz, {channels}ch)")
 
     def _save_source_as_mp3(
@@ -475,7 +476,7 @@ class TSMRenderCache:
         data = pcm
         if target_sr != sample_rate:
             if progress_cb:
-                progress_cb("降采样中...", 0.3)
+                progress_cb(ui_text("降采样中..."), 0.3)
             from pedalboard.io import StreamResampler
             resampler = StreamResampler(sample_rate, target_sr, channels)
             resampled = resampler.process(pcm.T)
@@ -484,7 +485,7 @@ class TSMRenderCache:
             data = resampled_full.T.astype(np.float32)
 
         if progress_cb:
-            progress_cb("编码 MP3...", 0.6)
+            progress_cb(ui_text("编码 MP3..."), 0.6)
         mp3_bytes = AudioFile.encode(
             data.T,
             samplerate=target_sr,
@@ -493,7 +494,7 @@ class TSMRenderCache:
             quality=_MP3_QUALITY,
         )
         if progress_cb:
-            progress_cb("保存文件...", 0.9)
+            progress_cb(ui_text("保存文件..."), 0.9)
         _atomic_write_bytes(path, mp3_bytes)
 
         return target_sr

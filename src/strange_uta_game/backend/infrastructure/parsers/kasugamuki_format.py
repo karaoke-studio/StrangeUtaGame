@@ -14,6 +14,7 @@ import re
 from copy import deepcopy
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain.entities import Sentence
 from strange_uta_game.backend.domain.models import (
     Character,
@@ -240,7 +241,7 @@ def _krl_block_to_characters(block: str, singer_id: str) -> List[Character]:
     """
     display, separator, annotation = block.partition("|")
     if not separator or not display:
-        raise ValueError(f"无效的 KRL 注音块: {{{block}}}")
+        raise ValueError(ui_text("无效的 KRL 注音块: {{{block}}}").format(block=block))
     kana_layer, has_romaji, romaji_layer = annotation.partition(">")
     kana_parts, kana_timestamps = _parse_krl_layer(kana_layer)
     romaji_parts, romaji_timestamps = _parse_krl_layer(
@@ -306,7 +307,7 @@ def sentence_from_kasugamuki(
         if line[pos] == "{":
             end = line.find("}", pos + 1)
             if end < 0:
-                raise ValueError("未闭合的 KRL 注音块")
+                raise ValueError(ui_text("未闭合的 KRL 注音块"))
             block_characters = _krl_block_to_characters(
                 line[pos + 1 : end], current_singer
             )

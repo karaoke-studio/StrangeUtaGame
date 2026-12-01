@@ -4,6 +4,7 @@
 格式说明见 infrastructure/parsers/inline_format.py。
 """
 
+from strange_uta_game.messages import translate_noop, ui_text
 from strange_uta_game.backend.domain import Project
 from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     sentences_to_inline_text,
@@ -21,11 +22,11 @@ class InlineExporter(BaseExporter):
 
     @property
     def name(self) -> str:
-        return "RL 编辑模式"
+        return translate_noop("BackendMessages", "RL 编辑模式")
 
     @property
     def description(self) -> str:
-        return "RL 编辑模式格式（可复制进 RhythmicaLyrics）"
+        return ui_text("RL 编辑模式格式（可复制进 RhythmicaLyrics）")
 
     @property
     def file_extension(self) -> str:
@@ -33,7 +34,7 @@ class InlineExporter(BaseExporter):
 
     @property
     def file_filter(self) -> str:
-        return "RL 编辑模式文本 (*.txt)"
+        return ui_text("RL 编辑模式文本 (*.txt)")
 
     def export(self, project: Project, file_path: str) -> None:
         """导出为 RL 编辑模式格式"""
@@ -45,4 +46,4 @@ class InlineExporter(BaseExporter):
             with open(file_path, "w", encoding="utf-8") as f:
                 f.write(content)
         except Exception as e:
-            raise ExportError(f"导出 RL 编辑模式格式失败: {e}") from e
+            raise ExportError(ui_text("导出 RL 编辑模式格式失败: {e}").format(e=e)) from e

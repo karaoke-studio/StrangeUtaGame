@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Optional
 
+from strange_uta_game.messages import ui_text
 from PyQt6.QtCore import Qt, QCoreApplication, QThread, QTimer, pyqtSignal
 from strange_uta_game.frontend.font_utils import ui_font
 from PyQt6.QtWidgets import QWidget
@@ -380,7 +381,7 @@ def _show_update_dialog(parent: "SettingsInterface", result: CheckResult) -> Non
     release = result.release
     if release is None:
         return
-    source_label = SOURCE_LABELS.get(result.primary_source, "")  # type: ignore[arg-type]
+    source_label = ui_text(SOURCE_LABELS.get(result.primary_source, ""))  # type: ignore[arg-type]
     dlg = UpdateAvailableDialog(
         release,
         local_version=__version__,

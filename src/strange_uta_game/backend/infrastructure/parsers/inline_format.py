@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Tuple
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain.models import (
     Character,
     Ruby,
@@ -69,7 +70,7 @@ def parse_timestamp(s: str) -> int:
     """MM:SS:cc → 毫秒"""
     parts = s.strip().split(":")
     if len(parts) != 3:
-        raise ValueError(f"时间戳格式无效: {s!r} (应为 MM:SS:cc)")
+        raise ValueError(ui_text("时间戳格式无效: {s!r} (应为 MM:SS:cc)").format(s=s))
     minutes = int(parts[0])
     seconds = int(parts[1])
     centis = int(parts[2])
@@ -110,7 +111,7 @@ def decode_check_n(n_str: str) -> Tuple[int, bool, bool]:
     try:
         check_count = int(n_str)
     except ValueError as exc:
-        raise ParseError(f"无效的 N 标记: {n_str!r}") from exc
+        raise ParseError(ui_text("无效的 N 标记: {n_str!r}").format(n_str=n_str)) from exc
     return check_count, is_line_end, is_sentence_end
 
 

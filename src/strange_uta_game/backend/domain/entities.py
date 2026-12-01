@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 from uuid import uuid4
 
+from strange_uta_game.messages import ui_text
 from .models import (
     Character,
     Ruby,
@@ -108,11 +109,11 @@ class Singer:
 
     def __post_init__(self) -> None:
         if not self.id:
-            raise ValidationError("演唱者ID不能为空")
+            raise ValidationError(ui_text("演唱者ID不能为空"))
         if not self.name:
-            raise ValidationError("演唱者名称不能为空")
+            raise ValidationError(ui_text("演唱者名称不能为空"))
         if not self.color.startswith("#") or len(self.color) != 7:
-            raise ValidationError(f"颜色格式无效: {self.color} (应为 #RRGGBB)")
+            raise ValidationError(ui_text("颜色格式无效: {color} (应为 #RRGGBB)").format(color=self.color))
         # 兼容旧数据：color_mode 缺失或非法时默认 solid
         if self.color_mode not in ("solid", "split"):
             self.color_mode = "solid"
@@ -138,7 +139,7 @@ class Singer:
     def rename(self, new_name: str) -> None:
         """重命名演唱者"""
         if not new_name:
-            raise ValidationError("演唱者名称不能为空")
+            raise ValidationError(ui_text("演唱者名称不能为空"))
         self.name = new_name
         self.is_placeholder = False
         # 来自 TTML 的无名 agent：一旦用户重命名，导出时就应写入这个新名字；
@@ -163,12 +164,12 @@ class Singer:
     ) -> None:
         """修改颜色设置（同步更新补色）"""
         if not new_color.startswith("#") or len(new_color) != 7:
-            raise ValidationError(f"颜色格式无效: {new_color}")
+            raise ValidationError(ui_text("颜色格式无效: {new_color}").format(new_color=new_color))
         self.color = new_color
         self.complement_color = _compute_complement_color(new_color)
         if color_mode is not None:
             if color_mode not in ("solid", "split"):
-                raise ValidationError(f"颜色模式无效: {color_mode}")
+                raise ValidationError(ui_text("颜色模式无效: {color_mode}").format(color_mode=color_mode))
             self.color_mode = color_mode
         if split_colors is not None:
             self.split_colors = [
@@ -354,9 +355,9 @@ class Sentence:
 
     def __post_init__(self) -> None:
         if not self.id:
-            raise ValidationError("句子ID不能为空")
+            raise ValidationError(ui_text("句子ID不能为空"))
         if not self.singer_id:
-            raise ValidationError("singer_id 不能为空")
+            raise ValidationError(ui_text("singer_id 不能为空"))
 
     # ── 文本属性 ──
 
@@ -456,7 +457,7 @@ class Sentence:
         """在指定位置前插入字符。"""
         if idx < 0 or idx > len(self.characters):
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)}]"
+                ui_text("字符索引 {idx} 超出范围 [0, {length}]").format(idx=idx, length=len(self.characters))
             )
 
         if not self.characters:
@@ -482,7 +483,7 @@ class Sentence:
         """删除指定字符，返回删除后该行是否为空。"""
         if idx < 0 or idx >= len(self.characters):
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {idx} 超出范围 [0, {length})").format(idx=idx, length=len(self.characters))
             )
 
         char = self.characters[idx]
@@ -516,7 +517,7 @@ class Sentence:
         char = self.get_character(idx)
         if not char:
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {idx} 超出范围 [0, {length})").format(idx=idx, length=len(self.characters))
             )
 
         if char.is_sentence_end:
@@ -528,7 +529,7 @@ class Sentence:
         char = self.get_character(idx)
         if not char:
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {idx} 超出范围 [0, {length})").format(idx=idx, length=len(self.characters))
             )
         char.set_check_count(char.check_count + 1, ruby_split_mode=ruby_split_mode)
 
@@ -545,7 +546,7 @@ class Sentence:
         char = self.get_character(idx)
         if not char:
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {idx} 超出范围 [0, {length})").format(idx=idx, length=len(self.characters))
             )
         new_count = max(0, char.check_count - 1)
         char.set_check_count(new_count, force=force)
@@ -554,7 +555,7 @@ class Sentence:
         """在指定字符后断行，返回后半句。"""
         if idx < 0 or idx >= len(self.characters):
             raise ValidationError(
-                f"字符索引 {idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {idx} 超出范围 [0, {length})").format(idx=idx, length=len(self.characters))
             )
 
         current_chars = self.characters[: idx + 1]
@@ -730,10 +731,13 @@ class Sentence:
         char = self.get_character(char_idx)
         if not char:
             raise ValidationError(
-                f"字符索引 {char_idx} 超出范围 [0, {len(self.characters)})"
+                ui_text("字符索引 {char_idx} 超出范围 [0, {length})").format(
+                    char_idx=char_idx,
+                    length=len(self.characters),
+                )
             )
         if char.ruby:
-            raise ValidationError(f"字符 {char_idx} 已有注音")
+            raise ValidationError(ui_text("字符 {char_idx} 已有注音").format(char_idx=char_idx))
         char.set_ruby(ruby)
 
     def remove_ruby_from_char(self, char_idx: int) -> Optional[Ruby]:
@@ -980,7 +984,7 @@ class Sentence:
             Sentence 实例
         """
         if not text:
-            raise ValidationError("歌词文本不能为空")
+            raise ValidationError(ui_text("歌词文本不能为空"))
 
         chars_list = list(text) if by_codepoint else split_graphemes(text)
         characters = []

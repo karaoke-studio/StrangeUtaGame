@@ -20,6 +20,7 @@ from typing import Callable, Optional, Sequence
 
 from PyQt6.QtCore import (
     QAbstractAnimation,
+    QCoreApplication,
     QEasingCurve,
     QPointF,
     QRectF,
@@ -583,8 +584,8 @@ class FluentGroupBox(SimpleCardWidget):
 def dialog_button_row(
     dialog: QDialog,
     *,
-    ok_text: str = "确定",
-    cancel_text: str = "取消",
+    ok_text: Optional[str] = None,
+    cancel_text: Optional[str] = None,
 ) -> tuple[QLayout, PrimaryPushButton, PushButton]:
     """构建一行 Fluent 的"确定/取消"按钮，替代原生 ``QDialogButtonBox``。
 
@@ -597,6 +598,11 @@ def dialog_button_row(
     """
     row = QHBoxLayout()
     row.addStretch(1)
+    # 默认按钮在创建时翻译，调用方显式传入的文字保持原样。
+    if ok_text is None:
+        ok_text = QCoreApplication.translate("FluentDialogs", "确定")
+    if cancel_text is None:
+        cancel_text = QCoreApplication.translate("FluentDialogs", "取消")
     ok_btn = PrimaryPushButton(ok_text)
     cancel_btn = PushButton(cancel_text)
     ok_btn.clicked.connect(dialog.accept)
@@ -638,12 +644,12 @@ def message_info(
     title: str,
     content: str,
     *,
-    ok_text: str = "确定",
+    ok_text: Optional[str] = None,
     copyable: bool = False,
 ) -> None:
     """信息提示（单个"确定"按钮）。替代 ``QMessageBox.information``。"""
     w = make_message_box(parent, title, content)
-    w.yesButton.setText(ok_text)
+    w.yesButton.setText(QCoreApplication.translate("FluentDialogs", "确定") if ok_text is None else ok_text)
     w.hideCancelButton()
     if copyable:
         w.setContentCopyable(True)
@@ -661,8 +667,8 @@ def message_question(
     title: str,
     content: str,
     *,
-    yes_text: str = "确定",
-    no_text: str = "取消",
+    yes_text: Optional[str] = None,
+    no_text: Optional[str] = None,
     default_cancel: bool = False,
     copyable: bool = False,
 ) -> bool:
@@ -676,8 +682,8 @@ def message_question(
         True 表示用户点击了"是/确定"，False 表示取消或关闭。
     """
     w = make_message_box(parent, title, content)
-    w.yesButton.setText(yes_text)
-    w.cancelButton.setText(no_text)
+    w.yesButton.setText(QCoreApplication.translate("FluentDialogs", "确定") if yes_text is None else yes_text)
+    w.cancelButton.setText(QCoreApplication.translate("FluentDialogs", "取消") if no_text is None else no_text)
     if copyable:
         w.setContentCopyable(True)
     if default_cancel:

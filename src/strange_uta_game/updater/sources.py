@@ -20,6 +20,8 @@ URL 构造统一通过 :func:`build_release_urls`，避免散落字符串拼接�
 
 from __future__ import annotations
 
+from strange_uta_game.messages import translate_noop
+
 from typing import Dict, List, Literal, Tuple
 
 from ..__version__ import REPO_NAME, REPO_OWNER
@@ -41,8 +43,8 @@ GH_PROXY_PREFIXES: Tuple[str, ...] = (
 
 # 人类可读的标签，供 UI 显示。
 SOURCE_LABELS: Dict[SourceId, str] = {
-    "github": "GitHub Release（官方）",
-    "gh-proxy": "GitHub Proxy（gh-proxy 多节点）",
+    "github": translate_noop("BackendMessages", "GitHub Release（官方）"),
+    "gh-proxy": translate_noop("BackendMessages", "GitHub Proxy（gh-proxy 多节点）"),
 }
 
 # 默认顺序（用户可在 UI 中拖动调整）。

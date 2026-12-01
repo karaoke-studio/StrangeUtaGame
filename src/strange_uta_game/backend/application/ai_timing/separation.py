@@ -9,9 +9,14 @@ UVR-MDX-NET-Inst_HQ_3（人声/伴奏双输出），自动下载到统一 ``ai_m
 
 from __future__ import annotations
 
+from strange_uta_game.messages import ui_text
+
 import json
 import subprocess
 from collections import deque
+from concurrent.futures import CancelledError
+
+from strange_uta_game.backend.application.ai_timing.runtime import AiRuntimeCancelled
 from pathlib import Path
 from typing import Callable, List, Optional
 
@@ -86,7 +91,6 @@ def _download_missing_model_files(
     target.mkdir(parents=True, exist_ok=True)
 
     from strange_uta_game.backend.application.ai_timing.runtime import (
-        AiRuntimeError,
         _download_attempts,
     )
 
@@ -96,7 +100,7 @@ def _download_missing_model_files(
 
     for name, url in SEPARATION_MODEL_FILES:
         if cancel():
-            raise AiRuntimeError("已取消")
+            raise AiRuntimeCancelled(_tr("已取消"))
         dest = target / name
         if dest.is_file():
             continue  # 已存在：audio-separator 也不会重下
@@ -118,7 +122,7 @@ def _download_missing_model_files(
         try:
             for cand_url, cand_proxies in attempts:
                 if cancel():
-                    raise AiRuntimeError("已取消")
+                    raise AiRuntimeCancelled(_tr("已取消"))
                 try:
                     with requests.get(
                         cand_url,
@@ -139,7 +143,7 @@ def _download_missing_model_files(
                         with part.open("wb") as fh:
                             for chunk in resp.iter_content(chunk_size=1024 * 256):
                                 if cancel():
-                                    raise AiRuntimeError("已取消")
+                                    raise AiRuntimeCancelled(_tr("已取消"))
                                 if chunk:
                                     fh.write(chunk)
                                     done += len(chunk)
@@ -166,10 +170,12 @@ def _download_missing_model_files(
                                         )
                     total = part.stat().st_size
                     if total <= 0:
-                        raise RuntimeError("下载内容为空")
+                        raise RuntimeError(ui_text("下载内容为空"))
                     shutil.move(str(part), str(dest))
                     ok = True
                     break
+                except CancelledError:
+                    raise
                 except Exception as exc:  # noqa: BLE001
                     errors.append(f"{cand_url}: {exc}")
         finally:
@@ -612,9 +618,11 @@ class StandaloneVocalSeparator:
         # 大文件下载期间也必须能响应用户取消。
         try:
             self._download_missing_model_files(progress=progress, cancel=cancel)
+        except CancelledError:
+            raise
         except Exception as exc:  # noqa: BLE001
             if cancel():
-                raise RuntimeError(_tr("已取消")) from exc
+                raise AiRuntimeCancelled(_tr("已取消")) from exc
             ailog("separation", f"分离模型预下载异常（继续走 audio-separator）：{exc}")
         # 校验本次新下载的模型，避免异常镜像内容进入子进程。
         note = ensure_separation_model(self._model_root)
@@ -690,7 +698,7 @@ class StandaloneVocalSeparator:
                 proc.wait(timeout=5)
             except Exception:
                 pass
-            raise RuntimeError(_tr("已取消人声分离"))
+            raise AiRuntimeCancelled(_tr("已取消人声分离"))
 
         def _raise_stalled() -> None:
             # 无输出看门狗：见 _STALL_KILL_S 注释。取消检查不受影响——
@@ -734,7 +742,12 @@ class StandaloneVocalSeparator:
         _unit_pow = {"k": 1, "m": 2, "g": 3, "t": 4}
         # 子进程 stage 行 → 百分比阶梯：引擎初始化 12 → 模型下载/加载
         # 15（下载字节条插值 15-55）→ 分离 60（块进度 60-95）
-        _stage_pct = {"engine": 12, "model": 15, "separate": 60}
+        # 进程协议中的阶段标识稳定，显示文案由宿主当前语言决定。
+        stages = {
+            "engine": (12, ui_text("初始化分离引擎")),
+            "model": (15, ui_text("下载/加载分离模型")),
+            "separate": (60, ui_text("分离处理中")),
+        }
         last_output_at = _time.monotonic()
         while True:
             try:
@@ -757,15 +770,20 @@ class StandaloneVocalSeparator:
                 done, total = int(m.group(1)), int(m.group(2))
                 if total > 0 and done <= total:
                     pct = 60 + int(35 * done / total)
-                    parts = [f"分离处理 {done}/{total} 块"]
+                    parts = [ui_text("分离处理 {done}/{total} 块").format(done=done, total=total)]
                     if m.group(3) is not None:
                         rem_s = int(m.group(3)) * 60 + int(m.group(4))
                         rate = (rem_s / (total - done)) if done < total else 0.0
                         parts.append(
-                            f"预计剩余 {int(rem_s // 60)}:{rem_s % 60:02d}"
+                            ui_text(
+                                "预计剩余 {minutes}:{seconds:02d}"
+                            ).format(
+                                minutes=int(rem_s // 60),
+                                seconds=rem_s % 60,
+                            )
                         )
                         if rate:
-                            parts.append(f"{rate:.1f}s/块")
+                            parts.append(ui_text("{rate:.1f}s/块").format(rate=rate))
                     message = parts[0]
                     if len(parts) > 1:
                         message += "（" + "，".join(parts[1:]) + "）"
@@ -785,11 +803,21 @@ class StandaloneVocalSeparator:
                     frac = min(1.0, cur / total_b)
                     cur_disp = cur_raw + (cu_raw + "B" if cu_raw else "")
                     tot_disp = tot_raw + (tu_raw + "B" if tu_raw else "")
-                    parts = [f"下载分离模型 {cur_disp}/{tot_disp}"]
+                    parts = [ui_text(
+                        "下载分离模型 {cur_disp}/{tot_disp}"
+                    ).format(
+                        cur_disp=cur_disp,
+                        tot_disp=tot_disp,
+                    )]
                     if dm.group(5) is not None:
                         rem_s = int(dm.group(5)) * 60 + int(dm.group(6))
                         parts.append(
-                            f"预计剩余 {int(rem_s // 60)}:{rem_s % 60:02d}"
+                            ui_text(
+                                "预计剩余 {minutes}:{seconds:02d}"
+                            ).format(
+                                minutes=int(rem_s // 60),
+                                seconds=rem_s % 60,
+                            )
                         )
                     if dm.group(7):
                         parts.append(dm.group(7).strip())
@@ -804,17 +832,21 @@ class StandaloneVocalSeparator:
                 continue
             if len(line) > 160:
                 line = line[:159] + "…"
-            tail.append(line)
             stage_m = _re.match(r"stage:(\w+):(.+)", line)
-            if stage_m is not None and stage_m.group(1) in _stage_pct:
-                progress(
-                    "separation",
-                    _stage_pct[stage_m.group(1)],
-                    stage_m.group(2),
+            if stage_m is not None and stage_m.group(1) in stages:
+                percent, label = stages[stage_m.group(1)]
+                tail.append(label)
+                progress("separation", percent, label)
+                continue
+            # 分离脚本自带的诊断参与翻译，轨道名和第三方 stderr 保留原文。
+            if line.startswith("未找到人声输出轨: "):
+                line = ui_text("未找到人声输出轨: {tracks}").format(
+                    tracks=line.removeprefix("未找到人声输出轨: ")
                 )
-            elif line.startswith("done:"):
+            tail.append(line)
+            if line.startswith("done:"):
                 result_path = Path(line.split(":", 1)[1])
-                progress("separation", 100, "分离完成")
+                progress("separation", 100, ui_text("分离完成"))
         returncode = proc.wait()
         if result_path is not None and result_path.is_file():
             ailog(
@@ -895,7 +927,12 @@ def host_first_separation(
             )
             try:
                 result = host.separate_vocal(source_path, progress, cancel)
+            except CancelledError:
+                raise
             except Exception as exc:  # noqa: BLE001
+                # 旧宿主可能只抛普通异常，通过调用方的取消标志兼容它。
+                if cancel():
+                    raise AiRuntimeCancelled(_tr("已取消人声分离")) from exc
                 ailog(
                     "separation",
                     f"宿主人声分离失败"

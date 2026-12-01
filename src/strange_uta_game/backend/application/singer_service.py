@@ -6,6 +6,7 @@
 from typing import Optional, List, Callable
 from dataclasses import dataclass
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Project, Singer, ValidationError
 
 
@@ -64,7 +65,7 @@ class SingerService:
         # 项目内名称唯一性校验
         existing_names = {s.name for s in self._project.singers}
         if name in existing_names:
-            raise ValidationError(f"演唱者名称「{name}」已存在，项目内不允许重名")
+            raise ValidationError(ui_text("演唱者名称「{name}」已存在，项目内不允许重名").format(name=name))
 
         singer = Singer(
             name=name,
@@ -138,7 +139,7 @@ class SingerService:
         # 名称唯一性校验（排除自身）
         existing_names = {s.name for s in self._project.singers if s.id != singer_id}
         if new_name in existing_names:
-            raise ValidationError(f"演唱者名称「{new_name}」已存在，项目内不允许重名")
+            raise ValidationError(ui_text("演唱者名称「{new_name}」已存在，项目内不允许重名").format(new_name=new_name))
 
         singer.rename(new_name)
 

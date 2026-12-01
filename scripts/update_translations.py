@@ -147,6 +147,12 @@ def main() -> int:
     for name in TS_FILES:
         ts_path = TS_DIR / name
         print(f"\n== {name} ==")
+        if name == "app.ja_JP.ts":
+            # 后端的具名模板和独立更新器使用项目的 AST 抽取器，Qt 自带扫描会漏收。
+            _run([sys.executable, "scripts/extract_ts.py"])
+            _run([sys.executable, "scripts/apply_translations.py", "--lang", "ja_JP"])
+            _run([lrelease, str(ts_path)])
+            continue
         _run([lupdate, *py_files, "-ts", str(ts_path)])
         restored, remaining = restore_live_entries(ts_path, live, alive_ctx)
         print(f"  恢复误标 vanished：{restored}（真实 vanished 保留：{remaining}）")

@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple, Dict
 from pathlib import Path
 
+from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
     Sentence,
     Character,
@@ -164,18 +165,18 @@ class LyricParser(ABC):
         """
         path = Path(file_path)
         if not path.exists():
-            raise ParseError(f"文件不存在: {file_path}")
+            raise ParseError(ui_text("文件不存在: {file_path}").format(file_path=file_path))
 
         try:
             raw = path.read_bytes()
         except Exception as e:
-            raise ParseError(f"读取文件失败: {e}")
+            raise ParseError(ui_text("读取文件失败: {e}").format(e=e))
 
         try:
             # 公共编码回退链：BOM → utf-8-sig → cp932 → gb18030 → big5（E1）
             content, _encoding = decode_lyric_bytes(raw)
         except UnicodeDecodeError as e:
-            raise ParseError(f"无法解码文件: {e}")
+            raise ParseError(ui_text("无法解码文件: {e}").format(e=e))
 
         return self.parse(content)
 
@@ -885,18 +886,18 @@ class NicokaraParser:
         """从文件解析 Nicokara 格式"""
         path = Path(file_path)
         if not path.exists():
-            raise ParseError(f"文件不存在: {file_path}")
+            raise ParseError(ui_text("文件不存在: {file_path}").format(file_path=file_path))
 
         try:
             raw = path.read_bytes()
         except Exception as e:
-            raise ParseError(f"读取文件失败: {e}")
+            raise ParseError(ui_text("读取文件失败: {e}").format(e=e))
 
         try:
             # 公共编码回退链：BOM → utf-8-sig → cp932 → gb18030 → big5（E1）
             content, _encoding = decode_lyric_bytes(raw)
         except UnicodeDecodeError as e:
-            raise ParseError(f"无法解码文件: {e}")
+            raise ParseError(ui_text("无法解码文件: {e}").format(e=e))
 
         return self.parse(content)
 
@@ -1720,7 +1721,7 @@ class LyricParserFactory:
 
             return TTMLParser()
         else:
-            raise ParseError(f"不支持的文件格式: {ext}")
+            raise ParseError(ui_text("不支持的文件格式: {ext}").format(ext=ext))
 
     @staticmethod
     def detect_nicokara(file_path: str) -> bool:
