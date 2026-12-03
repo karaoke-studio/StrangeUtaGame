@@ -311,6 +311,11 @@ class ExportInterface(QWidget):
         self._romaji_option_row.hide()
         self._settings_layout.addWidget(self._romaji_option_row)
 
+        self._chk_auto_pagination = CheckBox(self.tr("根据空行自动添加分页标签"))
+        self._chk_auto_pagination.toggled.connect(self._on_auto_pagination_toggled)
+        self._chk_auto_pagination.hide()
+        self._settings_layout.addWidget(self._chk_auto_pagination)
+
         # Nicokara 标签设置按钮（仅 Nicokara 格式显示）
         self.btn_tags = PushButton(self.tr("Nicokara 标签设置..."), self)
         self.btn_tags.setIcon(FIF.TAG)
@@ -557,6 +562,20 @@ class ExportInterface(QWidget):
         ):
             auto_check_iface.focus_romaji_style_card()
 
+    def _on_auto_pagination_toggled(self, checked: bool) -> None:
+        if checked and not message_question(
+            self,
+            self.tr("启用 Kirakara 自动分页"),
+            self.tr(
+                "启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。\n"
+                "请确认歌词中的空行位置无误。\n"
+                "确定要继续启用吗？"
+            ),
+            yes_text=self.tr("启用"),
+            no_text=self.tr("取消"),
+        ):
+            self._chk_auto_pagination.setChecked(False)
+
     def _on_format_selected(self, current, _previous):
         """根据所选格式显示/隐藏格式专用控件。"""
         if current:
@@ -569,6 +588,7 @@ class ExportInterface(QWidget):
             has_singer_options = is_nicokara or is_kirakara or is_ttml
             self.btn_tags.setVisible(is_nicokara)
             self._romaji_option_row.setVisible(is_kirakara)
+            self._chk_auto_pagination.setVisible(is_kirakara)
             self._singer_group.setVisible(has_singer_options)
             self._chk_insert_singer_tags.setVisible(is_nicokara or is_kirakara)
             self._chk_insert_singer_each_line.setVisible(
@@ -606,7 +626,9 @@ class ExportInterface(QWidget):
         self._settings_widget.updateGeometry()
         self._settings_scroll.updateGeometry()
 
-    def set_project(self, project: Project):
+    def set_project(self, project: Optional[Project]):
+        if project is not self._project:
+            self._chk_auto_pagination.setChecked(False)
         self._project = project
 
     def _get_export_offset(self) -> int:
@@ -628,7 +650,7 @@ class ExportInterface(QWidget):
         """响应 ProjectStore 的数据变更。"""
         try:
             if change_type == "project":
-                self._project = self._store.project
+                self.set_project(self._store.project)
                 self._sync_default_filename()
                 # 切换项目才清除用户上次的浏览选择
                 self._sync_default_output_dir(reset_user_choice=True)
@@ -639,7 +661,7 @@ class ExportInterface(QWidget):
                 self._sync_default_output_dir()
             elif change_type == "singers":
                 if self._store and self._store.project:
-                    self._project = self._store.project
+                    self.set_project(self._store.project)
                 self._refresh_axis_group_summary()
             elif change_type == "settings":
                 self._sync_default_format()
@@ -1437,6 +1459,10 @@ class ExportInterface(QWidget):
                     "singer_map": singer_map,
                     "export_romaji": self._chk_export_romaji.isChecked(),
                     "romaji_options": romaji_options,
+                    "kirakara_auto_pagination": (
+                        format_name.lower() == "kirakara"
+                        and self._chk_auto_pagination.isChecked()
+                    ),
                     "software_compensation_ms": self._get_software_compensation(),
                     "tag_data": (
                         self._build_axis_tag_data(group, is_primary)

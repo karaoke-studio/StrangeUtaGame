@@ -5284,6 +5284,26 @@
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>根据空行自动添加分页标签</source>
+        <translation>根据空行自动添加分页标签</translation>
+    </message>
+    <message>
+        <source>启用 Kirakara 自动分页</source>
+        <translation>启用 Kirakara 自动分页</translation>
+    </message>
+    <message>
+        <source>启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。
+请确认歌词中的空行位置无误。
+确定要继续启用吗？</source>
+        <translation>启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。
+请确认歌词中的空行位置无误。
+确定要继续启用吗？</translation>
+    </message>
+    <message>
+        <source>启用</source>
+        <translation>启用</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1212" />
         <source>
 ...另 {n} 处</source>

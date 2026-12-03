@@ -5283,6 +5283,26 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>根据空行自动添加分页标签</source>
+        <translation>Automatically add page markers at blank lines</translation>
+    </message>
+    <message>
+        <source>启用 Kirakara 自动分页</source>
+        <translation>Enable Kirakara automatic pagination</translation>
+    </message>
+    <message>
+        <source>启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。
+请确认歌词中的空行位置无误。
+确定要继续启用吗？</source>
+        <translation>Blank lyric lines will become page boundaries with matching page markers on export.
+Please check that the blank lines are in the right places.
+Enable this feature?</translation>
+    </message>
+    <message>
+        <source>启用</source>
+        <translation>Enable</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1212" />
         <source>
 ...另 {n} 处</source>

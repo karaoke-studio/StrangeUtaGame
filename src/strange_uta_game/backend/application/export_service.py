@@ -121,6 +121,7 @@ class ExportService:
         software_compensation_ms: int = 0,
         tag_data: Optional[Dict[str, Any]] = None,
         romaji_options: Optional[RomajiOptions] = None,
+        kirakara_auto_pagination: bool = False,
     ) -> ExportResult:
         """导出项目
 
@@ -141,6 +142,7 @@ class ExportService:
                       ``nicokara_tags``）。轴分组拆分导出时传入按组过滤后的
                       标签；None = 导出器自行回退读取 AppSettings（原行为）。
             romaji_options: Kirakara 罗马音显示与链接策略
+            kirakara_auto_pagination: Kirakara 是否根据筛选后的空行自动分页
 
         Returns:
             导出结果
@@ -198,6 +200,7 @@ class ExportService:
                     singer_map=singer_map,
                     export_romaji=export_romaji,
                     romaji_options=romaji_options,
+                    auto_pagination=kirakara_auto_pagination,
                 )
             elif isinstance(exporter, NicokaraWithRubyExporter):
                 exporter.export(

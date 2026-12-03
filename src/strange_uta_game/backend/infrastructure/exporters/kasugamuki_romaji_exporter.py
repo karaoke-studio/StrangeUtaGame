@@ -5,6 +5,7 @@ Kirakara 沿用春日向注音语法，并可选择是否附加罗马音层。�
 """
 
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
 from strange_uta_game.messages import ui_text
@@ -15,6 +16,50 @@ from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
 from .base import BaseExporter, ExportError
+
+
+@dataclass(frozen=True)
+class KirakaraPage:
+    """仅供本次 Kirakara 导出的分页结果，不写入歌词模型。"""
+
+    sentences: Tuple[Sentence, ...]
+    alignment: str
+
+
+def _normalize_blank_lines(sentences: List[Sentence]) -> List[Sentence]:
+    """忽略首尾空行，将导出副本中的连续空行压缩为一个。"""
+    normalized: List[Sentence] = []
+    pending_blank: Optional[Sentence] = None
+    for sentence in sentences:
+        if not sentence.text.strip():
+            if normalized and pending_blank is None:
+                pending_blank = sentence
+            continue
+        if pending_blank is not None:
+            normalized.append(pending_blank)
+            pending_blank = None
+        normalized.append(sentence)
+    return normalized
+
+
+def _build_page_plan(sentences: List[Sentence]) -> List[KirakaraPage]:
+    """按已归一化的空行切页；超过四行的部分交给 Player fallback。"""
+    pages: List[KirakaraPage] = []
+    current: List[Sentence] = []
+
+    def finish_page() -> None:
+        if current:
+            alignment = ("C", "LR", "LRC", "LRLR")[min(len(current), 4) - 1]
+            pages.append(KirakaraPage(tuple(current), alignment))
+            current.clear()
+
+    for sentence in sentences:
+        if not sentence.text.strip():
+            finish_page()
+        else:
+            current.append(sentence)
+    finish_page()
+    return pages
 
 
 class KirakaraExporter(BaseExporter):
@@ -183,6 +228,7 @@ class KirakaraExporter(BaseExporter):
         singer_map: Optional[Dict[str, str]] = None,
         export_romaji: bool = True,
         romaji_options: Optional[RomajiOptions] = None,
+        auto_pagination: bool = False,
     ) -> None:
         self._validate_project(project)
         file_path = self._ensure_extension(file_path)
@@ -194,7 +240,21 @@ class KirakaraExporter(BaseExporter):
                 insert_singer_each_line,
                 singer_map,
             )
-            if export_romaji:
+            if auto_pagination:
+                # 必须先筛选并归一化导出副本，再按空行计算页内实际行数。
+                sentences = _normalize_blank_lines(sentences)
+                pages = _build_page_plan(sentences)
+                sections: List[str] = []
+                for page in pages:
+                    if export_romaji:
+                        lyrics = sentences_to_kasugamuki_romaji(
+                            list(page.sentences), options=romaji_options
+                        )
+                    else:
+                        lyrics = sentences_to_kasugamuki(list(page.sentences))
+                    sections.append(f"【>{page.alignment}】\n{lyrics}")
+                content = "\n".join(sections)
+            elif export_romaji:
                 content = sentences_to_kasugamuki_romaji(
                     sentences,
                     options=romaji_options,
