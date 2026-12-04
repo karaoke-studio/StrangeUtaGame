@@ -25,7 +25,6 @@ from strange_uta_game.backend.domain.models import (
 )
 from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     format_timestamp,
-    parse_timestamp,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import (
     HALFWIDTH_VOICING_MARKS,
@@ -39,7 +38,8 @@ _YOUON = set("ゃゅょャュョ")
 _SOKUON = set("っッ")
 _LONG_VOWEL = set("ー")
 
-_KRL_TIMESTAMP_RE = re.compile(r"\[(\d{1,3}:\d{2}:\d{2,3})\]")
+_KRL_TIMESTAMP_RE = re.compile(r"\[(\d+:\d+(?:[:.]\d+)?)\]")
+_KRL_PAGE_MARKER_RE = re.compile(r"【>[LRC]{1,4}】")
 _KRL_CONFIG_START_RE = re.compile(r"\A\ufeff?\s*config\s*\{", re.IGNORECASE)
 # 角色标签：【@角色名】，可出现在行首或行中（Kirakara 在行中同样按角色
 # 标签处理），`+` 连接表示合唱（如 【@miku+rin】）。
@@ -47,6 +47,32 @@ _KRL_CONFIG_START_RE = re.compile(r"\A\ufeff?\s*config\s*\{", re.IGNORECASE)
 _KRL_ROLE_TAG_RE = re.compile(r"\A\s*【@([^【】\r\n]+)】")
 _KRL_ROLE_TOKEN_RE = re.compile(r"【@([^】\r\n]+)】")
 _KRL_INLINE_BLOCK_RE = re.compile(r"\{[^|]+\|[^}]+\}")
+
+
+def _parse_krl_timestamp(timestamp: str) -> int:
+    """按 Player 的十进制小数语义读取 KRL 时间戳，不改变 SUG inline。"""
+    parts = re.split(r"[:.]", timestamp)
+    millis = int((parts[2] + "000")[:3]) if len(parts) == 3 else 0
+    return (int(parts[0]) * 60 + int(parts[1])) * 1000 + millis
+
+
+def _find_krl_page_marker(line: str) -> Optional[re.Match]:
+    """在未反转义的行首前缀中识别分页；正文、转义和注音块会终止扫描。"""
+    cursor = len(line) - len(line.lstrip())
+    while cursor < len(line):
+        marker = _KRL_PAGE_MARKER_RE.match(line, cursor)
+        if marker is not None:
+            return marker
+        timestamp = _KRL_TIMESTAMP_RE.match(line, cursor)
+        if timestamp is not None:
+            cursor = timestamp.end()
+            continue
+        role = _KRL_ROLE_TOKEN_RE.match(line, cursor)
+        if role is not None and any(name.strip() for name in role.group(1).split("+")):
+            cursor = role.end()
+            continue
+        break
+    return None
 
 
 def _is_exported_role_tag(char: Character) -> bool:
@@ -198,8 +224,10 @@ def strip_krl_config(content: str) -> str:
 
 
 def is_kasugamuki_content(content: str) -> bool:
-    """Return whether text uses Kirakara/Kasugamuki timed-ruby syntax."""
+    """Return whether text uses Kirakara timed-ruby or explicit-page syntax."""
     body = strip_krl_config(content)
+    if any(_find_krl_page_marker(line) is not None for line in body.splitlines()):
+        return True
     for block in re.findall(r"\{[^{}\r\n]*\}", body):
         if "|" not in block:
             continue
@@ -225,7 +253,7 @@ def _parse_krl_layer(layer: str) -> Tuple[List[str], List[int]]:
         text = layer[match.end() : end]
         if idx == 0 and leading:
             text = leading + text
-        timestamps.append(parse_timestamp(match.group(1)))
+        timestamps.append(_parse_krl_timestamp(match.group(1)))
         parts.append(text)
     return parts, timestamps
 
@@ -331,7 +359,7 @@ def sentence_from_kasugamuki(
 
         timestamp_match = _KRL_TIMESTAMP_RE.match(line, pos)
         if timestamp_match:
-            timestamp = parse_timestamp(timestamp_match.group(1))
+            timestamp = _parse_krl_timestamp(timestamp_match.group(1))
             next_pos = timestamp_match.end()
             # A tag at line end or immediately before another block/tag is a
             # release checkpoint for the preceding lyric unit.
@@ -403,20 +431,35 @@ def sentences_from_kasugamuki(
 ) -> List[Sentence]:
     """Parse KRL text, ignoring an optional foreign-exporter config block.
 
-    Leading ``【角色名】`` role tags are metadata, not lyric text: they are
+    Leading ``【@角色名】`` role tags are metadata, not lyric text: they are
     stripped from the line and, when ``name_to_singer_id`` provides a mapping,
     the line's singer is switched accordingly (duet labels like ``miku+rin``
     map as one name).  Tags in the middle of a line switch the singer for the
     characters after them.  A line without a leading tag inherits the previous
     line's **last** singer, mirroring the exporter, which emits a tag at the
     next change after a mid-line switch.
+
+    Valid page prefixes lose their alignment and become one blank sentence
+    between lyric pages.  Marker-only lines and adjacent blanks never create
+    empty pages.  Lines unrelated to a page boundary retain their old behavior.
     """
     body = strip_krl_config(content)
     if not body:
         return []
     sentences: List[Sentence] = []
     current_singer = singer_id
+    has_lyrics = False
+    at_page_start = False
+    needs_boundary = False
     for line in body.splitlines():
+        marker = _find_krl_page_marker(line)
+        if marker is not None:
+            line = (line[: marker.start()] + line[marker.end() :]).strip()
+            # 相邻的原有空行和连续 marker 共同表示同一个 boundary。
+            while sentences and not sentences[-1].text.strip():
+                sentences.pop()
+            at_page_start = True
+            needs_boundary = has_lyrics
         match = _KRL_ROLE_TAG_RE.match(line)
         if match is not None:
             name = match.group(1).strip()
@@ -430,7 +473,15 @@ def sentences_from_kasugamuki(
             current_singer = sentence.characters[-1].singer_id
         else:
             current_singer = sentence.singer_id
+        if at_page_start:
+            if not sentence.text.strip():
+                # 仍让上面的 parser 处理前缀角色，供下一行继承。
+                continue
+            if needs_boundary:
+                sentences.append(Sentence(singer_id=sentence.singer_id))
+            at_page_start = False
         sentences.append(sentence)
+        has_lyrics = has_lyrics or bool(sentence.text.strip())
     return sentences
 
 
