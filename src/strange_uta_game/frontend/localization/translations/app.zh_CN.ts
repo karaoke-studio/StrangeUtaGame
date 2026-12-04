@@ -5284,6 +5284,10 @@
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>分页设置助手...</source>
+        <translation>分页设置助手...</translation>
+    </message>
+    <message>
         <source>多 KRL 导出暂不支持自动分页</source>
         <translation>多 KRL 导出暂不支持自动分页</translation>
     </message>
@@ -12498,6 +12502,60 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_dialog.py" line="208" />
         <source>移除</source>
         <translation>移除</translation>
+    </message>
+</context>
+<context>
+    <name>KirakaraPageDialog</name>
+    <message>
+        <source>分页设置助手</source>
+        <translation>分页设置助手</translation>
+    </message>
+    <message>
+        <source>分页 / 歌词</source>
+        <translation>分页 / 歌词</translation>
+    </message>
+    <message>
+        <source>左对齐</source>
+        <translation>左对齐</translation>
+    </message>
+    <message>
+        <source>居中</source>
+        <translation>居中</translation>
+    </message>
+    <message>
+        <source>右对齐</source>
+        <translation>右对齐</translation>
+    </message>
+    <message>
+        <source>没有可分页的歌词</source>
+        <translation>没有可分页的歌词</translation>
+    </message>
+    <message>
+        <source>恢复全部自动</source>
+        <translation>恢复全部自动</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <source>确认</source>
+        <translation>确认</translation>
+    </message>
+</context>
+<context>
+    <name>_KirakaraPageCard</name>
+    <message>
+        <source>第 {page} 页 · {count} 行</source>
+        <translation>第 {page} 页 · {count} 行</translation>
+    </message>
+    <message>
+        <source>恢复自动</source>
+        <translation>恢复自动</translation>
+    </message>
+    <message>
+        <source>播放器默认</source>
+        <translation>播放器默认</translation>
     </message>
 </context>
 </TS>

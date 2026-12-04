@@ -264,3 +264,72 @@ def test_page_marker_routes_plain_krl_through_frontend_import():
     assert metadata["format"] == "krl"
     assert [s.text for s in sentences] == ["A", "B", "", "C"]
     assert sentences[0].characters[0].timestamps == [1250]
+
+
+@pytest.mark.parametrize("export_romaji", [False, True])
+def test_helper_overrides_only_change_the_target_marker(tmp_path, export_romaji):
+    project = _project_with_lines(["か", "き", "く", "", "け"])
+    singer = project.singers[0]
+    for index, sentence in enumerate(project.sentences):
+        for char in sentence.characters:
+            char.add_timestamp(1000 + index * 1000)
+    before = deepcopy(project)
+    pages = KirakaraExporter().prepare_pages(project)
+    service = ExportService()
+    options = {
+        "kirakara_auto_pagination": True,
+        "export_romaji": export_romaji,
+        "insert_singer_tags": True,
+        "singer_map": {singer.id: "A"},
+    }
+    baseline = tmp_path / "auto.krl"
+    custom = tmp_path / "custom.krl"
+    assert service.export(project, "Kirakara", str(baseline), **options).success
+    assert service.export(
+        project,
+        "Kirakara",
+        str(custom),
+        **options,
+        kirakara_page_overrides={pages[0].key: "CLR"},
+    ).success
+    assert custom.read_bytes() == baseline.read_bytes().replace(
+        "【>LRC】".encode(), "【>CLR】".encode(), 1
+    )
+    assert project == before
+
+
+def test_stale_helper_settings_do_not_follow_changed_or_split_pages(tmp_path):
+    project = _project_with_lines(["A", "B", "C"])
+    page = KirakaraExporter().prepare_pages(project)[0]
+    overrides = {page.key: "CLR"}
+    project.sentences[1].characters[0].char = "Z"
+    options = {
+        "auto_pagination": True,
+        "export_romaji": False,
+        "page_overrides": overrides,
+    }
+    assert _export(tmp_path, project, **options) == "【>LRC】\nA\nZ\nC"
+    project.sentences.insert(1, Sentence(singer_id=project.singers[0].id))
+    assert _export(tmp_path, project, **options) == "【>C】\nA\n【>LR】\nZ\nC"
+
+
+def test_invalid_or_disabled_helper_settings_use_the_original_output(tmp_path):
+    project = _project_with_lines(["A", "B", "C"])
+    page = KirakaraExporter().prepare_pages(project)[0]
+    for alignment in ("LR", "XYZ"):
+        assert (
+            _export(
+                tmp_path,
+                project,
+                auto_pagination=True,
+                export_romaji=False,
+                page_overrides={page.key: alignment},
+            )
+            == "【>LRC】\nA\nB\nC"
+        )
+    assert (
+        _export(
+            tmp_path, project, export_romaji=False, page_overrides={page.key: "CLR"}
+        )
+        == "A\nB\nC"
+    )

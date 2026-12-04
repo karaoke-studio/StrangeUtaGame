@@ -8262,6 +8262,10 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>分页设置助手...</source>
+        <translation>ページ区切り設定...</translation>
+    </message>
+    <message>
         <source>多 KRL 导出暂不支持自动分页</source>
         <translation>複数の KRL ファイルへの書き出しでは自動ページ区切りを利用できません</translation>
     </message>
@@ -16860,6 +16864,60 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_dialog.py" line="208" />
         <source>移除</source>
         <translation>削除</translation>
+    </message>
+</context>
+<context>
+    <name>KirakaraPageDialog</name>
+    <message>
+        <source>分页设置助手</source>
+        <translation>ページ区切り設定</translation>
+    </message>
+    <message>
+        <source>分页 / 歌词</source>
+        <translation>ページ / 歌詞</translation>
+    </message>
+    <message>
+        <source>左对齐</source>
+        <translation>左揃え</translation>
+    </message>
+    <message>
+        <source>居中</source>
+        <translation>中央</translation>
+    </message>
+    <message>
+        <source>右对齐</source>
+        <translation>右揃え</translation>
+    </message>
+    <message>
+        <source>没有可分页的歌词</source>
+        <translation>ページ区切りの対象となる歌詞がありません</translation>
+    </message>
+    <message>
+        <source>恢复全部自动</source>
+        <translation>すべて自動に戻す</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>确认</source>
+        <translation>確定</translation>
+    </message>
+</context>
+<context>
+    <name>_KirakaraPageCard</name>
+    <message>
+        <source>第 {page} 页 · {count} 行</source>
+        <translation>第 {page} ページ · {count} 行</translation>
+    </message>
+    <message>
+        <source>恢复自动</source>
+        <translation>自動に戻す</translation>
+    </message>
+    <message>
+        <source>播放器默认</source>
+        <translation>プレーヤーの既定</translation>
     </message>
 </context>
 </TS>

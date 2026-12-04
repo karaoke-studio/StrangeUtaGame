@@ -4,18 +4,24 @@ Kirakara 沿用春日向注音语法，并可选择是否附加罗马音层。�
 按演唱者过滤，以及在演唱者切换处插入 ``【@演唱者名】`` 标签。
 """
 
+from collections import Counter
 from copy import deepcopy
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import Character, Project, Sentence
 from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
+    _is_exported_role_tag,
     sentences_to_kasugamuki,
     sentences_to_kasugamuki_romaji,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
 from .base import BaseExporter, ExportError
+
+
+KirakaraPageKey = Tuple[Tuple[str, str, Tuple[str, ...]], ...]
+KirakaraPageOverrides = Dict[KirakaraPageKey, str]
 
 
 @dataclass(frozen=True)
@@ -24,6 +30,44 @@ class KirakaraPage:
 
     sentences: Tuple[Sentence, ...]
     alignment: str
+
+    @property
+    def key(self) -> KirakaraPageKey:
+        """按歌词身份和内容匹配页面，不绑定页号、时间戳或导出角色标签。"""
+        rows = []
+        for sentence in self.sentences:
+            chars = [c for c in sentence.characters if not _is_exported_role_tag(c)]
+            rows.append(
+                (
+                    sentence.id,
+                    "".join(c.char for c in chars),
+                    tuple(c.singer_id or sentence.singer_id for c in chars),
+                )
+            )
+        return tuple(rows)
+
+
+def valid_page_overrides(
+    pages: List[KirakaraPage],
+    overrides: Optional[Mapping[KirakaraPageKey, str]],
+) -> KirakaraPageOverrides:
+    """只保留仍对应唯一页面、长度与字符均合法的自定义排列。"""
+    result: KirakaraPageOverrides = {}
+    if not overrides:
+        return result
+    keys = [page.key for page in pages]
+    counts = Counter(keys)
+    for page, key in zip(pages, keys):
+        value = overrides.get(key)
+        if (
+            counts[key] == 1
+            and isinstance(value, str)
+            and len(value) == len(page.alignment)
+            and all(char in "LCR" for char in value)
+            and value != page.alignment
+        ):
+            result[key] = value
+    return result
 
 
 def _normalize_blank_lines(sentences: List[Sentence]) -> List[Sentence]:
@@ -218,6 +262,20 @@ class KirakaraExporter(BaseExporter):
 
         return result
 
+    def prepare_pages(
+        self,
+        project: Project,
+        singer_ids: Optional[Set[str]] = None,
+        insert_singer_tags: bool = False,
+        insert_singer_each_line: bool = False,
+        singer_map: Optional[Dict[str, str]] = None,
+    ) -> List[KirakaraPage]:
+        """助手与实际导出共用的分页入口，仅处理本次导出的副本。"""
+        sentences = self._prepare_sentences(
+            project, singer_ids, insert_singer_tags, insert_singer_each_line, singer_map
+        )
+        return _build_page_plan(_normalize_blank_lines(sentences))
+
     def export(
         self,
         project: Project,
@@ -229,38 +287,46 @@ class KirakaraExporter(BaseExporter):
         export_romaji: bool = True,
         romaji_options: Optional[RomajiOptions] = None,
         auto_pagination: bool = False,
+        page_overrides: Optional[Mapping[KirakaraPageKey, str]] = None,
     ) -> None:
         self._validate_project(project)
         file_path = self._ensure_extension(file_path)
         try:
-            sentences = self._prepare_sentences(
-                project,
-                singer_ids,
-                insert_singer_tags,
-                insert_singer_each_line,
-                singer_map,
-            )
             if auto_pagination:
                 # 必须先筛选并归一化导出副本，再按空行计算页内实际行数。
-                sentences = _normalize_blank_lines(sentences)
-                pages = _build_page_plan(sentences)
+                pages = self.prepare_pages(
+                    project,
+                    singer_ids,
+                    insert_singer_tags,
+                    insert_singer_each_line,
+                    singer_map,
+                )
+                alignments = valid_page_overrides(pages, page_overrides)
                 sections: List[str] = []
                 for page in pages:
+                    alignment = alignments.get(page.key, page.alignment)
                     if export_romaji:
                         lyrics = sentences_to_kasugamuki_romaji(
                             list(page.sentences), options=romaji_options
                         )
                     else:
                         lyrics = sentences_to_kasugamuki(list(page.sentences))
-                    sections.append(f"【>{page.alignment}】\n{lyrics}")
+                    sections.append(f"【>{alignment}】\n{lyrics}")
                 content = "\n".join(sections)
-            elif export_romaji:
-                content = sentences_to_kasugamuki_romaji(
-                    sentences,
-                    options=romaji_options,
-                )
             else:
-                content = sentences_to_kasugamuki(sentences)
+                sentences = self._prepare_sentences(
+                    project,
+                    singer_ids,
+                    insert_singer_tags,
+                    insert_singer_each_line,
+                    singer_map,
+                )
+                if export_romaji:
+                    content = sentences_to_kasugamuki_romaji(
+                        sentences, options=romaji_options
+                    )
+                else:
+                    content = sentences_to_kasugamuki(sentences)
             with open(file_path, "w", encoding="utf-8") as file:
                 file.write(content)
         except Exception as exc:

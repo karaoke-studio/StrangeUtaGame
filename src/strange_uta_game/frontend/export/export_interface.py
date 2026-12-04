@@ -52,6 +52,12 @@ from strange_uta_game.backend.infrastructure.audio.video_converter import (
     audio_display_stem,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
+from strange_uta_game.backend.infrastructure.exporters.kasugamuki_romaji_exporter import (
+    KirakaraExporter,
+    KirakaraPage,
+    KirakaraPageOverrides,
+    valid_page_overrides,
+)
 from strange_uta_game.frontend.settings.settings_interface import (
     AppSettings,
     NicokaraTagsDialog,
@@ -151,6 +157,9 @@ class ExportInterface(QWidget):
         self._exporting = False
         self._export_worker = None
         self._export_thread = None
+        self._kirakara_pages: list[KirakaraPage] = []
+        self._kirakara_page_overrides: KirakaraPageOverrides = {}
+        self._kirakara_page_scope: Optional[tuple[str, ...]] = None
         # 输出目录是否由用户通过「浏览」主动选定。一经选定即保留，自动预填不再
         # 覆盖它（切换音频、改设置均不影响），直到用户再次「浏览」更换、或切换项目。
         # 放在 __init__ 而非 _init_ui，避免切语言重建时被清零。
@@ -168,6 +177,10 @@ class ExportInterface(QWidget):
                 "output": self.line_output.text() if hasattr(self, "line_output") else "",
                 "fname": self.line_filename.text() if hasattr(self, "line_filename") else "",
                 "fmt_row": self.format_list.currentRow() if hasattr(self, "format_list") else -1,
+                "auto_pagination": (
+                    self._chk_auto_pagination.isChecked()
+                    if hasattr(self, "_chk_auto_pagination") else False
+                ),
             }
             detach_layout_for_rebuild(self)
             self._init_ui()  # _init_ui 内部已会调 _populate_formats，无需再调
@@ -181,6 +194,10 @@ class ExportInterface(QWidget):
                     self.format_list.setCurrentRow(saved["fmt_row"])
                 except Exception:
                     pass
+            blocked = self._chk_auto_pagination.blockSignals(True)
+            self._chk_auto_pagination.setChecked(saved["auto_pagination"])
+            self._chk_auto_pagination.blockSignals(blocked)
+            self._update_auto_pagination_availability()
             # 导出中整页重建：新按钮文字须反映「取消导出」态而非默认「导出」
             if getattr(self, "_exporting", False) and hasattr(self, "btn_export"):
                 self.btn_export.setText(self.tr("取消导出"))
@@ -314,7 +331,18 @@ class ExportInterface(QWidget):
         self._chk_auto_pagination = CheckBox(self.tr("根据空行自动添加分页标签"))
         self._chk_auto_pagination.toggled.connect(self._on_auto_pagination_toggled)
         self._chk_auto_pagination.hide()
-        self._settings_layout.addWidget(self._chk_auto_pagination)
+        self.btn_kirakara_pages = PushButton(self.tr("分页设置助手..."), self)
+        self.btn_kirakara_pages.setEnabled(False)
+        self.btn_kirakara_pages.clicked.connect(self._open_kirakara_pages)
+        pagination_row = QHBoxLayout()
+        pagination_row.setContentsMargins(0, 0, 0, 0)
+        pagination_row.addWidget(self._chk_auto_pagination)
+        pagination_row.addStretch(1)
+        pagination_row.addWidget(self.btn_kirakara_pages)
+        self._pagination_option_row = QWidget()
+        self._pagination_option_row.setLayout(pagination_row)
+        self._pagination_option_row.hide()
+        self._settings_layout.addWidget(self._pagination_option_row)
 
         # Nicokara 标签设置按钮（仅 Nicokara 格式显示）
         self.btn_tags = PushButton(self.tr("Nicokara 标签设置..."), self)
@@ -563,9 +591,13 @@ class ExportInterface(QWidget):
             auto_check_iface.focus_romaji_style_card()
 
     def _on_auto_pagination_toggled(self, checked: bool) -> None:
-        if checked and not self._update_auto_pagination_availability():
+        if not checked:
+            self._kirakara_pages = []
+            self._update_kirakara_helper_button()
             return
-        if checked and not message_question(
+        if not self._update_auto_pagination_availability():
+            return
+        if not message_question(
             self,
             self.tr("启用 Kirakara 自动分页"),
             self.tr(
@@ -577,6 +609,66 @@ class ExportInterface(QWidget):
             no_text=self.tr("取消"),
         ):
             self._chk_auto_pagination.setChecked(False)
+            return
+        self._prepare_kirakara_pages()
+        self._update_kirakara_helper_button()
+
+    def _update_kirakara_helper_button(self) -> None:
+        if hasattr(self, "btn_kirakara_pages"):
+            self.btn_kirakara_pages.setEnabled(
+                self._chk_auto_pagination.isChecked()
+                and self._chk_auto_pagination.isEnabled()
+                and self._project is not None
+            )
+
+    def _prepare_kirakara_pages(self) -> list[KirakaraPage]:
+        groups = list(getattr(self._project, "axis_groups", None) or [])
+        if self._project is None or len(groups) > 1:
+            self._kirakara_pages = []
+            self._kirakara_page_overrides.clear()
+            self._kirakara_page_scope = None
+            return []
+        scope = (
+            tuple(sorted(groups[0].singer_ids))
+            if groups and groups[0].singer_ids else None
+        )
+        if scope != self._kirakara_page_scope:
+            self._kirakara_page_overrides.clear()
+        pages = KirakaraExporter().prepare_pages(
+            self._project, singer_ids=set(scope) if scope else None
+        )
+        self._kirakara_page_scope = scope
+        self._kirakara_pages = pages
+        self._kirakara_page_overrides = valid_page_overrides(
+            pages, self._kirakara_page_overrides
+        )
+        return pages
+
+    def _open_kirakara_pages(self) -> None:
+        if (
+            not self._chk_auto_pagination.isChecked()
+            or not self._update_auto_pagination_availability()
+            or self._project is None
+        ):
+            return
+        from .kirakara_page_dialog import KirakaraPageDialog
+
+        pages = self._prepare_kirakara_pages()
+        project = self._project
+        scope = self._kirakara_page_scope
+        dialog = KirakaraPageDialog(pages, self._kirakara_page_overrides, self)
+        if (
+            dialog.exec() == QDialog.DialogCode.Accepted
+            and self._project is project
+            and self._chk_auto_pagination.isChecked()
+            and self._update_auto_pagination_availability()
+        ):
+            pages = self._prepare_kirakara_pages()
+            if scope == self._kirakara_page_scope:
+                self._kirakara_page_overrides = valid_page_overrides(
+                    pages, dialog.get_overrides()
+                )
+        dialog.deleteLater()
 
     def _update_auto_pagination_availability(self) -> bool:
         available = len(getattr(self._project, "axis_groups", None) or []) <= 1
@@ -586,6 +678,10 @@ class ExportInterface(QWidget):
         )
         if not available:
             self._chk_auto_pagination.setChecked(False)
+            self._kirakara_page_overrides.clear()
+            self._kirakara_pages = []
+            self._kirakara_page_scope = None
+        self._update_kirakara_helper_button()
         return available
 
     def _on_format_selected(self, current, _previous):
@@ -601,6 +697,8 @@ class ExportInterface(QWidget):
             self.btn_tags.setVisible(is_nicokara)
             self._romaji_option_row.setVisible(is_kirakara)
             self._chk_auto_pagination.setVisible(is_kirakara)
+            self.btn_kirakara_pages.setVisible(is_kirakara)
+            self._pagination_option_row.setVisible(is_kirakara)
             self._singer_group.setVisible(has_singer_options)
             self._chk_insert_singer_tags.setVisible(is_nicokara or is_kirakara)
             self._chk_insert_singer_each_line.setVisible(
@@ -640,6 +738,9 @@ class ExportInterface(QWidget):
 
     def set_project(self, project: Optional[Project]):
         if project is not self._project:
+            self._kirakara_pages = []
+            self._kirakara_page_overrides.clear()
+            self._kirakara_page_scope = None
             self._chk_auto_pagination.setChecked(False)
         self._project = project
         self._update_auto_pagination_availability()
@@ -834,6 +935,8 @@ class ExportInterface(QWidget):
                 )
         self._axis_summary_label.setText(text)
         self._render_axis_group_rows(used_singers, groups, used)
+        if self._chk_auto_pagination.isChecked():
+            self._prepare_kirakara_pages()
         self._update_settings_geometry()
 
     def _render_axis_group_rows(
@@ -1457,8 +1560,19 @@ class ExportInterface(QWidget):
 
         output_dir = self.line_output.text()
         singer_map = self._get_singer_map()
+        if (
+            format_name.lower() == "kirakara"
+            and len(export_jobs) == 1
+            and self._chk_auto_pagination.isChecked()
+        ):
+            self._prepare_kirakara_pages()
         jobs = []
         for filename, group, is_primary in export_jobs:
+            auto_pagination = (
+                format_name.lower() == "kirakara"
+                and len(export_jobs) == 1
+                and self._chk_auto_pagination.isChecked()
+            )
             jobs.append({
                 "file_path": str(Path(output_dir) / filename),
                 "format_name": format_name,
@@ -1474,10 +1588,9 @@ class ExportInterface(QWidget):
                     "singer_map": singer_map,
                     "export_romaji": self._chk_export_romaji.isChecked(),
                     "romaji_options": romaji_options,
-                    "kirakara_auto_pagination": (
-                        format_name.lower() == "kirakara"
-                        and len(export_jobs) == 1
-                        and self._chk_auto_pagination.isChecked()
+                    "kirakara_auto_pagination": auto_pagination,
+                    "kirakara_page_overrides": (
+                        dict(self._kirakara_page_overrides) if auto_pagination else None
                     ),
                     "software_compensation_ms": self._get_software_compensation(),
                     "tag_data": (

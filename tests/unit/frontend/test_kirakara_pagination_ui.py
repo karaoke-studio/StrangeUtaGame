@@ -74,8 +74,11 @@ def test_pagination_checkbox_is_kirakara_only_and_off_by_default(qapp):
 def test_pagination_resets_when_project_context_changes(qapp, replacement):
     page = ExportInterface()
     project = Project()
+    project.sentences = [_timed_line("A", project.singers[0].id)]
     page.set_project(project)
     page._chk_auto_pagination.setChecked(True)
+    assert len(page._kirakara_pages) == 1
+    page._kirakara_page_overrides[page._kirakara_pages[0].key] = "L"
     page.set_project(project)
     assert page._chk_auto_pagination.isChecked()
 
@@ -86,6 +89,8 @@ def test_pagination_resets_when_project_context_changes(qapp, replacement):
     }[replacement]()
     page.set_project(following)
     assert not page._chk_auto_pagination.isChecked()
+    assert not page._kirakara_page_overrides
+    assert not page.btn_kirakara_pages.isEnabled()
     page.deleteLater()
     qapp.processEvents()
 

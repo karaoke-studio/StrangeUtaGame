@@ -5283,6 +5283,10 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>分页设置助手...</source>
+        <translation>Page settings...</translation>
+    </message>
+    <message>
         <source>多 KRL 导出暂不支持自动分页</source>
         <translation>Automatic pagination is unavailable when exporting multiple KRL files</translation>
     </message>
@@ -12482,6 +12486,60 @@ This usually means an incomplete install; please reinstall or contact the develo
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_dialog.py" line="208" />
         <source>移除</source>
         <translation>Remove</translation>
+    </message>
+</context>
+<context>
+    <name>KirakaraPageDialog</name>
+    <message>
+        <source>分页设置助手</source>
+        <translation>Page settings</translation>
+    </message>
+    <message>
+        <source>分页 / 歌词</source>
+        <translation>Page / lyrics</translation>
+    </message>
+    <message>
+        <source>左对齐</source>
+        <translation>Left</translation>
+    </message>
+    <message>
+        <source>居中</source>
+        <translation>Center</translation>
+    </message>
+    <message>
+        <source>右对齐</source>
+        <translation>Right</translation>
+    </message>
+    <message>
+        <source>没有可分页的歌词</source>
+        <translation>No lyrics to paginate</translation>
+    </message>
+    <message>
+        <source>恢复全部自动</source>
+        <translation>Reset all</translation>
+    </message>
+    <message>
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <source>确认</source>
+        <translation>Confirm</translation>
+    </message>
+</context>
+<context>
+    <name>_KirakaraPageCard</name>
+    <message>
+        <source>第 {page} 页 · {count} 行</source>
+        <translation>Page {page} · lines: {count}</translation>
+    </message>
+    <message>
+        <source>恢复自动</source>
+        <translation>Reset</translation>
+    </message>
+    <message>
+        <source>播放器默认</source>
+        <translation>Player default</translation>
     </message>
 </context>
 </TS>
