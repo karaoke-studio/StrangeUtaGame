@@ -112,7 +112,7 @@ def test_store_project_notifications_use_project_scoped_pagination(qapp, monkeyp
     qapp.processEvents()
 
 
-def test_group_exports_use_filtered_pages(qapp, tmp_path):
+def test_multiple_krl_exports_disable_pagination_until_single_file(qapp, tmp_path):
     project = Project(
         singers=[
             Singer(name="A", color="#FF0000", is_default=True),
@@ -143,20 +143,16 @@ def test_group_exports_use_filtered_pages(qapp, tmp_path):
     page.line_filename.setText("pages")
     _select_format(page, "Kirakara")
     page._chk_export_romaji.setChecked(False)
+    assert not page._chk_auto_pagination.isEnabled()
     page._chk_auto_pagination.setChecked(True)
+    assert not page._chk_auto_pagination.isChecked()
 
     page._on_export()
     _drain_export(page, qapp)
     a_text = (tmp_path / "pages_a.krl").read_text(encoding="utf-8")
     b_text = (tmp_path / "pages_b.krl").read_text(encoding="utf-8")
-    assert [line for line in a_text.splitlines() if line.startswith("【>")] == [
-        "【>LR】",
-        "【>C】",
-    ]
-    assert [line for line in b_text.splitlines() if line.startswith("【>")] == [
-        "【>C】",
-        "【>C】",
-    ]
+    assert "【>" not in a_text
+    assert "【>" not in b_text
     assert [s.text for s in sentences_from_kasugamuki(a_text, a) if s.text] == [
         "A",
         "B",
@@ -166,5 +162,25 @@ def test_group_exports_use_filtered_pages(qapp, tmp_path):
         "C",
         "E",
     ]
+
+    project.set_axis_groups([AxisGroup(name="a", singer_ids=[a])])
+    page._refresh_axis_group_summary()
+    assert page._chk_auto_pagination.isEnabled()
+    assert not page._chk_auto_pagination.isChecked()
+    page._chk_auto_pagination.setChecked(True)
+    page.line_filename.setText("single")
+    page._on_export()
+    _drain_export(page, qapp)
+    single_text = (tmp_path / "single.krl").read_text(encoding="utf-8")
+    assert [line for line in single_text.splitlines() if line.startswith("【>")] == [
+        "【>LR】",
+        "【>C】",
+    ]
+    project.set_axis_groups(
+        [AxisGroup(name="a", singer_ids=[a]), AxisGroup(name="b", singer_ids=[b])]
+    )
+    page._refresh_axis_group_summary()
+    assert not page._chk_auto_pagination.isEnabled()
+    assert not page._chk_auto_pagination.isChecked()
     page.deleteLater()
     qapp.processEvents()

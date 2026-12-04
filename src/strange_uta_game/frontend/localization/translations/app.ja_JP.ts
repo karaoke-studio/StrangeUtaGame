@@ -8262,6 +8262,10 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>多 KRL 导出暂不支持自动分页</source>
+        <translation>複数の KRL ファイルへの書き出しでは自動改ページを利用できません</translation>
+    </message>
+    <message>
         <source>根据空行自动添加分页标签</source>
         <translation>空行に基づいて改ページタグを自動追加</translation>
     </message>

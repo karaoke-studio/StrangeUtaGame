@@ -5284,6 +5284,10 @@
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>多 KRL 导出暂不支持自动分页</source>
+        <translation>多 KRL 导出暂不支持自动分页</translation>
+    </message>
+    <message>
         <source>根据空行自动添加分页标签</source>
         <translation>根据空行自动添加分页标签</translation>
     </message>

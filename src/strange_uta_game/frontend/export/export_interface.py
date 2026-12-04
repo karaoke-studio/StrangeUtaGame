@@ -563,6 +563,8 @@ class ExportInterface(QWidget):
             auto_check_iface.focus_romaji_style_card()
 
     def _on_auto_pagination_toggled(self, checked: bool) -> None:
+        if checked and not self._update_auto_pagination_availability():
+            return
         if checked and not message_question(
             self,
             self.tr("启用 Kirakara 自动分页"),
@@ -575,6 +577,16 @@ class ExportInterface(QWidget):
             no_text=self.tr("取消"),
         ):
             self._chk_auto_pagination.setChecked(False)
+
+    def _update_auto_pagination_availability(self) -> bool:
+        available = len(getattr(self._project, "axis_groups", None) or []) <= 1
+        self._chk_auto_pagination.setEnabled(available)
+        self._chk_auto_pagination.setToolTip(
+            "" if available else self.tr("多 KRL 导出暂不支持自动分页")
+        )
+        if not available:
+            self._chk_auto_pagination.setChecked(False)
+        return available
 
     def _on_format_selected(self, current, _previous):
         """根据所选格式显示/隐藏格式专用控件。"""
@@ -630,6 +642,7 @@ class ExportInterface(QWidget):
         if project is not self._project:
             self._chk_auto_pagination.setChecked(False)
         self._project = project
+        self._update_auto_pagination_availability()
 
     def _get_export_offset(self) -> int:
         """从设置中获取导出时间偏移（毫秒）。"""
@@ -783,6 +796,7 @@ class ExportInterface(QWidget):
         if not hasattr(self, "_axis_summary_label"):
             return
 
+        self._update_auto_pagination_availability()
         used_singers = self._get_used_singers()
         used = {s.id: s.name for s in used_singers}
         groups = (
@@ -1205,6 +1219,7 @@ class ExportInterface(QWidget):
             )
             return
 
+        self._update_auto_pagination_availability()
         output_dir = self.line_output.text()
         if not output_dir:
             # 弹出文件选择
@@ -1461,6 +1476,7 @@ class ExportInterface(QWidget):
                     "romaji_options": romaji_options,
                     "kirakara_auto_pagination": (
                         format_name.lower() == "kirakara"
+                        and len(export_jobs) == 1
                         and self._chk_auto_pagination.isChecked()
                     ),
                     "software_compensation_ms": self._get_software_compensation(),

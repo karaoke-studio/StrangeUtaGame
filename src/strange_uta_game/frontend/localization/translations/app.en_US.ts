@@ -5283,6 +5283,10 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
 <context>
     <name>ExportInterface</name>
     <message>
+        <source>多 KRL 导出暂不支持自动分页</source>
+        <translation>Automatic pagination is unavailable when exporting multiple KRL files</translation>
+    </message>
+    <message>
         <source>根据空行自动添加分页标签</source>
         <translation>Automatically add page markers at blank lines</translation>
     </message>
