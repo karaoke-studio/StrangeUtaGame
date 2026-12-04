@@ -2,7 +2,7 @@
 
 本包以 ``bass_available`` 暴露「BASS 运行库是否可用」这一能力信号：
 Windows（bass.dll）与放置了对应平台运行库的 mac/linux（libbass.dylib/.so，
-目录映射见 bass_engine.py）上为 True；运行库缺失/加载失败时回落到
+目录映射见 bass_engine.py）；运行库缺失/加载失败时回落到
 ``SoundDeviceEngine``（已内置 TSM 变速），可用平台行为不变。
 """
 
@@ -48,7 +48,7 @@ except (ImportError, OSError, AttributeError):
 def select_audio_engine(hq_enabled: bool) -> IAudioEngine:
     """按 BASS 可用性选择音频引擎实例。
 
-    - BASS 不可用（mac 等）：始终返回 ``SoundDeviceEngine``（其内置 TSMRenderCache
+    - BASS 不可用（mac 等）：返回 ``SoundDeviceEngine``（其内置 TSMRenderCache
       承担 HQ 变速，HQ 开关在此平台为 no-op）。
     - BASS 可用（Windows）：HQ 开 → ``BassTsmEngine``（离线预渲染）；关 → ``BassEngine``。
 
