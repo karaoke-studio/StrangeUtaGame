@@ -188,24 +188,26 @@ def _read_duration_via_bass_probe(file_path: str) -> int:
     """通过 BASS 临时初始化解码读取音频/视频时长。
 
     使用设备 0（无声音），解码模式打开文件，读取长度后释放。
-    仅支持 Windows（BASS DLL）。
+    BASS 运行库可用即支持（Windows / mac / linux，目录映射见 bass_engine）；
+    不可用时返回 0，由上层回落其它探测方式。
     """
     import ctypes as _ct
-    import sys as _sys
-
-    if _sys.platform != "win32":
-        return 0
 
     try:
         from strange_uta_game.backend.infrastructure.audio.bass_engine import (
+            BASS_UNICODE,
             _bass,
-            _BASS_DIR,
+            bass_cstr,
         )
+        if _bass is None:
+            # posix 缺运行库/加载失败（bass_engine 软失败为 None）：
+            # 跳过 BASS 探测，交由上层其它渠道（soundfile / MP3 帧头）
+            return 0
 
-        # 常量
+        # 常量（BASS_UNICODE 改从 bass_engine 导入：Windows 0x80000000 /
+        # posix 0，配合 bass_cstr 按 platform 传 UTF-8 char*）
         BASS_STREAM_DECODE = 0x200000
         BASS_POS_BYTE = 0
-        BASS_UNICODE = 0x80000000
         BASS_DEVICE_LATENCY = 0x100
 
         # 签名复用 bass_engine 导入时的配置（只读，不在 worker 里改写共享
@@ -227,8 +229,9 @@ def _read_duration_via_bass_probe(file_path: str) -> int:
             return 0
 
         try:
-            # BASS_StreamCreateFile（Unicode 路径，两参 offset/length 后
-            # 直接跟 flags——多余的尾参 0 会触发 argtypes 校验失败）
+            # BASS_StreamCreateFile（路径经 bass_cstr：Windows UTF-16 /
+            # posix UTF-8。两参 offset/length 后直接跟 flags——多余的尾参
+            # 0 会触发 argtypes 校验失败）
             try:
                 _bass.BASS_StreamCreateFile.restype = _ct.c_uint
                 _bass.BASS_StreamCreateFile.argtypes = [
@@ -239,7 +242,7 @@ def _read_duration_via_bass_probe(file_path: str) -> int:
 
             flags = BASS_STREAM_DECODE | BASS_UNICODE
             handle = _bass.BASS_StreamCreateFile(
-                False, _ct.c_wchar_p(str(file_path)), 0, 0, flags
+                False, bass_cstr(str(file_path)), 0, 0, flags
             )
             if not handle:
                 return 0
