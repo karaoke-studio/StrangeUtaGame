@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import os
+import platform
 import sys
 import threading
 import time
@@ -30,23 +31,96 @@ from .base import (
 from .sample_registry import invalidate_all_bass_samples
 
 # ═══════════════════════════════════════════════════════════════════
-# Load BASS DLLs
+# Load BASS libraries (cross-platform)
+#
+# 运行库目录布局（src/strange_uta_game/bass/）：
+#   bass.dll / bass_fx.dll     Windows 32 位（现状保留）
+#   x64/                       Windows 64 位（现状保留）
+#   macos/                     macOS universal dylib（暂时留空，待处理)
+#   macos引入外部dylib必须签名认证，无签名dylib会导致项目启动失败，直接留空回落。待签名问题解决了，将已签名.dylib放在macos/目录下即可使用bass
+#   linux_x64/ linux_x86/      Linux x86_64 / i386（官方 x86_64 / x86 包）
+#   linux_arm64/ linux_armhf/  Linux aarch64 / armv7 32 位硬浮点（官方 aarch64 / armhf 包）
+# 解码插件（libbassflac.* 等）与主库放同一子目录。
 # ═══════════════════════════════════════════════════════════════════
 
 _BASS_ROOT = Path(__file__).resolve().parent.parent.parent.parent / "bass"
 _IS_64BIT = ctypes.sizeof(ctypes.c_void_p) == 8
-_BASS_DIR = _BASS_ROOT / "x64" if _IS_64BIT and (_BASS_ROOT / "x64").exists() else _BASS_ROOT
+_ARCH = platform.machine().lower()
+_ARCH_TAG = (
+    "x64"
+    if _ARCH in ("amd64", "x86_64", "x64")
+    else "arm64"
+    if _ARCH in ("arm64", "aarch64")
+    else "armhf"
+    if _ARCH.startswith("arm")  # armv7l / armv6l（32 位硬浮点）
+    else "x86"
+    if _ARCH in ("i386", "i486", "i586", "i686", "x86")
+    else _ARCH
+)
+
+# platform.machine() 反映内核架构，进程位宽可能与之不同（多架构系统上跑
+# 32 位 Python 等）。ELF 位宽不匹配的 .so 必然 CDLL 失败，故按进程位宽
+# 归一到同家族、位宽匹配的目录。
+_ARCH_BITS = {"x64": 64, "x86": 32, "arm64": 64, "armhf": 32}
+if _ARCH_TAG in _ARCH_BITS and _ARCH_BITS[_ARCH_TAG] != (64 if _IS_64BIT else 32):
+    _ARCH_TAG = (
+        ("x64" if _IS_64BIT else "x86")
+        if _ARCH_TAG in ("x64", "x86")
+        else ("arm64" if _IS_64BIT else "armhf")
+    )
+
+
+if sys.platform == "win32":
+    _BASS_DIR = _BASS_ROOT / "x64" if _IS_64BIT and (_BASS_ROOT / "x64").exists() else _BASS_ROOT
+elif sys.platform == "darwin":
+    # mac：官方 dylib 为 universal（arm64+x64 同一文件），默认共用 macos/；
+    # 若按架构分目录（macos_arm64/macos_x64）则优先使用。
+    _BASS_DIR = _BASS_ROOT / f"macos_{_ARCH_TAG}"
+    if not _BASS_DIR.exists():
+        _BASS_DIR = _BASS_ROOT / "macos"
+else:
+    # linux_x64 / linux_x86 / linux_arm64 / linux_armhf（按内核架构 + 进程位宽）
+    _BASS_DIR = _BASS_ROOT / f"linux_{_ARCH_TAG}"
+
+if sys.platform == "win32":
+    _CORE_LIB, _FX_LIB, _PLUGIN_GLOB = "bass.dll", "bass_fx.dll", "bass*.dll"
+elif sys.platform == "darwin":
+    _CORE_LIB, _FX_LIB, _PLUGIN_GLOB = (
+        "libbass.dylib",
+        "libbass_fx.dylib",
+        "libbass*.dylib",
+    )
+else:
+    _CORE_LIB, _FX_LIB, _PLUGIN_GLOB = "libbass.so", "libbass_fx.so", "libbass*.so"
 
 if sys.platform == "win32":
     if hasattr(os, "add_dll_directory"):
         os.add_dll_directory(str(_BASS_DIR))
-    _bass = ctypes.CDLL(str(_BASS_DIR / "bass.dll"))
-    _bass_fx = ctypes.CDLL(str(_BASS_DIR / "bass_fx.dll"))
+    _bass = ctypes.CDLL(str(_BASS_DIR / _CORE_LIB))
+    _bass_fx = ctypes.CDLL(str(_BASS_DIR / _FX_LIB))
+
 else:
-    class _DummyCDLL:
-        pass
-    _bass = _DummyCDLL()
-    _bass_fx = _DummyCDLL()
+    # posix（linux/mac)库缺失/架构不符/依赖解析失败时软失败为 None（不抛异常）
+    # 保持模块可导入——audio 包按 _bass is None 判定 bass_available=False，上层
+    # 回落 sounddevice（与 Windows 缺 DLL 被 except 捕获的降级语义对齐）。
+    _core_path = _BASS_DIR / _CORE_LIB
+    _fx_path = _BASS_DIR / _FX_LIB
+    if _core_path.exists() and _fx_path.exists():
+        try:
+            # 先载核心库（RTLD_GLOBAL），bass_fx 对 libbass 的符号依赖即可解析
+            _bass = ctypes.CDLL(str(_core_path), mode=ctypes.RTLD_GLOBAL)
+            _bass_fx = ctypes.CDLL(str(_fx_path))
+        except OSError as exc:
+            print(f"[BassEngine] BASS 运行库加载失败: {exc}（将回落 sounddevice 引擎）")
+            _bass = None
+            _bass_fx = None
+    else:
+        print(
+            "[BassEngine] 未找到 BASS 运行库: "
+            f"{_core_path} / {_fx_path}（将回落 sounddevice 引擎）"
+        )
+        _bass = None
+        _bass_fx = None
 
 # ═══════════════════════════════════════════════════════════════════
 # BASS constants (from bass.h / bass_fx.h)
@@ -71,86 +145,119 @@ BASS_DATA_FLOAT = 0x40000000
 BASS_STREAM_DECODE = 0x200000
 BASS_STREAM_PRESCAN = 0x20000
 BASS_FX_FREESOURCE = 0x10000
-BASS_UNICODE = 0x80000000
+# BASS_UNICODE 仅 Windows 有意义（UTF-16 文件名）；Linux/macOS 的 BASS 一律
+# 收 UTF-8 char*。置 0 后各处 `flag | BASS_UNICODE` 的写法无需改动。
+BASS_UNICODE = 0x80000000 if sys.platform == "win32" else 0
 BASS_DEVICE_LATENCY = 0x100
 BASS_ERROR_ALREADY = 14
+
+# 输出设备选择。默认 -1 = 系统默认设备（行为与从前完全一致）。
+# 无头 CI/容器里没有真实输出设备，可设 STRANGE_UTA_BASS_DEVICE=0 强制
+# BASS 的 0 号 "No sound" 设备：BASS_Init 确定性成功，建流/变速/位置时钟
+# 照常工作，只是不出声（latency=0，对自动化测试恰好合适）；也可指定其它
+# 设备序号做排查。终端用户机器不设此变量 → 路径与改动前逐字节相同。
+try:
+    _BASS_INIT_DEVICE = int(os.environ.get("STRANGE_UTA_BASS_DEVICE", "-1"))
+except ValueError:
+    _BASS_INIT_DEVICE = -1
+
+
+def bass_cstr(s: str):
+    """BASS 文件名参数：Windows 传 UTF-16 wchar_t*，其它平台传 UTF-8 char*。
+
+    全部 BASS 文件路径入参统一经此构造（收口 10 处调用点）。
+    """
+    if sys.platform == "win32":
+        return ctypes.c_wchar_p(s)
+    return ctypes.c_char_p(str(s).encode("utf-8"))
+
 
 # ═══════════════════════════════════════════════════════════════════
 # ctypes signatures — BASS core
 # ═══════════════════════════════════════════════════════════════════
 
-_bass.BASS_Init.restype = ctypes.c_int
-_bass.BASS_Init.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+# 运行库未加载（posix 软失败为 None）时跳过全部签名配置，保持模块可导入；
+# BASS_INFO / BASS_CHANNELINFO 结构体类定义不依赖运行库，见下方，全平台可用。
+if _bass is not None:
+    _bass.BASS_Init.restype = ctypes.c_int
+    _bass.BASS_Init.argtypes = [ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
 
-_bass.BASS_Free.restype = ctypes.c_int
-_bass.BASS_Free.argtypes = []
+    _bass.BASS_Free.restype = ctypes.c_int
+    _bass.BASS_Free.argtypes = []
 
-_bass.BASS_Start.restype = ctypes.c_int
-_bass.BASS_Start.argtypes = []
+    _bass.BASS_Start.restype = ctypes.c_int
+    _bass.BASS_Start.argtypes = []
 
-_bass.BASS_StreamCreateFile.restype = ctypes.c_uint
-_bass.BASS_StreamCreateFile.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint]
+    _bass.BASS_StreamCreateFile.restype = ctypes.c_uint
+    _bass.BASS_StreamCreateFile.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint64, ctypes.c_uint64, ctypes.c_uint]
 
-_bass.BASS_ChannelPlay.restype = ctypes.c_int
-_bass.BASS_ChannelPlay.argtypes = [ctypes.c_uint, ctypes.c_int]
+    _bass.BASS_ChannelPlay.restype = ctypes.c_int
+    _bass.BASS_ChannelPlay.argtypes = [ctypes.c_uint, ctypes.c_int]
 
-_bass.BASS_ChannelPause.restype = ctypes.c_int
-_bass.BASS_ChannelPause.argtypes = [ctypes.c_uint]
+    _bass.BASS_ChannelPause.restype = ctypes.c_int
+    _bass.BASS_ChannelPause.argtypes = [ctypes.c_uint]
 
-_bass.BASS_ChannelStop.restype = ctypes.c_int
-_bass.BASS_ChannelStop.argtypes = [ctypes.c_uint]
+    _bass.BASS_ChannelStop.restype = ctypes.c_int
+    _bass.BASS_ChannelStop.argtypes = [ctypes.c_uint]
 
-_bass.BASS_ChannelGetPosition.restype = ctypes.c_uint64
-_bass.BASS_ChannelGetPosition.argtypes = [ctypes.c_uint, ctypes.c_uint]
+    _bass.BASS_ChannelGetPosition.restype = ctypes.c_uint64
+    _bass.BASS_ChannelGetPosition.argtypes = [ctypes.c_uint, ctypes.c_uint]
 
-_bass.BASS_ChannelSetPosition.restype = ctypes.c_int
-_bass.BASS_ChannelSetPosition.argtypes = [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint]
+    _bass.BASS_ChannelSetPosition.restype = ctypes.c_int
+    _bass.BASS_ChannelSetPosition.argtypes = [ctypes.c_uint, ctypes.c_uint64, ctypes.c_uint]
 
-_bass.BASS_ChannelGetLength.restype = ctypes.c_uint64
-_bass.BASS_ChannelGetLength.argtypes = [ctypes.c_uint, ctypes.c_uint]
+    _bass.BASS_ChannelGetLength.restype = ctypes.c_uint64
+    _bass.BASS_ChannelGetLength.argtypes = [ctypes.c_uint, ctypes.c_uint]
 
-_bass.BASS_ChannelIsActive.restype = ctypes.c_uint
-_bass.BASS_ChannelIsActive.argtypes = [ctypes.c_uint]
+    _bass.BASS_ChannelIsActive.restype = ctypes.c_uint
+    _bass.BASS_ChannelIsActive.argtypes = [ctypes.c_uint]
 
-_bass.BASS_ChannelSetAttribute.restype = ctypes.c_int
-_bass.BASS_ChannelSetAttribute.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_float]
+    _bass.BASS_ChannelSetAttribute.restype = ctypes.c_int
+    _bass.BASS_ChannelSetAttribute.argtypes = [ctypes.c_uint, ctypes.c_uint, ctypes.c_float]
 
-_bass.BASS_ChannelBytes2Seconds.restype = ctypes.c_double
-_bass.BASS_ChannelBytes2Seconds.argtypes = [ctypes.c_uint, ctypes.c_uint64]
+    _bass.BASS_ChannelBytes2Seconds.restype = ctypes.c_double
+    _bass.BASS_ChannelBytes2Seconds.argtypes = [ctypes.c_uint, ctypes.c_uint64]
 
-_bass.BASS_ChannelSeconds2Bytes.restype = ctypes.c_uint64
-_bass.BASS_ChannelSeconds2Bytes.argtypes = [ctypes.c_uint, ctypes.c_double]
+    _bass.BASS_ChannelSeconds2Bytes.restype = ctypes.c_uint64
+    _bass.BASS_ChannelSeconds2Bytes.argtypes = [ctypes.c_uint, ctypes.c_double]
 
-_bass.BASS_ChannelGetData.restype = ctypes.c_int
-_bass.BASS_ChannelGetData.argtypes = [ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
+    _bass.BASS_ChannelGetData.restype = ctypes.c_int
+    _bass.BASS_ChannelGetData.argtypes = [ctypes.c_uint, ctypes.c_void_p, ctypes.c_uint]
 
-_bass.BASS_StreamFree.restype = ctypes.c_int
-_bass.BASS_StreamFree.argtypes = [ctypes.c_uint]
+    _bass.BASS_StreamFree.restype = ctypes.c_int
+    _bass.BASS_StreamFree.argtypes = [ctypes.c_uint]
 
-_bass.BASS_ErrorGetCode.restype = ctypes.c_int
-_bass.BASS_ErrorGetCode.argtypes = []
+    _bass.BASS_ErrorGetCode.restype = ctypes.c_int
+    _bass.BASS_ErrorGetCode.argtypes = []
 
-_bass.BASS_PluginLoad.restype = ctypes.c_uint
-_bass.BASS_PluginLoad.argtypes = [ctypes.c_void_p, ctypes.c_uint]
+    _bass.BASS_PluginLoad.restype = ctypes.c_uint
+    _bass.BASS_PluginLoad.argtypes = [ctypes.c_void_p, ctypes.c_uint]
 
-# BASS Sample API（用于低延迟按键音）
-_bass.BASS_SampleLoad.restype = ctypes.c_uint
-_bass.BASS_SampleLoad.argtypes = [
-    ctypes.c_int,       # mem
-    ctypes.c_void_p,    # file (wchar_t* 时需搭配 BASS_UNICODE flag)
-    ctypes.c_uint64,    # offset
-    ctypes.c_uint,      # length
-    ctypes.c_uint,      # max concurrent channels
-    ctypes.c_uint,      # flags
-]
+if _bass is not None:
+    # BASS Sample API（用于低延迟按键音）
+    _bass.BASS_SampleLoad.restype = ctypes.c_uint
+    _bass.BASS_SampleLoad.argtypes = [
+        ctypes.c_int,       # mem
+        ctypes.c_void_p,    # file (Windows: wchar_t* + BASS_UNICODE；posix: UTF-8 char*)
+        ctypes.c_uint64,    # offset
+        ctypes.c_uint,      # length
+        ctypes.c_uint,      # max concurrent channels
+        ctypes.c_uint,      # flags
+    ]
 
-_bass.BASS_SampleGetChannel.restype = ctypes.c_uint
-_bass.BASS_SampleGetChannel.argtypes = [ctypes.c_uint, ctypes.c_int]
+    _bass.BASS_SampleGetChannel.restype = ctypes.c_uint
+    _bass.BASS_SampleGetChannel.argtypes = [ctypes.c_uint, ctypes.c_int]
 
-_bass.BASS_SampleFree.restype = ctypes.c_int
-_bass.BASS_SampleFree.argtypes = [ctypes.c_uint]
+    _bass.BASS_SampleFree.restype = ctypes.c_int
+    _bass.BASS_SampleFree.argtypes = [ctypes.c_uint]
 
 # BASS_INFO struct — for reading output buffer latency
+# 布局全平台统一为 bass.h 的 14 字段 BASSINFO（56 字节）：非 Windows 平台
+# 上部分成员无意义，但结构体大小不变——BASS_GetInfo 无长度参数，总是按
+# sizeof(BASSINFO) 写满整个结构体；若按 5 字段（20 字节）裁剪缓冲区，每次
+# GetInfo 会越界写 36 字节砸坏堆内存（表现为建流报离谱错误码、解释器
+# 关闭期 GC 崩溃）。latency 位于 offset 40，配合 BASS_DEVICE_LATENCY
+# 初始化时单位为 ms，各平台读法一致。
 class BASS_INFO(ctypes.Structure):
     _fields_ = [
         ("flags", ctypes.c_uint),
@@ -161,16 +268,17 @@ class BASS_INFO(ctypes.Structure):
         ("minrate", ctypes.c_uint),
         ("maxrate", ctypes.c_uint),
         ("eax", ctypes.c_int),
-        ("minbuf", ctypes.c_uint),      # minimum buffer length (ms)
+        ("minbuf", ctypes.c_uint),      # recommended minimum buffer length (ms)
         ("dsver", ctypes.c_uint),
-        ("latency", ctypes.c_uint),     # average output delay (bytes)
+        ("latency", ctypes.c_uint),     # average output delay (ms)
         ("initflags", ctypes.c_uint),
         ("speakers", ctypes.c_uint),
         ("freq", ctypes.c_uint),
     ]
 
-_bass.BASS_GetInfo.restype = ctypes.c_int
-_bass.BASS_GetInfo.argtypes = [ctypes.POINTER(BASS_INFO)]
+if _bass is not None:
+    _bass.BASS_GetInfo.restype = ctypes.c_int
+    _bass.BASS_GetInfo.argtypes = [ctypes.POINTER(BASS_INFO)]
 
 
 class BASS_CHANNELINFO(ctypes.Structure):
@@ -186,8 +294,9 @@ class BASS_CHANNELINFO(ctypes.Structure):
     ]
 
 
-_bass.BASS_ChannelGetInfo.restype = ctypes.c_int
-_bass.BASS_ChannelGetInfo.argtypes = [ctypes.c_uint, ctypes.POINTER(BASS_CHANNELINFO)]
+if _bass is not None:
+    _bass.BASS_ChannelGetInfo.restype = ctypes.c_int
+    _bass.BASS_ChannelGetInfo.argtypes = [ctypes.c_uint, ctypes.POINTER(BASS_CHANNELINFO)]
 
 _BASS_PLUGIN_HANDLES: dict[str, int] = {}
 
@@ -204,7 +313,7 @@ def _load_bass_plugin(name: str) -> int:
     for path in candidates:
         if not path.exists():
             continue
-        handle = _bass.BASS_PluginLoad(ctypes.c_wchar_p(str(path)), BASS_UNICODE)
+        handle = _bass.BASS_PluginLoad(bass_cstr(str(path)), BASS_UNICODE)
         if handle:
             _BASS_PLUGIN_HANDLES[name] = handle
             # print(f"[BassEngine] BASS plugin loaded: {path}")
@@ -223,27 +332,51 @@ def _load_all_bass_plugins() -> None:
     插件全局注册，对所有流（含 BASS_FX tempo 流）生效；缺失/失败的静默跳过，
     不影响核心 mp3/wav/ogg。
     """
-    # 仅枚举当前架构目录（x64）；root 下多为 32 位 DLL，在 64 位进程加载会失败。
-    # 跳过核心库与非解码 addon（basswasapi 是输出插件，不能当解码插件加载）。
-    skip = {"bass.dll", "bass_fx.dll", "basswasapi.dll"}
-    try:
-        names = sorted(p.name for p in _BASS_DIR.glob("bass*.dll"))
-    except Exception:
-        names = []
-    for name in names:
-        if name.lower() in skip:
-            continue
-        _load_bass_plugin(name)
+    if sys.platform == "win32":
+        # 仅枚举当前架构目录（x64）；root 下多为 32 位 DLL，在 64 位进程加载会失败。
+        # 跳过核心库与非解码 addon（basswasapi 是输出插件，不能当解码插件加载）。
+        skip = {"bass.dll", "bass_fx.dll", "basswasapi.dll"}
+        try:
+            names = sorted(p.name for p in _BASS_DIR.glob("bass*.dll"))
+        except Exception:
+            names = []
+        for name in names:
+            if name.lower() in skip:
+                continue
+            _load_bass_plugin(name)
+    else:
+        # posix：glob libbass*.so/dylib（结果含主库自身）。按去 lib 前缀的
+        # stem 排除核心库与非解码插件（bassmix/bassenc* 是混音/编码插件，
+        # bassasio/basswasapi 是输入/输出插件，均不能当解码插件用）。
+        skip = {"bass", "bass_fx", "bassasio", "basswasapi", "bassmix"}
+        try:
+            names = sorted(p.name for p in _BASS_DIR.glob(_PLUGIN_GLOB))
+        except Exception:
+            names = []
+        for name in names:
+            stem = name.lower()
+            for ext in (".so", ".dylib"):
+                if stem.endswith(ext):
+                    stem = stem[: -len(ext)]
+                    break
+            if stem.startswith("lib"):
+                stem = stem[len("lib"):]
+            if stem in skip or stem.startswith("bassenc"):
+                continue
+            _load_bass_plugin(name)
 
 
-_load_all_bass_plugins()
+# 运行库未加载（posix 软失败为 None）时跳过插件扫描。
+if _bass is not None:
+    _load_all_bass_plugins()
 
 # ═══════════════════════════════════════════════════════════════════
 # ctypes signatures — BASS_FX
 # ═══════════════════════════════════════════════════════════════════
 
-_bass_fx.BASS_FX_TempoCreate.restype = ctypes.c_uint
-_bass_fx.BASS_FX_TempoCreate.argtypes = [ctypes.c_uint, ctypes.c_uint]
+if _bass_fx is not None:
+    _bass_fx.BASS_FX_TempoCreate.restype = ctypes.c_uint
+    _bass_fx.BASS_FX_TempoCreate.argtypes = [ctypes.c_uint, ctypes.c_uint]
 
 
 class BassEngine(IAudioEngine):
@@ -309,7 +442,7 @@ class BassEngine(IAudioEngine):
             # BASS_Free(), so our per-instance flag can become stale.
             self._initialized = False
 
-        if _bass.BASS_Init(-1, 44100, BASS_DEVICE_LATENCY, None, None):
+        if _bass.BASS_Init(_BASS_INIT_DEVICE, 44100, BASS_DEVICE_LATENCY, None, None):
             self._initialized = True
             self._cache_output_latency()
             return True
@@ -466,7 +599,7 @@ class BassEngine(IAudioEngine):
         # especially at speeds != 1.0. Float gives SoundTouch headroom.
         self._decode_stream = _bass.BASS_StreamCreateFile(
             0,
-            ctypes.c_wchar_p(playback_path),
+            bass_cstr(playback_path),
             0,
             0,
             BASS_STREAM_DECODE | BASS_STREAM_PRESCAN | BASS_SAMPLE_FLOAT | BASS_UNICODE,
@@ -530,7 +663,7 @@ class BassEngine(IAudioEngine):
     def _load_waveform_data_from_bass(self, playback_path: str) -> bool:
         decode_stream = _bass.BASS_StreamCreateFile(
             0,
-            ctypes.c_wchar_p(playback_path),
+            bass_cstr(playback_path),
             0,
             0,
             BASS_STREAM_DECODE

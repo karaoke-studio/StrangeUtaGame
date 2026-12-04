@@ -69,6 +69,7 @@ from .bass_engine import (
     BASS_STREAM_DECODE,
     BASS_STREAM_PRESCAN,
     BASS_UNICODE,
+    bass_cstr,
 )
 from .tsm_cache import (
     TSMRenderCache,
@@ -164,7 +165,7 @@ class BassTsmEngine(IAudioEngine):
             self._initialized = True
             self._cache_output_latency()
             return True
-        print(f"[TSM引擎] BASS 初始化失败（错误码 {err}），稍后重试")
+        print(f"[TSM引擎] BASS 初始化失败（错误码 {err}），稍后重试。linux用户出现错误代码3请执行：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils")
         self._initialized = False
         return False
 
@@ -185,7 +186,9 @@ class BassTsmEngine(IAudioEngine):
                 raise AudioLoadError(ui_text("加载音频失败: 文件不存在: {file_path}").format(file_path=file_path))
             if not self._ensure_initialized():
                 err = _bass.BASS_ErrorGetCode()
-                raise AudioLoadError(ui_text("BASS 初始化失败 (error {err})").format(err=err))
+                msg = ui_text("BASS 初始化失败 (error {err})").format(err=err)
+                linux_hint = ui_text("Linux 用户尝试执行：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils")
+                raise AudioLoadError(f"{msg}\n{linux_hint}")
 
             if progress_cb:
                 progress_cb(ui_text("读取音频..."), 0.0)
@@ -252,7 +255,7 @@ class BassTsmEngine(IAudioEngine):
     def _resolve_source_path(self, file_path: str, progress_cb=None) -> str:
         """Open directly if BASS can; else convert (video extract / wav)."""
         test = _bass.BASS_StreamCreateFile(
-            0, ctypes.c_wchar_p(file_path), 0, 0,
+            0, bass_cstr(file_path), 0, 0,
             BASS_STREAM_DECODE | BASS_UNICODE,
         )
         if test:
@@ -291,7 +294,7 @@ class BassTsmEngine(IAudioEngine):
     def _decode_full_pcm(path: str) -> tuple[np.ndarray, int, int]:
         """Decode the whole file to float32 (n, ch) via BASS."""
         ds = _bass.BASS_StreamCreateFile(
-            0, ctypes.c_wchar_p(path), 0, 0,
+            0, bass_cstr(path), 0, 0,
             BASS_STREAM_DECODE | BASS_STREAM_PRESCAN | BASS_SAMPLE_FLOAT | BASS_UNICODE,
         )
         if not ds:
@@ -450,7 +453,7 @@ class BassTsmEngine(IAudioEngine):
                 print("[TSM引擎] 流打开失败：源文件路径为空（加载中或未加载）")
                 return False
             new_stream = _bass.BASS_StreamCreateFile(
-                0, ctypes.c_wchar_p(self._current_source_path), 0, 0,
+                0, bass_cstr(self._current_source_path), 0, 0,
                 BASS_SAMPLE_FLOAT | BASS_STREAM_PRESCAN | BASS_UNICODE,
             )
         if not new_stream:
@@ -487,7 +490,7 @@ class BassTsmEngine(IAudioEngine):
         if not source_path:
             return 0
         decode = _bass.BASS_StreamCreateFile(
-            0, ctypes.c_wchar_p(source_path), 0, 0,
+            0, bass_cstr(source_path), 0, 0,
             BASS_STREAM_DECODE | BASS_STREAM_PRESCAN | BASS_SAMPLE_FLOAT | BASS_UNICODE,
         )
         if not decode:

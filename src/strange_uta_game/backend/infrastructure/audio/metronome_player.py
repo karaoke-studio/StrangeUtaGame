@@ -27,15 +27,20 @@ try:
         BASS_ERROR_ALREADY,
         BASS_UNICODE,
         _bass,
+        bass_cstr,
     )
 except (ImportError, OSError, AttributeError):
-    # mac 等：bass_engine 不可导入（_DummyCDLL 抛 AttributeError）。MetronomePlayer
-    # 仅在 bass_available 为 True 时由工厂实例化，占位常量不会被实际使用。
+    # bass_engine 不可导入（如 Windows 缺 bass.dll 时 CDLL 抛 OSError）。
+    # MetronomePlayer 仅在 bass_available 为 True 时由工厂实例化，占位常量
+    # 与占位 bass_cstr 不会被实际使用。
     _bass = None  # type: ignore[assignment]
     BASS_ATTRIB_VOL = 0
     BASS_DEVICE_LATENCY = 0
     BASS_ERROR_ALREADY = -1
     BASS_UNICODE = 0
+
+    def bass_cstr(s: str):
+        return s
 
 BASS_SAMPLE_OVER_POS: int = 0x400000  # 超出 max 时复用最旧（按播放位置）
 _MAX_CONCURRENT: int = 8              # 每个音效最多同时播放数
@@ -102,7 +107,7 @@ class MetronomePlayer:
         return int(
             _bass.BASS_SampleLoad(
                 False,
-                ctypes.c_wchar_p(str(path)),
+                bass_cstr(str(path)),
                 0,
                 0,
                 _MAX_CONCURRENT,
