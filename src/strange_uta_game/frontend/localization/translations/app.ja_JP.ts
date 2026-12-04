@@ -8263,21 +8263,21 @@ Windows Update から数十 MB をダウンロードします。インターネ�
     <name>ExportInterface</name>
     <message>
         <source>多 KRL 导出暂不支持自动分页</source>
-        <translation>複数の KRL ファイルへの書き出しでは自動改ページを利用できません</translation>
+        <translation>複数の KRL ファイルへの書き出しでは自動ページ区切りを利用できません</translation>
     </message>
     <message>
         <source>根据空行自动添加分页标签</source>
-        <translation>空行に基づいて改ページタグを自動追加</translation>
+        <translation>空行に基づいてページ区切りタグを自動追加</translation>
     </message>
     <message>
         <source>启用 Kirakara 自动分页</source>
-        <translation>Kirakara の自動改ページを有効にする</translation>
+        <translation>Kirakara の自動ページ区切りを有効にする</translation>
     </message>
     <message>
         <source>启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。
 请确认歌词中的空行位置无误。
 确定要继续启用吗？</source>
-        <translation>有効にすると、書き出し時に歌詞の空行を改ページとして扱い、対応するタグを追加します。
+        <translation>有効にすると、書き出し時に歌詞の空行をページ区切りとして扱い、対応するタグを追加します。
 空行の位置が正しいことを確認してください。
 有効にしますか？</translation>
     </message>
