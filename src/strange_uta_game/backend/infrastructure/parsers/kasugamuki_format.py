@@ -469,10 +469,10 @@ def sentences_from_kasugamuki(
         sentence = sentence_from_kasugamuki(
             line, current_singer, name_to_singer_id=name_to_singer_id
         )
-        if sentence.characters:
-            current_singer = sentence.characters[-1].singer_id
-        else:
-            current_singer = sentence.singer_id
+        # 行尾换人标签可能没有后续字符，不能从最后一个歌词字符反推状态。
+        for _start, _end, name in _iter_krl_role_tags(line):
+            if name_to_singer_id and name in name_to_singer_id:
+                current_singer = name_to_singer_id[name]
         if at_page_start:
             if not sentence.text.strip():
                 # 仍让上面的 parser 处理前缀角色，供下一行继承。

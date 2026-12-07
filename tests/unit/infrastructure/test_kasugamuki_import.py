@@ -719,3 +719,12 @@ def test_exported_singer_tag_is_not_escaped():
         exported, SINGER_ID, name_to_singer_id={"miku": "singer-m"}
     )
     assert reparsed[0].text == "そ"
+
+
+def test_trailing_role_switch_is_inherited_by_next_line():
+    sentences = sentences_from_kasugamuki(
+        '【@A】歌【@B】\n声', 'a', {'A': 'a', 'B': 'b'}
+    )
+    assert sentences[0].characters[0].singer_id == 'a'
+    assert sentences[1].characters[0].singer_id == 'b'
+
