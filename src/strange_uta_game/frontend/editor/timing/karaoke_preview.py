@@ -295,26 +295,12 @@ def _ruby_timed_spans(
 
 
 def _ruby_timed_span_maps(
-    fm_or_resolver,
+    fm: QFontMetrics,
     characters: list[Character],
     linked_leader_groups: dict[int, list[int]],
     linked_non_leader: set[int],
 ) -> tuple[dict[int, list[tuple[int, int]]], dict[int, list[tuple[int, int]]]]:
-    """计算单字及连词组的 Ruby 静态打轴区间，不包含任何走字状态。
-
-    ``fm_or_resolver``：QFontMetrics，或 ``(char_idx, merged_text) -> QFontMetrics``
-    解析器。**连词组必须按合并后的整串 ruby 文本选字体**（与 paintEvent 绘制
-    同源）——按 leader 自己的 ruby 选字体时，混合组（假名+IPA）的像素区间
-    与绘制 advance 不一致（审查反馈 #6）。
-    """
-
-    def _resolve_fm(char_idx: int, merged_text: str = "") -> QFontMetrics:
-        if callable(fm_or_resolver):
-            try:
-                return fm_or_resolver(char_idx, merged_text)
-            except TypeError:
-                return fm_or_resolver(char_idx)
-        return fm_or_resolver
+    """按注音字体度量计算单字及连词组的静态打轴区间。"""
 
     char_spans: dict[int, list[tuple[int, int]]] = {}
     group_spans: dict[int, list[tuple[int, int]]] = {}
@@ -324,17 +310,12 @@ def _ruby_timed_span_maps(
             continue
         if character.ruby and character.ruby.text:
             _, char_spans[char_idx] = _ruby_timed_spans(
-                _resolve_fm(char_idx), _ruby_timing_chunks(characters, [char_idx])
+                fm, _ruby_timing_chunks(characters, [char_idx])
             )
     for leader_idx, group in linked_leader_groups.items():
         if any(characters[char_idx].ruby for char_idx in group):
-            merged = "".join(
-                characters[g].ruby.text
-                for g in group
-                if characters[g].ruby and characters[g].ruby.text
-            )
             _, group_spans[leader_idx] = _ruby_timed_spans(
-                _resolve_fm(leader_idx, merged),
+                fm,
                 _ruby_timing_chunks(characters, group),
             )
     return char_spans, group_spans
@@ -704,18 +685,9 @@ class KaraokePreview(QWidget):
         self._font_ruby = ui_font(10)
         self._font_checkpoint = self._build_checkpoint_font(8)
         self._font_line_number = ui_font(10)
-        # IPA 文本段字体（设置加载后由 set_font_sizes 重建）
-        from strange_uta_game.frontend.font_utils import phonetic_lyrics_font
-
-        self._font_current_ipa = phonetic_lyrics_font(self._font_current)
-        self._font_context_ipa = phonetic_lyrics_font(self._font_context)
-        self._font_ruby_ipa = phonetic_lyrics_font(self._font_ruby)
         self._fm_current = QFontMetrics(self._font_current)
         self._fm_context = QFontMetrics(self._font_context)
         self._fm_ruby = QFontMetrics(self._font_ruby)
-        self._fm_current_ipa = QFontMetrics(self._font_current_ipa)
-        self._fm_context_ipa = QFontMetrics(self._font_context_ipa)
-        self._fm_ruby_ipa = QFontMetrics(self._font_ruby_ipa)
         self._fm_checkpoint = QFontMetrics(self._font_checkpoint)
         self._fm_line_number = QFontMetrics(self._font_line_number)
         # 矢量墨水盒缓存：(字体签名, 文本) → (x, top, width, height) | None
@@ -1648,9 +1620,7 @@ class KaraokePreview(QWidget):
         y_center = center_y + (line_idx - self._scroll_center_line) * line_height
         ascent = max(self._fm_current.ascent(), self._fm_context.ascent())
         descent = max(self._fm_current.descent(), self._fm_context.descent())
-        ruby_height = max(
-            self._fm_ruby.height(), getattr(self, "_fm_ruby_ipa", self._fm_ruby).height()
-        )
+        ruby_height = self._fm_ruby.height()
         # IPA 叠加附加符（ĩ̯ 等）与声调字母可能超出字体盒上下沿：加
         # ruby 字体高度的一半作为墨水余量，避免重绘带切掉附加符顶端
         pad = 4 + ruby_height // 2
@@ -1903,7 +1873,7 @@ class KaraokePreview(QWidget):
             cp_spacing: 节奏点标记顶端与主文字底部（descent）之间的垂直间距（默认4px）。
                 Marker 顶端按此 gap 对齐，避免大 cp_size 时被主文字遮盖上半。
         """
-        from strange_uta_game.frontend.font_utils import lyrics_font, phonetic_lyrics_font
+        from strange_uta_game.frontend.font_utils import lyrics_font
 
         context_size = max(1, min(99, base_size))
         current_size = max(1, min(99, current_line_size if current_line_size > 0 else base_size + 4))
@@ -1916,18 +1886,10 @@ class KaraokePreview(QWidget):
         self._font_current = lyrics_font(main_font, current_size, QFont.Weight.Bold)
         self._font_context = lyrics_font(main_font, context_size)
         self._font_ruby = lyrics_font(ruby_font, ruby_size)
-        # IPA 文本段字体：IPA 字体优先、原歌词字体链兜底（见 font_utils 模块
-        # 注释——跨字体回退无法 GPOS 锚定，附加符/重音符会错位）
-        self._font_current_ipa = phonetic_lyrics_font(self._font_current)
-        self._font_context_ipa = phonetic_lyrics_font(self._font_context)
-        self._font_ruby_ipa = phonetic_lyrics_font(self._font_ruby)
         self._font_checkpoint = self._build_checkpoint_font(cp_size)
         self._fm_current = QFontMetrics(self._font_current)
         self._fm_context = QFontMetrics(self._font_context)
         self._fm_ruby = QFontMetrics(self._font_ruby)
-        self._fm_current_ipa = QFontMetrics(self._font_current_ipa)
-        self._fm_context_ipa = QFontMetrics(self._font_context_ipa)
-        self._fm_ruby_ipa = QFontMetrics(self._font_ruby_ipa)
         self._fm_checkpoint = QFontMetrics(self._font_checkpoint)
         self._ruby_spacing = ruby_spacing
         self._cp_spacing = cp_spacing
@@ -2025,28 +1987,11 @@ class KaraokePreview(QWidget):
 
         characters = self._project.sentences[line_idx].characters
         fm_ruby = self._fm_ruby
-        fm_ruby_ipa = getattr(self, "_fm_ruby_ipa", fm_ruby)
-        from strange_uta_game.backend.infrastructure.parsers.ipa import has_ipa_text
-
-        def _fm_resolver(ci: int, merged_text: str = "") -> QFontMetrics:
-            # 连词组传合并后的整串（与绘制同字体）；单字传自身 ruby
-            text = merged_text
-            if not text:
-                ruby = characters[ci].ruby if 0 <= ci < len(characters) else None
-                text = ruby.text if ruby and ruby.text else ""
-            if (
-                fm_ruby_ipa is not fm_ruby
-                and text
-                and (has_ipa_text(text) or _has_multicodepoint_cluster(text))
-            ):
-                return fm_ruby_ipa
-            return fm_ruby
-
         for (cached_line_idx, _font_key), entry in self._sentence_cache.items():
             if cached_line_idx != line_idx:
                 continue
             char_spans, group_spans = _ruby_timed_span_maps(
-                _fm_resolver,
+                fm_ruby,
                 characters,
                 entry["linked_leader_groups"],
                 entry["linked_non_leader"],
@@ -3097,17 +3042,8 @@ class KaraokePreview(QWidget):
         characters = sentence.characters
         n_chars = len(chars)
 
-        # ── IPA 段判定与字体选择 ──
-        # IPA 词内的字符、以及本身是多码点簇（带组合附加符）的字符，用
-        # IPA 字体排版：CJK 主字体缺 IPA 字形时跨字体回退无法 GPOS 锚定
-        # （附加符漂移、ˈˌ 零宽与后字重叠）。
-        ipa_font = getattr(self, "_font_current_ipa", None)
-        if font_key == "ctx":
-            ipa_font = getattr(self, "_font_context_ipa", None)
-        fm_main_ipa = QFontMetrics(ipa_font) if ipa_font is not None else main_fm
+        # IPA 和组合字符按字形轮廓计算墨水边界。
         base_font = self._font_context if font_key == "ctx" else self._font_current
-        has_ipa_styling = ipa_font is not None and ipa_font.families() != base_font.families()
-
         char_uses_ipa: list[bool] = [False] * n_chars
         if n_chars:
             from strange_uta_game.backend.infrastructure.parsers.ipa import (
@@ -3124,20 +3060,10 @@ class KaraokePreview(QWidget):
                 if len(ch) > 1:
                     char_uses_ipa[ci] = True
 
-        # IPA/多码点簇的墨水判定与「是否真的换字体」解耦：即使主字体恰好
-        # 就是 IPA 字体（或无 IPA 字体可用、has_ipa_styling=False），附加符
-        # 仍必须用矢量墨水，否则 GPOS 标记会落在字体盒之外被裁掉。
-        def _fm_for_char(ci: int) -> QFontMetrics:
-            return fm_main_ipa if (has_ipa_styling and char_uses_ipa[ci]) else main_fm
-
-        def _font_for_char(ci: int):
-            return ipa_font if (has_ipa_styling and char_uses_ipa[ci]) else base_font
-
         # 字符像素宽度（初始为字符本身的 advance width，含侧 bearings/字间距）
         # 同时计算字符的"墨水"边界—— wipe 严格按墨水边界裁剪，不再扫过
         # 字形周围的透明像素；连词框取真实墨水并集（含上下附加符）。
         fm_ruby = self._fm_ruby
-        fm_ruby_ipa = getattr(self, "_fm_ruby_ipa", fm_ruby)
         avg_char_w = main_fm.averageCharWidth()
         char_widths = []
         # char_ink_offsets[ci] = ink_left（相对 drawText 的 x）
@@ -3157,15 +3083,13 @@ class KaraokePreview(QWidget):
         # GPOS 附加符）；其余普通歌词沿用 tightBoundingRect 的像素口径，
         # 保证非 IPA 行的 wipe/注音几何与历史逐像素一致。
         for ci, ch in enumerate(chars):
-            fm_ci = _fm_for_char(ci)
-            font_ci = _font_for_char(ci)
-            char_w = fm_ci.horizontalAdvance(ch)
+            char_w = main_fm.horizontalAdvance(ch)
             adv = char_w
             if ch == ' ':
-                char_w = avg_char_w if fm_ci is main_fm else fm_ci.averageCharWidth()
+                char_w = avg_char_w if main_fm is main_fm else main_fm.averageCharWidth()
             use_vector = bool(char_uses_ipa[ci])
             ink = (
-                _vector_ink_bounds(font_ci, ch, self._vector_ink_cache)
+                _vector_ink_bounds(base_font, ch, self._vector_ink_cache)
                 if use_vector
                 else None
             )
@@ -3173,7 +3097,7 @@ class KaraokePreview(QWidget):
             # tight 墨水，但矢量轮廓有；沿用 IPA 支持的兜底，避免变 0 宽
             # 格子后与后字重叠。普通正 advance 字符不会走到这里。
             if ink is None and char_w <= 0 and ch and not ch.isspace():
-                ink = _vector_ink_bounds(font_ci, ch, self._vector_ink_cache)
+                ink = _vector_ink_bounds(base_font, ch, self._vector_ink_cache)
             ink_top: Optional[float] = None
             ink_bottom: Optional[float] = None
             if ink is not None:
@@ -3191,9 +3115,9 @@ class KaraokePreview(QWidget):
                 ink_top = _ink_top
                 ink_bottom = _ink_top + _ink_h  # QRectF 底边（不含）
             else:
-                ink_off, ink_w = _wipe_ink_bounds(fm_ci, ch)
+                ink_off, ink_w = _wipe_ink_bounds(main_fm, ch)
                 if ch and not ch.isspace():
-                    _br = fm_ci.tightBoundingRect(ch)
+                    _br = main_fm.tightBoundingRect(ch)
                     # 空矩形哨兵（无字形码点）与无高度退化盒不参与行墨水
                     if (
                         _br.height() > 0
@@ -3242,16 +3166,6 @@ class KaraokePreview(QWidget):
                     linked_non_leader.add(_ci)
                     non_leader_to_leader[_ci] = group[0]
 
-        def _fm_for_ruby_text(text: str) -> QFontMetrics:
-            """ruby 文本含 IPA 特有字符或多码点簇时用 IPA 注音字体度量。"""
-            from strange_uta_game.backend.infrastructure.parsers.ipa import (
-                has_ipa_text,
-            )
-
-            if fm_ruby_ipa is not fm_ruby and (has_ipa_text(text) or _has_multicodepoint_cluster(text)):
-                return fm_ruby_ipa
-            return fm_ruby
-
         # 连词组：将合并后的 ruby 宽度平均分配到组内每个字符
         for leader_ci, group in linked_leader_groups.items():
             merged_ruby_text = ""
@@ -3260,7 +3174,7 @@ class KaraokePreview(QWidget):
                 if _r:
                     merged_ruby_text += _r.text
             if merged_ruby_text:
-                merged_ruby_w = _fm_for_ruby_text(merged_ruby_text).horizontalAdvance(
+                merged_ruby_w = fm_ruby.horizontalAdvance(
                     merged_ruby_text
                 )
                 group_total_char_w = sum(char_widths[g] for g in group)
@@ -3277,7 +3191,7 @@ class KaraokePreview(QWidget):
                 continue  # 连词组成员已处理
             ruby = characters[ci].ruby
             if ruby:
-                ruby_w = _fm_for_ruby_text(ruby.text).horizontalAdvance(ruby.text)
+                ruby_w = fm_ruby.horizontalAdvance(ruby.text)
                 char_widths[ci] = max(char_widths[ci], ruby_w)
 
         # 确保字符宽度 >= CP标记总宽度（避免CP标记重叠）
@@ -3455,9 +3369,8 @@ class KaraokePreview(QWidget):
                         _part_ws: Optional[list[int]] = None
                         _l_ruby = characters[leader].ruby
                         if _l_ruby and _l_ruby.parts and len(_l_ruby.parts) == len(_anchors) - 1:
-                            _fm_l = _fm_for_ruby_text(_l_ruby.text)
                             _part_ws = [
-                                _fm_l.horizontalAdvance(p.text) for p in _l_ruby.parts
+                                fm_ruby.horizontalAdvance(p.text) for p in _l_ruby.parts
                             ]
                         seg_anchor_groups[leader] = {
                             "anchors": _anchors,
@@ -3559,21 +3472,17 @@ class KaraokePreview(QWidget):
         # 基线（负=上方），wipe 裁剪与连词框几何用；无墨水时为 (0,0,0,0)。
         char_ruby_ink: dict[int, tuple[float, float, float, float]] = {}
         group_ruby_ink: dict[int, tuple[float, float, float, float]] = {}
-        # ruby 是否走 IPA 字体（缓存于 entry，paintEvent 免逐帧扫描判定）
-        char_ruby_is_ipa: dict[int, bool] = {}
-        group_ruby_is_ipa: dict[int, bool] = {}
+        from strange_uta_game.backend.infrastructure.parsers.ipa import has_ipa_text
 
         def _ruby_ink_bounds(text: str) -> tuple[float, float, float, float]:
-            fm_txt = _fm_for_ruby_text(text)
-            if fm_txt is fm_ruby_ipa:
+            if has_ipa_text(text) or _has_multicodepoint_cluster(text):
                 # IPA 注音：矢量轮廓，含 GPOS 定位的上下附加符
-                font_txt = self._font_ruby_ipa
-                ink = _vector_ink_bounds(font_txt, text, self._vector_ink_cache)
+                ink = _vector_ink_bounds(self._font_ruby, text, self._vector_ink_cache)
                 if ink is not None:
                     x, top, w, h = ink
                     return (x, w, top, top + h)
             # 非 IPA 注音：沿用历史 tightBoundingRect 像素口径
-            rect = fm_txt.tightBoundingRect(text)
+            rect = fm_ruby.tightBoundingRect(text)
             if (
                 rect.width() <= 0
                 or rect.height() <= 0
@@ -3594,7 +3503,6 @@ class KaraokePreview(QWidget):
             ruby = ch_obj.ruby
             if ruby and ruby.text:
                 char_ruby_ink[ci] = _ruby_ink_bounds(ruby.text)
-                char_ruby_is_ipa[ci] = _fm_for_ruby_text(ruby.text) is not fm_ruby
         for leader_ci, group in linked_leader_groups.items():
             merged_text = ""
             for _gci in group:
@@ -3603,20 +3511,9 @@ class KaraokePreview(QWidget):
                     merged_text += _r.text
             if merged_text:
                 group_ruby_ink[leader_ci] = _ruby_ink_bounds(merged_text)
-                group_ruby_is_ipa[leader_ci] = (
-                    _fm_for_ruby_text(merged_text) is not fm_ruby
-                )
-
-        def _fm_for_char_ruby(ci: int, merged_text: str = "") -> QFontMetrics:
-            # 连词组传合并后的整串（与 paintEvent 绘制同字体）；单字传自身
-            text = merged_text
-            if not text:
-                ruby = characters[ci].ruby
-                text = ruby.text if ruby and ruby.text else ""
-            return _fm_for_ruby_text(text) if text else fm_ruby
 
         char_ruby_timed_spans, group_ruby_timed_spans = _ruby_timed_span_maps(
-            _fm_for_char_ruby, characters, linked_leader_groups, linked_non_leader
+            fm_ruby, characters, linked_leader_groups, linked_non_leader
         )
 
         # ---------- 连词框纵向几何（全行统一）----------
@@ -3666,15 +3563,14 @@ class KaraokePreview(QWidget):
                 ruby = characters[gci].ruby
                 if not ruby or not ruby.text:
                     continue
-                fm_ruby_member = _fm_for_ruby_text(ruby.text)
                 gts = list(characters[gci].global_timestamps)
                 parts = ruby.parts if ruby.parts else []
                 if gts and len(parts) == len(gts):
                     for _ts, _p in zip(gts, parts):
-                        flat.append((int(_ts), float(fm_ruby_member.horizontalAdvance(_p.text))))
+                        flat.append((int(_ts), float(fm_ruby.horizontalAdvance(_p.text))))
                 elif gts:
                     # parts 数与时间戳数不一致：整串 advance 等分到各时间戳
-                    _per = float(fm_ruby_member.horizontalAdvance(ruby.text)) / len(gts)
+                    _per = float(fm_ruby.horizontalAdvance(ruby.text)) / len(gts)
                     for _ts in gts:
                         flat.append((int(_ts), _per))
                 else:
@@ -3682,7 +3578,7 @@ class KaraokePreview(QWidget):
                     _wt = char_wipe_times.get(gci)
                     if _wt:
                         flat.append(
-                            (_wt[0], float(fm_ruby_member.horizontalAdvance(ruby.text)))
+                            (_wt[0], float(fm_ruby.horizontalAdvance(ruby.text)))
                         )
             if not flat or group_end is None:
                 continue
@@ -3712,7 +3608,6 @@ class KaraokePreview(QWidget):
             "char_ink_widths": char_ink_widths,
             "char_advances": char_advances,
             "char_uses_ipa": char_uses_ipa,
-            "ipa_styling": has_ipa_styling,
             "line_ink_top": line_ink_top,
             "line_ink_bottom": line_ink_bottom,
             "end_sentence_w": end_sentence_w,
@@ -3726,8 +3621,6 @@ class KaraokePreview(QWidget):
             "seg_member_to_leader": seg_member_to_leader,
             "char_ruby_ink": char_ruby_ink,
             "group_ruby_ink": group_ruby_ink,
-            "char_ruby_is_ipa": char_ruby_is_ipa,
-            "group_ruby_is_ipa": group_ruby_is_ipa,
             "ruby_frame_top_off": ruby_frame_top_off,
             "ruby_frame_bottom_off": ruby_frame_bottom_off,
             "char_ruby_timed_spans": char_ruby_timed_spans,
@@ -3960,18 +3853,11 @@ class KaraokePreview(QWidget):
         font_context = self._font_context
         font_ruby = self._font_ruby
         font_checkpoint = self._font_checkpoint
-        # IPA 段字体（与上方常规字体成对出现；详见 _get_sentence_render_data）
-        font_current_ipa = getattr(self, "_font_current_ipa", font_current)
-        font_context_ipa = getattr(self, "_font_context_ipa", font_context)
-        font_ruby_ipa = getattr(self, "_font_ruby_ipa", font_ruby)
 
         fm_current = self._fm_current
         fm_context = self._fm_context
         fm_ruby = self._fm_ruby
         fm_checkpoint = self._fm_checkpoint
-        fm_current_ipa = getattr(self, "_fm_current_ipa", fm_current)
-        fm_context_ipa = getattr(self, "_fm_context_ipa", fm_context)
-        fm_ruby_ipa = getattr(self, "_fm_ruby_ipa", fm_ruby)
 
         default_highlight = theme.default_highlight
 
@@ -4109,8 +3995,6 @@ class KaraokePreview(QWidget):
             _linked_frame_data: dict = {}
             _char_ruby_ink = _rd["char_ruby_ink"]
             _group_ruby_ink = _rd["group_ruby_ink"]
-            _char_ruby_is_ipa = _rd.get("char_ruby_is_ipa", {})
-            _group_ruby_is_ipa = _rd.get("group_ruby_is_ipa", {})
             # 连词框纵向几何（全行统一，见 _get_sentence_render_data）
             _frame_top_off = _rd.get("ruby_frame_top_off", -fm_ruby.ascent() - 1)
             _frame_bottom_off = _rd.get(
@@ -4229,23 +4113,18 @@ class KaraokePreview(QWidget):
                             _grp_rubies.append(_r)
                     if _grp_rubies:
                         _merged = "".join(r.text for r in _grp_rubies)
-                        # ruby 含 IPA 时整串用 IPA 注音字体（同字体才能锚定附加符）
-                        # IPA 判定已在渲染数据缓存（免逐帧扫描，审查反馈 #8）
-                        _ruby_is_ipa = _group_ruby_is_ipa.get(char_pos, False)
-                        _ruby_font = font_ruby_ipa if _ruby_is_ipa else font_ruby
-                        _fm_ruby_here = fm_ruby_ipa if _ruby_is_ipa else fm_ruby
                         _grp_w = sum(char_widths[g] for g in _grp)
-                        ruby_text_w = _fm_ruby_here.horizontalAdvance(_merged)
+                        ruby_text_w = fm_ruby.horizontalAdvance(_merged)
                         ruby_x = curr_x + (_grp_w - ruby_text_w) // 2
                         ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
                         # Ruby 整串墨水边界（合并后整体墨水盒；普通注音为
                         # tightBoundingRect 像素口径，IPA 为矢量轮廓）：
                         # wipe 按墨水起止点裁剪，不再扫过 ruby 首尾的透明侧 bearings。
                         _r_ink_off, _r_ink_w, _r_ink_top, _r_ink_bottom = _group_ruby_ink.get(
-                            char_pos, (0, ruby_text_w, -_fm_ruby_here.ascent(), _fm_ruby_here.descent())
+                            char_pos, (0, ruby_text_w, -fm_ruby.ascent(), fm_ruby.descent())
                         )
                         _r_ink_x = ruby_x + _r_ink_off
-                        painter.setFont(_ruby_font)
+                        painter.setFont(font_ruby)
                         _rh_colors = _char_singer_colors.get(_grp[0], [highlight_color])
                         # Ruby 分色边界：基于该 ruby 串的实际墨水范围
                         _rh_ink_top = int(ruby_y + _r_ink_top)
@@ -4258,7 +4137,7 @@ class KaraokePreview(QWidget):
                             ruby_y,
                             _merged,
                             _group_ruby_timed_spans.get(char_pos, []),
-                            _fm_ruby_here,
+                            fm_ruby,
                             _ruby_foreground,
                             _ruby_max_alpha,
                             guide_enabled=self._preview_guide_enabled,
@@ -4382,21 +4261,17 @@ class KaraokePreview(QWidget):
                     if ruby:
                         # 单字符 ruby（per-char 模型）
                         _ruby_disp = ruby.text
-                        # IPA 判定已在渲染数据缓存（免逐帧扫描，审查反馈 #8）
-                        _ruby_is_ipa = _char_ruby_is_ipa.get(char_pos, False)
-                        _ruby_font = font_ruby_ipa if _ruby_is_ipa else font_ruby
-                        _fm_ruby_here = fm_ruby_ipa if _ruby_is_ipa else fm_ruby
-                        ruby_text_w = _fm_ruby_here.horizontalAdvance(_ruby_disp)
+                        ruby_text_w = fm_ruby.horizontalAdvance(_ruby_disp)
                         ruby_x = curr_x + (char_w - ruby_text_w) // 2
                         ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
                         # Ruby 文本整串墨水边界（普通注音 tight 像素口径，
                         # IPA 矢量轮廓含上下附加符）
                         _r_ink_off, _r_ink_w, _r_ink_top, _r_ink_bottom = _char_ruby_ink.get(
                             char_pos,
-                            (0, ruby_text_w, -_fm_ruby_here.ascent(), _fm_ruby_here.descent()),
+                            (0, ruby_text_w, -fm_ruby.ascent(), fm_ruby.descent()),
                         )
                         _r_ink_x = ruby_x + _r_ink_off
-                        painter.setFont(_ruby_font)
+                        painter.setFont(font_ruby)
                         ruby_highlight_colors = _char_singer_colors.get(
                             char_pos, [highlight_color]
                         )
@@ -4411,7 +4286,7 @@ class KaraokePreview(QWidget):
                             ruby_y,
                             _ruby_disp,
                             _char_ruby_timed_spans.get(char_pos, []),
-                            _fm_ruby_here,
+                            fm_ruby,
                             _ruby_foreground,
                             _ruby_max_alpha,
                             guide_enabled=self._preview_guide_enabled,
@@ -4427,7 +4302,7 @@ class KaraokePreview(QWidget):
                                 _parts = ruby.parts if ruby.parts else []
                                 if len(_parts) == _n and _n > 0:
                                     _part_ws = [
-                                        _fm_ruby_here.horizontalAdvance(p.text)
+                                        fm_ruby.horizontalAdvance(p.text)
                                         for p in _parts
                                     ]
                                     _total_pw = sum(_part_ws)
@@ -4496,24 +4371,7 @@ class KaraokePreview(QWidget):
                                         painter.restore()
 
                 # 主文字 — 基于 checkpoint 的逐字 wipe
-                # IPA 段字符换用 IPA 字体（CJK 主字体对 IPA 的跨字体回退无法
-                # 锚定附加符）；度量同步切换。仅当本行确实启用了独立 IPA
-                # 字体时才换字体——墨水矢量判定（char_uses_ipa）与字体切换
-                # 解耦，避免主字体==IPA 字体时绘制/度量口径不一致。
-                _char_is_ipa = bool(
-                    _char_uses_ipa
-                    and _char_uses_ipa[char_pos]
-                    and _rd.get("ipa_styling", False)
-                )
-                if _char_is_ipa:
-                    _main_font_here = (
-                        font_current_ipa if is_current else font_context_ipa
-                    )
-                    _main_fm_here = fm_current_ipa if is_current else fm_context_ipa
-                else:
-                    _main_font_here = main_font
-                    _main_fm_here = main_fm
-                painter.setFont(_main_font_here)
+                painter.setFont(main_font)
                 # 使用 per-char singer 颜色（List[QColor]，支持分色）
                 char_colors = _char_singer_colors.get(char_pos, [highlight_color])
 
@@ -4523,7 +4381,7 @@ class KaraokePreview(QWidget):
                 _is_vector_char = bool(
                     _char_uses_ipa and _char_uses_ipa[char_pos]
                 )
-                char_text_w = _main_fm_here.horizontalAdvance(ch)
+                char_text_w = main_fm.horizontalAdvance(ch)
                 if (
                     _is_vector_char
                     and _char_ink_widths[char_pos] > char_text_w

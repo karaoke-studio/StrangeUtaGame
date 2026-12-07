@@ -1317,10 +1317,6 @@ class EditorInterface(QWidget):
         cp_spacing = settings.get("ui.cp_spacing", 4)
         main_font = settings.get("ui.main_font", "Microsoft YaHei")
         ruby_font = settings.get("ui.ruby_font", "Microsoft YaHei")
-        # IPA 字体覆盖（"auto" = 按平台候选链自动选择；见 font_utils）
-        from strange_uta_game.frontend.font_utils import set_ipa_font_override
-
-        set_ipa_font_override(settings.get("ui.ipa_font", "auto"))
         self.preview.set_font_sizes(base_font_size, current_line_size, ruby_size, cp_size, line_height_factor, ruby_spacing, main_font=main_font, ruby_font=ruby_font, cp_spacing=cp_spacing)
         # 应用 checkpoint 标记字符
         checkpoint_markers = settings.get("ui.checkpoint_markers", {})

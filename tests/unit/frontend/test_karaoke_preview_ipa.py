@@ -120,25 +120,13 @@ class TestRenderDataGeometry:
         for off in entry["char_ink_offsets"]:
             assert abs(off) < 10000, off
 
-    def _preview_with_distinct_ipa_font(self):
-        """显式给 preview 一个与主字体可区分的「IPA 字体」（环境无关）。"""
-        from PyQt6.QtGui import QFont, QFontMetrics
-
-        preview = preview_module.KaraokePreview()
-        ipa = QFont()
-        ipa.setFamilies(["Arial"])
-        ipa.setPointSize(preview._font_current.pointSize())
-        preview._font_current_ipa = ipa
-        preview._fm_current_ipa = QFontMetrics(ipa)
-        return preview
-
-    def test_ipa_chars_flagged_for_ipa_font(self, qapp, monkeypatch):
+    def test_ipa_chars_flagged_for_vector_ink(self, qapp, monkeypatch):
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
         sentence = Sentence.from_text("赤い ˈhɛləʊ", singer_id="s")
-        preview = self._preview_with_distinct_ipa_font()
+        preview = preview_module.KaraokePreview()
         entry = _render_data(preview, sentence)
         uses = entry["char_uses_ipa"]
-        # 赤い 与空格不用 IPA 字体；IPA 词内全部用
+        # 只对 IPA 词使用矢量轮廓。
         assert uses[0] is False and uses[1] is False
         ipa_part = uses[3:]
         assert all(ipa_part), ipa_part
@@ -146,7 +134,7 @@ class TestRenderDataGeometry:
     def test_multi_codepoint_cluster_flagged(self, qapp, monkeypatch):
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
         sentence = Sentence.from_text("ãb", singer_id="s")
-        preview = self._preview_with_distinct_ipa_font()
+        preview = preview_module.KaraokePreview()
         entry = _render_data(preview, sentence)
         assert entry["char_uses_ipa"] == [True, False]
 
@@ -154,7 +142,7 @@ class TestRenderDataGeometry:
         """同一行：普通汉字走 tight 像素口径，IPA 簇走矢量轮廓。"""
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
         sentence = Sentence.from_text("赤 t͡ʃ", singer_id="s")
-        preview = self._preview_with_distinct_ipa_font()
+        preview = preview_module.KaraokePreview()
         entry = _render_data(preview, sentence)
         fm_main = preview._fm_current
 
@@ -167,7 +155,7 @@ class TestRenderDataGeometry:
         assert entry["char_ink_widths"][0] == tight[1]
 
         vec = preview_module._vector_ink_bounds(
-            preview._font_current_ipa, "t͡ʃ"
+            preview._font_current, "t͡ʃ"
         )
         assert vec is not None
         assert entry["char_ink_offsets"][cluster_idx] == vec[0]
@@ -177,20 +165,16 @@ class TestRenderDataGeometry:
         assert entry["line_ink_top"] == min(busy.top(), vec[1])
         assert entry["line_ink_bottom"] == max(busy.bottom(), vec[1] + vec[3])
 
-    def test_vector_ink_kept_when_ipa_font_equals_main_font(
+    def test_vector_ink_uses_main_font(
         self, qapp, monkeypatch
     ):
-        """主字体==IPA 字体（has_ipa_styling=False）时 IPA 仍须用矢量墨水。"""
-        from PyQt6.QtGui import QFont, QFontMetrics
+        """IPA 矢量轮廓使用主文字字体。"""
 
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
         sentence = Sentence.from_text("t͡ʃ", singer_id="s")
         preview = preview_module.KaraokePreview()
-        preview._font_current_ipa = QFont(preview._font_current)
-        preview._fm_current_ipa = QFontMetrics(preview._font_current_ipa)
         entry = _render_data(preview, sentence)
 
-        assert entry["ipa_styling"] is False
         vec = preview_module._vector_ink_bounds(
             preview._font_current, "t͡ʃ"
         )
@@ -201,11 +185,10 @@ class TestRenderDataGeometry:
         # 不能退回字体盒/tight 口径
         assert entry["line_ink_top"] != -preview._fm_current.ascent()
 
-    def test_paint_switches_font_only_with_independent_ipa_face(
+    def test_paint_uses_configured_main_and_ruby_fonts(
         self, qapp, monkeypatch
     ):
-        """绘制层也必须遵守 ipa_styling：主字体==IPA 字体时不能切字体。"""
-        from PyQt6.QtGui import QFont, QFontMetrics, QImage
+        from PyQt6.QtGui import QImage
 
         def paint_records(preview, sentence):
             _render_data(preview, sentence)
@@ -219,7 +202,15 @@ class TestRenderDataGeometry:
                 )
                 return real(painter, x, baseline, ch, colors, y_top, y_bottom)
 
+            real_ruby = preview_module._draw_ruby_timing_base
+
+            def spy_ruby(painter, x, baseline, text, *args):
+                font = painter.font()
+                records.append((text, tuple(font.families()), font.pointSizeF()))
+                return real_ruby(painter, x, baseline, text, *args)
+
             monkeypatch.setattr(preview_module, "_draw_split_text", spy)
+            monkeypatch.setattr(preview_module, "_draw_ruby_timing_base", spy_ruby)
             preview.resize(900, 300)
             preview._visible_lines = 1
             preview._current_line_idx = 0
@@ -238,33 +229,21 @@ class TestRenderDataGeometry:
             return Sentence(
                 singer_id="s",
                 characters=[
-                    _mk("赤", [], ts=[1000]),
+                    _mk("赤", ["ˈaʰ"], ts=[1000]),
                     _mk(" ", [], cc=0),
                     last,
                 ],
             )
 
-        # 1) 独立 IPA 字体：普通字用主字体，IPA 簇用 IPA 字体
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
-        preview = self._preview_with_distinct_ipa_font()
-        records = paint_records(preview, sample())
-        used = {ch: (fams[0], size) for ch, fams, size in records}
-        assert used["赤"][0] == preview._font_current.families()[0]
-        assert used["t͡ʃ"][0] == preview._font_current_ipa.families()[0]
-
-        # 2) 主字体==IPA 字体（families 相同，仅字号不同，has_ipa_styling=False）：
-        #    绘制必须留在主字体，不能因 char_uses_ipa=True 切到 IPA 字体副本
         preview = preview_module.KaraokePreview()
-        base = QFont(preview._font_current)
-        ipa = QFont(base)
-        ipa.setPointSizeF(base.pointSizeF() + 6)
-        preview._font_current_ipa = ipa
-        preview._fm_current_ipa = QFontMetrics(ipa)
+        preview.set_font_sizes(18, 22, 12, 8, main_font="Times New Roman", ruby_font="Arial")
         records = paint_records(preview, sample())
-        sizes = {ch: size for ch, _fams, size in records}
-        assert sizes["赤"] == base.pointSizeF()
-        assert sizes["t͡ʃ"] == base.pointSizeF()
-        assert sizes["t͡ʃ"] != ipa.pointSizeF()
+        used = {text: (families, size) for text, families, size in records}
+        main_font = preview._font_current
+        ruby_font = preview._font_ruby
+        assert used["赤"] == used["t͡ʃ"] == (tuple(main_font.families()), main_font.pointSizeF())
+        assert used["ˈaʰ"] == (tuple(ruby_font.families()), ruby_font.pointSizeF())
 
     def test_ruby_ink_is_4tuple_with_mark_height(self, qapp, monkeypatch):
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())
