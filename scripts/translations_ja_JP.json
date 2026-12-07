@@ -1,4 +1,5 @@
 {
+  "Linux 用户尝试执行：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils": "Linux ユーザーは次のコマンドを試してください：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils",
   "\n...另 {n} 处": "\n...他 {n} 件",
   "\n...（还有 {n} 项未显示）": "\n...（残り {n} 件は表示されません）",
   "  [过滤中：{n} 项可见]": "  [絞り込み中：{n} 件表示]",

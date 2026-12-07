@@ -2291,6 +2291,10 @@
 <context>
     <name>BackendMessages</name>
     <message>
+      <source>Linux 用户尝试执行：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils</source>
+      <translation>Linux ユーザーは次のコマンドを試してください：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="158" />
         <source> 等 {pending_units} 处</source>
         <translation> など計 {pending_units} か所</translation>
