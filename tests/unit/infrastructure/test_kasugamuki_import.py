@@ -728,3 +728,12 @@ def test_trailing_role_switch_is_inherited_by_next_line():
     assert sentences[0].characters[0].singer_id == 'a'
     assert sentences[1].characters[0].singer_id == 'b'
 
+
+def test_literal_page_marker_survives_export_import():
+    from strange_uta_game.backend.domain import Character, Sentence
+    original = Sentence(singer_id=SINGER_ID, characters=[
+        Character(char=c, check_count=0, singer_id=SINGER_ID) for c in '【>LR】歌'
+    ])
+    text = sentences_to_kasugamuki([original])
+    restored = sentences_from_kasugamuki(text, SINGER_ID)
+    assert [s.text for s in restored] == [original.text]

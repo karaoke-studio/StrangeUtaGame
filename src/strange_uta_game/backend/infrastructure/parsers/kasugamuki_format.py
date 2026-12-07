@@ -112,7 +112,8 @@ def _escape_krl_top_level_text(text: str) -> str:
             pos = block_match.end()
             continue
 
-        role_match = _KRL_ROLE_TOKEN_RE.match(text, pos)
+        role_match = (_KRL_ROLE_TOKEN_RE.match(text, pos)
+                      or _KRL_PAGE_MARKER_RE.match(text, pos))
         if role_match is not None:
             result.append("\\")
             result.append(role_match.group(0))
