@@ -20,6 +20,7 @@ try:
         BASS_DEVICE_LATENCY,
         BASS_ERROR_ALREADY,
         BASS_UNICODE,
+        _BASS_INIT_DEVICE,
         _bass,
         bass_cstr,
     )
@@ -63,7 +64,7 @@ class KeySoundPlayer:
         """加载按下音和抬起音。已有样本先释放。"""
         self.free()
         # BASS 是进程全局单例；若已由 BassEngine 初始化则 BASS_ERROR_ALREADY 正常
-        if not _bass.BASS_Init(-1, 44100, BASS_DEVICE_LATENCY, None, None):
+        if not _bass.BASS_Init(_BASS_INIT_DEVICE, 44100, BASS_DEVICE_LATENCY, None, None):
             if _bass.BASS_ErrorGetCode() != BASS_ERROR_ALREADY:
                 return  # 初始化失败，静默跳过
         self._press_path = press_path

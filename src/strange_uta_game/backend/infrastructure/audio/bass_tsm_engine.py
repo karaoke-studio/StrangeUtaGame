@@ -48,6 +48,7 @@ from .base import (
 # Reuse the ctypes bindings + constants already configured in bass_engine so we
 # don't redefine signatures (and so both engines share one loaded DLL).
 from .bass_engine import (
+    _BASS_INIT_DEVICE,
     _bass,
     _bass_fx,
     BASS_ACTIVE_PAUSED_DEVICE,
@@ -156,7 +157,7 @@ class BassTsmEngine(IAudioEngine):
             # BASS is process-global. Another engine instance may have called
             # BASS_Free(), so our per-instance flag can become stale.
             self._initialized = False
-        if _bass.BASS_Init(-1, 44100, BASS_DEVICE_LATENCY, None, None):
+        if _bass.BASS_Init(_BASS_INIT_DEVICE, 44100, BASS_DEVICE_LATENCY, None, None):
             self._initialized = True
             self._cache_output_latency()
             return True

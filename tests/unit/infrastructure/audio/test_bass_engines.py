@@ -583,3 +583,25 @@ class TestDecodeFullPcmGuard:
         assert pcm.shape[0] == data.shape[0]
         assert ch == data.shape[1]
         assert sr == sf_sr
+
+@pytest.mark.parametrize('module_name, class_name', [
+    ('bass_engine', 'BassEngine'),
+    ('bass_tsm_engine', 'BassTsmEngine'),
+    ('keysound_player', 'KeySoundPlayer'),
+    ('metronome_player', 'MetronomePlayer'),
+])
+def test_all_players_use_configured_device(monkeypatch, tmp_path, module_name, class_name):
+    import importlib
+    module = importlib.import_module(
+        'strange_uta_game.backend.infrastructure.audio.' + module_name
+    )
+    calls = []
+    monkeypatch.setattr(module, '_BASS_INIT_DEVICE', 7)
+    monkeypatch.setattr(module._bass, 'BASS_Init', lambda device, *args: calls.append(device) or 0)
+    monkeypatch.setattr(module._bass, 'BASS_ErrorGetCode', lambda: 8)
+    player = getattr(module, class_name)()
+    if module_name in ('bass_engine', 'bass_tsm_engine'):
+        player._ensure_initialized()
+    else:
+        player.load(tmp_path / 'a.wav', tmp_path / 'b.wav')
+    assert calls and all(device == 7 for device in calls)
