@@ -78,7 +78,7 @@
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="506" />
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="539" />
         <source>安装完成，可关闭此窗口。</source>
-        <translation type="unfinished" />
+        <translation>Installation complete. You can close this window.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="484" />
@@ -114,7 +114,7 @@
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="435" />
         <source>所有文件 (*)</source>
-        <translation type="unfinished" />
+        <translation>All files (*)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="65" />
@@ -193,7 +193,7 @@
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="308" />
         <source>自动 / Auto</source>
-        <translation type="unfinished" />
+        <translation>Auto</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/about.py" line="42" />
@@ -351,7 +351,7 @@
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="338" />
         <source>&lt;a href="{url}"&gt;默认模型 {model}&lt;/a&gt;（CC-BY-NC-SA-4.0，仅限非商业使用，仅随默认微调模型）</source>
-        <translation type="unfinished" />
+        <translation>&lt;a href="{url}"&gt;Default model {model}&lt;/a&gt; (CC-BY-NC-SA-4.0, non-commercial use only, bundled with the default fine-tuned model only)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2145" />
@@ -403,12 +403,12 @@
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="945" />
         <source>Meta MMS 多语言基础对齐模型（约 4.7 亿参数，torchaudio 内置分发）：语言覆盖广、无需手动下载大文件，但对日文卡拉 OK 场景的精度通常不如微调模型；作为兼容备选。</source>
-        <translation type="unfinished" />
+        <translation>Meta MMS multilingual base alignment model (~470M parameters, distributed with torchaudio): broad language coverage and no large manual download, but usually less accurate than fine-tuned models for Japanese karaoke; use it as a compatibility fallback.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="939" />
         <source>NextFire 日语卡拉 OK 微调模型（约 3 亿参数，MMS 架构）：针对日文歌词的罗马字对齐专门微调，日文歌曲首选；首次使用需下载约 1.2GB 权重。中英韩文歌曲也可使用，走拼音/读音/谚文转写。</source>
-        <translation type="unfinished" />
+        <translation>NextFire Japanese karaoke fine-tuned model (~300M parameters, MMS architecture): fine-tuned for romaji alignment of Japanese lyrics; the first choice for Japanese songs. The first use requires downloading about 1.2GB of weights. Chinese/English/Korean songs also work via pinyin/reading/Hangul transcription.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="504" />
@@ -418,12 +418,12 @@
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1272" />
         <source>{detail} 等 {pending_units} 处</source>
-        <translation type="unfinished" />
+        <translation>{detail} and {pending_units} more</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1516" />
         <source>{detail}预计占用取决于模型仓库大小{free}，是否继续？</source>
-        <translation type="unfinished" />
+        <translation>{detail}Estimated usage depends on the model repository size{free}. Continue?</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1518" />
@@ -440,7 +440,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1278" />
         <source>{pending_units} 个节奏点缺少读音</source>
-        <translation type="unfinished" />
+        <translation>{pending_units} checkpoints are missing readings</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="327" />
@@ -460,7 +460,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1570" />
         <source>下载自定义对齐模型（体积取决于仓库，可能超过 1GB；请自行确认该模型的许可证与使用条款）。</source>
-        <translation type="unfinished" />
+        <translation>Download a custom alignment model (size depends on the repository and may exceed 1GB; check the model's license and terms of use yourself).</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="495" />
@@ -480,7 +480,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="450" />
         <source>仓库 ID / 本地目录:</source>
-        <translation type="unfinished" />
+        <translation>Repository ID / local directory:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1902" />
@@ -496,7 +496,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="453" />
         <source>例如 your-name/your-wav2vec2-ctc-model，或模型文件夹路径</source>
-        <translation type="unfinished" />
+        <translation>e.g. your-name/your-wav2vec2-ctc-model, or a model folder path</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1778" />
@@ -531,7 +531,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1123" />
         <source>发现 {n} 个可选的本地模型。</source>
-        <translation type="unfinished" />
+        <translation>Found {n} selectable local model(s).</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="610" />
@@ -613,7 +613,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="622" />
         <source>对齐思路参考开源项目 FA-Kara 与 yohane（本项目不内嵌其代码）</source>
-        <translation type="unfinished" />
+        <translation>Alignment approach inspired by the open-source projects FA-Kara and yohane (their code is not bundled in this project)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="358" />
@@ -648,7 +648,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="426" />
         <source>对齐范围:</source>
-        <translation type="unfinished" />
+        <translation>Alignment range:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1325" />
@@ -700,7 +700,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1122" />
         <source>已扫描模型目录</source>
-        <translation type="unfinished" />
+        <translation>Scanned the model directory</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="755" />
@@ -711,7 +711,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2088" />
         <source>应用结果失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to apply results: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1697" />
@@ -721,7 +721,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1178" />
         <source>当前歌词没有行时间戳，无法按行分窗；导入带时间的歌词后可用</source>
-        <translation type="unfinished" />
+        <translation>The current lyrics have no line timestamps, so per-line windows cannot be used; import timed lyrics first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="572" />
@@ -731,7 +731,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1554" />
         <source>当前选择的是本地模型目录，无需下载。</source>
-        <translation type="unfinished" />
+        <translation>A local model directory is selected; no download is needed.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="408" />
@@ -763,12 +763,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="431" />
         <source>按歌词行分窗（前奏/间奏更稳）</source>
-        <translation type="unfinished" />
+        <translation>Per-line windows (more stable for intro/interlude)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="430" />
         <source>整曲（默认）</source>
-        <translation type="unfinished" />
+        <translation>Whole song (default)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1891" />
@@ -830,22 +830,22 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1396" />
         <source>未选择自定义模型：请填写仓库 ID 或从本地模型列表选择</source>
-        <translation type="unfinished" />
+        <translation>No custom model selected: enter a repository ID or pick one from the local model list</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1553" />
         <source>本地模型</source>
-        <translation type="unfinished" />
+        <translation>Local model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1410" />
         <source>本地模型不可用</source>
-        <translation type="unfinished" />
+        <translation>Local model unavailable</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1402" />
         <source>本地模型：{path}</source>
-        <translation type="unfinished" />
+        <translation>Local model: {path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1303" />
@@ -885,7 +885,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1611" />
         <source>模型已下载，但无法使用</source>
-        <translation type="unfinished" />
+        <translation>The model is downloaded but cannot be used</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2032" />
@@ -905,7 +905,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="464" />
         <source>模型目录中已放入:</source>
-        <translation type="unfinished" />
+        <translation>Placed in the model directory:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="354" />
@@ -967,7 +967,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1533" />
         <source>正在检查执行条件</source>
-        <translation type="unfinished" />
+        <translation>Checking run conditions</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1235" />
@@ -989,12 +989,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="457" />
         <source>浏览…</source>
-        <translation type="unfinished" />
+        <translation>Browse…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1534" />
         <source>状态检查尚未完成，请稍后再试。</source>
-        <translation type="unfinished" />
+        <translation>The status check is not finished yet; try again later.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1702" />
@@ -1054,22 +1054,22 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="478" />
         <source>自定义模型仅支持 Wav2Vec2 家族（Wav2Vec2ForCTC 架构 + 拉丁字母/罗马字词表）；Whisper、NeMo 等其它架构，或假名/汉字词表无法用于本对齐流程。可直接把模型文件夹放进下方「模型目录」，再从上拉列表选择。</source>
-        <translation type="unfinished" />
+        <translation>Custom models must belong to the Wav2Vec2 family (Wav2Vec2ForCTC architecture + a Latin/romaji vocabulary); other architectures such as Whisper or NeMo, or kana/kanji vocabularies, cannot be used in this alignment flow. You can put the model folder into the "Model directory" below and select it from the drop-down list.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1433" />
         <source>自定义模型未选择：请填写仓库 ID 或从本地模型列表选择</source>
-        <translation type="unfinished" />
+        <translation>No custom model selected: enter a repository ID or pick one from the local model list</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="410" />
         <source>自定义模型（HF 仓库 / 本地目录）</source>
-        <translation type="unfinished" />
+        <translation>Custom model (HF repository / local directory)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="951" />
         <source>自定义模型：填写 Hugging Face 仓库 ID，或把已经下载好的模型文件夹直接放进「模型目录」后从列表选择。仅支持 Wav2Vec2 家族（Wav2Vec2ForCTC + 拉丁字母/罗马字词表）；Whisper、NeMo 等其它架构或假名/汉字词表无法使用。</source>
-        <translation type="unfinished" />
+        <translation>Custom model: enter a Hugging Face repository ID, or put an already-downloaded model folder into the "Model directory" and pick it from the list. Only the Wav2Vec2 family (Wav2Vec2ForCTC + Latin/romaji vocabulary) is supported; other architectures such as Whisper or NeMo, or kana/kanji vocabularies, cannot be used.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="418" />
@@ -1139,7 +1139,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1108" />
         <source>选择模型目录（含 config.json 的文件夹）</source>
-        <translation type="unfinished" />
+        <translation>Select model directory (a folder containing config.json)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1327" />
@@ -1166,7 +1166,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1055" />
         <source>（从模型目录选择…）</source>
-        <translation type="unfinished" />
+        <translation>(Select from model directory…)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1860" />
@@ -1181,7 +1181,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1057" />
         <source>（模型目录里还没有模型）</source>
-        <translation type="unfinished" />
+        <translation>(No models in the model directory yet)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1512" />
@@ -1191,12 +1191,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1034" />
         <source>（网络目录：点「刷新」扫描）</source>
-        <translation type="unfinished" />
+        <translation>(Network directory: click "Refresh" to scan)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1251" />
         <source>，时长 {minutes}:{seconds:02d}</source>
-        <translation type="unfinished" />
+        <translation>, duration {minutes}:{seconds:02d}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1510" />
@@ -1800,7 +1800,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2874" />
         <source>未找到符合条件的间奏间隙</source>
-        <translation type="unfinished" />
+        <translation>No matching interlude gap found</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="3080" />
@@ -1847,7 +1847,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2829" />
         <source>项目中没有歌词行</source>
-        <translation type="unfinished" />
+        <translation>There are no lyric lines in the project</translation>
     </message>
 </context>
 <context>
@@ -1855,7 +1855,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="211" />
         <source>BPM 必须为 10～600</source>
-        <translation type="unfinished" />
+        <translation>BPM must be between 10 and 600</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="245" />
@@ -1865,12 +1865,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="227" />
         <source>……</source>
-        <translation type="unfinished" />
+        <translation>……</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="241" />
         <source>与前面的歌词重叠 {n}ms，仍可插入</source>
-        <translation type="unfinished" />
+        <translation>Overlaps the preceding lyrics by {n}ms; can still be inserted</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="216" />
@@ -1880,7 +1880,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="235" />
         <source>反向尾标记：{time}</source>
-        <translation type="unfinished" />
+        <translation>Reverse tail marker: {time}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="142" />
@@ -1905,7 +1905,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="213" />
         <source>导唱时间早于 0 秒，将跳过此处；请减少数量或提高 BPM</source>
-        <translation type="unfinished" />
+        <translation>The guide-vocal time is earlier than 0 s and will be skipped; reduce the count or raise the BPM</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="210" />
@@ -1930,12 +1930,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="115" />
         <source>按 BPM</source>
-        <translation type="unfinished" />
+        <translation>By BPM</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="212" />
         <source>按 BPM 与补足间隔不能同时使用</source>
-        <translation type="unfinished" />
+        <translation>By BPM and fill gap cannot be used together</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="104" />
@@ -1970,7 +1970,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="229" />
         <source>每拍 {beat:.3f}ms，{n} 拍共 {total:.3f}ms；时间戳：{times}</source>
-        <translation type="unfinished" />
+        <translation>{beat:.3f}ms per beat, {total:.3f}ms for {n} beats; timestamps: {times}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="91" />
@@ -2058,7 +2058,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="334" />
         <source>将首个选中项设置应用到所选项</source>
-        <translation type="unfinished" />
+        <translation>Apply the first selected item's settings to the selected items</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="415" />
@@ -2073,12 +2073,12 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="336" />
         <source>按列表顺序，将第一项勾选候选的设置应用到全部勾选候选；未勾选项不变</source>
-        <translation type="unfinished" />
+        <translation>In list order, apply the first checked candidate's settings to all checked candidates; unchecked items are unchanged</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="320" />
         <source>按此 BPM 设置所选候选（每个导唱符一拍）</source>
-        <translation type="unfinished" />
+        <translation>Set the selected candidates to this BPM (one beat per guide symbol)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="357" />
@@ -2093,7 +2093,7 @@ Install log: {p}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="489" />
         <source>没有选中可执行项；{n} 处候选导唱早于 0 秒，已跳过。请检查勾选状态、数量和 BPM。</source>
-        <translation type="unfinished" />
+        <translation>No applicable items selected; {n} guide-vocal candidates earlier than 0 s were skipped. Check the checked state, count, and BPM.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/auto_guide_dialog.py" line="262" />
@@ -2284,7 +2284,7 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="488" />
         <source>轴{n}</source>
-        <translation type="unfinished" />
+        <translation>Axis {n}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="346" />
@@ -2297,23 +2297,23 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="158" />
         <source> 等 {pending_units} 处</source>
-        <translation type="unfinished" />
+        <translation> and {pending_units} more</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="326" />
         <source> 等{total}行</source>
-        <translation type="unfinished" />
+        <translation> and {total} more lines</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="408" />
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="409" />
         <source>...还有 {remaining} 个</source>
-        <translation type="unfinished" />
+        <translation>...{remaining} more</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="382" />
         <source>...还有 {remaining} 个不匹配</source>
-        <translation type="unfinished" />
+        <translation>...{remaining} more mismatches</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/commands.py" line="88" />
@@ -2323,7 +2323,7 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="566" />
         <source>AI 打轴人声缓存</source>
-        <translation type="unfinished" />
+        <translation>AI timing vocal cache</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="466" />
@@ -2334,43 +2334,43 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="789" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="792" />
         <source>AI 打轴执行失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>AI timing failed: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/ttml_exporter.py" line="289" />
         <source>AMLL TTML 逐词歌词（交换格式，Beta）</source>
-        <translation type="unfinished" />
+        <translation>AMLL TTML word-by-word lyrics (interchange format, Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="780" />
         <source>AMLL 元数据 {key_name}</source>
-        <translation type="unfinished" />
+        <translation>AMLL metadata {key_name}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="128" />
         <source>ASS 字幕文件 (*.ass)</source>
-        <translation type="unfinished" />
+        <translation>ASS subtitle files (*.ass)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="120" />
         <source>ASS 字幕格式（Advanced SubStation Alpha）</source>
-        <translation type="unfinished" />
+        <translation>ASS subtitle format (Advanced SubStation Alpha)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="768" />
         <source>Apple Music 头部元数据（songwriters / 翻译 / 音译 sidecar 等）</source>
-        <translation type="unfinished" />
+        <translation>Apple Music header metadata (songwriters / translation / transliteration sidecars, etc.)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="770" />
         <source>Apple Music 头部翻译 / 音译 sidecar</source>
-        <translation type="unfinished" />
+        <translation>Apple Music header translation / transliteration sidecars</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="477" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="190" />
         <source>BASS 初始化失败 (error {err})</source>
-        <translation type="unfinished" />
+        <translation>BASS initialization failed (error {err})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="778" />
@@ -2378,74 +2378,75 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="743" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="746" />
         <source>BASS 播放失败 (error {err})</source>
-        <translation type="unfinished" />
+        <translation>BASS playback failed (error {err})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="246" />
         <source>BASS 无法打开播放流: {playback_path}</source>
-        <translation type="unfinished" />
+        <translation>BASS cannot open the playback stream: {playback_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="609" />
         <source>BASS 无法打开文件 (error {err}): {playback_path}</source>
-        <translation type="unfinished" />
+        <translation>BASS cannot open the file (error {err}): {playback_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="555" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="292" />
         <source>BASS 无法打开文件，且转换失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>BASS cannot open the file, and conversion failed: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="339" />
         <source>BASS 读取音频元数据失败，且 soundfile 解码失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>BASS failed to read audio metadata, and soundfile decoding failed: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="310" />
         <source>BASS_ChannelGetInfo 失败: {path}</source>
-        <translation type="unfinished" />
+        <translation>BASS_ChannelGetInfo failed: {path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="316" />
         <source>BASS_ChannelGetLength 失败: {path}</source>
-        <translation type="unfinished" />
+        <translation>BASS_ChannelGetLength failed: {path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="621" />
         <source>BASS_FX_TempoCreate 失败 (error {err})</source>
-        <translation type="unfinished" />
+        <translation>BASS_FX_TempoCreate failed (error {err})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1189" />
         <source>CUDA 版运行环境安装期间（含下载缓存）约需{cuda_runtime_disk_gb}GB 磁盘，当前剩余 {free_gb:.1f}GB（完成后实际占用约 5GB）。请清理磁盘后重试</source>
-        <translation type="unfinished" />
+        <translation>Installing the CUDA runtime environment (including the download cache) needs about {cuda_runtime_disk_gb}GB of disk; {free_gb:.1f}GB free now (actual usage after completion is about 5GB). Free up disk space and retry</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1415" />
         <source>CUDA 版运行环境安装期间（含底座与 torch wheel 下载缓存）峰值约 {runtime_release_cuda_peak_gb}GB，当前剩余 {free_gb:.1f}GB（完成后实际占用约 6GB，缓存会自动清理）。请清理磁盘后重试</source>
-        <translation type="unfinished" />
+        <translation>Installing the CUDA runtime environment (including the base and torch wheel download cache) peaks at about {runtime_release_cuda_peak_gb}GB; {free_gb:.1f}GB free now (actual usage after completion is about 6GB; the cache is cleaned automatically). Free up disk space and retry</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="352" />
         <source>FFmpeg 提取失败:
 {detail}</source>
-        <translation type="unfinished" />
+        <translation>FFmpeg extraction failed:
+{detail}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="336" />
         <source>FFmpeg 提取超时（超过 10 分钟）</source>
-        <translation type="unfinished" />
+        <translation>FFmpeg extraction timed out (over 10 minutes)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="355" />
         <source>FFmpeg 未生成输出文件，请确认视频文件包含音频流。</source>
-        <translation type="unfinished" />
+        <translation>FFmpeg produced no output file; make sure the video contains an audio stream.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/sources.py" line="47" />
         <source>GitHub Proxy（gh-proxy 多节点）</source>
-        <translation type="unfinished" />
+        <translation>GitHub Proxy (gh-proxy multi-node)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/sources.py" line="46" />
@@ -2455,42 +2456,42 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/updater/worker.py" line="42" />
         <source>GitHub 访问频率超限：代理出口 IP 的未认证 API 配额（60 次/小时）已用尽。这通常是机场共享节点导致，请稍后重试或更换代理节点后再试。</source>
-        <translation type="unfinished" />
+        <translation>GitHub rate limit exceeded: the proxy exit IP's unauthenticated API quota (60/hour) is used up. This is usually caused by shared proxy nodes; retry later or switch to another proxy node.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/http_client.py" line="85" />
         <source>JSON 解析失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>JSON parsing failed: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="400" />
         <source>JSON 解析错误: {error}</source>
-        <translation type="unfinished" />
+        <translation>JSON parsing error: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="235" />
         <source>KRA 卡拉 OK 文件 (*.kra)</source>
-        <translation type="unfinished" />
+        <translation>KRA karaoke files (*.kra)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_romaji_exporter.py" line="126" />
         <source>Kirakara 注音文件 (*.krl)</source>
-        <translation type="unfinished" />
+        <translation>Kirakara ruby files (*.krl)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_romaji_exporter.py" line="118" />
         <source>Kirakara 注音格式（可选罗马音及演唱者标签）</source>
-        <translation type="unfinished" />
+        <translation>Kirakara ruby format (optional romaji and singer tags)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="766" />
         <source>LLM 请求超过总时限 {timeout} 秒</source>
-        <translation type="unfinished" />
+        <translation>The LLM request exceeded the total time limit of {timeout} seconds</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="807" />
         <source>LLM 返回完成：约 {estimated_tokens:.0f} tokens，平均 {rate:.1f} tokens/s</source>
-        <translation type="unfinished" />
+        <translation>LLM response complete: about {estimated_tokens:.0f} tokens, {rate:.1f} tokens/s on average</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="37" />
@@ -2510,32 +2511,32 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="49" />
         <source>LRC 歌词文件 (*.lrc)</source>
-        <translation type="unfinished" />
+        <translation>LRC lyric files (*.lrc)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="180" />
         <source>LRC 逐字格式，每个字符一个时间标签</source>
-        <translation type="unfinished" />
+        <translation>LRC per-character format, one time tag per character</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="152" />
         <source>LRC 逐行格式，每行一个时间标签</source>
-        <translation type="unfinished" />
+        <translation>LRC per-line format, one time tag per line</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="191" />
         <source>Linux 用户尝试执行：sudo apt install alsa-utils libasound2-plugins pulseaudio-utils</source>
-        <translation type="unfinished" />
+        <translation>Linux users try: sudo apt install alsa-utils libasound2-plugins pulseaudio-utils</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1247" />
         <source>MMS_FA 模型加载失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to load the MMS_FA model: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1249" />
         <source>MMS_FA 模型就绪</source>
-        <translation type="unfinished" />
+        <translation>MMS_FA model ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="408" />
@@ -2545,37 +2546,37 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="104" />
         <source>Nicokara LRC 文件 (*.lrc)</source>
-        <translation type="unfinished" />
+        <translation>Nicokara LRC files (*.lrc)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="96" />
         <source>Nicokara 逐字 LRC 格式（ニコカラメーカー用）</source>
-        <translation type="unfinished" />
+        <translation>Nicokara per-character LRC format (for ニコカラメーカー)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="412" />
         <source>Nicokara 逐字 LRC 格式（含 @Ruby 注音标签）</source>
-        <translation type="unfinished" />
+        <translation>Nicokara per-character LRC format (with @Ruby ruby tags)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1712" />
         <source>PyTorch {torch_version} 没有可配对的 torchaudio（官方最高 {fallback_version}），改为对齐安装 torch/torchaudio {fallback_version}（会替换工作台的共享 torch）…</source>
-        <translation type="unfinished" />
+        <translation>PyTorch {torch_version} has no matching torchaudio (official latest is {fallback_version}); installing torch/torchaudio {fallback_version} instead for alignment (this replaces the workbench's shared torch)…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1721" />
         <source>PyTorch {torch_version} 没有同版本 torchaudio，改用最新版 torchaudio {fallback_version}（保留现有 torch，不重下大文件）…</source>
-        <translation type="unfinished" />
+        <translation>PyTorch {torch_version} has no same-version torchaudio; using the latest torchaudio {fallback_version} (keeps the existing torch and avoids re-downloading large files)…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1573" />
         <source>PyTorch 安装失败（pip 返回码 {returncode}）</source>
-        <translation type="unfinished" />
+        <translation>PyTorch installation failed (pip return code {returncode})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1033" />
         <source>Python 路径不存在：{exe}</source>
-        <translation type="unfinished" />
+        <translation>Python path does not exist: {exe}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="25" />
@@ -2585,72 +2586,72 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="37" />
         <source>RL 编辑模式文本 (*.txt)</source>
-        <translation type="unfinished" />
+        <translation>RL edit-mode text (*.txt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="29" />
         <source>RL 编辑模式格式（可复制进 RhythmicaLyrics）</source>
-        <translation type="unfinished" />
+        <translation>RL edit-mode format (can be pasted into RhythmicaLyrics)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="184" />
         <source>Ruby 分段不能为空</source>
-        <translation type="unfinished" />
+        <translation>Ruby segments cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="186" />
         <source>Ruby.parts 元素必须是 RubyPart</source>
-        <translation type="unfinished" />
+        <translation>Ruby.parts elements must be RubyPart</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/srt_exporter.py" line="37" />
         <source>SRT 字幕文件 (*.srt)</source>
-        <translation type="unfinished" />
+        <translation>SRT subtitle files (*.srt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="673" />
         <source>TTML XML 解析失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>TTML XML parsing failed: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="668" />
         <source>TTML 不允许 DOCTYPE / ENTITY 声明</source>
-        <translation type="unfinished" />
+        <translation>TTML does not allow DOCTYPE / ENTITY declarations</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="666" />
         <source>TTML 内容为空</source>
-        <translation type="unfinished" />
+        <translation>TTML content is empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="776" />
         <source>TTML 外部资源（图片 / 音频 / 字体）</source>
-        <translation type="unfinished" />
+        <translation>TTML external resources (images / audio / fonts)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="702" />
         <source>TTML 嵌套层级过深，无法安全解析</source>
-        <translation type="unfinished" />
+        <translation>TTML nesting is too deep to parse safely</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="774" />
         <source>TTML 布局 / 区域（layout / region）</source>
-        <translation type="unfinished" />
+        <translation>TTML layout / region</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="772" />
         <source>TTML 样式表（styling / style）</source>
-        <translation type="unfinished" />
+        <translation>TTML styling / style</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/ttml_exporter.py" line="297" />
         <source>TTML 歌词文件（Beta） (*.ttml)</source>
-        <translation type="unfinished" />
+        <translation>TTML lyric files (Beta) (*.ttml)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt_exporter.py" line="34" />
         <source>TXT 文本文件 (*.txt)</source>
-        <translation type="unfinished" />
+        <translation>TXT text files (*.txt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ruby_analyzer.py" line="1186" />
@@ -2664,298 +2665,307 @@ The same singer may belong to multiple groups; a group with no singer checked in
 搜索「日本語」→ 安装（勾选「基本键入/Basic typing」即可）。
 
 安装后无需把日语设为显示语言，也无需加入语言列表，重启应用即可生效。</source>
-        <translation type="unfinished" />
+        <translation>WinRT Japanese ruby requires the Windows Japanese feature (including the Japanese IME). It is not installed on this system.
+
+Method 1 (command line, administrator required): run PowerShell as administrator and execute
+    Add-WindowsCapability -Online -Name {capability}
+This requires internet access and takes a few tens of MB; it downloads from Windows Update (not the full language pack).
+
+Method 2 (GUI): Settings → Time &amp; language → Language &amp; region → Add a language →
+search for "日本語" → install (ticking "Basic typing" is enough).
+
+After installation you do not need to set Japanese as the display language or add it to the language list; restart the app and it takes effect.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="262" />
         <source>config.json 无法解析（不是有效的模型目录）</source>
-        <translation type="unfinished" />
+        <translation>config.json cannot be parsed (not a valid model directory)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="277" />
         <source>config.json 既没有 architectures 也没有 model_type，无法确认是 Wav2Vec2 家族的 CTC 模型。</source>
-        <translation type="unfinished" />
+        <translation>config.json has neither architectures nor model_type, so it cannot be confirmed as a Wav2Vec2-family CTC model.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1149" />
         <source>macOS 打包版暂不支持自动安装运行环境；源码运行的 macOS 可直接使用（安装/修复走 venv 路径）</source>
-        <translation type="unfinished" />
+        <translation>The packaged macOS build does not support automatic runtime installation yet; running from source on macOS works directly (install/repair uses the venv path)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="235" />
         <source>reorder_singers: ID 列表存在重复</source>
-        <translation type="unfinished" />
+        <translation>reorder_singers: duplicate IDs in the list</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="243" />
         <source>reorder_singers: ID 集合不一致 (missing={missing}, extra={extra})</source>
-        <translation type="unfinished" />
+        <translation>reorder_singers: ID sets differ (missing={missing}, extra={extra})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="229" />
         <source>reorder_singers: 数量不匹配（期望 {expected}, 实际 {actual}）</source>
-        <translation type="unfinished" />
+        <translation>reorder_singers: count mismatch (expected {expected}, actual {actual})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="360" />
         <source>singer_id 不能为空</source>
-        <translation type="unfinished" />
+        <translation>singer_id cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="544" />
         <source>token {index} 出现负时间戳</source>
-        <translation type="unfinished" />
+        <translation>token {index} has a negative timestamp</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="548" />
         <source>token {index} 的区间起点晚于终点</source>
-        <translation type="unfinished" />
+        <translation>token {index} has a range start after its end</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="535" />
         <source>token {index} 的对齐区间重复</source>
-        <translation type="unfinished" />
+        <translation>token {index} has a duplicate alignment range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="555" />
         <source>token {index} 的起始时间早于前一 token，时间轴不单调</source>
-        <translation type="unfinished" />
+        <translation>token {index} starts earlier than the previous token; the timeline is not monotonic</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="894" />
         <source>token 分区不连续：窗口 {w} token_lo={token_lo}，期望 {expected_lo}</source>
-        <translation type="unfinished" />
+        <translation>token partitions are not contiguous: window {w} token_lo={token_lo}, expected {expected_lo}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="913" />
         <source>token 分区未覆盖全部 token：结束于 {expected_lo}，期望 {n}</source>
-        <translation type="unfinished" />
+        <translation>token partitions do not cover all tokens: end at {expected_lo}, expected {n}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="540" />
         <source>token 索引 {index} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>token index {index} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="902" />
         <source>token_hi {token_hi} 越界（共 {n}）</source>
-        <translation type="unfinished" />
+        <translation>token_hi {token_hi} is out of range (of {n})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="52" />
         <source>txt2ass 文件 (*.txt)</source>
-        <translation type="unfinished" />
+        <translation>txt2ass files (*.txt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="100" />
         <source>worker 期望首条消息为 align</source>
-        <translation type="unfinished" />
+        <translation>worker expected the first message to be align</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="85" />
         <source>worker 未收到任务指令</source>
-        <translation type="unfinished" />
+        <translation>worker received no task instruction</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="743" />
         <source>{cand_url}: 下载校验失败</source>
-        <translation type="unfinished" />
+        <translation>{cand_url}: download verification failed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="404" />
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="405" />
         <source>{label} 拆分=[{parts}]</source>
-        <translation type="unfinished" />
+        <translation>{label} split=[{parts}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="721" />
         <source>{label}{done_mb}MB/{size_mb}MB（{rate:.1f}MB/s，预计剩余 {m}:{s:02d}）</source>
-        <translation type="unfinished" />
+        <translation>{label}{done_mb}MB/{size_mb}MB ({rate:.1f}MB/s, about {m}:{s:02d} remaining)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="667" />
         <source>{label}下载源失败，切换备用源重试（{number}/{sources}）</source>
-        <translation type="unfinished" />
+        <translation>{label} download source failed; switching to a fallback source ({number}/{sources})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="654" />
         <source>{label}已存在且校验通过，复用</source>
-        <translation type="unfinished" />
+        <translation>{label} already exists and passed verification; reusing</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/network_dictionary.py" line="501" />
         <source>{name}: https 拉取失败，已降级为 http 拉取</source>
-        <translation type="unfinished" />
+        <translation>{name}: HTTPS fetch failed; fell back to HTTP</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/network_dictionary.py" line="490" />
         <source>{name}: {count} 条</source>
-        <translation type="unfinished" />
+        <translation>{name}: {count} entries</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/network_dictionary.py" line="497" />
         <source>{name}: 证书验证失败，已降级为无验证拉取（请检查系统证书链）</source>
-        <translation type="unfinished" />
+        <translation>{name}: certificate verification failed; fell back to unverified fetching (check the system certificate chain)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="300" />
         <source>{name}（{size} 字节）</source>
-        <translation type="unfinished" />
+        <translation>{name} ({size} bytes)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="161" />
         <source>{pending_units} 个节奏点缺少读音，无法对齐{detail}</source>
-        <translation type="unfinished" />
+        <translation>{pending_units} checkpoints are missing readings and cannot be aligned{detail}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="786" />
         <source>{rate:.1f}s/块</source>
-        <translation type="unfinished" />
+        <translation>{rate:.1f}s/block</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1427" />
         <source>{variant_reason}，下载 CPU 版托管运行环境</source>
-        <translation type="unfinished" />
+        <translation>{variant_reason}; downloading the CPU managed runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="518" />
         <source>下载 {filename} 不完整（{done_bytes}/{total} 字节），已保留断点</source>
-        <translation type="unfinished" />
+        <translation>Download of {filename} is incomplete ({done_bytes}/{total} bytes); the resume point is kept</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="685" />
         <source>下载 {filename} 大小不符（{actual}/{size} 字节）</source>
-        <translation type="unfinished" />
+        <translation>Download of {filename} has the wrong size ({actual}/{size} bytes)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="514" />
         <source>下载 {filename} 失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to download {filename}: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="701" />
         <source>下载 {filename} 完整性校验失败（与远端 sha256 不符，文件可能损坏或被篡改），请重试下载</source>
-        <translation type="unfinished" />
+        <translation>Integrity check failed for the download of {filename} (does not match the remote sha256; the file may be corrupted or tampered with). Please retry the download</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="500" />
         <source>下载 {filename}({done_mb}MB / {total_mb}MB，{rate:.1f}MB/s，预计剩余 {minutes}:{seconds:02d}）</source>
-        <translation type="unfinished" />
+        <translation>Downloading {filename} ({done_mb}MB / {total_mb}MB, {rate:.1f}MB/s, about {minutes}:{seconds:02d} remaining)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="652" />
         <source>下载 {filename}（{number}/{total}）</source>
-        <translation type="unfinished" />
+        <translation>Downloading {filename} ({number}/{total})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="748" />
         <source>下载/加载分离模型</source>
-        <translation type="unfinished" />
+        <translation>Download/load separation model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="173" />
         <source>下载内容为空</source>
-        <translation type="unfinished" />
+        <translation>Downloaded content is empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="806" />
         <source>下载分离模型 {cur_disp}/{tot_disp}</source>
-        <translation type="unfinished" />
+        <translation>Downloading separation model {cur_disp}/{tot_disp}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="682" />
         <source>下载后文件不存在：{filename}</source>
-        <translation type="unfinished" />
+        <translation>File does not exist after download: {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="752" />
         <source>下载失败（{source}），已尝试 {sources} 个下载源：</source>
-        <translation type="unfinished" />
+        <translation>Download failed ({source}); tried {sources} download sources:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="217" />
         <source>下载未完成（缺少 manifest）</source>
-        <translation type="unfinished" />
+        <translation>Download incomplete (missing manifest)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/__init__.py" line="84" />
         <source>不支持的扩展名: {ext}</source>
-        <translation type="unfinished" />
+        <translation>Unsupported extension: {ext}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="1724" />
         <source>不支持的文件格式: {ext}</source>
-        <translation type="unfinished" />
+        <translation>Unsupported file format: {ext}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="676" />
         <source>不是 TTML 文件：根元素不是 &lt;tt&gt;</source>
-        <translation type="unfinished" />
+        <translation>Not a TTML file: the root element is not &lt;tt&gt;</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="354" />
         <source>不是模型目录（缺少 config.json）</source>
-        <translation type="unfinished" />
+        <translation>Not a model directory (missing config.json)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="164" />
         <source>不能删除默认演唱者，请先将其他演唱者设为默认</source>
-        <translation type="unfinished" />
+        <translation>Cannot delete the default singer; set another singer as default first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/resolver.py" line="388" />
         <source>中文拼音分析器不可用（{error}），无法为汉字缺口补注音</source>
-        <translation type="unfinished" />
+        <translation>The Chinese pinyin analyzer is unavailable ({error}); cannot fill missing ruby for kanji</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="626" />
         <source>人声文件不可用</source>
-        <translation type="unfinished" />
+        <translation>Vocal file unavailable</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="318" />
         <source>人声文件不存在：{vocal_path}</source>
-        <translation type="unfinished" />
+        <translation>Vocal file does not exist: {vocal_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="384" />
         <source>位置 {new_position} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>Position {new_position} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1900" />
         <source>依赖安装失败（pip 返回码 {returncode}）</source>
-        <translation type="unfinished" />
+        <translation>Dependency installation failed (pip return code {returncode})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="497" />
         <source>保存文件...</source>
-        <translation type="unfinished" />
+        <translation>Saving file...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="303" />
         <source>保存项目失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to save project: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="129" />
         <source>保存项目失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to save project: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1825" />
         <source>共 {total_packages} 个包{size_text}，开始安装</source>
-        <translation type="unfinished" />
+        <translation>{total_packages} packages{size_text} in total; starting installation</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="782" />
         <source>其他 ttm 元数据（版权 / 描述等）</source>
-        <translation type="unfinished" />
+        <translation>Other ttm metadata (copyright / description, etc.)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/ttml_exporter.py" line="325" />
         <source>写入 TTML 文件失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>Failed to write TTML file: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="82" />
@@ -2966,42 +2976,42 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="152" />
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt_exporter.py" line="83" />
         <source>写入文件失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to write file: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="722" />
         <source>写入模型清单</source>
-        <translation type="unfinished" />
+        <translation>Writing model manifest</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/http_client.py" line="233" />
         <source>写文件失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to write file: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="220" />
         <source>准备变速缓存...</source>
-        <translation type="unfinished" />
+        <translation>Preparing tempo cache...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="830" />
         <source>准备应用结果</source>
-        <translation type="unfinished" />
+        <translation>Preparing to apply results</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="542" />
         <source>分析歌词标注</source>
-        <translation type="unfinished" />
+        <translation>Analyzing lyrics annotations</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="773" />
         <source>分离处理 {done}/{total} 块</source>
-        <translation type="unfinished" />
+        <translation>Separating {done}/{total} blocks</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="749" />
         <source>分离处理中</source>
-        <translation type="unfinished" />
+        <translation>Separating</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="849" />
@@ -3011,179 +3021,179 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="412" />
         <source>分窗 token 区间不连续：第 {i} 项 token_lo={token_lo}，期望 {prev_token_hi}</source>
-        <translation type="unfinished" />
+        <translation>Window token ranges are not contiguous: item {i} token_lo={token_lo}, expected {prev_token_hi}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="432" />
         <source>分窗 token 区间未覆盖全部 token：结束于 {prev_token_hi}，期望 {n_tokens}</source>
-        <translation type="unfinished" />
+        <translation>Window token ranges do not cover all tokens: end at {prev_token_hi}, expected {n_tokens}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="403" />
         <source>分窗未按 start_ms 升序：第 {i} 项 {start} &lt; 前项 {prev_start}</source>
-        <translation type="unfinished" />
+        <translation>Windows are not in ascending start_ms order: item {i} {start} &lt; previous {prev_start}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="394" />
         <source>分窗第 {i} 项 end_ms {end} 超出音频时长 {duration_ms}</source>
-        <translation type="unfinished" />
+        <translation>Window item {i} end_ms {end} exceeds the audio duration {duration_ms}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="387" />
         <source>分窗第 {i} 项 start_ms 为负：{start}</source>
-        <translation type="unfinished" />
+        <translation>Window item {i} start_ms is negative: {start}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="421" />
         <source>分窗第 {i} 项 token 区间非法：[{token_lo}, {token_hi})</source>
-        <translation type="unfinished" />
+        <translation>Window item {i} has an invalid token range: [{token_lo}, {token_hi})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="390" />
         <source>分窗第 {i} 项区间非法：[{start}, {end})</source>
-        <translation type="unfinished" />
+        <translation>Window item {i} has an invalid range: [{start}, {end})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="384" />
         <source>分窗第 {i} 项字段无效：{error}</source>
-        <translation type="unfinished" />
+        <translation>Window item {i} has an invalid field: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="661" />
         <source>分窗解码需要有效音频时长与 emission 帧</source>
-        <translation type="unfinished" />
+        <translation>Window decoding requires a valid audio duration and emission frames</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1191" />
         <source>分词器把 CTC blank token 编进了歌词文本（分词器与模型不匹配），请更换为 Wav2Vec2 CTC 模型</source>
-        <translation type="unfinished" />
+        <translation>The tokenizer encoded the CTC blank token into the lyric text (tokenizer and model do not match); switch to a Wav2Vec2 CTC model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="325" />
         <source>分词器文件无法解析（{name}），模型文件可能不完整</source>
-        <translation type="unfinished" />
+        <translation>Cannot parse the tokenizer file ({name}); the model files may be incomplete</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="327" />
         <source>分词器词表为空，模型文件可能不完整</source>
-        <translation type="unfinished" />
+        <translation>The tokenizer vocabulary is empty; the model files may be incomplete</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="482" />
         <source>创建 BASS 流...</source>
-        <translation type="unfinished" />
+        <translation>Creating BASS stream...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1230" />
         <source>创建虚拟环境失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to create virtual environment: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1217" />
         <source>创建虚拟环境：{target_dir}</source>
-        <translation type="unfinished" />
+        <translation>Creating virtual environment: {target_dir}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="747" />
         <source>初始化分离引擎</source>
-        <translation type="unfinished" />
+        <translation>Initializing separation engine</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="160" />
         <source>初始化对齐环境</source>
-        <translation type="unfinished" />
+        <translation>Initializing alignment environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="129" />
         <source>删除时间标签 [{ts}ms]</source>
-        <translation type="unfinished" />
+        <translation>Delete time tag [{ts}ms]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="399" />
         <source>删除歌词行</source>
-        <translation type="unfinished" />
+        <translation>Delete lyric line</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="3520" />
         <source>删除注音</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="481" />
         <source>删除演唱者</source>
-        <translation type="unfinished" />
+        <translation>Delete singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1239" />
         <source>加载 MMS_FA 对齐模型</source>
-        <translation type="unfinished" />
+        <translation>Loading MMS_FA alignment model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1009" />
         <source>加载 PyTorch…（首次可能需要 1-3 分钟）</source>
-        <translation type="unfinished" />
+        <translation>Loading PyTorch… (may take 1-3 minutes the first time)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1011" />
         <source>加载 Transformers…（首次可能需要 1-3 分钟）</source>
-        <translation type="unfinished" />
+        <translation>Loading Transformers… (may take 1-3 minutes the first time)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1021" />
         <source>加载对齐模型 {model}</source>
-        <translation type="unfinished" />
+        <translation>Loading alignment model {model}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="416" />
         <source>加载测试模型</source>
-        <translation type="unfinished" />
+        <translation>Loading test model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/sounddevice_engine.py" line="277" />
         <source>加载音频失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to load audio: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="473" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="187" />
         <source>加载音频失败: 文件不存在: {file_path}</source>
-        <translation type="unfinished" />
+        <translation>Failed to load audio: file does not exist: {file_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/protocol.py" line="194" />
         <source>协议消息不是合法 JSON：{error}</source>
-        <translation type="unfinished" />
+        <translation>Protocol message is not valid JSON: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/protocol.py" line="196" />
         <source>协议消息缺少 type 字段</source>
-        <translation type="unfinished" />
+        <translation>Protocol message is missing the type field</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="227" />
         <source>卡拉 OK 专用格式（同 LRC）</source>
-        <translation type="unfinished" />
+        <translation>Karaoke-specific format (same as LRC)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="579" />
         <source>原音频同目录存在多个人声文件，请在弹窗中选择要使用的一个</source>
-        <translation type="unfinished" />
+        <translation>Multiple vocal files exist next to the original audio; choose one to use in the dialog</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="575" />
         <source>原音频同目录的人声文件</source>
-        <translation type="unfinished" />
+        <translation>Vocal file next to the original audio</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="329" />
         <source>参考句子 {after_sentence_id} 不存在</source>
-        <translation type="unfinished" />
+        <translation>Reference sentence {after_sentence_id} does not exist</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="346" />
         <location filename="src/strange_uta_game/backend/domain/project.py" line="381" />
         <source>句子 {sentence_id} 不存在</source>
-        <translation type="unfinished" />
+        <translation>Sentence {sentence_id} does not exist</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="48" />
@@ -3194,102 +3204,102 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="325" />
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="385" />
         <source>句子 {sentence} 不存在</source>
-        <translation type="unfinished" />
+        <translation>Sentence {sentence} does not exist</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="689" />
         <source>句子 {sentence} 的 singer_id {singer} 无效</source>
-        <translation type="unfinished" />
+        <translation>Sentence {sentence} has an invalid singer_id {singer}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="358" />
         <source>句子ID不能为空</source>
-        <translation type="unfinished" />
+        <translation>Sentence ID cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="295" />
         <source>只有 {completed_lines}/{total_lines} 行完成打轴</source>
-        <translation type="unfinished" />
+        <translation>Only {completed_lines}/{total_lines} lines are fully tagged</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="116" />
         <source>只能有一个默认演唱者</source>
-        <translation type="unfinished" />
+        <translation>Only one default singer is allowed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="170" />
         <source>同目录存在多个人声文件，请先选择</source>
-        <translation type="unfinished" />
+        <translation>Multiple vocal files exist in the same folder; choose one first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="725" />
         <source>启动对齐进程</source>
-        <translation type="unfinished" />
+        <translation>Starting alignment process</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="707" />
         <source>命中对齐缓存</source>
-        <translation type="unfinished" />
+        <translation>Alignment cache hit</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/manifest.py" line="165" />
         <source>命中预发布版本，已跳过</source>
-        <translation type="unfinished" />
+        <translation>A pre-release version matched; skipped</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="847" />
         <source>响应结构异常：{e}</source>
-        <translation type="unfinished" />
+        <translation>Unexpected response structure: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="728" />
         <source>响应非 JSON：{e}</source>
-        <translation type="unfinished" />
+        <translation>Response is not JSON: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="41" />
         <source>增强型 LRC 格式，逐字时间标签使用尖括号</source>
-        <translation type="unfinished" />
+        <translation>Enhanced LRC format, with per-character time tags in angle brackets</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1665" />
         <source>复用工作台运行环境（PyTorch {torch_version}+{torch_tag}），仅安装 AI 增量依赖（不重复下载 torch，预计新增约 0.5GB）</source>
-        <translation type="unfinished" />
+        <translation>Reusing the workbench runtime (PyTorch {torch_version}+{torch_tag}); installing only the AI incremental dependencies (no torch re-download; about 0.5GB extra)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="664" />
         <source>复用已下载文件 {filename}</source>
-        <translation type="unfinished" />
+        <translation>Reusing the already-downloaded file {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="579" />
         <source>多个严格匹配的人声文件</source>
-        <translation type="unfinished" />
+        <translation>Multiple exact-match vocal files</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="766" />
         <source>字体、颜色、位置、图片等 tts 样式</source>
-        <translation type="unfinished" />
+        <translation>tts styles such as fonts, colors, positions, and images</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="740" />
         <source>字符 {char_idx} 已有注音</source>
-        <translation type="unfinished" />
+        <translation>Character {char_idx} already has ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="273" />
         <source>字符不能为空</source>
-        <translation type="unfinished" />
+        <translation>Character cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="480" />
         <source>字符索引 {char_idx} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>Character index {char_idx} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="734" />
         <source>字符索引 {char_idx} 超出范围 [0, {length})</source>
-        <translation type="unfinished" />
+        <translation>Character index {char_idx} is out of range [0, {length})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="486" />
@@ -3298,12 +3308,12 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="549" />
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="558" />
         <source>字符索引 {idx} 超出范围 [0, {length})</source>
-        <translation type="unfinished" />
+        <translation>Character index {idx} is out of range [0, {length})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="460" />
         <source>字符索引 {idx} 超出范围 [0, {length}]</source>
-        <translation type="unfinished" />
+        <translation>Character index {idx} is out of range [0, {length}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="51" />
@@ -3311,22 +3321,22 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="217" />
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="293" />
         <source>字符索引 {index} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>Character index {index} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1565" />
         <source>安装 PyTorch…</source>
-        <translation type="unfinished" />
+        <translation>Installing PyTorch…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1547" />
         <source>安装 PyTorch（体积较大）…</source>
-        <translation type="unfinished" />
+        <translation>Installing PyTorch (large download)…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1832" />
         <source>安装对齐依赖（体积较大，可能需要数分钟）</source>
-        <translation type="unfinished" />
+        <translation>Installing alignment dependencies (large download; may take several minutes)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="458" />
@@ -3336,203 +3346,203 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="527" />
         <source>完成 {filename}</source>
-        <translation type="unfinished" />
+        <translation>Finished {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="339" />
         <source>对齐失败</source>
-        <translation type="unfinished" />
+        <translation>Alignment failed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1210" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1375" />
         <source>对齐完成</source>
-        <translation type="unfinished" />
+        <translation>Alignment complete</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="347" />
         <source>对齐无进展超时（{minutes} 分钟无进度更新），进程已终止</source>
-        <translation type="unfinished" />
+        <translation>Alignment timed out with no progress ({minutes} minutes without a progress update); the process was terminated</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1090" />
         <source>对齐模型不是 Wav2Vec2 CTC 模型（架构：{names}），仅支持 Wav2Vec2 家族的 Wav2Vec2ForCTC</source>
-        <translation type="unfinished" />
+        <translation>The alignment model is not a Wav2Vec2 CTC model (architecture: {names}); only Wav2Vec2ForCTC from the Wav2Vec2 family is supported</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1050" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1058" />
         <source>对齐模型加载失败（仅支持 Wav2Vec2 家族的 CTC 模型）：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to load the alignment model (only Wav2Vec2-family CTC models are supported): {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1032" />
         <source>对齐模型加载失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to load the alignment model: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1139" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1260" />
         <source>对齐模型尚未加载</source>
-        <translation type="unfinished" />
+        <translation>The alignment model is not loaded yet</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1063" />
         <source>对齐模型就绪</source>
-        <translation type="unfinished" />
+        <translation>Alignment model ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="183" />
         <source>对齐模型未就绪</source>
-        <translation type="unfinished" />
+        <translation>Alignment model not ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="515" />
         <source>对齐模型未就绪：{reason}。请在弹窗「高级选项 → 对齐模型」中检查</source>
-        <translation type="unfinished" />
+        <translation>Alignment model not ready: {reason}. Check "Advanced options → Alignment model" in the dialog</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="522" />
         <source>对齐结果与请求的工程标注摘要不一致</source>
-        <translation type="unfinished" />
+        <translation>The alignment result does not match the project annotation summary in the request</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="515" />
         <source>对齐结果协议版本不匹配（请求 {request_version}，结果 {result_version}）</source>
-        <translation type="unfinished" />
+        <translation>Alignment result protocol version mismatch (request {request_version}, result {result_version})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/protocol.py" line="178" />
         <source>对齐结果数据无效：{error}</source>
-        <translation type="unfinished" />
+        <translation>Invalid alignment result data: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="811" />
         <source>对齐结果未通过校验：{error}</source>
-        <translation type="unfinished" />
+        <translation>The alignment result failed validation: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="525" />
         <source>对齐结果覆盖不完整：期望 {expected} 个 token 的区间，实际 {actual} 个</source>
-        <translation type="unfinished" />
+        <translation>Alignment result coverage is incomplete: expected {expected} token ranges, got {actual}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="937" />
         <source>对齐缓存数据无效，请重新执行：{error}</source>
-        <translation type="unfinished" />
+        <translation>The alignment cache data is invalid; run it again: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/protocol.py" line="141" />
         <source>对齐请求数据无效：{error}</source>
-        <translation type="unfinished" />
+        <translation>Invalid alignment request data: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="803" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="181" />
         <source>对齐运行环境不可用</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime is unavailable</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1016" />
         <source>对齐运行环境未安装 Transformers，请先下载对齐运行环境</source>
-        <translation type="unfinished" />
+        <translation>Transformers is not installed in the alignment runtime; download the alignment runtime first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="565" />
         <source>对齐运行环境未安装（缺少 PyTorch）。请先在 AI 打轴弹窗中下载对齐运行环境</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime is not installed (PyTorch missing). Download the alignment runtime in the AI timing dialog first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1065" />
         <source>对齐运行环境校验失败</source>
-        <translation type="unfinished" />
+        <translation>Alignment runtime verification failed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="576" />
         <source>对齐运行环境缺少 soundfile，无法读取音频</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime is missing soundfile and cannot read audio</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="520" />
         <source>对齐运行环境解释器不存在：{runtime_python}。请重新安装对齐环境</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime interpreter does not exist: {runtime_python}. Reinstall the alignment environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="483" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="507" />
         <source>对齐进度</source>
-        <translation type="unfinished" />
+        <translation>Alignment progress</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="480" />
         <source>对齐进度 {done}/{total}</source>
-        <translation type="unfinished" />
+        <translation>Alignment progress {done}/{total}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="504" />
         <source>对齐进度 {number}/{total}</source>
-        <translation type="unfinished" />
+        <translation>Alignment progress {number}/{total}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="199" />
         <source>对齐进程内部错误：{error}</source>
-        <translation type="unfinished" />
+        <translation>Internal error in the alignment process: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="361" />
         <source>对齐进程异常退出（返回码 {returncode}），未返回结果{detail}</source>
-        <translation type="unfinished" />
+        <translation>The alignment process exited abnormally (return code {returncode}) without returning a result{detail}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="236" />
         <source>对齐进程未启动</source>
-        <translation type="unfinished" />
+        <translation>The alignment process was not started</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="177" />
         <source>导入歌词失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to import lyrics: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_romaji_exporter.py" line="333" />
         <source>导出 Kirakara 格式失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>Failed to export Kirakara format: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="49" />
         <source>导出 RL 编辑模式格式失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to export RL edit-mode format: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="250" />
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="259" />
         <source>导出失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Export failed: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="240" />
         <source>导出完成</source>
-        <translation type="unfinished" />
+        <translation>Export complete</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="45" />
         <source>导出春日向注音格式失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to export Kasugamuki ruby format: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/ttml_exporter.py" line="410" />
         <source>导出范围内没有歌词行</source>
-        <translation type="unfinished" />
+        <translation>No lyric lines in the export range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="423" />
         <source>将 check_count 减至 0 会使字符 '{char}' 的注音从有 mora 退化为Nicokara 无 mora 格式（ruby 文本保留），需用户确认后传入 force=True</source>
-        <translation type="unfinished" />
+        <translation>Setting check_count to 0 would downgrade the ruby of character '{char}' from having mora to Nicokara's mora-less format (ruby text is kept); pass force=True after user confirmation</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1026" />
         <source>尚未安装对齐运行环境，请点击「安装 / 修复」</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime is not installed yet; click "Install / Repair"</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="520" />
@@ -3543,32 +3553,32 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/ttml_parser.py" line="789" />
         <source>嵌套在辅助轨内的其他辅助 role（导入后会提升为主行同级 span）</source>
-        <translation type="unfinished" />
+        <translation>Other auxiliary roles nested inside auxiliary tracks (promoted to spans at the same level as the main line on import)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="553" />
         <source>工作台本次会话已分离的人声</source>
-        <translation type="unfinished" />
+        <translation>Vocals separated in this workbench session</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="149" />
         <source>工程中没有歌词正文</source>
-        <translation type="unfinished" />
+        <translation>The project has no lyric body text</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/commands.py" line="107" />
         <source>工程标注在 AI 打轴执行后发生了变化，结果已失效</source>
-        <translation type="unfinished" />
+        <translation>The project annotations changed after AI timing ran; the result is no longer valid</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="951" />
         <source>工程标注在执行期间发生了变化，请重新执行 AI 打轴</source>
-        <translation type="unfinished" />
+        <translation>The project annotations changed during execution; run AI timing again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/resolver.py" line="136" />
         <source>工程标注在生成执行快照后发生了变化，请重新执行 AI 打轴</source>
-        <translation type="unfinished" />
+        <translation>The project annotations changed after the execution snapshot was created; run AI timing again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="486" />
@@ -3588,77 +3598,77 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="485" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="52" />
         <source>已取消 AI 打轴</source>
-        <translation type="unfinished" />
+        <translation>AI timing cancelled</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/timing_service.py" line="907" />
         <source>已跳过前一节奏点（尚无时间戳），拒绝本次 {current} 写入</source>
-        <translation type="unfinished" />
+        <translation>Skipped the previous checkpoint (no timestamp yet); refused this {current} write</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="447" />
         <source>已返回，正在解析…</source>
-        <translation type="unfinished" />
+        <translation>Returned; parsing…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="3004" />
         <source>应用用户词典</source>
-        <translation type="unfinished" />
+        <translation>Applying user dictionary</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1466" />
         <source>底座分卷 {number}/{total} </source>
-        <translation type="unfinished" />
+        <translation>Base archive part {number}/{total}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="181" />
         <source>开始导出为 {name} 格式...</source>
-        <translation type="unfinished" />
+        <translation>Exporting to {name} format...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="821" />
         <source>当前为 CPU 版运行环境；检测到 NVIDIA 显卡（{gpu}），点「安装 / 修复」可升级 CUDA 版</source>
-        <translation type="unfinished" />
+        <translation>The current runtime is the CPU version; an NVIDIA GPU ({gpu}) was detected. Click "Install / Repair" to upgrade to the CUDA version</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="1739" />
         <source>当前为中文歌词模式，未加载日文注音分析器，无法执行该分析</source>
-        <translation type="unfinished" />
+        <translation>Currently in Chinese lyrics mode; the Japanese ruby analyzer is not loaded, so this analysis cannot run</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="368" />
         <source>当前字符未标记为停顿点</source>
-        <translation type="unfinished" />
+        <translation>The current character is not marked as a pause point</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="492" />
         <source>当前工程没有可对齐的歌词正文</source>
-        <translation type="unfinished" />
+        <translation>The current project has no lyric body text to align</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="147" />
         <source>当前没有可对齐的工程</source>
-        <translation type="unfinished" />
+        <translation>There is no project to align</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="290" />
         <source>当前环境未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。</source>
-        <translation type="unfinished" />
+        <translation>FFmpeg was not detected in the current environment. When running embedded, FFmpeg is managed by the workbench; check the FFmpeg configuration in the workbench settings.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="293" />
         <source>当前环境未检测到 FFmpeg，请在「设置 → 关于/语言」中配置 FFmpeg 可执行文件路径。</source>
-        <translation type="unfinished" />
+        <translation>FFmpeg was not detected in the current environment; configure the FFmpeg executable path in "Settings → About/Language".</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/text_splitter.py" line="171" />
         <source>必须是单个字符: {char}</source>
-        <translation type="unfinished" />
+        <translation>Must be a single character: {char}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="683" />
         <source>必须有一个默认演唱者</source>
-        <translation type="unfinished" />
+        <translation>There must be one default singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="152" />
@@ -3668,12 +3678,12 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="680" />
         <source>必须至少有一个演唱者</source>
-        <translation type="unfinished" />
+        <translation>There must be at least one singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="98" />
         <source>打开项目失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to open project: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/timing_service.py" line="735" />
@@ -3683,49 +3693,49 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1649" />
         <source>托管运行环境缺少 PyTorch：请先在工作台「音频分离」页完成环境安装，再使用 AI 打轴</source>
-        <translation type="unfinished" />
+        <translation>The managed runtime is missing PyTorch: complete the environment installation on the workbench's "Audio separation" page before using AI timing</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1637" />
         <source>托管运行环境解释器不存在：{python_exe}</source>
-        <translation type="unfinished" />
+        <translation>The managed runtime interpreter does not exist: {python_exe}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="588" />
         <source>执行人声分离</source>
-        <translation type="unfinished" />
+        <translation>Run vocal separation</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="341" />
         <source>找不到 FFmpeg 可执行文件: {ffmpeg}。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。</source>
-        <translation type="unfinished" />
+        <translation>Cannot find the FFmpeg executable: {ffmpeg}. When running embedded, FFmpeg is managed by the workbench; check the FFmpeg configuration in the workbench settings.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="346" />
         <source>找不到 FFmpeg 可执行文件: {ffmpeg}，请在「设置 → 关于/语言」中重新配置路径。</source>
-        <translation type="unfinished" />
+        <translation>Cannot find the FFmpeg executable: {ffmpeg}; reconfigure the path in "Settings → About/Language".</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1053" />
         <source>探测超时，请重试</source>
-        <translation type="unfinished" />
+        <translation>Detection timed out; try again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1086" />
         <source>探测输出无法解析</source>
-        <translation type="unfinished" />
+        <translation>Cannot parse the detection output</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="360" />
         <source>提取音频写入缓存失败: {exc}</source>
-        <translation type="unfinished" />
+        <translation>Failed to write extracted audio to cache: {exc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/sounddevice_engine.py" line="275" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="168" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="889" />
         <source>文件不存在: {file_path}</source>
-        <translation type="unfinished" />
+        <translation>File does not exist: {file_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="388" />
@@ -3735,105 +3745,105 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="285" />
         <source>文件不存在: {video_path}</source>
-        <translation type="unfinished" />
+        <translation>File does not exist: {video_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="233" />
         <source>文件大小不符：{filename}</source>
-        <translation type="unfinished" />
+        <translation>File size mismatch: {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="243" />
         <source>文件校验失败：{filename}</source>
-        <translation type="unfinished" />
+        <translation>File verification failed: {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="226" />
         <source>文件缺失：{filename}</source>
-        <translation type="unfinished" />
+        <translation>File missing: {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="584" />
         <source>无可复用人声，需要执行分离</source>
-        <translation type="unfinished" />
+        <translation>No reusable vocals; run separation</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/kasugamuki_format.py" line="273" />
         <source>无效的 KRL 注音块: {{{block}}}</source>
-        <translation type="unfinished" />
+        <translation>Invalid KRL ruby block: {{{block}}}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/inline_format.py" line="114" />
         <source>无效的 N 标记: {n_str!r}</source>
-        <translation type="unfinished" />
+        <translation>Invalid N marker: {n_str!r}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/manifest.py" line="202" />
         <source>无法从跳转地址解析 tag: {location}</source>
-        <translation type="unfinished" />
+        <translation>Cannot parse tag from redirect URL: {location}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1058" />
         <source>无法启动 Python：{error}</source>
-        <translation type="unfinished" />
+        <translation>Cannot start Python: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="230" />
         <source>无法启动对齐进程：{error}</source>
-        <translation type="unfinished" />
+        <translation>Cannot start the alignment process: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="179" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="900" />
         <source>无法解码文件: {e}</source>
-        <translation type="unfinished" />
+        <translation>Cannot decode file: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="78" />
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="161" />
         <source>无法解码歌词文件: {e}</source>
-        <translation type="unfinished" />
+        <translation>Cannot decode lyric file: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/worker.py" line="46" />
         <source>无法访问任何更新源（请检查网络/代理）</source>
-        <translation type="unfinished" />
+        <translation>Cannot reach any update source (check your network/proxy)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="296" />
         <source>无法读取模型权重（{error}）</source>
-        <translation type="unfinished" />
+        <translation>Cannot read model weights ({error})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="76" />
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="159" />
         <source>无法读取歌词文件: {e}</source>
-        <translation type="unfinished" />
+        <translation>Cannot read lyric file: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/timing_service.py" line="893" />
         <source>时间戳 {current} 早于前一节奏点 {previous}</source>
-        <translation type="unfinished" />
+        <translation>Timestamp {current} is earlier than the previous checkpoint {previous}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="311" />
         <source>时间戳不能为负数: {timestamp_ms}</source>
-        <translation type="unfinished" />
+        <translation>Timestamp cannot be negative: {timestamp_ms}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="366" />
         <source>时间戳不能为负数: {ts}</source>
-        <translation type="unfinished" />
+        <translation>Timestamp cannot be negative: {ts}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/inline_format.py" line="73" />
         <source>时间戳格式无效: {s!r} (应为 MM:SS:cc)</source>
-        <translation type="unfinished" />
+        <translation>Invalid timestamp format: {s!r} (expected MM:SS:cc)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="27" />
         <source>春日向单注音格式（假名读音）</source>
-        <translation type="unfinished" />
+        <translation>Kasugamuki single-ruby format (kana readings)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="23" />
@@ -3843,22 +3853,22 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="35" />
         <source>春日向注音文本 (*.txt)</source>
-        <translation type="unfinished" />
+        <translation>Kasugamuki ruby text (*.txt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="313" />
         <source>普通节奏点索引超出范围</source>
-        <translation type="unfinished" />
+        <translation>Regular checkpoint index out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/worker.py" line="101" />
         <source>更新功能已禁用</source>
-        <translation type="unfinished" />
+        <translation>Updates are disabled</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="265" />
         <source>更新字符属性 (char_idx={index}, {attrs})</source>
-        <translation type="unfinished" />
+        <translation>Update character properties (char_idx={index}, {attrs})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="3168" />
@@ -3868,12 +3878,12 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="554" />
         <source>替换运行环境目录失败：{last}</source>
-        <translation type="unfinished" />
+        <translation>Failed to replace the runtime directory: {last}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="734" />
         <source>服务端 {status}，重试中（{attempt}/{total}）…</source>
-        <translation type="unfinished" />
+        <translation>Server returned {status}; retrying ({attempt}/{total})…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="151" />
@@ -3890,59 +3900,59 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="324" />
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="326" />
         <source>未打轴行: </source>
-        <translation type="unfinished" />
+        <translation>Untagged lines: </translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="843" />
         <source>未找到人声输出轨: {tracks}</source>
-        <translation type="unfinished" />
+        <translation>No vocal output track found: {tracks}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1001" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1225" />
         <source>未指定对齐模型</source>
-        <translation type="unfinished" />
+        <translation>No alignment model specified</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="126" />
         <source>未提供音频文件路径</source>
-        <translation type="unfinished" />
+        <translation>No audio file path provided</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1214" />
         <source>未检测到 NVIDIA GPU，安装 CPU 版运行环境</source>
-        <translation type="unfinished" />
+        <translation>No NVIDIA GPU detected; installing the CPU runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="371" />
         <source>未检测到 NVIDIA 显卡{detail}</source>
-        <translation type="unfinished" />
+        <translation>No NVIDIA GPU detected{detail}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="541" />
         <source>未检测到可用的 {device}，回退 CPU 推理</source>
-        <translation type="unfinished" />
+        <translation>No usable {device} detected; falling back to CPU inference</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="375" />
         <source>未知版本</source>
-        <translation type="unfinished" />
+        <translation>Unknown version</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1401" />
         <source>未知的对齐 provider：{provider_id}（可用：{providers}）</source>
-        <translation type="unfinished" />
+        <translation>Unknown alignment provider: {provider_id} (available: {providers})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/__init__.py" line="62" />
         <source>未知的导出器: {name}</source>
-        <translation type="unfinished" />
+        <translation>Unknown exporter: {name}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/korean_reading.py" line="262" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/korean_reading.py" line="317" />
         <source>未知的韩文注音风格: {style}</source>
-        <translation type="unfinished" />
+        <translation>Unknown Korean ruby style: {style}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/manifest.py" line="150" />
@@ -3956,27 +3966,27 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="102" />
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="133" />
         <source>未知错误: {e}</source>
-        <translation type="unfinished" />
+        <translation>Unknown error: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="166" />
         <source>未配置对齐运行环境：请先在弹窗中「安装 / 修复」后再执行</source>
-        <translation type="unfinished" />
+        <translation>The alignment runtime is not configured: click "Install / Repair" in the dialog before running</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/kasugamuki_format.py" line="339" />
         <source>未闭合的 KRL 注音块</source>
-        <translation type="unfinished" />
+        <translation>Unclosed KRL ruby block</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="368" />
         <source>本地模型</source>
-        <translation type="unfinished" />
+        <translation>Local model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="303" />
         <source>本地模型目录不可用（不存在或缺少 config.json）：{wav2vec2_model_id}</source>
-        <translation type="unfinished" />
+        <translation>The local model directory is unavailable (missing or lacks config.json): {wav2vec2_model_id}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="622" />
@@ -3986,82 +3996,82 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="302" />
         <source>权重文件只有 {shown}，像是 Git LFS 指针或未下载完成的内容。请把模型的实际权重文件复制进来（用 git clone 时需安装 Git LFS）</source>
-        <translation type="unfinished" />
+        <translation>The weight file is only {shown}, which looks like a Git LFS pointer or an incomplete download. Copy the model's actual weight file in (install Git LFS when using git clone)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="630" />
         <source>构建对齐请求</source>
-        <translation type="unfinished" />
+        <translation>Building alignment request</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="568" />
         <source>查找可复用人声</source>
-        <translation type="unfinished" />
+        <translation>Looking for reusable vocals</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="807" />
         <source>校验对齐结果</source>
-        <translation type="unfinished" />
+        <translation>Validating alignment result</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1907" />
         <source>校验运行环境</source>
-        <translation type="unfinished" />
+        <translation>Verifying runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="559" />
         <source>校验音频内容</source>
-        <translation type="unfinished" />
+        <translation>Verifying audio content</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="702" />
         <source>检查对齐缓存</source>
-        <translation type="unfinished" />
+        <translation>Checking alignment cache</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/worker.py" line="96" />
         <source>检查异常: {error}</source>
-        <translation type="unfinished" />
+        <translation>Check exception: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1206" />
         <source>检测到 NVIDIA GPU（{gpu_name}），但驱动低于 {minimum}，安装 CPU 版运行环境</source>
-        <translation type="unfinished" />
+        <translation>NVIDIA GPU detected ({gpu_name}), but the driver is older than {minimum}; installing the CPU runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1176" />
         <source>检测到 NVIDIA GPU（{gpu_name}），安装 CUDA 版运行环境</source>
-        <translation type="unfinished" />
+        <translation>NVIDIA GPU detected ({gpu_name}); installing the CUDA runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1398" />
         <source>检测到 NVIDIA GPU（{gpu}），下载 CUDA 版托管运行环境</source>
-        <translation type="unfinished" />
+        <translation>NVIDIA GPU detected ({gpu}); downloading the CUDA managed runtime environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="378" />
         <source>检测到 NVIDIA 显卡（{gpu}），但驱动 {shown} 低于 {minimum}（CUDA 12.8 最低要求），已安装 CPU 版；更新 NVIDIA 驱动到 {minimum} 以上后，点「安装 / 修复」即可升级 CUDA 版</source>
-        <translation type="unfinished" />
+        <translation>NVIDIA GPU detected ({gpu}), but the driver {shown} is older than {minimum} (the minimum for CUDA 12.8), so the CPU version was installed. After updating the NVIDIA driver to {minimum} or newer, click "Install / Repair" to upgrade to the CUDA version</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="388" />
         <source>检测到 NVIDIA 显卡（{gpu}），驱动 {driver}满足 CUDA 版要求</source>
-        <translation type="unfinished" />
+        <translation>NVIDIA GPU detected ({gpu}); driver {driver} meets the CUDA requirements</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1373" />
         <source>检测到已安装的运行环境，跳过下载</source>
-        <translation type="unfinished" />
+        <translation>An installed runtime was detected; skipping the download</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="642" />
         <source>检测到断点（{saved_mb}MB），续传 {filename}（{number}/{total}）</source>
-        <translation type="unfinished" />
+        <translation>Resume point detected ({saved_mb}MB); resuming {filename} ({number}/{total})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="314" />
         <source>模型 ID 不能填网页地址：请填 Hugging Face 仓库 ID（作者/仓库名），或选择本地模型目录</source>
-        <translation type="unfinished" />
+        <translation>The model ID cannot be a web URL: enter a Hugging Face repository ID (author/repo name) or select a local model directory</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="731" />
@@ -4071,34 +4081,34 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="625" />
         <source>模型仓库中没有可下载的文件：{model_id}</source>
-        <translation type="unfinished" />
+        <translation>No downloadable files in the model repository: {model_id}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="973" />
         <source>模型分段推理中（{number}/{count}）</source>
-        <translation type="unfinished" />
+        <translation>Running model inference in segments ({number}/{count})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="568" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="613" />
         <source>模型已安装</source>
-        <translation type="unfinished" />
+        <translation>Model installed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1158" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1282" />
         <source>模型推理中</source>
-        <translation type="unfinished" />
+        <translation>Running model inference</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="928" />
         <source>模型推理中（编码器层 {done}/{n}）</source>
-        <translation type="unfinished" />
+        <translation>Running model inference (encoder layer {done}/{n})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1114" />
         <source>模型未声明 CTC blank（config.pad_token_id 与分词器 pad 均为空），无法进行强制对齐；请更换为训练好的 Wav2Vec2 CTC 模型</source>
-        <translation type="unfinished" />
+        <translation>The model does not declare a CTC blank (both config.pad_token_id and the tokenizer pad are empty), so forced alignment is not possible; switch to a trained Wav2Vec2 CTC model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="211" />
@@ -4108,47 +4118,47 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="268" />
         <source>模型架构为 {architectures}，不在支持范围内。</source>
-        <translation type="unfinished" />
+        <translation>The model architecture is {architectures}, which is not supported.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="800" />
         <source>模型正在推理…</source>
-        <translation type="unfinished" />
+        <translation>The model is running inference…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="796" />
         <source>模型正在生成注音…约 {rate:.1f} tokens/s</source>
-        <translation type="unfinished" />
+        <translation>The model is generating ruby… about {rate:.1f} tokens/s</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1122" />
         <source>模型的 CTC blank（{blank}）超出词表范围（vocab_size={vocab_size}），分词器与模型不匹配</source>
-        <translation type="unfinished" />
+        <translation>The model's CTC blank ({blank}) is outside the vocabulary range (vocab_size={vocab_size}); the tokenizer and model do not match</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="347" />
         <source>模型目录不存在：{directory}</source>
-        <translation type="unfinished" />
+        <translation>The model directory does not exist: {directory}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="283" />
         <source>模型类型为 {model_type}，不在支持范围内。</source>
-        <translation type="unfinished" />
+        <translation>The model type is {model_type}, which is not supported.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1103" />
         <source>模型缺少 CTC 分类头权重（lm_head.*），不是训练好的 Wav2Vec2ForCTC 模型，无法用于强制对齐</source>
-        <translation type="unfinished" />
+        <translation>The model lacks the CTC classification head weights (lm_head.*) and is not a trained Wav2Vec2ForCTC model, so it cannot be used for forced alignment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="331" />
         <source>模型词表只覆盖 {coverage} 个拉丁字母，不是罗马字/拉丁字母词表。</source>
-        <translation type="unfinished" />
+        <translation>The model vocabulary covers only {coverage} Latin letters; it is not a romaji/Latin vocabulary.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1181" />
         <source>模型输出的分类维度（{num_classes}）与 CTC blank（{blank}）不一致，分词器与模型不匹配</source>
-        <translation type="unfinished" />
+        <translation>The model's output classification dimension ({num_classes}) does not match the CTC blank ({blank}); the tokenizer and model do not match</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="987" />
@@ -4159,17 +4169,17 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="118" />
         <location filename="src/strange_uta_game/backend/application/project_import_service.py" line="214" />
         <source>歌词解析失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to parse lyrics: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="333" />
         <source>正在写入文件...</source>
-        <translation type="unfinished" />
+        <translation>Writing file...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="295" />
         <source>正在序列化项目数据...</source>
-        <translation type="unfinished" />
+        <translation>Serializing project data...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="306" />
@@ -4179,51 +4189,51 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="422" />
         <source>正在请求 LLM 注音（{count} 行）…</source>
-        <translation type="unfinished" />
+        <translation>Requesting LLM ruby ({count} lines)…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="771" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="733" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/sounddevice_engine.py" line="339" />
         <source>没有加载音频文件</source>
-        <translation type="unfinished" />
+        <translation>No audio file loaded</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="585" />
         <source>没有可复用的人声。请先在人声分离页完成分离，或配置分离能力后重试</source>
-        <translation type="unfinished" />
+        <translation>No reusable vocals. Complete separation on the vocal separation page first, or configure the separation capability and retry</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="178" />
         <source>没有可复用的人声，且分离组件未就绪：请点击「对齐环境 → 安装 / 修复」自动补装（已装过环境只会补缺失组件），之后即可一键自动分离并对齐</source>
-        <translation type="unfinished" />
+        <translation>No reusable vocals, and the separation components are not ready: click "Alignment environment → Install / Repair" to install them automatically (an existing environment only gets missing components). Then you can separate and align in one click</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="438" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="608" />
         <source>没有可对齐的 token</source>
-        <translation type="unfinished" />
+        <translation>No tokens to align</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="150" />
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="187" />
         <source>没有当前项目</source>
-        <translation type="unfinished" />
+        <translation>No current project</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="116" />
         <source>没有当前项目可保存</source>
-        <translation type="unfinished" />
+        <translation>No current project to save</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="287" />
         <source>没有时间标签，导出的歌词将没有时间信息</source>
-        <translation type="unfinished" />
+        <translation>No time tags; the exported lyrics will have no timing information</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="215" />
         <source>没有默认演唱者</source>
-        <translation type="unfinished" />
+        <translation>No default singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="2950" />
@@ -4235,204 +4245,204 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="693" />
         <source>流式响应中断，重试中（{attempt}/{total}）…</source>
-        <translation type="unfinished" />
+        <translation>Streaming response interrupted; retrying ({attempt}/{total})…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="418" />
         <source>测试崩溃：模拟模型加载失败</source>
-        <translation type="unfinished" />
+        <translation>Test crash: simulated model load failure</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="423" />
         <source>测试模型就绪</source>
-        <translation type="unfinished" />
+        <translation>Test model ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="73" />
         <source>添加时间标签 [{timestamp}ms]</source>
-        <translation type="unfinished" />
+        <translation>Add time tag [{timestamp}ms]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="370" />
         <source>添加歌词行 [{text}...]</source>
-        <translation type="unfinished" />
+        <translation>Add lyric line [{text}...]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="307" />
         <source>添加注音 [{ruby}]</source>
-        <translation type="unfinished" />
+        <translation>Add ruby [{ruby}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="420" />
         <source>添加演唱者 [{name}]</source>
-        <translation type="unfinished" />
+        <translation>Add singer [{name}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="410" />
         <source>清理旧缓存...</source>
-        <translation type="unfinished" />
+        <translation>Cleaning old cache...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="176" />
         <source>清空行时间标签</source>
-        <translation type="unfinished" />
+        <translation>Clear line time tags</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="156" />
         <source>演唱者 {singer_id} 不存在</source>
-        <translation type="unfinished" />
+        <translation>Singer {singer_id} does not exist</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="319" />
         <source>演唱者 {singer} 不存在，无法添加句子</source>
-        <translation type="unfinished" />
+        <translation>Singer {singer} does not exist; cannot add the sentence</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="112" />
         <source>演唱者ID不能为空</source>
-        <translation type="unfinished" />
+        <translation>Singer ID cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/singer_service.py" line="68" />
         <source>演唱者名称「{name}」已存在，项目内不允许重名</source>
-        <translation type="unfinished" />
+        <translation>Singer name "{name}" already exists; duplicate names are not allowed in a project</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/singer_service.py" line="142" />
         <source>演唱者名称「{new_name}」已存在，项目内不允许重名</source>
-        <translation type="unfinished" />
+        <translation>Singer name "{new_name}" already exists; duplicate names are not allowed in a project</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="114" />
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="142" />
         <source>演唱者名称不能为空</source>
-        <translation type="unfinished" />
+        <translation>Singer name cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1353" />
         <source>现有运行环境为 CPU 版（torch {torch_ver}），本机已具备 CUDA 条件，重新下载 CUDA 版运行环境（无需手动删除旧环境）</source>
-        <translation type="unfinished" />
+        <translation>The current runtime is the CPU version (torch {torch_ver}), and this machine meets the CUDA requirements; re-download the CUDA runtime environment (no need to delete the old one manually)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="44" />
         <source>用于生成 ASS 字幕的格式</source>
-        <translation type="unfinished" />
+        <translation>Format used to generate ASS subtitles</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/http_client.py" line="219" />
         <source>用户取消</source>
-        <translation type="unfinished" />
+        <translation>Cancelled by user</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/vocals.py" line="544" />
         <source>用户选择的人声文件</source>
-        <translation type="unfinished" />
+        <translation>Vocal file chosen by the user</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="171" />
         <source>目标演唱者 {transfer_to} 不存在</source>
-        <translation type="unfinished" />
+        <translation>Target singer {transfer_to} does not exist</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="530" />
         <source>磁盘剩余空间不足（可用 {free_gb}GB，至少需要 3GB 用于模型/人声与缓存）</source>
-        <translation type="unfinished" />
+        <translation>Not enough free disk space ({free_gb}GB available; at least 3GB is needed for models/vocals and cache)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/commands/domain_commands.py" line="340" />
         <source>移除注音 [{text}]</source>
-        <translation type="unfinished" />
+        <translation>Remove ruby [{text}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="321" />
         <source>稀疏打轴被拒绝：cp {checkpoint_idx} 之前的节奏点尚未打轴，无时间戳可回填空位</source>
-        <translation type="unfinished" />
+        <translation>Sparse tagging rejected: a checkpoint before cp {checkpoint_idx} is not tagged yet, so there is no timestamp to backfill the gap</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="420" />
         <source>第 {attempt} 轮：为 {count} 行缺失注音重试…</source>
-        <translation type="unfinished" />
+        <translation>Round {attempt}: retrying for {count} lines with missing ruby…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/commands.py" line="97" />
         <source>第 {line} 行「{character}」仍缺少读音，不能应用 AI 打轴结果</source>
-        <translation type="unfinished" />
+        <translation>Line {line} "{character}" still lacks a reading; cannot apply the AI timing result</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="549" />
         <source>第 {line} 行第 {column} 个字符「{character}」缺少读音，无法对齐</source>
-        <translation type="unfinished" />
+        <translation>Character {column} on line {line} ("{character}") lacks a reading and cannot be aligned</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/alignment.py" line="188" />
         <source>第 {line} 行第 {column} 个字符「{character}」缺少读音，无法生成对齐 token</source>
-        <translation type="unfinished" />
+        <translation>Character {column} on line {line} ("{character}") lacks a reading; cannot generate alignment tokens</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="373" />
         <source>第 {line} 行第 {column} 字「{character}」</source>
-        <translation type="unfinished" />
+        <translation>Line {line}, character {column}: "{character}"</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/resolver.py" line="259" />
         <source>第 {line} 行自动注音失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Automatic ruby failed on line {line}: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="318" />
         <source>第{line}行「{text}」</source>
-        <translation type="unfinished" />
+        <translation>Line {line}: "{text}"</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt_exporter.py" line="26" />
         <source>纯文本时间标签格式</source>
-        <translation type="unfinished" />
+        <translation>Plain-text time tag format</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="488" />
         <source>编码 MP3...</source>
-        <translation type="unfinished" />
+        <translation>Encoding MP3...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="1089" />
         <source>缺少 lines 数组</source>
-        <translation type="unfinished" />
+        <translation>Missing lines array</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/manifest.py" line="162" />
         <source>缺少 tag_name</source>
-        <translation type="unfinished" />
+        <translation>Missing tag_name</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="320" />
         <source>缺少分词器文件（vocab.json / tokenizer.json / vocab.txt 任一）</source>
-        <translation type="unfinished" />
+        <translation>Missing tokenizer file (any of vocab.json / tokenizer.json / vocab.txt)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1063" />
         <source>缺少对齐依赖（{missing}），请下载对齐运行环境</source>
-        <translation type="unfinished" />
+        <translation>Missing alignment dependencies ({missing}); download the alignment runtime</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="292" />
         <source>缺少模型权重（model.safetensors 或 pytorch_model.bin）</source>
-        <translation type="unfinished" />
+        <translation>Missing model weights (model.safetensors or pytorch_model.bin)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="666" />
         <source>网络异常，重试中（{attempt}/{total}）…</source>
-        <translation type="unfinished" />
+        <translation>Network error; retrying ({attempt}/{total})…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/network_dictionary.py" line="252" />
         <source>网络词典响应非 [success] 开头：{sample!r}</source>
-        <translation type="unfinished" />
+        <translation>Network dictionary response does not start with [success]: {sample!r}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="663" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="690" />
         <source>网络请求失败：{e}</source>
-        <translation type="unfinished" />
+        <translation>Network request failed: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/http_client.py" line="79" />
@@ -4440,225 +4450,225 @@ The same singer may belong to multiple groups; a group with no singer checked in
         <location filename="src/strange_uta_game/updater/http_client.py" line="138" />
         <location filename="src/strange_uta_game/updater/http_client.py" line="231" />
         <source>网络错误: {error}</source>
-        <translation type="unfinished" />
+        <translation>Network error: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/auto_check_service.py" line="2677" />
         <source>罗马音转换</source>
-        <translation type="unfinished" />
+        <translation>Romaji conversion</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="328" />
         <source>自定义模型不兼容：{reason}</source>
-        <translation type="unfinished" />
+        <translation>Incompatible custom model: {reason}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="37" />
         <source>自定义模型仅支持 Wav2Vec2 家族（Wav2Vec2ForCTC 架构 + 拉丁字母/罗马字词表）；Whisper、NeMo 等其它架构，或假名/汉字词表无法用于本对齐流程</source>
-        <translation type="unfinished" />
+        <translation>Custom models must belong to the Wav2Vec2 family (Wav2Vec2ForCTC architecture + a Latin/romaji vocabulary); other architectures such as Whisper or NeMo, or kana/kanji vocabularies, cannot be used in this alignment flow</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="275" />
         <source>节奏点数量不能为负数: {count}</source>
-        <translation type="unfinished" />
+        <translation>Checkpoint count cannot be negative: {count}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/models.py" line="413" />
         <source>节奏点数量不能为负数: {new_count}</source>
-        <translation type="unfinished" />
+        <translation>Checkpoint count cannot be negative: {new_count}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1863" />
         <source>获取依赖 {done}/{total_packages}（{rate:.1f} 包/分）：{text}</source>
-        <translation type="unfinished" />
+        <translation>Fetching dependencies {done}/{total_packages} ({rate:.1f} packages/min): {text}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="618" />
         <source>获取模型文件列表</source>
-        <translation type="unfinished" />
+        <translation>Fetching model file list</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="399" />
         <source>获取模型文件列表失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to fetch the model file list: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="516" />
         <source>获取运行环境清单失败（已尝试 {sources} 个下载源）：</source>
-        <translation type="unfinished" />
+        <translation>Failed to fetch the runtime manifest (tried {sources} download sources):</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1234" />
         <source>虚拟环境创建后未找到 python.exe</source>
-        <translation type="unfinished" />
+        <translation>python.exe was not found after creating the virtual environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="390" />
         <source>行 {line} 字符 '{char}': check_count={cc}</source>
-        <translation type="unfinished" />
+        <translation>Line {line} char '{char}': check_count={cc}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="372" />
         <source>行 {line} 字符 '{char}': check_count={check_count} ruby_parts={count} 注音='{ruby}' 拆分=[{parts_str}]</source>
-        <translation type="unfinished" />
+        <translation>Line {line} char '{char}': check_count={check_count} ruby_parts={count} ruby='{ruby}' split=[{parts_str}]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="445" />
         <source>行索引 {after_line_idx} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>Line index {after_line_idx} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="437" />
         <location filename="src/strange_uta_game/backend/domain/project.py" line="476" />
         <source>行索引 {line_idx} 超出范围</source>
-        <translation type="unfinished" />
+        <translation>Line index {line_idx} is out of range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/planning.py" line="194" />
         <source>行索引必须严格递增：{line_idx} 不晚于前一行 {prev_idx}</source>
-        <translation type="unfinished" />
+        <translation>Line indices must be strictly increasing: {line_idx} is not after the previous line {prev_idx}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1520" />
         <source>解压运行环境失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to extract the runtime environment: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1496" />
         <source>解压运行环境底座…</source>
-        <translation type="unfinished" />
+        <translation>Extracting the runtime base…</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1790" />
         <source>解析依赖：{text}</source>
-        <translation type="unfinished" />
+        <translation>Resolving dependencies: {text}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/manifest.py" line="155" />
         <location filename="src/strange_uta_game/updater/manifest.py" line="259" />
         <source>解析失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Parsing failed: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1174" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1294" />
         <source>计算对齐区间</source>
-        <translation type="unfinished" />
+        <translation>Computing alignment ranges</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="315" />
         <source>该模型的分词器是 SentencePiece 二进制词表（tokenizer.model），本对齐流程需要 vocab.json 形式的 Wav2Vec2 CTC 分词器</source>
-        <translation type="unfinished" />
+        <translation>This model's tokenizer is a SentencePiece binary vocabulary (tokenizer.model); this alignment flow needs a Wav2Vec2 CTC tokenizer in vocab.json form</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1225" />
         <source>该解释器是嵌入式发行版，不支持创建虚拟环境；请使用共享运行环境安装（install_shared）</source>
-        <translation type="unfinished" />
+        <translation>This interpreter is an embedded distribution and cannot create a virtual environment; use the shared runtime installation instead (install_shared)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="381" />
         <source>请求成功，但返回内容未能解析为该行的有效注音（surface 与原文不匹配或行缺失）</source>
-        <translation type="unfinished" />
+        <translation>The request succeeded, but the returned content could not be parsed into valid ruby for that line (the surface does not match the source text or the line is missing)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="402" />
         <source>读取文件失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to read file: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="173" />
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/lyric_parser.py" line="894" />
         <source>读取文件失败: {e}</source>
-        <translation type="unfinished" />
+        <translation>Failed to read file: {e}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1143" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="1264" />
         <source>读取音频</source>
-        <translation type="unfinished" />
+        <translation>Read audio</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="480" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="195" />
         <source>读取音频...</source>
-        <translation type="unfinished" />
+        <translation>Reading audio...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/providers.py" line="583" />
         <source>读取音频失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to read audio: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/sounddevice_engine.py" line="222" />
         <source>读取音频文件...</source>
-        <translation type="unfinished" />
+        <translation>Reading audio file...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="420" />
         <source>转换为 MP3...</source>
-        <translation type="unfinished" />
+        <translation>Converting to MP3...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="168" />
         <source>转移目标不能是被删除的演唱者自身</source>
-        <translation type="unfinished" />
+        <translation>The transfer target cannot be the deleted singer itself</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1386" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1594" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1909" />
         <source>运行环境就绪</source>
-        <translation type="unfinished" />
+        <translation>Runtime ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1516" />
         <source>运行环境底座包含非法路径条目：{filename}</source>
-        <translation type="unfinished" />
+        <translation>The runtime base contains an illegal path entry: {filename}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1529" />
         <source>运行环境底座文件大小不符：{rel}</source>
-        <translation type="unfinished" />
+        <translation>Runtime base file size mismatch: {rel}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1538" />
         <source>运行环境底座缺少 python.exe（清单与实际不符）</source>
-        <translation type="unfinished" />
+        <translation>The runtime base is missing python.exe (the manifest does not match reality)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1527" />
         <source>运行环境底座缺少文件：{rel}</source>
-        <translation type="unfinished" />
+        <translation>The runtime base is missing a file: {rel}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1909" />
         <source>运行环境校验未通过</source>
-        <translation type="unfinished" />
+        <translation>Runtime verification failed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="520" />
         <source>运行环境清单格式不受支持</source>
-        <translation type="unfinished" />
+        <translation>The runtime manifest format is not supported</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="523" />
         <source>运行环境清单缺少下载分片</source>
-        <translation type="unfinished" />
+        <translation>The runtime manifest is missing download shards</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="456" />
         <source>返回内容解析失败：{e}；原始返回：{snippet}</source>
-        <translation type="unfinished" />
+        <translation>Failed to parse the response: {e}; raw response: {snippet}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="107" />
         <source>进程协议版本不匹配（宿主 {host}，worker {protocol_version}）</source>
-        <translation type="unfinished" />
+        <translation>Process protocol version mismatch (host {host}, worker {protocol_version})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/models.py" line="474" />
         <source>连接下载源失败：{error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to connect to the download source: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="410" />
@@ -4668,127 +4678,127 @@ The same singer may belong to multiple groups; a group with no singer checked in
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="365" />
         <source>连接信息不完整：请填写 Base URL、API Key 与模型</source>
-        <translation type="unfinished" />
+        <translation>Incomplete connection info: fill in the Base URL, API Key, and model</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/parsers/llm_ruby.py" line="386" />
         <source>连接成功（{elapsed:.1f}s，模型 {model}）：{sample} → {readings}</source>
-        <translation type="unfinished" />
+        <translation>Connection OK ({elapsed:.1f}s, model {model}): {sample} → {readings}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/srt_exporter.py" line="29" />
         <source>通用字幕格式（SubRip）</source>
-        <translation type="unfinished" />
+        <translation>General subtitle format (SubRip)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_engine.py" line="1032" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/bass_tsm_engine.py" line="531" />
         <location filename="src/strange_uta_game/backend/infrastructure/audio/sounddevice_engine.py" line="495" />
         <source>速度 {speed} 超出范围 [0.2, 2.0]</source>
-        <translation type="unfinished" />
+        <translation>Speed {speed} is out of range [0.2, 2.0]</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/http_client.py" line="118" />
         <source>重定向缺少 Location 头</source>
-        <translation type="unfinished" />
+        <translation>The redirect is missing the Location header</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/tsm_cache.py" line="479" />
         <source>降采样中...</source>
-        <translation type="unfinished" />
+        <translation>Downsampling...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="295" />
         <source>随对齐环境自动获取</source>
-        <translation type="unfinished" />
+        <translation>Fetched automatically with the alignment environment</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/resolver.py" line="374" />
         <source>韩文汉字分析器不可用（{error}），无法为汉字缺口补注音</source>
-        <translation type="unfinished" />
+        <translation>The Korean hanja analyzer is unavailable ({error}); cannot fill missing ruby for kanji</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/audio/video_converter.py" line="368" />
         <source>音频提取完成</source>
-        <translation type="unfinished" />
+        <translation>Audio extraction complete</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="494" />
         <source>音频文件不可用，请先加载音频</source>
-        <translation type="unfinished" />
+        <translation>The audio file is unavailable; load audio first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/service.py" line="497" />
         <source>音频文件不存在：{audio_path}</source>
-        <translation type="unfinished" />
+        <translation>Audio file does not exist: {audio_path}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/project.py" line="99" />
         <source>项目ID不能为空</source>
-        <translation type="unfinished" />
+        <translation>Project ID cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="278" />
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="72" />
         <source>项目为空</source>
-        <translation type="unfinished" />
+        <translation>The project is empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/persistence/sug_io.py" line="424" />
         <source>项目数据解析失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to parse project data: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/export_service.py" line="282" />
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="75" />
         <source>项目没有歌词行</source>
-        <translation type="unfinished" />
+        <translation>The project has no lyric lines</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="778" />
         <location filename="src/strange_uta_game/backend/application/ai_timing/separation.py" line="815" />
         <source>预计剩余 {minutes}:{seconds:02d}</source>
-        <translation type="unfinished" />
+        <translation>About {minutes}:{seconds:02d} remaining</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="116" />
         <source>颜色格式无效: {color} (应为 #RRGGBB)</source>
-        <translation type="unfinished" />
+        <translation>Invalid color format: {color} (expected #RRGGBB)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="167" />
         <source>颜色格式无效: {new_color}</source>
-        <translation type="unfinished" />
+        <translation>Invalid color format: {new_color}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/domain/entities.py" line="172" />
         <source>颜色模式无效: {color_mode}</source>
-        <translation type="unfinished" />
+        <translation>Invalid color mode: {color_mode}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="368" />
         <source>（本机适配器：{adapters}）</source>
-        <translation type="unfinished" />
+        <translation>(Local adapters: {adapters})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/local_models.py" line="445" />
         <source>（模型目录根）</source>
-        <translation type="unfinished" />
+        <translation>(Model directory root)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="389" />
         <source>（版本未知，已达标准入）</source>
-        <translation type="unfinished" />
+        <translation>(Unknown version; accepted as standard)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/runtime.py" line="1817" />
         <source>，总下载量约 {total_mb:.0f}MB</source>
-        <translation type="unfinished" />
+        <translation>, total download about {total_mb:.0f}MB</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="357" />
         <source>；详情：</source>
-        <translation type="unfinished" />
+        <translation>; details:</translation>
     </message>
 </context>
 <context>
@@ -5186,7 +5196,7 @@ All {n} matched timestamps will be lost. Continue?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="32" />
         <source>停顿点标记</source>
-        <translation type="unfinished" />
+        <translation>Pause-point marker</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="85" />
@@ -5196,7 +5206,7 @@ All {n} matched timestamps will be lost. Continue?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="31" />
         <source>后续节奏点</source>
-        <translation type="unfinished" />
+        <translation>Subsequent checkpoints</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="56" />
@@ -5221,7 +5231,7 @@ All {n} matched timestamps will be lost. Continue?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="30" />
         <source>首节奏点</source>
-        <translation type="unfinished" />
+        <translation>First checkpoint</translation>
     </message>
 </context>
 <context>
@@ -5354,22 +5364,25 @@ Boundary handling: if the row head has no preceding timestamp, find the next for
 
 详细堆栈已记录到：{path}
 程序已自动继续运行；若反复出现请携带该日志反馈。</source>
-        <translation type="unfinished" />
+        <translation>{error}
+
+The detailed stack trace was logged to: {path}
+The program continued running automatically; if this keeps happening, please send in this log as feedback.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/crash_guard.py" line="158" />
         <source>未知异常</source>
-        <translation type="unfinished" />
+        <translation>Unknown exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/crash_guard.py" line="280" />
         <source>程序遇到未处理的错误</source>
-        <translation type="unfinished" />
+        <translation>The program hit an unhandled error</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/crash_guard.py" line="136" />
         <source>继续运行</source>
-        <translation type="unfinished" />
+        <translation>Continue running</translation>
     </message>
 </context>
 <context>
@@ -5397,7 +5410,7 @@ Boundary handling: if the row head has no preceding timestamp, find the next for
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="542" />
         <source>ハングル（韩文谚文）</source>
-        <translation>ハングル（韓国語）</translation>
+        <translation>Hangul (Korean)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="546" />
@@ -5485,7 +5498,7 @@ Boundary handling: if the row head has no preceding timestamp, find the next for
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="432" />
         <source>ハングル（韩文谚文）</source>
-        <translation>ハングル（韓国語）</translation>
+        <translation>Hangul (Korean)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="436" />
@@ -6045,7 +6058,7 @@ Example: {微笑||ほほ,え}ん  /  {大冒険||だ|い,ぼ|う,け|ん}</trans
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="1024" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="971" />
@@ -6155,12 +6168,13 @@ Example: {微笑||ほほ,え}ん  /  {大冒険||だ|い,ぼ|う,け|ん}</trans
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3111" />
         <source>
 ...（还有 {count} 项未显示）</source>
-        <translation type="unfinished" />
+        <translation>
+...({count} more not shown)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3105" />
         <source>  第 {line} 句 第 {pos} 字「{ch}」：{reason}</source>
-        <translation type="unfinished" />
+        <translation>  Line {line} char {pos} '{ch}': {reason}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10125" />
@@ -6190,7 +6204,7 @@ Example: {微笑||ほほ,え}ん  /  {大冒険||だ|い,ぼ|う,け|ん}</trans
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6168" />
         <source>BPM 自动识别</source>
-        <translation type="unfinished" />
+        <translation>Automatic BPM detection</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7911" />
@@ -6222,12 +6236,12 @@ Example: {微笑||ほほ,え}ん  /  {大冒険||だ|い,ぼ|う,け|ん}</trans
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4318" />
         <source>{n} 个导唱待办因缺少时间戳、间隔无效或早于 0 秒而跳过（其中 {zero} 处早于 0 秒）。</source>
-        <translation type="unfinished" />
+        <translation>{n} guide-vocal items were skipped due to missing timestamps, invalid gaps, or times earlier than 0 s ({zero} of them earlier than 0 s).</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4355" />
         <source>{n} 处因缺时间戳、间隔无效或早于 0 秒而跳过。</source>
-        <translation type="unfinished" />
+        <translation>{n} items were skipped due to missing timestamps, invalid gaps, or times earlier than 0 s.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5337" />
@@ -6365,7 +6379,7 @@ Continue anyway?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3078" />
         <source>修改字符（第 {line} 句 第 {start}-{end} 字）</source>
-        <translation type="unfinished" />
+        <translation>Modify characters (line {line}, chars {start}-{end})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3009" />
@@ -6380,17 +6394,17 @@ Continue anyway?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3147" />
         <source>修改选中行（第 {line} 句）</source>
-        <translation type="unfinished" />
+        <translation>Modify selected line (line {line})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4769" />
         <source>候选中另有 {n} 处导唱时间早于 0 秒，未执行且保留待办。</source>
-        <translation type="unfinished" />
+        <translation>Another {n} guide-vocal candidates were earlier than 0 s; they were not applied and remain to do.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6162" />
         <source>偏移已对齐首音</source>
-        <translation type="unfinished" />
+        <translation>Offset aligned to the first note</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1394" />
@@ -6410,7 +6424,7 @@ Continue anyway?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11479" />
         <source>全部转为罗马字注音</source>
-        <translation type="unfinished" />
+        <translation>Convert all to romaji ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10561" />
@@ -6430,7 +6444,7 @@ Continue anyway?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4357" />
         <source>其中 {n} 处导唱时间早于 0 秒。</source>
-        <translation type="unfinished" />
+        <translation>{n} of them had guide-vocal times earlier than 0 s.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2429" />
@@ -6497,7 +6511,7 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5886" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8581" />
         <source>划选设置演唱者</source>
-        <translation type="unfinished" />
+        <translation>Set singer for selection</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5162" />
@@ -6541,7 +6555,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3483" />
         <source>删除所选字符注音（{label}）</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby of selected characters ({label})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4074" />
@@ -6553,7 +6567,7 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8600" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8617" />
         <source>删除时间戳</source>
-        <translation type="unfinished" />
+        <translation>Delete timestamps</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8764" />
@@ -6569,7 +6583,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3462" />
         <source>删除选中行注音（第 {line} 句）</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby of selected line (line {line})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1396" />
@@ -6644,12 +6658,12 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8658" />
         <source>在前插入空格</source>
-        <translation type="unfinished" />
+        <translation>Insert space before</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8797" />
         <source>在前插入空行</source>
-        <translation type="unfinished" />
+        <translation>Insert blank line before</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4363" />
@@ -6659,7 +6673,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4336" />
         <source>填充所有导唱待办（{count} 处）</source>
-        <translation type="unfinished" />
+        <translation>Fill all guide-vocal items ({count})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8839" />
@@ -6679,7 +6693,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1946" />
         <source>复制纯文本</source>
-        <translation type="unfinished" />
+        <translation>Copy plain text</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9857" />
@@ -6754,7 +6768,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3559" />
         <source>已删除 {n} 个注音</source>
-        <translation type="unfinished" />
+        <translation>Deleted {n} ruby entries</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3307" />
@@ -6801,7 +6815,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1969" />
         <source>已复制纯文本 {n} 个字符</source>
-        <translation type="unfinished" />
+        <translation>Copied {n} characters of plain text</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8024" />
@@ -6897,7 +6911,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1659" />
         <source>当前项目已有歌词，不能把 TTML/XML 当普通文本插入。请先新建项目，或使用「加载歌词」替换。</source>
-        <translation type="unfinished" />
+        <translation>The current project already has lyrics; TTML/XML cannot be inserted as plain text. Create a new project first, or use "Load lyrics" to replace.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2316" />
@@ -6970,12 +6984,12 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3531" />
         <source>所选范围内没有需要删除的注音</source>
-        <translation type="unfinished" />
+        <translation>No ruby to delete in the selected range</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11043" />
         <source>所选行是翻译/音译/和声副轴，不参与主歌词注音分析</source>
-        <translation type="unfinished" />
+        <translation>The selected line is a translation/transliteration/harmony auxiliary track and is not part of the main lyric ruby analysis</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3651" />
@@ -7067,7 +7081,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4359" />
         <source>提醒：{n} 处与前面的歌词重叠，已按设置插入。</source>
-        <translation type="unfinished" />
+        <translation>Note: {n} items overlap the preceding lyrics and were inserted according to your settings.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4175" />
@@ -7077,7 +7091,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4228" />
         <source>插入导唱符（第 {line} 句 第 {pos} 字前）</source>
-        <translation type="unfinished" />
+        <translation>Insert guide symbol (line {line}, before char {pos})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7622" />
@@ -7130,7 +7144,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="824" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7611" />
@@ -7199,7 +7213,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11042" />
         <source>无需分析</source>
-        <translation type="unfinished" />
+        <translation>No analysis needed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4488" />
@@ -7294,7 +7308,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6767" />
         <source>校验时间戳（截断超长 timestamps）</source>
-        <translation type="unfinished" />
+        <translation>Validate timestamps (truncate overlong timestamps)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4567" />
@@ -7304,12 +7318,12 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1658" />
         <source>检测到 TTML 歌词</source>
-        <translation type="unfinished" />
+        <translation>TTML lyrics detected</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9270" />
         <source>检测到界面卡顿超过 500ms，打轴时间可能存在偏差</source>
-        <translation type="unfinished" />
+        <translation>The UI stalled for over 500ms; tagging times may be off</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6220" />
@@ -7361,7 +7375,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10777" />
         <source>正在片假名注音</source>
-        <translation type="unfinished" />
+        <translation>Applying katakana ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10520" />
@@ -7469,12 +7483,12 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10823" />
         <source>片假名注音</source>
-        <translation type="unfinished" />
+        <translation>Katakana ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10843" />
         <source>片假名注音失败</source>
-        <translation type="unfinished" />
+        <translation>Katakana ruby failed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4644" />
@@ -7484,7 +7498,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9269" />
         <source>界面卡顿</source>
-        <translation type="unfinished" />
+        <translation>UI stall</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4899" />
@@ -7534,7 +7548,7 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1755" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1821" />
         <source>粘贴内联格式</source>
-        <translation type="unfinished" />
+        <translation>Paste inline format</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1700" />
@@ -7548,7 +7562,7 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2057" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2128" />
         <source>粘贴字符注音分析</source>
-        <translation type="unfinished" />
+        <translation>Paste character ruby analysis</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6347" />
@@ -7568,17 +7582,17 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7267" />
         <source>编辑字符（第 {line} 句 第 {pos} 字）</source>
-        <translation type="unfinished" />
+        <translation>Edit character (line {line}, char {pos})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7078" />
         <source>编辑注音（第 {line} 句 第 {pos} 字）</source>
-        <translation type="unfinished" />
+        <translation>Edit ruby (line {line}, char {pos})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7263" />
         <source>编辑连词（第 {line} 句 第 {start}-{end} 字）</source>
-        <translation type="unfinished" />
+        <translation>Edit linked words (line {line}, chars {start}-{end})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10607" />
@@ -7692,7 +7706,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3449" />
         <source>请先在歌词中选择要删除注音的行</source>
-        <translation type="unfinished" />
+        <translation>Select the lyric line to delete ruby from first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4868" />
@@ -7712,7 +7726,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3473" />
         <source>请先选择要删除注音的字符</source>
-        <translation type="unfinished" />
+        <translation>Select the characters to delete ruby from first</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4956" />
@@ -7768,12 +7782,12 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7864" />
         <source>调整节奏点</source>
-        <translation type="unfinished" />
+        <translation>Adjust checkpoints</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4132" />
         <source>跨字符选区操作</source>
-        <translation type="unfinished" />
+        <translation>Cross-character selection operation</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5058" />
@@ -7953,7 +7967,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="135" />
         <source>删除所选字符注音</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby of selected characters</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="180" />
@@ -7963,7 +7977,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="134" />
         <source>删除选中行注音</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby of selected line</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="223" />
@@ -8221,7 +8235,7 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
     <message>
         <location filename="src/strange_uta_game/frontend/export/emoji_tag_dialog.py" line="370" />
         <source>未指定</source>
-        <translation type="unfinished" />
+        <translation>Not specified</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/emoji_tag_dialog.py" line="454" />
@@ -8306,7 +8320,7 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="527" />
         <source>TTML（Beta）</source>
-        <translation type="unfinished" />
+        <translation>TTML (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="409" />
@@ -8316,7 +8330,7 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="922" />
         <source>主·</source>
-        <translation type="unfinished" />
+        <translation>Main·</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1034" />
@@ -8382,7 +8396,7 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="203" />
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1634" />
         <source>取消导出</source>
-        <translation type="unfinished" />
+        <translation>Cancel export</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="608" />
@@ -8412,7 +8426,8 @@ Enable this feature?</translation>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1459" />
         <source>多个分组的导出文件名相同：{filename}
 请修改轴分组名称后重试</source>
-        <translation type="unfinished" />
+        <translation>Multiple groups have the same export filename: {filename}
+Rename the timing groups and retry</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1396" />
@@ -8434,7 +8449,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1684" />
         <source>导出失败（成功 {n} / 失败 {m}）</source>
-        <translation type="unfinished" />
+        <translation>Export failed ({n} succeeded / {m} failed)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="356" />
@@ -8444,7 +8459,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1699" />
         <source>导出已取消，未写入任何文件</source>
-        <translation type="unfinished" />
+        <translation>Export cancelled; no files were written</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1671" />
@@ -8459,7 +8474,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1458" />
         <source>导出文件名冲突</source>
-        <translation type="unfinished" />
+        <translation>Export filename conflict</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="713" />
@@ -8516,7 +8531,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="788" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="301" />
@@ -8601,7 +8616,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1608" />
         <source>正在导出</source>
-        <translation type="unfinished" />
+        <translation>Exporting</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="716" />
@@ -8617,7 +8632,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1395" />
         <source>注音按{mode}均分</source>
-        <translation type="unfinished" />
+        <translation>Ruby distributed evenly by {mode}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="294" />
@@ -8661,7 +8676,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1448" />
         <source>轴{n}</source>
-        <translation type="unfinished" />
+        <translation>Axis {n}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="285" />
@@ -8736,7 +8751,7 @@ Enable this feature?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="44" />
         <source>TTML（Beta）</source>
-        <translation type="unfinished" />
+        <translation>TTML (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="69" />
@@ -8796,7 +8811,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/workers.py" line="582" />
         <source>导出中</source>
-        <translation type="unfinished" />
+        <translation>Exporting</translation>
     </message>
 </context>
 <context>
@@ -8809,17 +8824,17 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1040" />
         <source>TTML 导入提示（Beta）</source>
-        <translation type="unfinished" />
+        <translation>TTML import notice (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1209" />
         <source>TTML 文件无效</source>
-        <translation type="unfinished" />
+        <translation>Invalid TTML file</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1220" />
         <source>TTML 文件没有歌词</source>
-        <translation type="unfinished" />
+        <translation>The TTML file has no lyrics</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1535" />
@@ -8914,7 +8929,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1093" />
         <source>已有歌词解析正在进行</source>
-        <translation type="unfinished" />
+        <translation>Another lyric parse is already in progress</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="591" />
@@ -9001,7 +9016,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1082" />
         <source>歌词内容为空</source>
-        <translation type="unfinished" />
+        <translation>Lyric content is empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1024" />
@@ -9012,7 +9027,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="345" />
         <source>歌词文件 (*.lrc *.txt *.kra *.krl *.srt *.ass *.ttml);;TTML（Beta） (*.ttml);;所有文件 (*.*)</source>
-        <translation type="unfinished" />
+        <translation>Lyric files (*.lrc *.txt *.kra *.krl *.srt *.ass *.ttml);;TTML (Beta) (*.ttml);;All files (*.*)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1002" />
@@ -9060,7 +9075,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1221" />
         <source>没有解析到可导入的歌词行，当前项目保持不变。</source>
-        <translation type="unfinished" />
+        <translation>No importable lyric lines were parsed; the current project is unchanged.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="549" />
@@ -9114,7 +9129,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="890" />
         <source>项目已切换，本次歌词导入已取消</source>
-        <translation type="unfinished" />
+        <translation>The project changed; this lyric import was cancelled</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1476" />
@@ -9284,84 +9299,84 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="27" />
         <source>BPM</source>
-        <translation type="unfinished" />
+        <translation>BPM</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="149" />
         <source>BPM 检测失败，请手动输入或重新检测</source>
-        <translation type="unfinished" />
+        <translation>BPM detection failed; enter it manually or detect again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="137" />
         <source>倍速候选</source>
-        <translation type="unfinished" />
+        <translation>Double-speed candidate</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="135" />
         <source>半速候选</source>
-        <translation type="unfinished" />
+        <translation>Half-speed candidate</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="104" />
         <source>取消检测</source>
-        <translation type="unfinished" />
+        <translation>Cancel detection</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="144" />
         <source>已填入检测值；可选择半速或倍速，也可手动修改 BPM</source>
-        <translation type="unfinished" />
+        <translation>Detected value filled in; you can choose half/double speed or edit the BPM manually</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="131" />
         <source>未能可靠识别 BPM，请手动输入或重新检测</source>
-        <translation type="unfinished" />
+        <translation>Could not reliably detect the BPM; enter it manually or detect again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="136" />
         <source>检测值</source>
-        <translation type="unfinished" />
+        <translation>Detected value</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="95" />
         <source>检测后自动填入 BPM，也可手动输入</source>
-        <translation type="unfinished" />
+        <translation>Fills in the BPM after detection; manual input is also allowed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="39" />
         <source>检测后自动填入 BPM，也可选择半速或倍速</source>
-        <translation type="unfinished" />
+        <translation>Fills in the BPM after detection; half/double speed can also be chosen</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="115" />
         <source>检测已取消，可手动输入 BPM 或重新检测</source>
-        <translation type="unfinished" />
+        <translation>Detection cancelled; enter the BPM manually or detect again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="105" />
         <source>正在检测 BPM…完成后自动填入检测值</source>
-        <translation type="unfinished" />
+        <translation>Detecting BPM… the detected value is filled in when done</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="42" />
         <source>每个导唱符占一个四分音符</source>
-        <translation type="unfinished" />
+        <translation>Each guide symbol takes one quarter note</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="98" />
         <source>请先加载音频，或手动输入 BPM</source>
-        <translation type="unfinished" />
+        <translation>Load audio first, or enter the BPM manually</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="33" />
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="119" />
         <source>重新检测</source>
-        <translation type="unfinished" />
+        <translation>Detect again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="82" />
         <location filename="src/strange_uta_game/frontend/editor/timing/guide_bpm.py" line="155" />
         <source>音频已变化，请重新检测 BPM</source>
-        <translation type="unfinished" />
+        <translation>The audio changed; detect the BPM again</translation>
     </message>
 </context>
 <context>
@@ -9379,12 +9394,12 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="500" />
         <source>TTML 导入提示（Beta）</source>
-        <translation type="unfinished" />
+        <translation>TTML import notice (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="453" />
         <source>TTML 没有歌词</source>
-        <translation type="unfinished" />
+        <translation>The TTML has no lyrics</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="370" />
@@ -9419,7 +9434,16 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
 - TTML / AMLL 格式（Beta）
 
 导入文件将自动填充此区域，创建项目时解析</source>
-        <translation type="unfinished" />
+        <translation>Paste lyric text here...
+Supported formats:
+- Plain text (one line per sentence)
+- LRC format (per-line/per-character/enhanced)
+- ASS subtitle format
+- SRT subtitle format
+- KRA format
+- TTML / AMLL format (Beta)
+
+Importing a file fills this area automatically; it is parsed when the project is created</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="720" />
@@ -9477,12 +9501,12 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="306" />
         <source>支持 LRC/ASS/SRT/TXT/KRA/TTML（Beta）</source>
-        <translation type="unfinished" />
+        <translation>Supports LRC/ASS/SRT/TXT/KRA/TTML (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="151" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="277" />
@@ -9492,7 +9516,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="740" />
         <source>无法解码文件: {error}</source>
-        <translation type="unfinished" />
+        <translation>Cannot decode file: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="1161" />
@@ -9517,7 +9541,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="394" />
         <source>歌词文件 (*.lrc *.txt *.kra *.krl *.ass *.srt *.ttml);;TTML（Beta） (*.ttml);;所有文件 (*.*)</source>
-        <translation type="unfinished" />
+        <translation>Lyric files (*.lrc *.txt *.kra *.krl *.srt *.ass *.ttml);;TTML (Beta) (*.ttml);;All files (*.*)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="435" />
@@ -9527,7 +9551,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="281" />
         <source>歌词文本（支持粘贴或导入 LRC/ASS/SRT/TXT/TTML Beta）</source>
-        <translation type="unfinished" />
+        <translation>Lyric text (paste or import LRC/ASS/SRT/TXT/TTML Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="1275" />
@@ -9552,7 +9576,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="454" />
         <source>没有解析到可导入的歌词行，未创建项目。</source>
-        <translation type="unfinished" />
+        <translation>No importable lyric lines were parsed; no project was created.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="311" />
@@ -9577,7 +9601,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="742" />
         <source>读取文件失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to read file: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/home/home_interface.py" line="392" />
@@ -9631,29 +9655,32 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1043" />
         <source>
 ⚠ 与前面的歌词重叠 {n}ms，仍可插入</source>
-        <translation type="unfinished" />
+        <translation>
+⚠ Overlaps the preceding lyrics by {n}ms; can still be inserted</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1038" />
         <source>
 ⚠ 时间早于 0 秒，无法插入；批量填充时将跳过此处</source>
-        <translation type="unfinished" />
+        <translation>
+⚠ Time is earlier than 0 s and cannot be inserted; bulk fill will skip this item</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1036" />
         <source>
 反向尾标记：{t:.3f}s</source>
-        <translation type="unfinished" />
+        <translation>
+Reverse tail marker: {t:.3f}s</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1115" />
         <source>BPM 或时间分配方式无效，请检查设置。</source>
-        <translation type="unfinished" />
+        <translation>Invalid BPM or time-allocation mode; check the settings.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1031" />
         <source>……</source>
-        <translation type="unfinished" />
+        <translation>……</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="873" />
@@ -9683,7 +9710,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1113" />
         <source>导唱时间早于 0 秒，请减少数量或提高 BPM。</source>
-        <translation type="unfinished" />
+        <translation>The guide-vocal time is earlier than 0 s; reduce the count or raise the BPM.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="868" />
@@ -9698,7 +9725,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1021" />
         <source>当前字符没有时间戳，无法计算</source>
-        <translation type="unfinished" />
+        <translation>The current character has no timestamp; cannot calculate</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="862" />
@@ -9723,12 +9750,12 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="882" />
         <source>按 BPM（每个导唱符一拍）</source>
-        <translation type="unfinished" />
+        <translation>By BPM (one beat per guide symbol)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1010" />
         <source>按当前持续时间或空档分配导唱符</source>
-        <translation type="unfinished" />
+        <translation>Distribute guide symbols over the current duration or gap</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="850" />
@@ -9738,7 +9765,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1111" />
         <source>无法插入导唱符</source>
-        <translation type="unfinished" />
+        <translation>Cannot insert guide symbol</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1123" />
@@ -9759,7 +9786,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="905" />
         <source>时间预览:</source>
-        <translation type="unfinished" />
+        <translation>Time preview:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="879" />
@@ -9770,7 +9797,8 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1032" />
         <source>每拍 {beat:.3f}ms，{n} 拍共 {total:.3f}ms
 {times}</source>
-        <translation type="unfinished" />
+        <translation>{beat:.3f}ms per beat, {total:.3f}ms for {n} beats
+{times}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="951" />
@@ -9790,7 +9818,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1017" />
         <source>请输入 1～999 个导唱符</source>
-        <translation type="unfinished" />
+        <translation>Enter 1-999 guide symbols</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1134" />
@@ -9808,12 +9836,12 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="702" />
         <source>启动 Updater 失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to start Updater: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="670" />
         <source>无法复制 Updater.exe 到临时目录: {error}</source>
-        <translation type="unfinished" />
+        <translation>Cannot copy Updater.exe to the temp directory: {error}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="421" />
@@ -9829,7 +9857,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="645" />
         <source>未找到 Updater.exe。请重新下载完整安装包，或确保 Updater.exe 与主程序位于同一目录。</source>
-        <translation type="unfinished" />
+        <translation>Updater.exe was not found. Re-download the full installer, or make sure Updater.exe is in the same folder as the main program.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="507" />
@@ -9870,7 +9898,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/updater/installer.py" line="537" />
         <source>网络错误: {error}</source>
-        <translation type="unfinished" />
+        <translation>Network error: {error}</translation>
     </message>
 </context>
 <context>
@@ -10023,7 +10051,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="871" />
         <source>+停顿点1</source>
-        <translation type="unfinished" />
+        <translation>+pause point 1</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="466" />
@@ -10033,18 +10061,19 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="438" />
         <source>TTML 导出时写入 div 的 itunes:song-part；这是歌曲段落（Verse / Chorus 等），不是演唱者分配；留空表示不标段落</source>
-        <translation type="unfinished" />
+        <translation>Written to the div's itunes:song-part when exporting TTML; this is a song section (Verse / Chorus, etc.), not a singer assignment; leave empty to omit the section</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="435" />
         <source>Verse / Chorus / PreChorus / Bridge / Intro / Outro ...</source>
-        <translation type="unfinished" />
+        <translation>Verse / Chorus / PreChorus / Bridge / Intro / Outro ...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="693" />
         <source>以下演唱者名称包含分隔符「,」，会破坏演唱者列的逗号分隔，请先在演唱者界面改名：
 {names}</source>
-        <translation type="unfinished" />
+        <translation>The following singer names contain the separator "," and would break the comma-separated singer column; rename them in the singer screen first:
+{names}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="482" />
@@ -10084,7 +10113,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="760" />
         <source>字符级标志已丢弃</source>
-        <translation type="unfinished" />
+        <translation>Character-level flags were discarded</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="773" />
@@ -10109,7 +10138,7 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="692" />
         <source>无法保存：演唱者名含逗号</source>
-        <translation type="unfinished" />
+        <translation>Cannot save: singer names contain commas</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="588" />
@@ -10135,12 +10164,12 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="761" />
         <source>本次保存增删了字符，原有字符上的强制演唱者标签/导唱标记无法按位对齐，已被丢弃</source>
-        <translation type="unfinished" />
+        <translation>This save added/removed characters, so forced singer tags/guide marks on existing characters cannot be aligned by position and were discarded</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="432" />
         <source>段落：</source>
-        <translation type="unfinished" />
+        <translation>Section:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="589" />
@@ -10165,37 +10194,37 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="803" />
         <source>行 {row}: 字符不能为空</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: character cannot be empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="882" />
         <source>行 {row}: 无法解析时间 '{value}'</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: cannot parse time '{value}'</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="869" />
         <source>行 {row}: 时间戳个数 {count} 超过上限 {limit}（节奏点 {total}{pause}）</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: timestamp count {count} exceeds the limit {limit} (checkpoints {total}{pause})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="847" />
         <source>行 {row}: 注音段数 {count} 少于节奏点总数 {total}</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: ruby segment count {count} is less than the total checkpoint count {total}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="854" />
         <source>行 {row}: 注音段数 {count} 超过预期 {expected}（节奏点 {total} + cc=0 字符 {zero}）</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: ruby segment count {count} exceeds the expected {expected} (checkpoints {total} + cc=0 chars {zero})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="828" />
         <source>行 {row}: 节奏点 '{token}' 不是整数</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: checkpoint '{token}' is not an integer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="817" />
         <source>行 {row}: 节奏点列需 {n} 项（与字符数一致），当前 {actual} 项</source>
-        <translation type="unfinished" />
+        <translation>Row {row}: the checkpoint column needs {n} entries (one per character), currently {actual}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/line_interface.py" line="412" />
@@ -10268,7 +10297,7 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/lyric_loader.py" line="556" />
         <source>正在解析 TTML 格式...</source>
-        <translation type="unfinished" />
+        <translation>Parsing TTML format...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/lyric_loader.py" line="504" />
@@ -10306,12 +10335,12 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="2148" />
         <source>TTML 中没有可导入的歌词行</source>
-        <translation type="unfinished" />
+        <translation>No importable lyric lines in the TTML</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="2136" />
         <source>TTML 内容为空</source>
-        <translation type="unfinished" />
+        <translation>TTML content is empty</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="979" />
@@ -10336,12 +10365,12 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="677" />
         <source>主题切换异常</source>
-        <translation type="unfinished" />
+        <translation>Theme switch exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1637" />
         <source>仅支持 .sug 项目、歌词（LRC/TXT/KRA/KRL/SRT/ASS/TTML）及音频/视频文件</source>
-        <translation type="unfinished" />
+        <translation>Only .sug projects, lyric files (LRC/TXT/KRA/KRL/SRT/ASS/TTML), and audio/video files are supported</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1940" />
@@ -10403,7 +10432,7 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1029" />
         <source>命令状态异常</source>
-        <translation type="unfinished" />
+        <translation>Command state exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="950" />
@@ -10439,7 +10468,7 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="2170" />
         <source>当前项目有未保存歌词。请先保存，或传 force=True 强制替换。</source>
-        <translation type="unfinished" />
+        <translation>The current project has unsaved lyrics. Save first, or pass force=True to force replacement.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1259" />
@@ -10481,7 +10510,7 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1018" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1618" />
@@ -10497,7 +10526,7 @@ PausePoint column: 'Yes' marks pause point (separate release time), empty cancel
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="2225" />
         <source>无法导入 TTML（Beta）</source>
-        <translation type="unfinished" />
+        <translation>Cannot import TTML (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="1617" />
@@ -10645,7 +10674,7 @@ Load to restore?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="2158" />
         <source>正在解析另一份歌词，请稍后再试</source>
-        <translation type="unfinished" />
+        <translation>Another lyric file is being parsed; try again later</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/main_window.py" line="779" />
@@ -11197,7 +11226,7 @@ Ruby format: {source||seg1,seg2,...} (| splits mora, , splits chars within a blo
         <location filename="src/strange_uta_game/frontend/online/online_interface.py" line="19" />
         <location filename="src/strange_uta_game/frontend/online/online_interface.py" line="27" />
         <source>在线查询 - 暂未开发</source>
-        <translation type="unfinished" />
+        <translation>Online lookup - not developed yet</translation>
     </message>
 </context>
 <context>
@@ -11443,7 +11472,7 @@ Next group (low opacity preview).</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/dictionary.py" line="100" />
         <source>📒 本地词典</source>
-        <translation type="unfinished" />
+        <translation>📒 Local dictionary</translation>
     </message>
 </context>
 <context>
@@ -11451,7 +11480,7 @@ Next group (low opacity preview).</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/project_store.py" line="512" />
         <source>正在序列化项目数据...</source>
-        <translation type="unfinished" />
+        <translation>Serializing project data...</translation>
     </message>
 </context>
 <context>
@@ -11500,7 +11529,10 @@ Next group (low opacity preview).</translation>
 
 「覆盖修改」：写入{action}结果，未应用的修改将被丢弃；
 「保留修改」：放弃{action}结果，编辑框内容保持不变。</source>
-        <translation type="unfinished" />
+        <translation>{action} completed, but the edits in the editor have not been applied yet.
+
+"Overwrite edits": write the {action} result and discard unapplied edits;
+"Keep edits": discard the {action} result and leave the editor content unchanged.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1269" />
@@ -11517,7 +11549,7 @@ Next group (low opacity preview).</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1759" />
         <source>保留修改</source>
-        <translation type="unfinished" />
+        <translation>Keep edits</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="609" />
@@ -11583,7 +11615,7 @@ Next group (low opacity preview).</translation>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1506" />
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1511" />
         <source>删除注音</source>
-        <translation type="unfinished" />
+        <translation>Delete ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1537" />
@@ -11644,7 +11676,7 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1764" />
         <source>已保留修改</source>
-        <translation type="unfinished" />
+        <translation>Edits kept</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1518" />
@@ -11654,7 +11686,7 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1765" />
         <source>已放弃{action}结果，编辑框内容未变</source>
-        <translation type="unfinished" />
+        <translation>Discarded the {action} result; the editor content is unchanged</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1922" />
@@ -11674,7 +11706,7 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1913" />
         <source>应用全文本更改</source>
-        <translation type="unfinished" />
+        <translation>Apply full-text changes</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1921" />
@@ -11707,7 +11739,7 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="776" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1679" />
@@ -11731,7 +11763,7 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1753" />
         <source>有未应用的修改</source>
-        <translation type="unfinished" />
+        <translation>There are unapplied edits</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="654" />
@@ -11790,12 +11822,12 @@ Example: {大冒険||[00:01.00]だ|[00:01.20]い,...}</translation>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1338" />
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1343" />
         <source>自动分析注音</source>
-        <translation type="unfinished" />
+        <translation>Auto-analyze ruby</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1759" />
         <source>覆盖修改</source>
-        <translation type="unfinished" />
+        <translation>Overwrite edits</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1217" />
@@ -12561,7 +12593,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="344" />
         <source>为中文歌词自动添加片假名近似音注音</source>
-        <translation type="unfinished" />
+        <translation>Automatically add katakana approximate ruby for Chinese lyrics</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="318" />
@@ -12666,7 +12698,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="341" />
         <source>减少当前字符的节奏点数量（默认 3）</source>
-        <translation type="unfinished" />
+        <translation>Decrease the current character's checkpoint count (default 3)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="297" />
@@ -12726,7 +12758,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="342" />
         <source>切换当前字符的停顿点标记（默认 2）</source>
-        <translation type="unfinished" />
+        <translation>Toggle the current character's pause-point mark (default 2)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="299" />
@@ -12736,7 +12768,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="343" />
         <source>切换当前字符的停顿点标记（默认句号）</source>
-        <translation type="unfinished" />
+        <translation>Toggle the current character's pause-point mark (default period)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="302" />
@@ -12931,7 +12963,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="340" />
         <source>增加当前字符的节奏点数量（默认 1）</source>
-        <translation type="unfinished" />
+        <translation>Increase the current character's checkpoint count (default 1)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="294" />
@@ -12967,7 +12999,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="268" />
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="345" />
         <source>复制纯文本</source>
-        <translation type="unfinished" />
+        <translation>Copy plain text</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="331" />
@@ -12978,7 +13010,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="332" />
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="346" />
         <source>复制选中字符的正文文本（不含注音、节奏点、时间码），可粘贴到任何位置</source>
-        <translation type="unfinished" />
+        <translation>Copy the body text of selected characters (without ruby, checkpoints, or timecodes); can be pasted anywhere</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="267" />
@@ -13545,7 +13577,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="565" />
         <source>名称中会破坏歌词标注/导出序列的字符已替换为全角：{name}</source>
-        <translation type="unfinished" />
+        <translation>Characters in the name that would break lyric annotations/export sequences were replaced with full-width ones: {name}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="191" />
@@ -13565,7 +13597,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="564" />
         <source>演唱者名称已自动修正</source>
-        <translation type="unfinished" />
+        <translation>Singer name auto-corrected</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="367" />
@@ -13595,7 +13627,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="279" />
         <source>该演唱者已是默认演唱者</source>
-        <translation type="unfinished" />
+        <translation>This singer is already the default singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="190" />
@@ -13605,7 +13637,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="324" />
         <source>选择演唱者颜色</source>
-        <translation type="unfinished" />
+        <translation>Choose singer color</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="390" />
@@ -13742,7 +13774,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1867" />
         <source>删除 {n} 位演唱者</source>
-        <translation type="unfinished" />
+        <translation>Delete {n} singer(s)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1862" />
@@ -13762,7 +13794,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2095" />
         <source>加载演唱者预设（{n} 位）</source>
-        <translation type="unfinished" />
+        <translation>Load singer preset ({n} singers)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1847" />
@@ -13777,7 +13809,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1890" />
         <source>启用演唱者</source>
-        <translation type="unfinished" />
+        <translation>Enable singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1663" />
@@ -13803,7 +13835,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1354" />
         <source>工程中有会破坏歌词标注/导出序列的字符，已替换为全角：{names}</source>
-        <translation type="unfinished" />
+        <translation>The project contains characters that would break lyric annotations/export sequences; they were replaced with full-width ones: {names}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2103" />
@@ -13879,7 +13911,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1389" />
         <source>数据刷新异常</source>
-        <translation type="unfinished" />
+        <translation>Data refresh exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1950" />
@@ -13900,7 +13932,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1715" />
         <source>服务未就绪</source>
-        <translation type="unfinished" />
+        <translation>Service not ready</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1419" />
@@ -13938,17 +13970,17 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1742" />
         <source>添加演唱者 {name}</source>
-        <translation type="unfinished" />
+        <translation>Add singer {name}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1353" />
         <source>演唱者名称已自动修复</source>
-        <translation type="unfinished" />
+        <translation>Singer names auto-fixed</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1715" />
         <source>演唱者服务尚未初始化，请稍后重试</source>
-        <translation type="unfinished" />
+        <translation>The singer service is not initialized yet; try again later</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1159" />
@@ -13958,7 +13990,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1149" />
         <source>界面重建异常</source>
-        <translation type="unfinished" />
+        <translation>UI rebuild exception</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1842" />
@@ -13986,12 +14018,12 @@ Their lyrics will be transferred to the singer you pick next.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1890" />
         <source>禁用演唱者</source>
-        <translation type="unfinished" />
+        <translation>Disable singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1938" />
         <source>移动演唱者</source>
-        <translation type="unfinished" />
+        <translation>Move singer</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1165" />
@@ -14011,7 +14043,7 @@ Their lyrics will be transferred to the singer you pick next.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1792" />
         <source>编辑演唱者 {name}</source>
-        <translation type="unfinished" />
+        <translation>Edit singer {name}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1278" />
@@ -14031,7 +14063,7 @@ Their lyrics will be transferred to the singer you pick next.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1920" />
         <source>设置演唱者分组</source>
-        <translation type="unfinished" />
+        <translation>Set singer group</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1658" />
@@ -14048,7 +14080,7 @@ Their lyrics will be transferred to the singer you pick next.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1699" />
         <source>调整演唱者顺序</source>
-        <translation type="unfinished" />
+        <translation>Reorder singers</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2011" />
@@ -14079,7 +14111,7 @@ Their lyrics will be transferred to the singer you pick next.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1351" />
         <source>；等 {count} 个</source>
-        <translation type="unfinished" />
+        <translation>; and {count} more</translation>
     </message>
 </context>
 <context>
@@ -14306,7 +14338,7 @@ This cannot be undone.</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_dialog.py" line="692" />
         <source>拼接项目</source>
-        <translation type="unfinished" />
+        <translation>Concatenate projects</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_dialog.py" line="482" />
@@ -14371,17 +14403,17 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_worker.py" line="348" />
         <source>创建项目...</source>
-        <translation type="unfinished" />
+        <translation>Creating project...</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_worker.py" line="345" />
         <source>未能从任何 SUG 文件中读取到有效歌词数据。</source>
-        <translation type="unfinished" />
+        <translation>No valid lyric data could be read from any SUG file.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/sug_concat_worker.py" line="300" />
         <source>读取 {filename}</source>
-        <translation type="unfinished" />
+        <translation>Reading {filename}</translation>
     </message>
 </context>
 <context>
@@ -14742,22 +14774,22 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/ttml_notice.py" line="40" />
         <source>AMLL/TTML 文件的以下内容无法在 SUG 中修改，导出为 TTML 时将被丢弃：</source>
-        <translation type="unfinished" />
+        <translation>The following parts of the AMLL/TTML file cannot be edited in SUG and will be dropped when exporting to TTML:</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/ttml_notice.py" line="39" />
         <source>TTML 导入提示（Beta）</source>
-        <translation type="unfinished" />
+        <translation>TTML import notice (Beta)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/ttml_notice.py" line="60" />
         <source>不再提示</source>
-        <translation type="unfinished" />
+        <translation>Don't show again</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/ttml_notice.py" line="47" />
         <source>知道了</source>
-        <translation type="unfinished" />
+        <translation>Got it</translation>
     </message>
 </context>
 <context>
@@ -15001,7 +15033,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="updater_app/gui.py" line="329" />
         <source>更新失败（退出码 {code}），请查看日志</source>
-        <translation type="unfinished" />
+        <translation>Update failed (exit code {code}); check the log</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="314" />
@@ -15012,17 +15044,18 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
         <location filename="updater_app/gui.py" line="375" />
         <source>更新正在进行中，确定要关闭吗？
 强制关闭可能导致程序损坏。</source>
-        <translation type="unfinished" />
+        <translation>An update is in progress. Are you sure you want to close?
+Force-closing may corrupt the program.</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="306" />
         <source>正在下载…</source>
-        <translation type="unfinished" />
+        <translation>Downloading…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="310" />
         <source>正在写入文件…</source>
-        <translation type="unfinished" />
+        <translation>Writing files…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="169" />
@@ -15032,37 +15065,37 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="updater_app/gui.py" line="313" />
         <source>正在启动主程序…</source>
-        <translation type="unfinished" />
+        <translation>Starting main program…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="309" />
         <source>正在备份…</source>
-        <translation type="unfinished" />
+        <translation>Backing up…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="311" />
         <source>正在执行增量更新…</source>
-        <translation type="unfinished" />
+        <translation>Applying incremental update…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="499" />
         <source>正在更新…</source>
-        <translation type="unfinished" />
+        <translation>Updating…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="499" />
         <source>正在更新到 v{version}</source>
-        <translation type="unfinished" />
+        <translation>Updating to v{version}</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="307" />
         <source>正在校验…</source>
-        <translation type="unfinished" />
+        <translation>Verifying…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="308" />
         <source>正在解压…</source>
-        <translation type="unfinished" />
+        <translation>Extracting…</translation>
     </message>
     <message>
         <location filename="updater_app/gui.py" line="374" />
@@ -15072,7 +15105,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="updater_app/gui.py" line="312" />
         <source>等待主程序退出…</source>
-        <translation type="unfinished" />
+        <translation>Waiting for the main program to exit…</translation>
     </message>
 </context>
 <context>
@@ -15080,629 +15113,632 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="updater_app/main.py" line="1150" />
         <source>  [%s] %s</source>
-        <translation type="unfinished" />
+        <translation>  [%s] %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1154" />
         <source>  [%s] 失败: %s</source>
-        <translation type="unfinished" />
+        <translation>  [%s] failed: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="625" />
         <source>  下载中: %3d%%  (%.1f / %.1f MB)</source>
-        <translation type="unfinished" />
+        <translation>  Downloading: %3d%%  (%.1f / %.1f MB)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="600" />
         <location filename="updater_app/main.py" line="635" />
         <source>  下载失败: %s，%.1fs 后重试 (%d/%d)</source>
-        <translation type="unfinished" />
+        <translation>  Download failed: %s; retrying in %.1fs (%d/%d)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="639" />
         <source>  下载失败，已重试 %d 次: %s</source>
-        <translation type="unfinished" />
+        <translation>  Download failed after %d retries: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1144" />
         <source>  切换源 [%s] → [%s]，删除残留部分文件以防跨源数据混合</source>
-        <translation type="unfinished" />
+        <translation>  Switching source [%s] → [%s]; deleting partial files to prevent mixing data across sources</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1148" />
         <source>  删除部分文件失败: %s</source>
-        <translation type="unfinished" />
+        <translation>  Failed to delete partial file: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="567" />
         <source>  发现已下载部分: %.1f MB，尝试续传</source>
-        <translation type="unfinished" />
+        <translation>  Found partially downloaded data: %.1f MB; trying to resume</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="594" />
         <source>  收到 HTTP 416，本地文件已完整（%.1f MB），跳过下载</source>
-        <translation type="unfinished" />
+        <translation>  Received HTTP 416; the local file is complete (%.1f MB), skipping download</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="585" />
         <source>  服务器不支持断点续传，重新下载</source>
-        <translation type="unfinished" />
+        <translation>  The server does not support resuming; re-downloading</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="590" />
         <source>  服务器支持断点续传，从 %.1f MB 处继续</source>
-        <translation type="unfinished" />
+        <translation>  The server supports resuming; continuing from %.1f MB</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="329" />
         <source>  跳过 %d 个重型依赖，复制 %d 个条目</source>
-        <translation type="unfinished" />
+        <translation>  Skipped %d heavy dependencies, copied %d entries</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="515" />
         <source>%s 第 %d/%d 次失败：%s；%.1fs 后重试…</source>
-        <translation type="unfinished" />
+        <translation>%s failed on attempt %d/%d: %s; retrying in %.1fs…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="795" />
         <source>SHA-256 不匹配（期望 %s，实际 %s）</source>
-        <translation type="unfinished" />
+        <translation>SHA-256 mismatch (expected %s, got %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="762" />
         <source>SHA-256 拉取失败（将跳过校验）: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to fetch SHA-256 (verification will be skipped): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="765" />
         <source>SHA-256 文件 HTTP %s（将跳过校验）</source>
-        <translation type="unfinished" />
+        <translation>SHA-256 file returned HTTP %s (verification will be skipped)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="770" />
         <source>SHA-256 文件内容无法解析（将跳过校验）</source>
-        <translation type="unfinished" />
+        <translation>Cannot parse the SHA-256 file content (verification will be skipped)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="797" />
         <source>SHA-256 校验通过</source>
-        <translation type="unfinished" />
+        <translation>SHA-256 verification passed</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1562" />
         <source>StrangeUtaGame Updater 启动</source>
-        <translation type="unfinished" />
+        <translation>StrangeUtaGame Updater started</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1754" />
         <source>Updater 致命错误</source>
-        <translation type="unfinished" />
+        <translation>Updater fatal error</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1375" />
         <source>[%s]   删除 %s 失败（可忽略）: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s]   failed to delete %s (ignorable): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1373" />
         <source>[%s]   已删除: %s（%.1f MB）</source>
-        <translation type="unfinished" />
+        <translation>[%s]   deleted: %s (%.1f MB)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="711" />
         <source>[%s] manifest HTTP %d（该源可能未上传 manifest）</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest HTTP %d (this source may not have uploaded a manifest)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="721" />
         <source>[%s] manifest schema=%d 超出当前 Updater 支持版本 %d，回退全量</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest schema=%d exceeds the version supported by this Updater (%d); falling back to full update</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="717" />
         <source>[%s] manifest 不是合法 JSON: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest is not valid JSON: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="708" />
         <source>[%s] manifest 拉取异常: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest fetch error: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="727" />
         <source>[%s] manifest 缺少 parts 字段</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest is missing the parts field</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1333" />
         <source>[%s] manifest 缺少 targets，无法增量应用</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest is missing targets; cannot apply incrementally</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="729" />
         <source>[%s] manifest 解析成功（version=%s, parts=%s）</source>
-        <translation type="unfinished" />
+        <translation>[%s] manifest parsed successfully (version=%s, parts=%s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1217" />
         <source>[%s] part 包内缺少 %s，跳过</source>
-        <translation type="unfinished" />
+        <translation>[%s] part archive is missing %s; skipping</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1231" />
         <source>[%s] rename %s 失败（忽略）: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] rename %s failed (ignored): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="666" />
         <source>[%s] 下载成功 (%.1f MB)</source>
-        <translation type="unfinished" />
+        <translation>[%s] download succeeded (%.1f MB)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1236" />
         <source>[%s] 写入新 %s 失败（不影响主程序更新）: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] failed to write new %s (does not affect the main program update): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1209" />
         <source>[%s] 回滚 %s 失败: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] failed to roll back %s: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1198" />
         <source>[%s] 回滚 …</source>
-        <translation type="unfinished" />
+        <translation>[%s] rolling back …</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="669" />
         <source>[%s] 失败: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] failed: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1377" />
         <source>[%s] 孤儿清理完成，释放约 %.1f MB</source>
-        <translation type="unfinished" />
+        <translation>[%s] orphan cleanup complete; freed about %.1f MB</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="663" />
         <source>[%s] 尝试下载: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] trying download: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="698" />
         <source>[%s] 尝试拉取 manifest: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] trying to fetch manifest: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1234" />
         <source>[%s] 已写入新 %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] wrote new %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1337" />
         <source>[%s] 应用失败：%s</source>
-        <translation type="unfinished" />
+        <translation>[%s] apply failed: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1341" />
         <source>[%s] 应用成功</source>
-        <translation type="unfinished" />
+        <translation>[%s] applied successfully</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1273" />
         <source>[%s] 应用更新失败: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] failed to apply update: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1358" />
         <source>[%s] 检测到 %d 个孤儿条目（旧版有、新版无），开始清理</source>
-        <translation type="unfinished" />
+        <translation>[%s] detected %d orphan entries (present in old version, absent in new); starting cleanup</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1286" />
         <source>[%s] 清理备份 %s 失败（不影响功能）: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] failed to clean backup %s (does not affect functionality): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1227" />
         <source>[%s] 自更新: rename %s → %s.old</source>
-        <translation type="unfinished" />
+        <translation>[%s] self-update: rename %s → %s.old</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1188" />
         <source>[%s] 解压 part 包...</source>
-        <translation type="unfinished" />
+        <translation>[%s] extracting part archive...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1637" />
         <source>[%s] 预先获取 SHA256: %s</source>
-        <translation type="unfinished" />
+        <translation>[%s] prefetch SHA256: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1130" />
         <source>part %s 本地已存在且内容哈希一致（%.1f MB），跳过下载</source>
-        <translation type="unfinished" />
+        <translation>part %s already exists locally and the content hash matches (%.1f MB); skipping download</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1133" />
         <source>part %s 本地文件哈希不匹配，重新下载</source>
-        <translation type="unfinished" />
+        <translation>part %s local file hash mismatch; re-downloading</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1160" />
         <source>part %s 的内容哈希校验失败</source>
-        <translation type="unfinished" />
+        <translation>Content hash verification failed for part %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="935" />
         <source>rename %s 失败（可能未在运行，忽略）: %s</source>
-        <translation type="unfinished" />
+        <translation>rename %s failed (may not be running; ignored): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1139" />
         <source>下载 part %s（预期 %.1f MB）</source>
-        <translation type="unfinished" />
+        <translation>Downloading part %s (expected %.1f MB)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1567" />
         <source>下载候选: %d 个源</source>
-        <translation type="unfinished" />
+        <translation>Download candidates: %d sources</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1565" />
         <source>主程序 EXE: %s</source>
-        <translation type="unfinished" />
+        <translation>Main program EXE: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1564" />
         <source>主程序目录: %s</source>
-        <translation type="unfinished" />
+        <translation>Main program directory: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="480" />
         <source>主程序进程已结束</source>
-        <translation type="unfinished" />
+        <translation>The main program process has ended</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="652" />
         <source>使用代理: %s</source>
-        <translation type="unfinished" />
+        <translation>Using proxy: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="343" />
         <source>依赖迁移完毕，正在重启更新器…</source>
-        <translation type="unfinished" />
+        <translation>Dependency migration complete; restarting the updater…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="452" />
         <source>保留备份（对应原始文件不存在，可能上次回滚未完成）: %s</source>
-        <translation type="unfinished" />
+        <translation>Keeping backup (the corresponding original file does not exist; the previous rollback may not have finished): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="824" />
         <source>内容哈希不匹配（期望 %s，实际 %s）</source>
-        <translation type="unfinished" />
+        <translation>Content hash mismatch (expected %s, got %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="826" />
         <source>内容哈希校验通过</source>
-        <translation type="unfinished" />
+        <translation>Content hash verification passed</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1566" />
         <source>内部目录名: %s</source>
-        <translation type="unfinished" />
+        <translation>Internal directory name: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="952" />
         <source>写入 {app_exe}</source>
-        <translation type="unfinished" />
+        <translation>Writing {app_exe}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="946" />
         <source>写入 {internal_name}</source>
-        <translation type="unfinished" />
+        <translation>Writing {internal_name}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1268" />
         <source>写入 {rel}</source>
-        <translation type="unfinished" />
+        <translation>Writing {rel}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1262" />
         <source>写入 {rel}/</source>
-        <translation type="unfinished" />
+        <translation>Writing {rel}/</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="980" />
         <source>写入失败: {error}
 回滚也遇到问题，旧版本备份文件：{backup_exe} / {backup_internal}
 请手动将 .old 文件恢复为原文件名。</source>
-        <translation type="unfinished" />
+        <translation>Write failed: {error}
+Rollback also had problems; old-version backup files: {backup_exe} / {backup_internal}
+Please manually restore the .old files to their original names.</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="985" />
         <source>写入失败: {error}（旧版本已恢复）</source>
-        <translation type="unfinished" />
+        <translation>Write failed: {error} (the old version has been restored)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="950" />
         <source>写入新 %s</source>
-        <translation type="unfinished" />
+        <translation>Writing new %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="940" />
         <source>写入新 %s 失败（不影响主程序更新）: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to write new %s (does not affect the main program update): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="943" />
         <source>写入新 %s/</source>
-        <translation type="unfinished" />
+        <translation>Writing new %s/</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="957" />
         <source>写入新文件失败，尝试回滚: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to write new file; attempting rollback: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="632" />
         <source>写文件失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to write file: {error}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1072" />
         <source>写本地 manifest 失败（不影响本次更新成功）: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to write the local manifest (does not affect this successful update): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="657" />
         <source>切换源 [%s] → [%s]，删除残留部分文件以防跨源数据混合</source>
-        <translation type="unfinished" />
+        <translation>Switching source [%s] → [%s]; deleting partial files to prevent mixing data across sources</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="661" />
         <source>删除部分文件失败: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to delete partial file: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1023" />
         <source>启动主程序失败: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to start the main program: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1004" />
         <source>启动新版本: %s</source>
-        <translation type="unfinished" />
+        <translation>Starting the new version: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="967" />
         <location filename="updater_app/main.py" line="977" />
         <source>回滚 %s 失败: %s（备份保留在 %s）</source>
-        <translation type="unfinished" />
+        <translation>Failed to roll back %s: %s (backup kept at %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1316" />
         <source>增量下载量约：%.1f MB（全量包约 %.1f MB）</source>
-        <translation type="unfinished" />
+        <translation>Incremental download about %.1f MB (full package about %.1f MB)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1624" />
         <source>增量更新失败（rc=%d），回退到全量更新流程 ...</source>
-        <translation type="unfinished" />
+        <translation>Incremental update failed (rc=%d); falling back to the full update flow ...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1381" />
         <source>增量更新完成 ✓（已应用 part: %s）</source>
-        <translation type="unfinished" />
+        <translation>Incremental update complete ✓ (applied part: %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="886" />
         <location filename="updater_app/main.py" line="908" />
         <source>备份 %s → %s</source>
-        <translation type="unfinished" />
+        <translation>Backup %s → %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="911" />
         <source>备份 EXE</source>
-        <translation type="unfinished" />
+        <translation>Backing up EXE</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="922" />
         <source>备份 EXE 失败: {error}（主程序可能未完全退出）</source>
-        <translation type="unfinished" />
+        <translation>Failed to back up the EXE: {error} (the main program may not have fully exited)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="889" />
         <source>备份 {internal_name}</source>
-        <translation type="unfinished" />
+        <translation>Backing up {internal_name}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="895" />
         <source>备份 {internal_name} 失败: {error}（主程序可能仍未完全释放文件句柄）</source>
-        <translation type="unfinished" />
+        <translation>Failed to back up {internal_name}: {error} (the main program may still be holding file handles)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1252" />
         <source>备份 {rel}</source>
-        <translation type="unfinished" />
+        <translation>Backing up {rel}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1301" />
         <source>尝试增量更新（manifest schema=%d）</source>
-        <translation type="unfinished" />
+        <translation>Trying incremental update (manifest schema=%d)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="752" />
         <source>尝试拉取 SHA-256 校验: %s</source>
-        <translation type="unfinished" />
+        <translation>Trying to fetch SHA-256 verification: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="938" />
         <source>已写入新 %s</source>
-        <translation type="unfinished" />
+        <translation>Wrote new %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1070" />
         <source>已写入本地 manifest: %s</source>
-        <translation type="unfinished" />
+        <translation>Wrote the local manifest: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="965" />
         <location filename="updater_app/main.py" line="975" />
         <source>已恢复 %s 备份</source>
-        <translation type="unfinished" />
+        <translation>Restored backup %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="459" />
         <source>已清理旧备份: %s</source>
-        <translation type="unfinished" />
+        <translation>Cleaned up the old backup: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="469" />
         <source>已清理旧版 %s（已被 %s 取代）</source>
-        <translation type="unfinished" />
+        <translation>Cleaned up the old version %s (replaced by %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1275" />
         <source>应用 part {part_id} 失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to apply part {part_id}: {error}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1665" />
         <source>应用更新失败: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to apply update: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="843" />
         <source>当前 Updater 仅支持 .zip 格式（收到 %s）。若仓库发布的是 .rar，请改为发布 .zip。</source>
-        <translation type="unfinished" />
+        <translation>This Updater only supports .zip format (got %s). If the repository publishes .rar, publish .zip instead.</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1594" />
         <source>所有 part sha256 均一致，本地已是最新版本，跳过更新</source>
-        <translation type="unfinished" />
+        <translation>All part sha256 values match; the local copy is already up to date; skipping update</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1310" />
         <source>所有 part 的 sha256 都已匹配，本地已是最新（异常路径，记录后退出）</source>
-        <translation type="unfinished" />
+        <translation>All part sha256 values matched; the local copy is up to date (unexpected path; logged and exiting)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1646" />
         <source>所有源均下载失败</source>
-        <translation type="unfinished" />
+        <translation>Downloading failed from all sources</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1156" />
         <source>所有源均下载失败：part=%s</source>
-        <translation type="unfinished" />
+        <translation>Downloading failed from all sources: part=%s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1002" />
         <source>找不到主程序 EXE: %s</source>
-        <translation type="unfinished" />
+        <translation>Cannot find the main program EXE: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="773" />
         <source>拿到 SHA-256: %s</source>
-        <translation type="unfinished" />
+        <translation>Got SHA-256: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="358" />
         <source>搬迁失败: {error}
 {traceback}</source>
-        <translation type="unfinished" />
+        <translation>Move failed: {error}
+{traceback}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1558" />
         <source>搬迁失败，退出码 %d</source>
-        <translation type="unfinished" />
+        <translation>Move failed, exit code %d</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1667" />
         <source>文件替换完成</source>
-        <translation type="unfinished" />
+        <translation>File replacement complete</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1640" />
         <source>无法预先获取 SHA256，将在下载后尝试</source>
-        <translation type="unfinished" />
+        <translation>Cannot prefetch SHA256; will try after downloading</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="875" />
         <source>更新包中找不到 {app_exe}</source>
-        <translation type="unfinished" />
+        <translation>Cannot find {app_exe} in the update package</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="877" />
         <source>更新包中找不到 {internal_name}/</source>
-        <translation type="unfinished" />
+        <translation>Cannot find {internal_name}/ in the update package</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1685" />
         <source>更新完成 ✓（全量路径）</source>
-        <translation type="unfinished" />
+        <translation>Update complete ✓ (full path)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1613" />
         <source>更新完成 ✓（增量路径）</source>
-        <translation type="unfinished" />
+        <translation>Update complete ✓ (incremental path)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1598" />
         <source>更新完成 ✓（已是最新）</source>
-        <translation type="unfinished" />
+        <translation>Update complete ✓ (already up to date)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1525" />
         <source>未传 --proxy，主程序代理设置（mode=%s）未解析出可用代理，使用直连/系统环境变量</source>
-        <translation type="unfinished" />
+        <translation>No --proxy passed; the main program's proxy settings (mode=%s) yielded no usable proxy; using direct connection/system environment variables</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1521" />
         <source>未传 --proxy，按主程序设置解析代理（mode=%s）: %s</source>
-        <translation type="unfinished" />
+        <translation>No --proxy passed; resolved the proxy from the main program settings (mode=%s): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1626" />
         <source>未发现 manifest，使用全量更新流程</source>
-        <translation type="unfinished" />
+        <translation>No manifest found; using the full update flow</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1583" />
         <source>未提供任何下载 URL</source>
-        <translation type="unfinished" />
+        <translation>No download URL provided</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="819" />
         <source>未提供内容哈希，跳过校验</source>
-        <translation type="unfinished" />
+        <translation>No content hash provided; skipping verification</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="782" />
         <source>未获取到 SHA-256（.sha256 拉取失败或未传 --sha256），拒绝安装</source>
-        <translation type="unfinished" />
+        <translation>Could not obtain SHA-256 (.sha256 fetch failed or --sha256 not passed); refusing to install</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1037" />
         <source>本地 .installed_manifest.json 不存在（视为首次升级，走全量）</source>
-        <translation type="unfinished" />
+        <translation>Local .installed_manifest.json does not exist (treated as a first upgrade; using the full flow)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1042" />
         <source>本地 manifest 读取失败：%s</source>
-        <translation type="unfinished" />
+        <translation>Failed to read the local manifest: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="784" />
         <source>校验 SHA-256 中...</source>
-        <translation type="unfinished" />
+        <translation>Verifying SHA-256...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="821" />
         <source>校验内容哈希中...</source>
-        <translation type="unfinished" />
+        <translation>Verifying content hash...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1653" />
@@ -15712,122 +15748,122 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="updater_app/main.py" line="857" />
         <source>检测到单一顶层目录: %s</source>
-        <translation type="unfinished" />
+        <translation>Detected a single top-level directory: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1555" />
         <source>检测到运行环境与主程序共享，准备搬迁到临时目录…</source>
-        <translation type="unfinished" />
+        <translation>Detected that the runtime is shared with the main program; preparing to move it to a temporary directory…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="289" />
         <source>正在准备独立运行环境…</source>
-        <translation type="unfinished" />
+        <translation>Preparing the standalone runtime…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="303" />
         <source>正在复制更新器程序文件…</source>
-        <translation type="unfinished" />
+        <translation>Copying updater program files…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="323" />
         <source>正在迁移运行依赖（来源: JSON 清单）…</source>
-        <translation type="unfinished" />
+        <translation>Migrating runtime dependencies (source: JSON manifest)…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="326" />
         <source>正在迁移运行依赖（来源: 目录扫描 + 黑名单）…</source>
-        <translation type="unfinished" />
+        <translation>Migrating runtime dependencies (source: directory scan + blacklist)…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="297" />
         <source>清理上次搬迁残留…</source>
-        <translation type="unfinished" />
+        <translation>Cleaning up leftovers from the previous move…</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="994" />
         <source>清理备份时出错（不影响功能）: %s</source>
-        <translation type="unfinished" />
+        <translation>Error while cleaning backups (does not affect functionality): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="461" />
         <source>清理旧备份 %s 失败（可忽略）: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to clean old backup %s (ignorable): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="883" />
         <source>清理旧备份: %s</source>
-        <translation type="unfinished" />
+        <translation>Cleaning old backup: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="471" />
         <source>清理旧版 %s 失败（可忽略）: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to clean the old version %s (ignorable): %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1563" />
         <source>目标版本: v%s  (tag: %s)</source>
-        <translation type="unfinished" />
+        <translation>Target version: v%s  (tag: %s)</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="476" />
         <source>等待主程序退出 (PID=%d)...</source>
-        <translation type="unfinished" />
+        <translation>Waiting for the main program to exit (PID=%d)...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="487" />
         <source>等待主程序退出超时 (%.0fs)，将强制继续</source>
-        <translation type="unfinished" />
+        <translation>Timed out waiting for the main program to exit (%.0fs); forcing continuation</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="483" />
         <source>等待文件句柄释放（%.1fs）...</source>
-        <translation type="unfinished" />
+        <translation>Waiting for file handles to be released (%.1fs)...</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="630" />
         <source>网络异常: {error}</source>
-        <translation type="unfinished" />
+        <translation>Network error: {error}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="931" />
         <source>自更新: rename %s → %s.old</source>
-        <translation type="unfinished" />
+        <translation>Self-update: rename %s → %s.old</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1193" />
         <source>解压 part {part_id} 失败: {error}</source>
-        <translation type="unfinished" />
+        <translation>Failed to extract part {part_id}: {error}</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="840" />
         <source>解压: %s → %s</source>
-        <translation type="unfinished" />
+        <translation>Extracting: %s → %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="851" />
         <source>解压失败: %s</source>
-        <translation type="unfinished" />
+        <translation>Extraction failed: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="791" />
         <source>读取下载文件失败: %s</source>
-        <translation type="unfinished" />
+        <translation>Failed to read the downloaded file: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="334" />
         <source>选择性复制失败，回退到全量复制</source>
-        <translation type="unfinished" />
+        <translation>Selective copy failed; falling back to a full copy</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1314" />
         <source>需要更新的 part: %s</source>
-        <translation type="unfinished" />
+        <translation>Parts that need updating: %s</translation>
     </message>
     <message>
         <location filename="updater_app/main.py" line="1608" />
         <source>需要更新的 part: %s，走增量更新</source>
-        <translation type="unfinished" />
+        <translation>Parts that need updating: %s; using incremental update</translation>
     </message>
 </context>
 <context>
@@ -16283,7 +16319,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="91" />
         <source>Cividis（色弱友好）</source>
-        <translation type="unfinished" />
+        <translation>Cividis (colorblind-friendly)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="375" />
@@ -16294,17 +16330,17 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="89" />
         <source>Magma（暖色）</source>
-        <translation type="unfinished" />
+        <translation>Magma (warm colors)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="94" />
         <source>Turbo（彩虹）</source>
-        <translation type="unfinished" />
+        <translation>Turbo (rainbow)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="90" />
         <source>Viridis</source>
-        <translation type="unfinished" />
+        <translation>Viridis</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="439" />
@@ -16354,7 +16390,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="237" />
         <source>加载后自动检测</source>
-        <translation type="unfinished" />
+        <translation>Auto-detect after loading</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="379" />
@@ -16554,7 +16590,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="93" />
         <source>灰度</source>
-        <translation type="unfinished" />
+        <translation>Grayscale</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="376" />
@@ -16618,12 +16654,12 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="92" />
         <source>蓝黑</source>
-        <translation type="unfinished" />
+        <translation>Blue on black</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="88" />
         <source>项目默认（Inferno）</source>
-        <translation type="unfinished" />
+        <translation>Project default (Inferno)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/waveform_advanced_dialog.py" line="377" />
@@ -16849,7 +16885,9 @@ This usually means an incomplete install; please reinstall or contact the develo
         <source>（本次连续捕获 {count} 个未处理错误，以下为最近一个）
 
 {content}</source>
-        <translation type="unfinished" />
+        <translation>(Caught {count} unhandled errors in a row this time; the most recent is shown below)
+
+{content}</translation>
     </message>
 </context>
 <context>
@@ -16857,7 +16895,7 @@ This usually means an incomplete install; please reinstall or contact the develo
     <message>
         <location filename="src/strange_uta_game/frontend/settings/network_dictionary_dialog.py" line="89" />
         <source>{name}: {count} 条</source>
-        <translation type="unfinished" />
+        <translation>{name}: {count} entries</translation>
     </message>
 </context>
 <context>
