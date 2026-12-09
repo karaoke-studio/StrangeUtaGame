@@ -712,8 +712,8 @@ class KaraokePreview(QWidget):
             "cp_first_empty": "▷",
             "cp_multi_timed": "▮",
             "cp_multi_empty": "▯",
-            "cp_sentence_end_timed": "⬟",
-            "cp_sentence_end_empty": "⬠",
+            "cp_sentence_end_timed": "●",
+            "cp_sentence_end_empty": "○",
         }
 
         # 导唱待办标记（半透明红色叠加在字符左上角，符号与字号可配置）
@@ -782,8 +782,9 @@ class KaraokePreview(QWidget):
     def _build_checkpoint_font(cp_size: int) -> QFont:
         """构造节奏点标记字体（微软雅黑，整数点字号）。
 
-        节奏点符号 ``▶▷▮▯⬟⬠`` 微软雅黑不含，Qt 逐字 fallback 到 MS UI Gothic /
-        Segoe UI Symbol。这些老式 fallback 字体在小字号带内嵌点阵（embedded
+        节奏点符号 ``▶▷▮▯``（三角形/方块类）微软雅黑不含，Qt 逐字 fallback 到 MS UI
+        Gothic / Segoe UI Symbol；停顿点 ``●○`` 由常用中文字体直接覆盖。那些老式
+        fallback 字体在小字号带内嵌点阵（embedded
         bitmap），``drawText`` 走点阵 strike 时顶端一行像素会残缺（实测 12px 犯、
         13px 好）。本类对 marker 一律改用 ``QPainterPath`` 矢量轮廓填充绘制
         （见 _marker_path / paintEvent），从构造上绕开点阵，无需在字号上做手脚。

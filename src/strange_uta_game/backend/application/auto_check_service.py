@@ -1374,6 +1374,20 @@ class AutoCheckService:
         )
         return [int(i in starts) for i in range(len(word))]
 
+    def _space_end_allowed_before(self, char: str) -> bool:
+        """字符后紧跟空格时，是否允许把它标为停顿点（句尾标记）。
+
+        ``check_space_as_line_end_after_kanji`` 只细分「汉字 + 空格」：
+        默认开 = 与既有行为一致；关闭后汉字后的空格不再产生停顿点标记，
+        假名/字母/符号/数字后的空格仍由 ``check_space_as_line_end`` 控制。
+        该开关只在 ``check_space_as_line_end`` 开启时有意义。
+        """
+        if self._flags.get("check_space_as_line_end_after_kanji", True):
+            return True
+        if not char:
+            return True
+        return get_char_type(char) != CharType.KANJI
+
     def _apply_english_and_endpoints(
         self,
         sentence: Sentence,
@@ -1402,6 +1416,10 @@ class AutoCheckService:
         _apply_flags_filter / ruby 计算等前序步骤。
         本方法在 check_counts 基础上叠加英文音节规则、行尾停顿点标记，
         并最终调用 set_check_count 写入字符。
+
+        「空格视为停顿点」由 ``check_space_as_line_end`` 控制，其中
+        「汉字 + 空格」可再由 ``check_space_as_line_end_after_kanji``
+        单独关闭（见 :meth:`_space_end_allowed_before`）。
         """
         if not sentence.characters:
             return
@@ -1467,6 +1485,7 @@ class AutoCheckService:
                 and i + 1 < n
                 and len(chars[i + 1]) == 1
                 and chars[i + 1].isspace()
+                and self._space_end_allowed_before(chars[i])
                 and not (i in english_word_end_idx and not check_english_word_end)
                 and i not in english_word_trailing_comma_idx
             )
@@ -2460,12 +2479,14 @@ class AutoCheckService:
             # 空格视为停顿点：当前字符后面紧跟空格时额外+1
             # 当英文单词结尾停顿点关闭时，英文单词结尾不受空格规则影响
             # 英文单词后的逗号也不受空格规则影响（如 "Smile, Love" 中的逗号）
+            # check_space_as_line_end_after_kanji=False 时汉字后的空格不标记
             is_before_space = (
                 not is_last
                 and check_space_as_line_end
                 and i + 1 < len(results)
                 and len(results[i + 1].char) == 1
                 and results[i + 1].char.isspace()
+                and self._space_end_allowed_before(result.char)
                 and not (i in english_word_end_idx and not check_english_word_end)
                 and i not in english_word_trailing_comma_idx
             )

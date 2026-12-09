@@ -223,6 +223,7 @@ class AppSettings:
             "space_after_symbol": True,
             "small_kana": False,
             "check_space_as_line_end": True,
+            "check_space_as_line_end_after_kanji": True,
             "check_english_word_end": True,
             "chinese_lyrics_detection": True,
             "chinese_pinyin_annotation": False,
@@ -269,8 +270,8 @@ class AppSettings:
                 "cp_first_empty": "▷",
                 "cp_multi_timed": "▮",
                 "cp_multi_empty": "▯",
-                "cp_sentence_end_timed": "⬟",
-                "cp_sentence_end_empty": "⬠",
+                "cp_sentence_end_timed": "●",
+                "cp_sentence_end_empty": "○",
             },
             # 导唱待办标记：用户在某字符前需要添加导唱符的提醒
             # symbol — 显示符号；size — 字号

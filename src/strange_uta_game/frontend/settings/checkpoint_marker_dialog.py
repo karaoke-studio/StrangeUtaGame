@@ -21,8 +21,8 @@ DEFAULT_MARKERS = {
     "cp_first_empty": "▷",
     "cp_multi_timed": "▮",
     "cp_multi_empty": "▯",
-    "cp_sentence_end_timed": "⬟",
-    "cp_sentence_end_empty": "⬠",
+    "cp_sentence_end_timed": "●",
+    "cp_sentence_end_empty": "○",
 }
 
 # 三行两列的布局定义：(配置key, 行标签, 列0=已打轴, 列1=未打轴)

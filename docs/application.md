@@ -26,7 +26,7 @@
     4. モーラ均分（按拍数均匀分配，局限：3+1 分布会错切为 2+2）
     5. 无约束分区（最短优先穷举）
     失败则连词（首字承载全部读音，其余 check_count=0）。
-- **auto_check_flags**：按字符类型控制节奏点（hiragana / katakana / kanji / alphabet / digit / symbol / space / small_kana / check_n / check_sokuon / check_space_as_line_end / check_parentheses / check_line_start 等）。
+- **auto_check_flags**：按字符类型控制节奏点（hiragana / katakana / kanji / hangul / alphabet / digit / symbol / space / small_kana / check_n / check_sokuon / check_space_as_line_end / check_space_as_line_end_after_kanji / check_parentheses / check_line_start 等）。
 - **only_noruby 模式**：`apply_to_project(only_noruby=True)` 跳过已注音字符，用于启动/主页自动注音避免覆盖用户导入。
 - 停顿点字符允许 check_count=0（无普通 cp，仅靠 sentence_end_ts 结束句子）。
 

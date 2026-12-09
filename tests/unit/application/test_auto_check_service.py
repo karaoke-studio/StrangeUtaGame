@@ -1305,6 +1305,95 @@ class TestEnglishWordEndSpaceConflict:
         )
 
 
+class TestKanjiSpaceSentenceEnd:
+    """「空格视为停顿点」的汉字细分开关 check_space_as_line_end_after_kanji。
+
+    默认开 = 汉字后空格照旧打停顿点；关闭后仅「汉字 + 空格」不再打，
+    假名/字母/符号/数字后的空格仍由 check_space_as_line_end 控制。
+    """
+
+    def _apply(
+        self, text: str, flags: dict, *, chinese: bool = False
+    ) -> list:
+        service = AutoCheckService(
+            DummyAnalyzer(), auto_check_flags=flags, chinese_mode=chinese
+        )
+        sentence = Sentence.from_text(text, "s1")
+        if chinese:
+            project = Project()
+            project.sentences = [sentence]
+            service.apply_to_project(project)
+        else:
+            service.apply_to_sentence(sentence)
+        return sentence.characters
+
+    def _update(self, text: str, flags: dict) -> list:
+        service = AutoCheckService(DummyAnalyzer(), auto_check_flags=flags)
+        sentence = Sentence.from_text(text, "s1")
+        for c in sentence.characters:
+            c.check_count = 0
+        service.update_checkpoints_from_rubies(sentence)
+        return sentence.characters
+
+    def test_kanji_before_space_marked_by_default(self):
+        chars = self._apply("漢 字", {"check_space_as_line_end": True})
+        assert chars[0].char == "漢"
+        assert chars[0].is_sentence_end
+
+    def test_kanji_before_space_disabled(self):
+        chars = self._apply(
+            "漢 字",
+            {
+                "check_space_as_line_end": True,
+                "check_space_as_line_end_after_kanji": False,
+            },
+        )
+        assert not chars[0].is_sentence_end, "关闭开关后汉字后的空格不应打停顿点"
+        assert chars[-1].is_sentence_end, "行尾停顿点不受该开关影响"
+
+    def test_non_kanji_before_space_unaffected(self):
+        chars = self._apply(
+            "あ い",
+            {
+                "check_space_as_line_end": True,
+                "check_space_as_line_end_after_kanji": False,
+            },
+        )
+        assert chars[0].is_sentence_end, "假名后的空格仍应打停顿点"
+
+    def test_master_switch_off_overrides(self):
+        chars = self._apply(
+            "漢 字",
+            {
+                "check_space_as_line_end": False,
+                "check_space_as_line_end_after_kanji": True,
+            },
+        )
+        assert not chars[0].is_sentence_end
+
+    def test_chinese_mode_kanji_space_disabled(self):
+        chars = self._apply(
+            "你 好",
+            {
+                "check_space_as_line_end": True,
+                "check_space_as_line_end_after_kanji": False,
+            },
+            chinese=True,
+        )
+        assert not chars[0].is_sentence_end
+        assert not chars[1].is_sentence_end  # 空格本身
+        assert chars[2].is_sentence_end  # 行尾
+
+    def test_update_checkpoints_respects_switch(self):
+        chars = self._update(
+            "漢 字",
+            {
+                "check_space_as_line_end": True,
+                "check_space_as_line_end_after_kanji": False,
+            },
+        )
+        assert not chars[0].is_sentence_end
+
 
 class TestAnalyzeUpdateCheckpointsToggle:
     """`update_checkpoints` 开关：注音管线可选是否重算节奏点。

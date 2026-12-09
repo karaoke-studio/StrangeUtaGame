@@ -57,6 +57,7 @@
     "katakana": true,
     "kanji": true,
     "alphabet": false,
+    "hangul": true,
     "digit": true,
     "symbol": false,
     "space": false,
@@ -74,6 +75,7 @@
     "space_after_symbol": true,
     "small_kana": false,
     "check_space_as_line_end": true,
+    "check_space_as_line_end_after_kanji": true,
     "checkpoint_on_punctuation": false,
     "check_english_word_end": false,
     "delete_ruby_types": [

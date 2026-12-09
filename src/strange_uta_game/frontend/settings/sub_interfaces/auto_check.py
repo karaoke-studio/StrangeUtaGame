@@ -106,6 +106,7 @@ class AutoCheckSubInterface(SubSettingInterface):
                     ("check_empty_lines", tr("空行check")), ("check_line_start", tr("行首check")),
                     ("check_line_end", tr("行尾check")),
                     ("check_space_as_line_end", tr("空格视为停顿点")),
+                    ("check_space_as_line_end_after_kanji", tr("  ↳汉字后空格check")),
                     ("check_english_word_end", tr("英文单词结尾停顿点")),
                     ("english_syllable_check", tr("按音节Check英文单词")),
                 ], parent=g),
@@ -323,6 +324,9 @@ class AutoCheckSubInterface(SubSettingInterface):
                 "check_line_start": s.get("auto_check.check_line_start", False),
                 "check_line_end": s.get("auto_check.check_line_end", True),
                 "check_space_as_line_end": s.get("auto_check.check_space_as_line_end", True),
+                "check_space_as_line_end_after_kanji": s.get(
+                    "auto_check.check_space_as_line_end_after_kanji", True
+                ),
                 "check_english_word_end": s.get("auto_check.check_english_word_end", True),
                 "english_syllable_check": s.get("auto_check.english_syllable_check", True),
             })

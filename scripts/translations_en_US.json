@@ -5,6 +5,7 @@
   "  |  失败: ": "  |  Failed: ",
   "  ↳字母后空格check": "  ↳ space-after-letter check",
   "  ↳日语后空格check": "  ↳ space-after-japanese check",
+  "  ↳汉字后空格check": "  ↳ space-after-kanji pause-point check",
   "  ↳符号/数字后空格check": "  ↳ space-after-symbol/digit check",
   "  第 {s} 句 第 {c} 字「{ch}」：{reason}": "  Line {s} char {c} '{ch}': {reason}",
   " (已禁用)": " (disabled)",
