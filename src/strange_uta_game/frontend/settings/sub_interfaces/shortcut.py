@@ -84,8 +84,8 @@ class ShortcutSubInterface(SubSettingInterface):
 
         # ── 自动注音 ──
         ("analyze_rubies", FIF.SYNC, "注音分析", "自动分析全部注音", "CTRL+3:short", "CTRL+3:short", "both", None, None, False),
-        ("analyze_rubies_by_line", FIF.SYNC, "按行注音分析", "仅分析当前行的注音", "CTRL+SHIFT+A:short", "CTRL+SHIFT+A:short", "both", None, None, False),
-        ("analyze_rubies_selected", FIF.SYNC, "注音分析所选字符", "仅分析当前行选中字符的注音", "CTRL+A:short", "CTRL+A:short", "both", None, None, False),
+        ("analyze_rubies_by_line", FIF.SYNC, "按行注音分析", "仅分析当前行的注音", "", "", "both", None, None, False),
+        ("analyze_rubies_selected", FIF.SYNC, "注音分析所选字符", "仅分析当前行选中字符的注音", "CTRL+SHIFT+3:short", "CTRL+SHIFT+3:short", "both", None, None, False),
         ("analyze_rubies_no_cp", FIF.SYNC, "注音分析（仅注音）", "分析全部注音，但不更新节奏点", "", "", "both", None, None, False),
         ("analyze_rubies_by_line_no_cp", FIF.SYNC, "按行注音分析（仅注音）", "仅分析当前行注音，但不更新节奏点", "", "", "both", None, None, False),
         ("analyze_rubies_selected_no_cp", FIF.SYNC, "注音分析所选字符（仅注音）", "仅分析选中字符注音，但不更新节奏点", "", "", "both", None, None, False),
@@ -124,6 +124,7 @@ class ShortcutSubInterface(SubSettingInterface):
         # ══════════ 以下为固定功能（不可修改快捷键），始终置于列表最底部 ══════════
         ("undo", FIF.CANCEL, "撤销", "撤销操作", "CTRL+Z:short", "CTRL+Z:short", "both", None, None, True),
         ("redo", FIF.SYNC, "重做", "重做操作", "CTRL+Y:short", "CTRL+Y:short", "both", None, None, True),
+        ("select_all", FIF.CHECKBOX, "全选", "选择全部歌词", "CTRL+A:short", "CTRL+A:short", "both", None, None, True),
         ("save", FIF.SAVE, "保存", "保存项目", "CTRL+S:short", "CTRL+S:short", "both", None, None, True),
         ("copy_chars", FIF.COPY, "复制字符", "复制选中字符的完整信息", "CTRL+C:short", "CTRL+C:short", "both", None, None, True),
         ("copy_plain_text", FIF.DOCUMENT, "复制纯文本", "复制选中字符的正文文本（不含注音、节奏点、时间码），可粘贴到任何位置", "CTRL+SHIFT+C:short", "CTRL+SHIFT+C:short", "both", None, None, True),
@@ -267,6 +268,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("新建项目"); tr("加载项目"); tr("项目另存为"); tr("加载音频"); tr("加载歌词"); tr("多项目拼接")
         tr("撤销"); tr("重做"); tr("保存"); tr("复制字符"); tr("复制纯文本")
         tr("粘贴"); tr("插入换行"); tr("合并上一行"); tr("删除字符")
+        tr("全选")
         # content
         tr("切换播放和暂停"); tr("停止播放"); tr("停止并从头播放")
         tr("降低播放速度"); tr("提高播放速度")
@@ -328,6 +330,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("加载音频文件"); tr("加载歌词文本文件"); tr("拼接多个 SUG 项目")
         tr("为中文歌词自动添加拼音注音"); tr("为韩文歌词按设置风格标注片假名/平假名/罗马音注音")
         tr("撤销操作"); tr("重做操作"); tr("保存项目")
+        tr("选择全部歌词")
         tr("复制选中字符的完整信息")
         tr("复制选中字符的正文文本（不含注音、节奏点、时间码），可粘贴到任何位置")
         tr("无歌词时粘贴整批歌词文本；已有歌词时在光标处插入（复制的字符或纯文本）")
@@ -528,7 +531,11 @@ class ShortcutSubInterface(SubSettingInterface):
                 if card is changed_card:
                     continue
                 other_pairs = card.all_keys_with_trigger()
-                if action_key == "tag_now":
+                if action_key == "select_all":
+                    # Ctrl+A 为固定「全选」：短按与长按都保留给全选，
+                    # 不允许其它动作占用（运行时 Ctrl+A 优先于映射表）。
+                    other_pairs = [("CTRL+A", "short"), ("CTRL+A", "long")]
+                elif action_key == "tag_now":
                     expanded = []
                     for k, _ in other_pairs:
                         expanded.extend([(k, "short"), (k, "long")])

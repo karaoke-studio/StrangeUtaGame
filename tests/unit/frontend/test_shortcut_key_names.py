@@ -1,0 +1,87 @@
+"""Ctrl+Shift+数字 的按键名还原回归测试。
+
+Windows 上 Qt 会把 ``Ctrl+Shift+3`` 解析成 Shift 后的符号键
+（``Qt.Key.Key_NumberSign``）。若运行时与设置页只认 ``Key_0..Key_9``，
+新默认键 ``CTRL+SHIFT+3`` 既无法触发也无法录入。
+"""
+
+import sys
+
+import pytest
+from PyQt6.QtCore import Qt
+
+from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+from strange_uta_game.frontend.key_names import shifted_digit_key_name
+from strange_uta_game.frontend.settings.cards import _KeyCaptureButton
+
+_CTRL_SHIFT = (
+    Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+)
+
+
+@pytest.mark.parametrize(
+    ("key", "expected"),
+    [
+        (Qt.Key.Key_Exclam, "1"),
+        (Qt.Key.Key_At, "2"),
+        (Qt.Key.Key_NumberSign, "3"),
+        (Qt.Key.Key_Dollar, "4"),
+        (Qt.Key.Key_Percent, "5"),
+        (Qt.Key.Key_AsciiCircum, "6"),
+        (Qt.Key.Key_Ampersand, "7"),
+        (Qt.Key.Key_Asterisk, "8"),
+        (Qt.Key.Key_ParenLeft, "9"),
+        (Qt.Key.Key_ParenRight, "0"),
+    ],
+)
+def test_shifted_digit_symbol_maps_back_to_digit(key, expected):
+    assert shifted_digit_key_name(key, _CTRL_SHIFT) == expected
+
+
+def test_shifted_digit_requires_ctrl():
+    assert shifted_digit_key_name(Qt.Key.Key_NumberSign, Qt.KeyboardModifier.ShiftModifier) is None
+
+
+def test_shifted_digit_ignores_plain_digits():
+    # 普通 Ctrl+3 已由 Key_0..Key_9 分支处理，helper 不应重复认领。
+    assert shifted_digit_key_name(Qt.Key.Key_3, _CTRL_SHIFT) is None
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="VK 数字段仅 Windows 有意义")
+def test_windows_virtual_key_fallback_handles_layout_symbol():
+    """非 US 布局下 Shift+3 可能是本地字符键，用 VK_3 兜底。"""
+    assert (
+        shifted_digit_key_name(
+            Qt.Key.Key_section,
+            _CTRL_SHIFT,
+            native_virtual_key=0x33,
+        )
+        == "3"
+    )
+
+
+def test_runtime_key_name_for_ctrl_shift_3():
+    """运行时解析（EditorInterface._qt_key_to_name）必须得到 CTRL+SHIFT+3。"""
+    assert (
+        EditorInterface._qt_key_to_name(
+            None,
+            Qt.Key.Key_NumberSign,
+            _CTRL_SHIFT,
+            0x33,
+            4,
+        )
+        == "CTRL+SHIFT+3"
+    )
+
+
+def test_capture_key_name_for_ctrl_shift_3():
+    """设置页录制必须得到 CTRL+SHIFT+3，否则无法保存/回显该默认键。"""
+    assert (
+        _KeyCaptureButton._build_key_name(
+            Qt.Key.Key_NumberSign,
+            _CTRL_SHIFT,
+            0x33,
+            4,
+        )
+        == "CTRL+SHIFT+3"
+    )

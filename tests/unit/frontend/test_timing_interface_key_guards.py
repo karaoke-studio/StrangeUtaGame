@@ -555,3 +555,165 @@ def test_queue_delay_over_limit_clamped_and_warned_once(monkeypatch):
     # 节流窗口内的后续超阈值不再重复弹窗
     assert editor._clamp_queue_delay(900) == 500
     assert len(_StubInfoBar.calls) == 1
+
+
+# ── Ctrl+A 全选（固定快捷键） ──────────────────────────────────────────
+
+
+class _ModifierKeyEvent:
+    def __init__(self, key, modifiers):
+        self._key = key
+        self._modifiers = modifiers
+        self.accepted = False
+
+    def key(self):
+        return self._key
+
+    def modifiers(self):
+        return self._modifiers
+
+    def nativeVirtualKey(self):
+        return 0
+
+    def nativeScanCode(self):
+        return 0
+
+    def isAutoRepeat(self):
+        return False
+
+    def accept(self):
+        self.accepted = True
+
+    def ignore(self):
+        pass
+
+
+def test_ctrl_a_triggers_select_all():
+    calls = []
+    editor = SimpleNamespace(
+        _timing_service=None,
+        _on_select_all=lambda: calls.append("select_all"),
+        _on_undo=lambda: calls.append("undo"),
+        _on_redo=lambda: calls.append("redo"),
+    )
+    event = _ModifierKeyEvent(
+        Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier
+    )
+
+    EditorInterface._keyPressEvent_impl(editor, event)
+
+    assert calls == ["select_all"]
+    assert event.accepted is True
+
+
+def test_ctrl_shift_a_is_not_select_all():
+    """Ctrl+Shift+A 仍走快捷键映射（默认已置空），不能被 Ctrl+A 全选吞掉。"""
+    calls = []
+    editor = SimpleNamespace(
+        _timing_service=None,
+        _on_select_all=lambda: calls.append("select_all"),
+        _execute_action=lambda action, key: calls.append(action),
+        _key_map_short={"CTRL+SHIFT+A": "analyze_rubies_by_line"},
+        _key_map_long={},
+        _settings_loaded=True,
+        _qt_key_to_name=lambda *args, **kwargs: "CTRL+SHIFT+A",
+    )
+    event = _ModifierKeyEvent(
+        Qt.Key.Key_A,
+        Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+    )
+
+    EditorInterface._keyPressEvent_impl(editor, event)
+
+    assert calls == ["analyze_rubies_by_line"]
+    assert event.accepted is True
+
+
+def test_ctrl_alt_a_or_ctrl_meta_a_is_not_select_all():
+    """固定键是精确的 Ctrl+A；Ctrl+Alt+A / Ctrl+Meta+A 不能触发全选。"""
+    for extra in (
+        Qt.KeyboardModifier.AltModifier,
+        Qt.KeyboardModifier.MetaModifier,
+        Qt.KeyboardModifier.GroupSwitchModifier,
+    ):
+        calls = []
+        editor = SimpleNamespace(
+            _timing_service=None,
+            _on_select_all=lambda: calls.append("select_all"),
+            _execute_action=lambda action, key: calls.append(action),
+            _key_map_short={"CTRL+ALT+A": "some_action", "CTRL+A": "other_action"},
+            _key_map_long={},
+            _settings_loaded=True,
+            _qt_key_to_name=lambda *args, **kwargs: "CTRL+ALT+A",
+        )
+        event = _ModifierKeyEvent(
+            Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier | extra
+        )
+
+        EditorInterface._keyPressEvent_impl(editor, event)
+
+        assert calls == ["some_action"]
+        assert event.accepted is True
+
+
+class _FakeLongPressTimer:
+    def __init__(self):
+        self.active = False
+
+    def isActive(self):
+        return self.active
+
+    def start(self):
+        self.active = True
+
+
+def test_ctrl_a_long_binding_is_left_to_long_press_machinery():
+    """旧配置里的 CTRL+A 长按绑定不能被硬编码全选吞掉，交回长按机制。"""
+    calls = []
+    editor = SimpleNamespace(
+        _timing_service=None,
+        _on_select_all=lambda: calls.append("select_all"),
+        _execute_action=lambda action, key: calls.append(action),
+        _key_map_short={},
+        _key_map_long={"CTRL+A": "modify_char"},
+        _settings_loaded=True,
+        _qt_key_to_name=lambda *args, **kwargs: "CTRL+A",
+        _long_press_timer=_FakeLongPressTimer(),
+        _pending_presses={},
+        _long_press_key=None,
+    )
+    event = _ModifierKeyEvent(
+        Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier
+    )
+
+    EditorInterface._keyPressEvent_impl(editor, event)
+
+    assert "select_all" not in calls
+    assert editor._long_press_timer.active is True
+    assert editor._pending_presses == {"CTRL+A": (None, "modify_char")}
+    assert event.accepted is True
+
+
+def test_select_all_syncs_current_for_single_line_selection():
+    """全选只覆盖一个非空行时，current 要落到选区首字。
+
+    否则「注音分析所选字符」「应用演唱者」的单行分支会回退到 current，
+    可能落到空行或其它行（表现为“未选中字符”/静默无效）。
+    """
+    preview = SimpleNamespace(
+        select_all_lyrics=lambda: 3,
+        is_multi_line_selection=lambda: False,
+        get_normalized_selection=lambda: (1, 0, 1, 2),
+        _current_char_idx=7,
+    )
+    editor = SimpleNamespace(
+        _project=SimpleNamespace(sentences=[object()]),
+        preview=preview,
+        _current_line_idx=0,
+        _update_line_info=lambda: None,
+    )
+
+    EditorInterface._on_select_all(editor)
+
+    assert editor._current_line_idx == 1
+    assert preview._current_char_idx == 0

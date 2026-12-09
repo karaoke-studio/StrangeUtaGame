@@ -244,6 +244,17 @@ class SettingsProvider(Protocol):
   save_partial 无法表达删除）。此前打包默认的模式键会在深度合并后遮蔽
   旧扁平键，老嵌入用户的自定义键位会静默失效。此外词典引导等既有迁移
   也会在宿主存储为空时首次写入。
+- **快捷键默认值迁移（宿主可观察）**：`Ctrl+A` 改为固定「全选」后，SUG
+  加载设置时会把仍是旧默认**短按**键位的两个注音动作迁移到新默认值：
+  `analyze_rubies_selected` 的 `CTRL+A` → `CTRL+SHIFT+3`，
+  `analyze_rubies_by_line` 的 `CTRL+SHIFT+A` → 空（不绑定）。只有存值恰好
+  等于旧默认单键值（无后缀或 `:short`）时才迁移；用户改过的值、多键绑定、
+  `:long` 长按绑定保持原样。迁移是一次性的：完成后写回
+  `shortcut_defaults_rev`（顶层整数），后续加载据此跳过，所以用户事后主动
+  把动作重新绑回旧默认键不会被再次改掉。embedded 下经 `provider.save_partial`
+  只写迁移路径与 `shortcut_defaults_rev`；宿主未实现 `save_partial` 时按既有
+  规则回退全量 `provider.save`。宿主按白名单复制 SUG 设置字段时**必须保留**
+  `shortcut_defaults_rev` 与这两个快捷键键，否则每次加载都会重新判断迁移。
 - **新增设置键（宿主桥接需保留）**：`import.singer_preset_replace_placeholder`
   （布尔，默认 `true`）。「从软件预设加载演唱者」弹窗按钮行里的「替换默认
   「未命名」」开关会写入该键：勾选时，导入的第一位演唱者会替换项目里默认的

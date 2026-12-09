@@ -380,8 +380,8 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
 
 ## ⌨️ 键位说明 / Hotkeys
 
-> ✅ 以下为打轴模式的默认键位，可在 **设置 → 快捷键** 中重新映射。
-> *These are the default Timing Mode bindings. Remap them under <b>Settings → Hotkeys</b>.*
+> ✅ 以下为打轴模式的默认键位，可在 **设置 → 快捷键** 中重新映射（**全选 Ctrl+A**、撤销/重做、复制/粘贴、保存等固定快捷键除外）。
+> *These are the default Timing Mode bindings. Remap them under <b>Settings → Hotkeys</b> (except fixed shortcuts such as <b>Select all Ctrl+A</b>, undo/redo, copy/paste and save).*
 
 <div align="center">
 
@@ -537,6 +537,11 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
   <td>深度命令栈</td>
 </tr>
 <tr>
+  <td>全选所有歌词 · Select all lyrics</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>A</kbd></td>
+  <td>固定键位，不可修改</td>
+</tr>
+<tr>
   <td>复制字 / 粘贴歌词 · Copy / Paste</td>
   <td align="center"><kbd>Ctrl</kbd>+<kbd>C</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>V</kbd></td>
   <td>—</td>
@@ -552,13 +557,13 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
 </tr>
 <tr>
   <td>分析选区注音 · Analyze selected</td>
-  <td align="center"><kbd>Ctrl</kbd>+<kbd>A</kbd></td>
-  <td>—</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>3</kbd></td>
+  <td>先 <kbd>Ctrl</kbd>+<kbd>A</kbd> 全选可分析整篇</td>
 </tr>
 <tr>
   <td>分析当前行注音 · Analyze line</td>
-  <td align="center"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td>
-  <td>—</td>
+  <td align="center">未绑定</td>
+  <td>可在设置 → 快捷键自行指定</td>
 </tr>
 <tr>
   <td>按类型删除注音 · Delete rubies by type</td>

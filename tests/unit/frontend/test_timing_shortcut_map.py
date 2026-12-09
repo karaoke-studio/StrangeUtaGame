@@ -286,3 +286,52 @@ def test_restart_playback_default_is_shift_s_in_both_modes():
         short, _, actions, _ = _build(_DictSettings(old_config), mode)
         assert short["SHIFT+S"] == "restart_playback"
         assert actions["restart_playback"] == "SHIFT+S:short"
+
+
+def test_select_all_is_fixed_ctrl_a_in_both_modes():
+    """Ctrl+A 全选是只读固定功能，两份默认来源（UI 表 / 内嵌配置）一致。"""
+    rows = [r for r in ShortcutSubInterface._SHORTCUT_ACTIONS if r[0] == "select_all"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row[4] == "CTRL+A:short"
+    assert row[5] == "CTRL+A:short"
+    assert row[9] is True, "select_all 必须不可修改"
+
+    shipped = _shipped_shortcuts()
+    for mode in ("timing_mode", "edit_mode"):
+        assert shipped[mode]["select_all"] == "CTRL+A:short"
+
+
+def test_analyze_shortcut_defaults_after_ctrl_a_takeover():
+    """Ctrl+A 让位给全选后，两个注音动作的默认键位。"""
+    rows = {r[0]: r for r in ShortcutSubInterface._SHORTCUT_ACTIONS}
+    assert rows["analyze_rubies_selected"][4] == "CTRL+SHIFT+3:short"
+    assert rows["analyze_rubies_selected"][5] == "CTRL+SHIFT+3:short"
+    assert rows["analyze_rubies_by_line"][4] == ""
+    assert rows["analyze_rubies_by_line"][5] == ""
+
+    shipped = _shipped_shortcuts()
+    for mode in ("timing_mode", "edit_mode"):
+        assert shipped[mode]["analyze_rubies_selected"] == "CTRL+SHIFT+3:short"
+        assert shipped[mode]["analyze_rubies_by_line"] == ""
+
+
+def test_all_default_sources_agree_for_changed_shortcuts():
+    """四处默认来源（UI 表 / 打包 config / DEFAULT_SETTINGS / 兜底）一致。"""
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+    fallback = _fallback_defaults()
+    actions = (
+        "analyze_rubies_selected",
+        "analyze_rubies_by_line",
+        "select_all",
+    )
+    for mode, col in (("timing_mode", 4), ("edit_mode", 5)):
+        for row in ShortcutSubInterface._SHORTCUT_ACTIONS:
+            action = row[0]
+            if action not in actions:
+                continue
+            expected = row[col]
+            assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == expected
+            if action != "select_all":  # select_all 不在编辑器 action_names 中
+                assert fallback[action] == expected

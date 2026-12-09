@@ -254,3 +254,31 @@ def test_tag_now_conflicts_with_short_press(monkeypatch):
 
     assert len(warning_calls) == 1
     assert ns._schedule_auto_save_calls == 0
+
+
+def test_select_all_reserves_ctrl_a_short_and_long(monkeypatch):
+    """固定 Ctrl+A 全选：其它动作占用 Ctrl+A 的短按或长按都要报冲突。"""
+    for candidate in ("CTRL+A:short", "CTRL+A:long"):
+        warning_calls = []
+        monkeypatch.setattr(
+            InfoBar, "warning", lambda **kwargs: warning_calls.append(kwargs)
+        )
+
+        card_select_all = _FakeCard("CTRL+A:short")
+        card_other = _FakeCard("F5:short")
+        card_other.btn_key1._original_key = "F5"
+        card_other.btn_key1._original_trigger = "short"
+        card_other.btn_key1.set_captured_key("CTRL+A")
+        card_other.btn_key1.set_trigger_type(candidate.rsplit(":", 1)[1])
+        ns = _build_shortcut_double(
+            card_other,
+            card_select_all,
+            changed_action="modify_char",
+            other_action="select_all",
+        )
+
+        ShortcutSubInterface._on_shortcut_changed(ns, card_other, candidate)
+
+        assert len(warning_calls) == 1
+        assert card_other.value() == "F5:short"
+        assert ns._schedule_auto_save_calls == 0

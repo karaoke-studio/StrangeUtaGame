@@ -13,7 +13,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from strange_uta_game.frontend.settings.app_settings import AppSettings, SettingsProvider
+from strange_uta_game.frontend.settings.app_settings import (
+    SHORTCUT_DEFAULTS_REV,
+    AppSettings,
+    SettingsProvider,
+)
 
 
 class MockProvider:
@@ -143,8 +147,12 @@ class TestSettingsProviderContract:
         assert p.save_calls > 0  # 引导写入(既有行为)
         p.save_calls = 0
 
-        p.main = {"audio": {"default_volume": 42},
-                  "applied_dictionary_version": 999}
+        p.main = {
+            "audio": {"default_volume": 42},
+            "applied_dictionary_version": 999,
+            # 已经完成快捷键默认值迁移（否则首次加载会写一次性标记）
+            "shortcut_defaults_rev": SHORTCUT_DEFAULTS_REV,
+        }
         s = AppSettings(provider=p)
         s.reload()
         assert p.save_calls == 0, "无迁移不应写宿主存储"

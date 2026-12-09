@@ -98,6 +98,40 @@ class SettingsProvider(Protocol):
         ...
 
 
+# 快捷键默认值的旧→新迁移表：(动作 key, 旧默认按键名, 新默认值)。
+#
+# 2026-12 Ctrl+A 改为固定「全选」后，原「注音分析所选字符」默认键从
+# CTRL+A 改到 CTRL+SHIFT+3，原「按行注音分析」默认键 CTRL+SHIFT+A 置空。
+# 用户没改过该动作的键位时（存值仍是旧默认短按），加载设置时自动迁移并
+# 写回；已自定义的用户（含 :long 长按）保持原样。
+_SHORTCUT_DEFAULT_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
+    ("analyze_rubies_selected", "CTRL+A", "CTRL+SHIFT+3:short"),
+    ("analyze_rubies_by_line", "CTRL+SHIFT+A", ""),
+)
+
+# 快捷键默认值迁移版本：只在「用户存储里缺少该标记 / 低于当前版本」时迁移，
+# 迁移后写回标记。这样用户事后主动把动作重新绑回旧默认键,不会被再次改掉。
+SHORTCUT_DEFAULTS_REV = 1
+
+
+def _is_legacy_default_binding(value: Any, key_name: str) -> bool:
+    """存值是否就是旧默认的**短按**单键绑定。
+
+    - 多键绑定说明用户自定义过，不能按「默认未改」迁移；
+    - ``:long`` 是设置页可录入的显式长按绑定，不属于旧默认，保持原样；
+    - 无后缀或 ``:short`` 视为旧默认（迁移时为旧默认补上 ``:short``）。
+    """
+    if not isinstance(value, str) or not value.strip():
+        return False
+    parts = [part.strip() for part in value.split(",") if part.strip()]
+    if len(parts) != 1:
+        return False
+    key_part, sep, trigger = parts[0].partition(":")
+    if key_part.strip().upper() != key_name:
+        return False
+    return not sep or trigger.strip().lower() == "short"
+
+
 class AppSettings:
     """应用设置管理
 
@@ -355,6 +389,8 @@ class AppSettings:
                 "linked",
             ],
         },
+        # 快捷键默认值迁移版本：见 _migrate_shortcut_default_changes。
+        "shortcut_defaults_rev": SHORTCUT_DEFAULTS_REV,
         "shortcuts": {
             # 以 _SHORTCUT_ACTIONS 为唯一真源，此处需保持一致；
             # 新装用户实际读到的是 config/config.json，两边一起改。
@@ -401,8 +437,8 @@ class AppSettings:
                 "auto_insert_guide": "",
                 "toggle_needs_guide": ";:short",
                 "analyze_rubies": "CTRL+3:short",
-                "analyze_rubies_by_line": "CTRL+SHIFT+A:short",
-                "analyze_rubies_selected": "CTRL+A:short",
+                "analyze_rubies_by_line": "",
+                "analyze_rubies_selected": "CTRL+SHIFT+3:short",
                 "analyze_rubies_no_cp": "",
                 "analyze_rubies_by_line_no_cp": "",
                 "analyze_rubies_selected_no_cp": "",
@@ -432,6 +468,7 @@ class AppSettings:
                 "quick_export": "CTRL+E:short",
                 "undo": "CTRL+Z:short",
                 "redo": "CTRL+Y:short",
+                "select_all": "CTRL+A:short",
                 "save": "CTRL+S:short",
                 "copy_chars": "CTRL+C:short",
                 "paste_lyrics": "CTRL+V:short",
@@ -477,8 +514,8 @@ class AppSettings:
                 "auto_insert_guide": "",
                 "toggle_needs_guide": ";:short",
                 "analyze_rubies": "CTRL+3:short",
-                "analyze_rubies_by_line": "CTRL+SHIFT+A:short",
-                "analyze_rubies_selected": "CTRL+A:short",
+                "analyze_rubies_by_line": "",
+                "analyze_rubies_selected": "CTRL+SHIFT+3:short",
                 "analyze_rubies_no_cp": "",
                 "analyze_rubies_by_line_no_cp": "",
                 "analyze_rubies_selected_no_cp": "",
@@ -508,6 +545,7 @@ class AppSettings:
                 "quick_export": "CTRL+E:short",
                 "undo": "CTRL+Z:short",
                 "redo": "CTRL+Y:short",
+                "select_all": "CTRL+A:short",
                 "save": "CTRL+S:short",
                 "copy_chars": "CTRL+C:short",
                 "paste_lyrics": "CTRL+V:short",
@@ -662,6 +700,9 @@ class AppSettings:
             # 避免重复初始化掀掉现役实例的内存态。
             return
         self._dirty_paths: set[str] = set()
+        # 用户存储里的原始设置字典（standalone 为 config.json 内容，
+        # provider 为 provider.load() 结果）；用于一次性迁移标记判断。
+        self._raw_loaded_settings: Dict[str, Any] = {}
         if provider is not None:
             effective_provider = provider
         elif config_path is None:
@@ -686,6 +727,7 @@ class AppSettings:
             self._network_dict_path = self._config_path.parent / "network_dictionary.json"
             self._singers_path = self._config_path.parent / "singers.json"
             self._settings = self._load_settings()
+            self._migrate_shortcut_default_changes(self._raw_loaded_settings)
             self._migrate_to_separate_files()
             self._ensure_default_dictionary()
             self._force_upgrade_dictionary_if_needed()
@@ -711,6 +753,7 @@ class AppSettings:
                 self._migrate_display_heights(loaded)
                 self._deep_merge(self._settings, deepcopy(loaded))
                 self._migrate_legacy_flat_shortcuts(loaded)
+                self._migrate_shortcut_default_changes(loaded)
             try:
                 provider_dictionary_version = int(
                     loaded.get("applied_dictionary_version", 0)
@@ -889,12 +932,17 @@ class AppSettings:
     def _load_settings(self) -> Dict[str, Any]:
         # 从内嵌 config.json 加载默认值
         defaults = self._load_packaged_defaults()
+        # 记录「用户存储里的原始字典」，供一次性迁移判断标记/旧值是否来自
+        # 用户存储，而不是深度合并带进来的打包默认值。
+        self._raw_loaded_settings = {}
 
         if self._config_path.exists():
             try:
                 with type(self)._io_lock:
                     with open(self._config_path, "r", encoding="utf-8") as f:
                         loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    self._raw_loaded_settings = loaded
                 # 以默认值为基础，用户配置覆盖
                 self._migrate_display_heights(loaded)
                 self._deep_merge(defaults, loaded)
@@ -968,6 +1016,57 @@ class AppSettings:
         legacy = timing.get("display_height", 120)
         timing.setdefault("waveform_display_height", legacy)
         timing.setdefault("spectrum_display_height", legacy)
+
+    def _migrate_shortcut_default_changes(
+        self, raw_loaded: Optional[Dict[str, Any]] = None
+    ) -> None:
+        """把仍是旧默认键位的快捷键一次性迁移到新默认值并持久化。
+
+        只迁移「用户没动过」的动作：存值恰好等于旧默认**短按**单键
+        （忽略无后缀 / ``:short`` 后缀；``:long`` 长按与多键绑定属于
+        用户自定义，保持原样）。同时处理旧扁平 schema 的残留键；模式键
+        被迁移后它们只是惰性残留，但同步改掉可避免旧 schema 转化路径把
+        旧键位复活。
+
+        **一次性语义**：用户存储里写回 ``shortcut_defaults_rev`` 标记后，
+        后续构造 / reload 直接跳过；否则用户事后主动把动作重新绑回旧默认
+        键，会在下次加载时被再次改掉。标记只写入用户存储（standalone 的
+        config.json / embedded 的宿主存储），打包默认值不参与判断。
+
+        standalone 与 embedded（provider）共用：embedded 下经
+        ``save_partial`` 只写迁移路径与标记；宿主未实现 ``save_partial``
+        时按既有规则回退全量 ``provider.save``。
+        """
+        raw = raw_loaded if isinstance(raw_loaded, dict) else {}
+        try:
+            applied_rev = int(raw.get("shortcut_defaults_rev", 0))
+        except (TypeError, ValueError):
+            applied_rev = 0
+        if applied_rev >= SHORTCUT_DEFAULTS_REV:
+            return
+
+        shortcuts = self._settings.get("shortcuts")
+        if not isinstance(shortcuts, dict):
+            # 没有 shortcuts 段也写入标记，避免每次加载重复扫描。
+            shortcuts = None
+
+        if shortcuts is not None:
+            for mode_key in ("timing_mode", "edit_mode"):
+                section = shortcuts.get(mode_key)
+                if not isinstance(section, dict):
+                    continue
+                for action, legacy_key, new_value in _SHORTCUT_DEFAULT_MIGRATIONS:
+                    if _is_legacy_default_binding(section.get(action), legacy_key):
+                        section[action] = new_value
+                        self._dirty_paths.add(f"shortcuts.{mode_key}.{action}")
+            for action, legacy_key, new_value in _SHORTCUT_DEFAULT_MIGRATIONS:
+                if _is_legacy_default_binding(shortcuts.get(action), legacy_key):
+                    shortcuts[action] = new_value
+                    self._dirty_paths.add(f"shortcuts.{action}")
+
+        self._settings["shortcut_defaults_rev"] = SHORTCUT_DEFAULTS_REV
+        self._dirty_paths.add("shortcut_defaults_rev")
+        self.save()
 
     def save(self) -> None:
         """持久化当前设置。
@@ -1076,9 +1175,11 @@ class AppSettings:
                 self._migrate_display_heights(loaded)
                 self._deep_merge(self._settings, deepcopy(loaded))
                 self._migrate_legacy_flat_shortcuts(loaded)
+                self._migrate_shortcut_default_changes(loaded)
             self._dirty_paths.clear()
             return
         self._settings = self._load_settings()
+        self._migrate_shortcut_default_changes(self._raw_loaded_settings)
         self._dirty_paths.clear()
 
     def get(self, path: str, default=None) -> Any:

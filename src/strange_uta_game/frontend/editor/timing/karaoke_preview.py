@@ -1092,6 +1092,38 @@ class KaraokePreview(QWidget):
 
     # ── 跨字符多选（Ctrl+左键） ──────────────────────────────
 
+    def select_all_lyrics(self) -> int:
+        """选中全部歌词字符（Ctrl+A），返回选中的字符数。
+
+        选区是“首个非空行首字 → 最后一个非空行末字”的连续单段范围，
+        与鼠标跨行划选同构：``get_selected_char_ranges`` / 复制 / 删除 /
+        注音分析等既有选区操作无需特判。空工程或全空行返回 0。
+        """
+        if not self._project or not self._project.sentences:
+            return 0
+        first_line = -1
+        last_line = -1
+        last_char = -1
+        total_chars = 0
+        for line_idx, sentence in enumerate(self._project.sentences):
+            count = len(sentence.characters)
+            if count <= 0:
+                continue
+            if first_line < 0:
+                first_line = line_idx
+            last_line = line_idx
+            last_char = count - 1
+            total_chars += count
+        if first_line < 0 or total_chars <= 0:
+            return 0
+        self._ext_selection_chars = None
+        self._last_selected_char = None
+        self._reset_ctrl_selection_gesture()
+        self._set_legacy_selection_range(first_line, 0, last_line, last_char)
+        self.update()
+        self.selection_changed.emit()
+        return total_chars
+
     def get_selected_char_ranges(self) -> list[tuple[int, int, int]]:
         """当前选区的逐行闭区间 ``[(line_idx, start_char, end_char), ...]``。
 

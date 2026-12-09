@@ -835,6 +835,32 @@ class TestToolbarButton:
         assert "插入导唱符" in actions
         assert "自动插入导唱符" in actions
 
+    def test_edit_menu_history_and_clipboard_group_comes_before_guide(self, qapp):
+        """第二栏为撤销/重做/复制/粘贴，导唱符组顺延为第三栏。"""
+        from strange_uta_game.frontend.editor.timing.toolbar import EditorToolBar
+
+        bar = EditorToolBar()
+        texts = [action.text() for action in bar.btn_edit.menu().actions()]
+        assert texts.index("修改选中行") < texts.index("撤销")
+        assert (
+            texts.index("撤销")
+            < texts.index("重做")
+            < texts.index("复制")
+            < texts.index("粘贴")
+            < texts.index("插入导唱符")
+        )
+
+        fired = []
+        bar.undo_clicked.connect(lambda: fired.append("undo"))
+        bar.redo_clicked.connect(lambda: fired.append("redo"))
+        bar.copy_clicked.connect(lambda: fired.append("copy"))
+        bar.paste_clicked.connect(lambda: fired.append("paste"))
+        wanted = {"撤销", "重做", "复制", "粘贴"}
+        for action in bar.btn_edit.menu().actions():
+            if action.text() in wanted:
+                action.trigger()
+        assert fired == ["undo", "redo", "copy", "paste"]
+
 
 class TestServicePartsArity:
     """入口接线守卫：_build_ai_timing_service 的返回元数必须与

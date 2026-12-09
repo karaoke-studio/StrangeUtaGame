@@ -84,6 +84,7 @@ from strange_uta_game.frontend.background_throttle import (
     ui_visible,
 )
 from strange_uta_game.frontend.theme import theme, ThemeColors
+from strange_uta_game.frontend.key_names import shifted_digit_key_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -532,6 +533,10 @@ class EditorInterface(QWidget):
         self.toolbar.load_audio_clicked.connect(self._on_load_audio)
         self.toolbar.load_lyrics_clicked.connect(self._on_load_lyrics)
         self.toolbar.modify_char_clicked.connect(self._on_modify_char)
+        self.toolbar.undo_clicked.connect(self._on_undo)
+        self.toolbar.redo_clicked.connect(self._on_redo)
+        self.toolbar.copy_clicked.connect(self._on_copy_chars)
+        self.toolbar.paste_clicked.connect(self._on_paste_lyrics)
         self.toolbar.insert_guide_clicked.connect(self._on_insert_guide)
         self.toolbar.bulk_change_clicked.connect(self._on_bulk_change)
         self.toolbar.modify_line_clicked.connect(self._on_modify_line)
@@ -1194,8 +1199,8 @@ class EditorInterface(QWidget):
             "toggle_needs_guide": ";:short",
             "modify_line": "CTRL+2:short",
             "analyze_rubies": "CTRL+3:short",
-            "analyze_rubies_by_line": "CTRL+SHIFT+A:short",
-            "analyze_rubies_selected": "CTRL+A:short",
+            "analyze_rubies_by_line": "",
+            "analyze_rubies_selected": "CTRL+SHIFT+3:short",
             "open_fulltext": "CTRL+T:short",
             "delete_rubies_by_type": "CTRL+4:short",
             "set_singer_by_line": "CTRL+5:short",
@@ -1870,6 +1875,26 @@ class EditorInterface(QWidget):
                 return [(line_idx, start, start)]
             return None
         return None
+
+    def _on_select_all(self):
+        """全选所有歌词（Ctrl+A，固定快捷键，不可修改）。
+
+        选中范围为首个非空行首字 → 最后一个非空行末字的连续单段选区，与
+        鼠标跨行划选同构；复制、删除、注音分析等既有选区操作无需特判。
+        """
+        if not self._project or not self._project.sentences:
+            return
+        if not self.preview.select_all_lyrics():
+            return
+        # 全选可能只覆盖一个非空行（其余是空行）：此时「注音分析所选字符」
+        # 「应用演唱者」等单行分支会回退到 current 位置，可能落到空行/其它行。
+        # 把 current 同步到选区首字，保证这些动作作用于选区本身。
+        if not self.preview.is_multi_line_selection():
+            sel = self.preview.get_normalized_selection()
+            if sel is not None:
+                self._current_line_idx = sel[0]
+                self.preview._current_char_idx = sel[1]
+        self._update_line_info()
 
     def _on_copy_chars(self):
         """复制选中字符（Ctrl+C）。
@@ -9332,6 +9357,22 @@ class EditorInterface(QWidget):
 
         # Ctrl 快捷键（系统级，优先处理）
         if modifiers & Qt.KeyboardModifier.ControlModifier:
+            if key == Qt.Key.Key_A and not (
+                modifiers
+                & (
+                    Qt.KeyboardModifier.ShiftModifier
+                    | Qt.KeyboardModifier.AltModifier
+                    | Qt.KeyboardModifier.MetaModifier
+                    | Qt.KeyboardModifier.GroupSwitchModifier
+                )
+            ):
+                # Ctrl+A 固定为全选所有歌词（不可修改，设置页只读）。
+                # 若用户旧配置里还有 CTRL+A 的长按绑定，则交回通用长按机制，
+                # 不把整键吞掉；否则长按绑定会变成永不触发的死键。
+                if "CTRL+A" not in (getattr(self, "_key_map_long", None) or {}):
+                    self._on_select_all()
+                    a0.accept()
+                    return
             if key == Qt.Key.Key_Z:
                 self._on_undo()
                 a0.accept()
@@ -9643,6 +9684,14 @@ class EditorInterface(QWidget):
             parts.append(chr(key))
         elif Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
             parts.append(chr(key))
+        elif (
+            shifted_digit := shifted_digit_key_name(
+                key, modifiers, native_virtual_key
+            )
+        ) is not None:
+            # Ctrl+Shift+数字 在 Windows 上是 Shift 后的符号键（如 Key_NumberSign），
+            # 还原成基础数字，保证默认键位 CTRL+SHIFT+3 可触发。
+            parts.append(shifted_digit)
         elif native_virtual_key:
             from strange_uta_game.frontend.macos_keymap import (
                 macos_vk_to_key_name,

@@ -982,3 +982,81 @@ def test_context_menu_outside_extended_selection_collapses_it(qapp, monkeypatch)
         assert preview.get_normalized_selection() == (0, 4, 0, 4)
     finally:
         preview.close()
+
+
+# -- Ctrl+A select all (fixed shortcut) --------------------------------------
+
+
+def test_select_all_lyrics_selects_first_to_last_non_empty_line(qapp):
+    project = _project()
+    preview = _preview(qapp, project)
+    try:
+        total = preview.select_all_lyrics()
+        assert total == len(LINE1) + len(LINE2) + len(LINE3)
+        # Contiguous single range (not the scattered Ctrl selection) so that
+        # copy/paste and other existing selection actions work unchanged.
+        assert preview.is_extended_selection() is False
+        assert preview.is_multi_line_selection() is True
+        assert preview.get_normalized_selection() == (
+            0,
+            0,
+            len(project.sentences) - 1,
+            len(LINE3) - 1,
+        )
+        assert preview.get_selected_char_ranges() == [
+            (0, 0, len(LINE1) - 1),
+            (1, 0, len(LINE2) - 1),
+            (2, 0, len(LINE3) - 1),
+        ]
+        assert preview.get_selected_text() == LINE1 + LINE2 + LINE3
+    finally:
+        preview.close()
+
+
+def test_select_all_lyrics_replaces_scattered_selection(qapp):
+    preview = _preview(qapp)
+    try:
+        _select_char0_and_2(preview)
+        assert preview.is_extended_selection() is True
+        preview.select_all_lyrics()
+        assert preview.is_extended_selection() is False
+        assert preview.get_selected_char_count() == len(LINE1) + len(LINE2) + len(LINE3)
+    finally:
+        preview.close()
+
+
+def test_select_all_lyrics_on_empty_project_returns_zero(qapp):
+    project = Project()
+    project.singers.clear()
+    project.singers.append(Singer(name="Default", is_default=True))
+    preview = _preview(qapp, project)
+    try:
+        assert preview.select_all_lyrics() == 0
+        assert preview.get_selected_char_ranges() == []
+    finally:
+        preview.close()
+
+
+def test_select_all_lyrics_skips_leading_trailing_and_inner_empty_lines(qapp):
+    project = Project()
+    project.singers.clear()
+    singer = Singer(name="Default", is_default=True)
+    project.singers.append(singer)
+    for text in ("", LINE1, "", LINE2, ""):
+        project.add_sentence(
+            Sentence(
+                singer_id=singer.id,
+                characters=[Character(char=ch, singer_id=singer.id) for ch in text],
+            )
+        )
+    preview = _preview(qapp, project)
+    try:
+        total = preview.select_all_lyrics()
+        assert total == len(LINE1) + len(LINE2)
+        assert preview.get_selected_char_ranges() == [
+            (1, 0, len(LINE1) - 1),
+            (3, 0, len(LINE2) - 1),
+        ]
+        assert preview.get_selected_text() == LINE1 + LINE2
+    finally:
+        preview.close()

@@ -10,6 +10,7 @@ from typing import Optional
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent, QWheelEvent
 from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.key_names import shifted_digit_key_name
 from PyQt6.QtWidgets import QDialog, QFileDialog, QLabel, QVBoxLayout, QWidget
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row
@@ -630,6 +631,14 @@ class _KeyCaptureButton(PushButton):
             parts.append(chr(key))
         elif Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
             parts.append(chr(key))
+        elif (
+            shifted_digit := shifted_digit_key_name(
+                key, modifiers, native_virtual_key
+            )
+        ) is not None:
+            # 与运行时 _qt_key_to_name 同规则：Ctrl+Shift+数字 还原基础数字，
+            # 否则 Windows 上录制 CTRL+SHIFT+3 会得到空键名。
+            parts.append(shifted_digit)
         elif native_virtual_key:
             from strange_uta_game.frontend.macos_keymap import (
                 macos_vk_to_key_name,
