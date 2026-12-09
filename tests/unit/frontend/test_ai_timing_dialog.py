@@ -5,6 +5,7 @@ ETA 估算与取消二次确认文案；不启动真实后台任务。
 """
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,10 @@ class _FakeService:
     def effective_model_id(self):
         return "NextFire/demo"
 
-    def execute(self, project, audio_path, *, on_progress=None, is_cancelled=None):
+    def execute(
+        self, project, audio_path, *, on_progress=None, is_cancelled=None,
+        vocal_choice=None,
+    ):
         self.executed = True
         return None
 
@@ -92,6 +96,7 @@ def _make_dialog(
     service=None,
     registry=None,
     runtime=None,
+    save_settings=None,
 ):
     from strange_uta_game.backend.application.ai_timing.models import (
         ModelDownloadService,
@@ -112,6 +117,7 @@ def _make_dialog(
         runtime=runtime or AiRuntimeManager(),
         download_service=ModelDownloadService(registry, _NullTransport()),
         on_applied=applied_calls.append,
+        save_settings=save_settings,
         parent=None,
     )
     # 构造函数会异步 refresh（QThread 以对话框为父）。不在用例内等它
@@ -1342,7 +1348,8 @@ class TestTaskGuardsAndTeardown:
         assert started.wait(5)
 
         for w in (dialog.combo_model, dialog.combo_device, dialog.combo_align_scope,
-                  dialog.combo_mirror, dialog.edit_mirror):
+                  dialog.combo_mirror, dialog.edit_mirror,
+                  dialog.chk_skip_separation):
             assert not w.isEnabled(), "任务中高级控件应禁用"
         assert not dialog.btn_run.isEnabled()
         assert dialog.btn_cancel.isEnabled()
@@ -1350,7 +1357,8 @@ class TestTaskGuardsAndTeardown:
         release.set()
         assert self._wait_idle(qapp, dialog)
         for w in (dialog.combo_model, dialog.combo_device, dialog.combo_align_scope,
-                  dialog.combo_mirror, dialog.edit_mirror):
+                  dialog.combo_mirror, dialog.edit_mirror,
+                  dialog.chk_skip_separation):
             assert w.isEnabled(), "任务结束后高级控件应恢复"
 
     def test_thread_objects_deleted_after_task(self, qapp, tmp_path):
@@ -1505,4 +1513,182 @@ class TestAlignScopeOption:
         # reset 内部 refresh() 会置 _busy 并起异步线程；不等它收尾就
         # close() 会命中 closeEvent 的「任务进行中」模态确认框，测试挂死
         TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        dialog.close()
+
+
+class TestSkipSeparationCheckbox:
+    """「我已分离过人声」：跳过自动分离、直接对齐当前音频。
+
+    锁定契约：勾选项位于「取消 / 自动对齐」左侧；状态写入软件级设置
+    （跨工程 / 重启记忆）；勾选后分离环境不可用也不再阻断执行。
+    """
+
+    @staticmethod
+    def _separation_snapshot(*, separation_available: bool = False):
+        """无人声可复用（分离环境好坏由参数决定；默认未安装 → 阻断）。"""
+        return AiTimingSnapshot(
+            audio_ok=True,
+            audio_path="C:/x/song.flac",
+            project_ok=True,
+            has_content=True,
+            vocal=VocalCandidate(state="separation"),
+            runtime=RuntimeStatus(
+                available=True,
+                torch_version="2.9.0",
+                transformers_version="4.44.0",
+            ),
+            model=None,
+            separation_available=separation_available,
+        )
+
+    def test_checkbox_left_of_cancel_and_run(self, qapp, tmp_path):
+        dialog, _ = _make_dialog(qapp, tmp_path, _ready_snapshot(), [])
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        run_layout = None
+        for i in range(dialog.layout().count()):
+            layout = dialog.layout().itemAt(i).layout()
+            if layout is not None and layout.indexOf(dialog.btn_cancel) >= 0:
+                run_layout = layout
+                break
+        assert run_layout is not None, "底部执行按钮行未找到"
+        index = run_layout.indexOf(dialog.chk_skip_separation)
+        assert index >= 0
+        assert index < run_layout.indexOf(dialog.btn_cancel)
+        assert index < run_layout.indexOf(dialog.btn_run)
+        assert dialog.chk_skip_separation.text() == "我已分离过人声"
+        dialog.close()
+
+    def test_state_restored_from_settings(self, qapp, tmp_path):
+        """软件级记忆：打开弹窗即按上次勾选状态回显，且不触发写回。"""
+        saved = []
+        dialog, _ = _make_dialog(
+            qapp,
+            tmp_path,
+            _ready_snapshot(),
+            [],
+            settings=AiTimingSettings(skip_separation=True),
+            save_settings=lambda s: saved.append(deepcopy(s)),
+        )
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        assert dialog.chk_skip_separation.isChecked()
+        assert saved == []  # 构造期回显不应持久化
+        dialog.close()
+
+    def test_toggle_persists_to_settings(self, qapp, tmp_path):
+        saved = []
+        dialog, _ = _make_dialog(
+            qapp,
+            tmp_path,
+            _ready_snapshot(),
+            [],
+            save_settings=lambda s: saved.append(deepcopy(s)),
+        )
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        dialog.chk_skip_separation.setChecked(True)
+        assert dialog._settings.skip_separation is True
+        assert saved and saved[-1].skip_separation is True
+        dialog.chk_skip_separation.setChecked(False)
+        assert dialog._settings.skip_separation is False
+        assert saved[-1].skip_separation is False
+        # 每次保存都是独立快照：第一次的 True 不能被后续修改回写成 False
+        assert saved[0].skip_separation is True
+        dialog.close()
+
+    def test_checking_unblocks_without_separation_env(self, qapp, tmp_path):
+        """分离组件未就绪时默认阻断；勾选后应可直接执行并同步状态行。"""
+        dialog, _ = _make_dialog(qapp, tmp_path, self._separation_snapshot(), [])
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        assert not dialog.blocking_label.isHidden()
+        assert "分离组件未就绪" in dialog.blocking_label.text()
+        assert not dialog.btn_run.isEnabled()
+
+        dialog.chk_skip_separation.setChecked(True)
+        assert dialog._snapshot.skip_separation is True
+        assert dialog.blocking_label.isHidden()
+        assert dialog.btn_run.isEnabled()
+        # 人声/分离状态行明确告知跳过分离、直接用当前音频
+        assert "我已分离过人声" in dialog.row_vocal._state_label.text()
+        assert "已跳过" in dialog.row_separation._state_label.text()
+
+        dialog.chk_skip_separation.setChecked(False)
+        assert not dialog.blocking_label.isHidden()
+        assert not dialog.btn_run.isEnabled()
+        dialog.close()
+
+    def test_reset_settings_clears_skip(self, qapp, tmp_path):
+        dialog, _ = _make_dialog(
+            qapp,
+            tmp_path,
+            _ready_snapshot(),
+            [],
+            settings=AiTimingSettings(skip_separation=True),
+        )
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        assert dialog.chk_skip_separation.isChecked()
+        dialog._on_reset_settings()
+        assert dialog._settings.skip_separation is False
+        assert not dialog.chk_skip_separation.isChecked()
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        dialog.close()
+
+    def test_toggle_preserves_candidates_and_blocking(self, qapp, tmp_path):
+        """多候选人声时切换勾选：不重建下拉（保留用户选择），仍阻断执行。"""
+        snapshot = AiTimingSnapshot(
+            audio_ok=True,
+            audio_path="C:/x/song.flac",
+            project_ok=True,
+            has_content=True,
+            vocal=VocalCandidate(
+                state="needs_choice",
+                choices=[Path("C:/x/a_人声.wav"), Path("C:/x/b_人声.wav")],
+            ),
+            runtime=RuntimeStatus(available=True, torch_version="t"),
+            model=None,
+        )
+        dialog, _ = _make_dialog(qapp, tmp_path, snapshot, [])
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        assert not dialog.vocal_combo.isHidden()
+        dialog.vocal_combo.setCurrentIndex(1)
+
+        dialog.chk_skip_separation.setChecked(True)
+        assert not dialog.vocal_combo.isHidden()
+        assert dialog.vocal_combo.currentIndex() == 1
+        assert "多个人声文件" in dialog.blocking_label.text()
+        assert not dialog.btn_run.isEnabled()
+        dialog.close()
+
+    def test_toggle_after_successful_run_keeps_run_disabled(self, qapp, tmp_path):
+        """成功跑完后再切换勾选：设置即时保存，但不基于过期快照重绘，
+        也不把已完成的「自动对齐」重新启用；勾选框与执行按钮一起禁用。"""
+        import time as _time
+
+        saved = []
+        dialog, _ = _make_dialog(
+            qapp,
+            tmp_path,
+            self._separation_snapshot(separation_available=True),
+            [],
+            save_settings=lambda s: saved.append(deepcopy(s)),
+        )
+        TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+        assert "将自动分离人声" in dialog.row_vocal._state_label.text()
+        dialog._on_run_clicked()
+        for _ in range(400):
+            if dialog._run_completed and not dialog._busy:
+                break
+            qapp.processEvents()
+            _time.sleep(0.01)
+        assert dialog._run_completed
+        assert not dialog.btn_run.isEnabled()
+        assert not dialog.chk_skip_separation.isEnabled()
+        vocal_text = dialog.row_vocal._state_label.text()
+        separation_text = dialog.row_separation._state_label.text()
+
+        # 程序化切换（模拟被脚本/意外路径改到）：只持久化，不重绘旧快照
+        dialog.chk_skip_separation.setChecked(True)
+        assert dialog._settings.skip_separation is True
+        assert saved and saved[-1].skip_separation is True
+        assert not dialog.btn_run.isEnabled()
+        assert dialog.row_vocal._state_label.text() == vocal_text
+        assert dialog.row_separation._state_label.text() == separation_text
         dialog.close()

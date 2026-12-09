@@ -59,6 +59,13 @@ class AiTimingSettings:
     ``"lrc_window"`` 按歌词行分窗（用 LRC 行时间作锚点，长前奏、间奏、
     重复副歌更稳；需工程含行时间戳，缺失时由 service 退化为整曲并记日志）。"""
 
+    skip_separation: bool = False
+    """跳过人声分离：用户声明当前音频已是分离好的人声。
+
+    为 True 时执行阶段不再调用分离执行器；无人声可复用时把原始音频
+    直接当作人声交给对齐 worker（弹窗「我已分离过人声」勾选项的
+    软件级记忆值，跨工程/重启保留）。"""
+
     audio_speed: float = 1.0
     """音频倍速预处理（预留，阶段 C worker options 消费）。"""
 
@@ -132,6 +139,9 @@ def load_ai_timing_settings(getter: Getter) -> AiTimingSettings:
         tail_snap=bool(getter(f"{SETTINGS_SECTION}.tail_snap", base.tail_snap)),
         align_scope=str(
             getter(f"{SETTINGS_SECTION}.align_scope", base.align_scope)
+        ),
+        skip_separation=bool(
+            getter(f"{SETTINGS_SECTION}.skip_separation", base.skip_separation)
         ),
         audio_speed=float(
             getter(f"{SETTINGS_SECTION}.audio_speed", base.audio_speed)

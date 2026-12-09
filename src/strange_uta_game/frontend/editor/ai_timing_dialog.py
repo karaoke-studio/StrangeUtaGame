@@ -34,6 +34,7 @@ from PyQt6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QVBoxLayout, QWid
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
+    CheckBox,
     ComboBox,
     FluentIcon as FIF,
     LineEdit,
@@ -254,6 +255,9 @@ class AiTimingDialog(QDialog):
         self._thread: Optional[QThread] = None
         self._worker: Optional[_TaskWorker] = None
         self._busy = False
+        # 本次打开期间是否已成功跑完一次对齐：完成后的快照（人声/分离
+        # 状态）已过期，勾选切换不再基于它重绘
+        self._run_completed = False
         # 模型下拉变更的延迟应用标记（防抖：连续快速切换只应用最后一次）
         self._model_apply_pending = False
         # 本地模型列表是否有候选（任务结束后据此恢复控件可用状态）
@@ -606,7 +610,26 @@ class AiTimingDialog(QDialog):
         outer.addWidget(self.eta_label)
 
         run_row = QHBoxLayout()
+        run_row.setSpacing(8)
         run_row.addStretch(1)
+        # 「我已分离过人声」：跳过自动人声分离，直接把当前音频当人声对齐。
+        # 放在取消/自动对齐左侧；状态写入软件级设置（跨工程、跨重启记忆）
+        self.chk_skip_separation = CheckBox(self.tr("我已分离过人声"), self)
+        self.chk_skip_separation.setChecked(
+            bool(getattr(self._settings, "skip_separation", False))
+        )
+        self.chk_skip_separation.setToolTip(
+            self.tr(
+                "勾选后不再自动执行人声分离：已有可复用人声时直接复用，"
+                "否则把当前音频当作人声进行对齐。对仍含伴奏的原曲或"
+                "非纯人声素材使用会明显降低对齐精度。"
+            )
+        )
+        # 先按设置回显再连信号：构造期不触发持久化
+        self.chk_skip_separation.toggled.connect(
+            self._on_skip_separation_toggled
+        )
+        run_row.addWidget(self.chk_skip_separation)
         self.btn_cancel = PushButton(self.tr("取消"), self)
         self.btn_cancel.setEnabled(False)
         self.btn_cancel.clicked.connect(self._on_cancel_clicked)
@@ -688,7 +711,8 @@ class AiTimingDialog(QDialog):
     def _advanced_widgets(self) -> list:
         """高级选项控件：任务进行中一并禁用（改 provider/device/镜像/
         对齐范围/运行环境会让在途任务与设置处于不一致状态——服务在
-        分离人声、算完指纹后才读 align_scope，中途改值会串味）。"""
+        分离人声、算完指纹后才读 align_scope，中途改值会串味）。
+        「我已分离过人声」同属执行期行为开关，任务中一并禁用。"""
         return [
             self.combo_model,
             self.combo_device,
@@ -699,6 +723,7 @@ class AiTimingDialog(QDialog):
             self.btn_browse_model,
             self.combo_local_models,
             self.btn_scan_models,
+            self.chk_skip_separation,
         ]
 
     def _cleanup_task(self) -> None:
@@ -879,6 +904,10 @@ class AiTimingDialog(QDialog):
             self._settings.align_scope = (
                 "whole" if combo_scope.currentIndex() == 0 else "lrc_window"
             )
+        # 跳过人声分离（「我已分离过人声」）：软件级记忆，随其它设置落盘
+        chk_skip = getattr(self, "chk_skip_separation", None)
+        if chk_skip is not None:
+            self._settings.skip_separation = bool(chk_skip.isChecked())
         self._settings.download_mirror = self._mirror_value()
         # 下载端点必须同步到已建的 transport，否则镜像形同虚设：transport
         # 在弹窗构造时按当时设置固化 endpoint，改设置不改 transport 下载仍
@@ -1238,6 +1267,13 @@ class AiTimingDialog(QDialog):
 
     def _on_snapshot_ready(self, snapshot: AiTimingSnapshot) -> None:
         self._snapshot = snapshot
+        # 新快照 = 完成后的过期状态已被刷新覆盖
+        self._run_completed = False
+        # 勾选状态以当前设置为准（快照在后台线程生成；服务端的阻断判断
+        # 也读取同一字段，两边必须一致）
+        snapshot.skip_separation = bool(
+            getattr(self._settings, "skip_separation", False)
+        )
         self.progress.setValue(0)
         self.status_label.setText(self.tr("就绪"))
         # 上一轮任务的已耗时残留在底部（秒级 tick 停止后不再刷新）
@@ -1290,60 +1326,11 @@ class AiTimingDialog(QDialog):
             self.row_annotations.set_state("error", self.tr("工程没有可对齐正文"))
 
         # 人声素材：多候选时展示下拉选择（§6.1）
-        vocal = snapshot.vocal
-        self.vocal_combo.clear()
-        self.vocal_combo.hide()
-        if vocal is None:
-            self.row_vocal.set_state("warn", self.tr("未检查（缺少音频）"))
-        elif vocal.state in ("session", "cache", "sibling", "separated"):
-            source_names = {
-                "session": self.tr("工作台会话人声"),
-                "cache": self.tr("AI 缓存"),
-                "sibling": self.tr("同目录人声文件"),
-                "separated": self.tr("本次分离的人声"),
-            }
-            self.row_vocal.set_state(
-                "ok",
-                self.tr("可复用（{source}）").format(
-                    source=source_names.get(vocal.state, vocal.state)
-                ),
-            )
-        elif vocal.state == "needs_choice":
-            self.row_vocal.set_state(
-                "warn", self.tr("同目录存在多个人声文件，请选择")
-            )
-            for path in vocal.choices:
-                self.vocal_combo.addItem(path.name, userData=str(path))
-            if vocal.choices:
-                self.vocal_combo.setCurrentIndex(0)
-            self.vocal_combo.show()
-        else:
-            # 分离组件就绪时这不再是阻断：执行阶段会自动分离。状态灯用
-            # ok（绿）而非 busy（蓝）：蓝点是「检查中」的语义，曾被用户
-            # 读成「卡在检查/未完成」；这里要表达的是「无需任何处理」。
-            if snapshot.separation_available:
-                self.row_vocal.set_state("ok", self.tr("将自动分离人声"))
-            else:
-                self.row_vocal.set_state("warn", self.tr("需要分离人声"))
+        self._render_vocal_row(snapshot)
 
         # 分离环境（§3.2/§6.2）：embedded 跟随工作台设置；
         # standalone = 共享 Runtime（含 audio-separator）是否已装
-        if snapshot.separation_follows_host:
-            self.row_separation.set_state(
-                "ok", self.tr("跟随工作台「分离人声」设置")
-            )
-        elif snapshot.separation_available:
-            self.row_separation.set_state(
-                "ok", self.tr("就绪：无人声时自动分离（UVR-MDX 人声模型）")
-            )
-        else:
-            self.row_separation.set_state(
-                "warn",
-                self.tr(
-                    "未安装：点击「对齐环境 → 安装 / 修复」自动补装"
-                    "（已装过环境只会补缺失组件）"
-                ),
-            )
+        self._render_separation_row(snapshot)
 
         runtime = snapshot.runtime
         self.btn_goto_sep.hide()
@@ -1427,7 +1414,88 @@ class AiTimingDialog(QDialog):
         self._row_cache_dir._refresh()
         self._row_runtime._refresh()
 
+        self._update_run_state()
+
+    # ── 快照渲染（状态行 / 执行按钮）──
+
+    def _render_vocal_row(self, snapshot: AiTimingSnapshot) -> None:
+        """人声素材行：多候选时展示下拉选择（§6.1）。"""
+        vocal = snapshot.vocal
+        self.vocal_combo.clear()
+        self.vocal_combo.hide()
+        if vocal is None:
+            self.row_vocal.set_state("warn", self.tr("未检查（缺少音频）"))
+        elif vocal.state in ("session", "cache", "sibling", "separated"):
+            source_names = {
+                "session": self.tr("工作台会话人声"),
+                "cache": self.tr("AI 缓存"),
+                "sibling": self.tr("同目录人声文件"),
+                "separated": self.tr("本次分离的人声"),
+            }
+            self.row_vocal.set_state(
+                "ok",
+                self.tr("可复用（{source}）").format(
+                    source=source_names.get(vocal.state, vocal.state)
+                ),
+            )
+        elif vocal.state == "needs_choice":
+            self.row_vocal.set_state(
+                "warn", self.tr("同目录存在多个人声文件，请选择")
+            )
+            for path in vocal.choices:
+                self.vocal_combo.addItem(path.name, userData=str(path))
+            if vocal.choices:
+                self.vocal_combo.setCurrentIndex(0)
+            self.vocal_combo.show()
+        else:
+            # 分离组件就绪时这不再是阻断：执行阶段会自动分离。状态灯用
+            # ok（绿）而非 busy（蓝）：蓝点是「检查中」的语义，曾被用户
+            # 读成「卡在检查/未完成」；这里要表达的是「无需任何处理」。
+            if snapshot.skip_separation:
+                self.row_vocal.set_state(
+                    "ok",
+                    self.tr("已勾选「我已分离过人声」：跳过分离，直接用当前音频对齐"),
+                )
+            elif snapshot.separation_available:
+                self.row_vocal.set_state("ok", self.tr("将自动分离人声"))
+            else:
+                self.row_vocal.set_state("warn", self.tr("需要分离人声"))
+
+    def _render_separation_row(self, snapshot: AiTimingSnapshot) -> None:
+        """分离环境行：embedded 跟随工作台设置；standalone = 共享 Runtime
+        （含 audio-separator）是否已装。勾选「我已分离过人声」时不执行
+        分离，该行直接标注为已跳过，不再用「未安装」警示误导用户。"""
+        if snapshot.skip_separation:
+            self.row_separation.set_state(
+                "ok", self.tr("已跳过（已勾选「我已分离过人声」）")
+            )
+        elif snapshot.separation_follows_host:
+            self.row_separation.set_state(
+                "ok", self.tr("跟随工作台「分离人声」设置")
+            )
+        elif snapshot.separation_available:
+            self.row_separation.set_state(
+                "ok", self.tr("就绪：无人声时自动分离（UVR-MDX 人声模型）")
+            )
+        else:
+            self.row_separation.set_state(
+                "warn",
+                self.tr(
+                    "未安装：点击「对齐环境 → 安装 / 修复」自动补装"
+                    "（已装过环境只会补缺失组件）"
+                ),
+            )
+
+    def _update_run_state(self) -> None:
+        """按当前快照刷新底部阻断提示与「自动对齐」可用状态。"""
+        snapshot = self._snapshot
+        if snapshot is None:
+            return
         reasons = list(snapshot.blocking_reasons)
+        custom_empty = (
+            self.combo_model.currentIndex() == 2
+            and not (self._settings.wav2vec2_model_id or "").strip()
+        )
         if custom_empty:
             reasons.append(
                 self.tr("自定义模型未选择：请填写仓库 ID 或从本地模型列表选择")
@@ -1441,6 +1509,33 @@ class AiTimingDialog(QDialog):
         else:
             self.blocking_label.hide()
             self.btn_run.setEnabled(True)
+
+    def _on_skip_separation_toggled(self, checked: bool) -> None:
+        """「我已分离过人声」勾选变化：即时持久化并就地刷新受影响的状态。
+
+        不能整窗 refresh()：那会重新探测运行环境（首次需导入 PyTorch，
+        可能几十秒），勾一下要等很久；还会清掉底部的完成提示。这里只把
+        新开关同步进当前快照，重绘人声/分离两行与阻断区。成功后勾选框
+        已随执行按钮一起禁用，下面 ``_run_completed`` 分支作为程序化
+        切换的兜底（只持久化，不基于过期快照重绘）。
+        """
+        self._settings.skip_separation = bool(checked)
+        self._persist_settings()
+        snapshot = self._snapshot
+        if snapshot is None:
+            return
+        if self._run_completed:
+            # 本次运行可能刚登记了新人声，快照里的人声/分离状态已过期。
+            # 设置已持久化，但不再基于旧快照重绘（否则会显示「直接用
+            # 当前音频对齐」，而下次执行实际复用的正是刚登记的人声），
+            # 也不重新启用已完成的执行按钮。
+            return
+        snapshot.skip_separation = bool(checked)
+        # 多候选人声的选择与分离开关无关，重建下拉会丢掉用户当前选项
+        if snapshot.vocal is None or snapshot.vocal.state != "needs_choice":
+            self._render_vocal_row(snapshot)
+        self._render_separation_row(snapshot)
+        self._update_run_state()
 
     # ── 动作 ──
 
@@ -1981,6 +2076,12 @@ class AiTimingDialog(QDialog):
         self._settings.download_mirror = ""
         # 对齐范围一并复原为界面承诺的默认「整曲」
         self._settings.align_scope = "whole"
+        # 「我已分离过人声」是用户对当前素材的显式声明，恢复推荐设置时
+        # 一并复原为「未声明」（否则重置后仍保留跳过分离的行为）
+        self._settings.skip_separation = False
+        chk_skip = getattr(self, "chk_skip_separation", None)
+        if chk_skip is not None:
+            chk_skip.setChecked(False)
         self.edit_custom_model.clear()
         self.combo_model.setCurrentIndex(0)
         self.combo_device.setCurrentIndex(0)
@@ -2087,6 +2188,11 @@ class AiTimingDialog(QDialog):
             except Exception as exc:  # noqa: BLE001
                 self._on_task_failed(self.tr("应用结果失败：{error}").format(error=exc))
                 return
+            # 成功后的快照已过期（本次运行可能刚分离并登记人声）
+            self._run_completed = True
+            # 成功后执行期选项一并禁用（与执行按钮一致）：此时快照已过期，
+            # 再切换勾选框会让状态行与勾选状态互相矛盾；下次打开弹窗生效
+            self.chk_skip_separation.setEnabled(False)
             # 不自动关窗：成功提示与保存提醒必须可见（此前挂在本弹窗上
             # 随 close 瞬间消失，造成“静默失败”错觉；数据实际已应用）。
             # success 样式 + 首句明确「已写入工程、可关窗」：曾有用户把

@@ -2796,5 +2796,11 @@
   "目标：": "Target:",
   "选择目标演唱者；默认自动选择名字含「和声」或「コーラス」的演唱者": "Choose the target singer; by default a singer named Harmony or コーラス is picked automatically.",
   "识别起止符号不能为空。": "Start and end symbols cannot be empty.",
-  "主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。": "No paired start/end symbols were found in the main lyrics (translation, romanization and backing-vocal rows are skipped)."
+  "主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。": "No paired start/end symbols were found in the main lyrics (translation, romanization and backing-vocal rows are skipped).",
+  "我已分离过人声": "I have already separated the vocals",
+  "已勾选「我已分离过人声」：跳过分离，直接用当前音频对齐": "\"I have already separated the vocals\" is checked: skipping separation and aligning the current audio directly",
+  "已跳过（已勾选「我已分离过人声」）": "Skipped (\"I have already separated the vocals\" is checked)",
+  "已跳过人声分离（已勾选「我已分离过人声」）": "Vocal separation skipped (\"I have already separated the vocals\" is checked)",
+  "用户声明的已分离人声（原始音频）": "User-declared separated vocals (original audio)",
+  "勾选后不再自动执行人声分离：已有可复用人声时直接复用，否则把当前音频当作人声进行对齐。对仍含伴奏的原曲或非纯人声素材使用会明显降低对齐精度。": "When checked, automatic vocal separation is skipped: an existing reusable vocal is reused; otherwise the current audio is treated as the vocal track. Using this with a song that still has accompaniment or other non-vocal material will noticeably reduce alignment accuracy."
 }

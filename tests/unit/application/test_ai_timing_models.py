@@ -656,9 +656,13 @@ class TestSettings:
             device="cpu",
             download_mirror="https://hf-mirror.com",
             runtime_python="C:/rt/python.exe",
+            skip_separation=True,
         )
         save_ai_timing_settings(setter, settings)
-        assert load_ai_timing_settings(getter) == settings
+        loaded = load_ai_timing_settings(getter)
+        assert loaded == settings
+        # 软件级记忆：跳过人声分离随其它设置一起落盘/回读
+        assert loaded.skip_separation is True
 
     def test_registry_retarget_moves_model_dir(self, tmp_path):
         """注册表原地换根：model_dir 跟随新根（弹窗改路径即时生效）。"""
@@ -707,6 +711,7 @@ class TestSettings:
         assert loaded == AiTimingSettings()
         assert loaded.provider == "wav2vec2"
         assert loaded.tail_snap is True
+        assert loaded.skip_separation is False
 
     def test_resolve_model_root_explicit(self, tmp_path):
         settings = AiTimingSettings(model_root=str(tmp_path))

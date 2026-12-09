@@ -128,12 +128,13 @@ def _make_service(
     session_finder=None,
     separation_identity=None,
     settings=None,
+    with_vocal=True,
 ):
     audio = tmp_path / "song.flac"
     if not audio.exists():
         audio.write_bytes(b"audio-bytes")
     vocal = vocal_file or (tmp_path / "song_人声.wav")
-    if not vocal.exists():
+    if with_vocal and not vocal.exists():
         vocal.write_bytes(b"vocal-bytes")
     cache = AiCache(tmp_path / "ai_cache")
     vocal_service = VocalPreparationService(
@@ -484,6 +485,199 @@ class TestExecutePrechecks:
         assert cmd is not None
         _, used_audio, _ = worker.calls[0]
         assert Path(used_audio) == chosen
+
+
+class TestSkipSeparation:
+    """弹窗「我已分离过人声」：跳过人声分离，直接用原始音频对齐。"""
+
+    def _service_without_vocal(self, tmp_path, *, worker=None, executor=None):
+        return _make_service(
+            tmp_path,
+            worker=worker,
+            separation_executor=executor,
+            with_vocal=False,
+        )
+
+    def test_snapshot_reflects_setting_and_drops_separation_block(self, tmp_path):
+        service, audio = self._service_without_vocal(tmp_path)
+        snap = service.snapshot(_project(), str(audio), probe_runtime=False)
+        assert snap.vocal.state == "separation"
+        assert snap.skip_separation is False
+        assert any("分离组件未就绪" in r for r in snap.blocking_reasons)
+
+        service._settings.skip_separation = True
+        snap = service.snapshot(_project(), str(audio), probe_runtime=False)
+        assert snap.skip_separation is True
+        assert not any("分离组件未就绪" in r for r in snap.blocking_reasons)
+
+    def test_execute_aligns_original_audio_without_separation(self, tmp_path):
+        worker = _FakeWorker()
+        service, audio = self._service_without_vocal(tmp_path, worker=worker)
+        service._settings.skip_separation = True
+        events = []
+        cmd = service.execute(
+            _project(),
+            str(audio),
+            on_progress=lambda s, p, m: events.append((s, p, m)),
+        )
+        assert cmd is not None
+        _, used_audio, _ = worker.calls[0]
+        assert Path(used_audio) == audio
+        assert any("已跳过人声分离" in message for _, _, message in events)
+
+    def test_skip_never_invokes_separation_executor(self, tmp_path):
+        calls = []
+
+        def _executor(source, progress, cancel):  # pragma: no cover - 不应被调用
+            calls.append(Path(source))
+            return source
+
+        service, audio = self._service_without_vocal(tmp_path, executor=_executor)
+        service._settings.skip_separation = True
+        assert service.execute(_project(), str(audio)) is not None
+        assert calls == []
+
+    def test_unchecked_still_runs_separation(self, tmp_path):
+        made = tmp_path / "made_人声.wav"
+        calls = []
+
+        def _executor(source, progress, cancel):
+            calls.append(Path(source))
+            made.write_bytes(b"v")
+            return made
+
+        service, audio = self._service_without_vocal(tmp_path, executor=_executor)
+        assert service.execute(_project(), str(audio)) is not None
+        assert calls == [audio]
+
+    def test_skip_does_not_register_vocal_cache(self, tmp_path):
+        """原音频直对齐不是分离产物：绝不能登记进人声缓存。"""
+        service, audio = self._service_without_vocal(tmp_path)
+        service._settings.skip_separation = True
+        assert service.execute(_project(), str(audio)) is not None
+        vocals_dir = tmp_path / "ai_cache" / "vocals"
+        assert not vocals_dir.is_dir() or not any(vocals_dir.iterdir())
+
+    def test_skip_with_reusable_vocal_still_reuses_it(self, tmp_path):
+        """勾选只跳过分离：已有可复用人声时仍优先复用（不重复分离）。"""
+        worker = _FakeWorker()
+        service, audio = _make_service(tmp_path, worker=worker)
+        service._settings.skip_separation = True
+        assert service.execute(_project(), str(audio)) is not None
+        _, used_audio, _ = worker.calls[0]
+        assert Path(used_audio) == tmp_path / "song_人声.wav"
+
+    def test_needs_choice_still_blocks_when_skip_checked(self, tmp_path):
+        """多个人声候选仍需用户选择：勾选不能绕过该阻断。"""
+        service, audio = self._service_without_vocal(tmp_path)
+        (tmp_path / "song_人声.wav").write_bytes(b"a")
+        (tmp_path / "song_人声.flac").write_bytes(b"b")
+        service._settings.skip_separation = True
+        snap = service.snapshot(_project(), str(audio), probe_runtime=False)
+        assert any("多个人声文件" in r for r in snap.blocking_reasons)
+        with pytest.raises(AiTimingError) as excinfo:
+            service.execute(_project(), str(audio))
+        assert len(excinfo.value.vocal_choices) == 2
+
+    def test_toggle_off_after_skip_does_not_reuse_raw_alignment(self, tmp_path):
+        """先勾选（原音频直对齐）再取消勾选：必须重新分离并真正推理，
+        不能命中基于原音频写入的对齐缓存（缓存键需区分输入来源）。"""
+        worker = _FakeWorker()
+        service, audio = self._service_without_vocal(tmp_path, worker=worker)
+        service._settings.skip_separation = True
+        assert service.execute(_project(), str(audio)) is not None
+        assert len(worker.calls) == 1
+
+        made = tmp_path / "made_人声.wav"
+        sep_calls = []
+
+        def _executor(source, progress, cancel):
+            sep_calls.append(Path(source))
+            made.write_bytes(b"v")
+            return made
+
+        worker2 = _FakeWorker()
+        service2, _ = _make_service(
+            tmp_path, worker=worker2, separation_executor=_executor, with_vocal=False
+        )
+        service2._settings.skip_separation = False
+        assert service2.execute(_project(), str(audio)) is not None
+        assert sep_calls == [audio]
+        assert len(worker2.calls) == 1  # 未命中原音频直对齐的缓存
+        _, used_audio, _ = worker2.calls[0]
+        # 分离产物会登记进 AI 缓存（实际对齐的是缓存副本），但绝不能是
+        # 第一次使用的原始音频
+        assert Path(used_audio) != audio
+        assert Path(used_audio).is_file()
+
+    def test_toggle_on_after_separated_run_does_not_hit_old_cache(self, tmp_path):
+        """先复用人声跑一次，再勾选且无人声可复用：缓存键不同、必须重新
+        在原音频上推理，不能命中复用人声写入的旧结果。"""
+        chosen = tmp_path / "chosen_人声.wav"
+        chosen.write_bytes(b"v")
+        worker = _FakeWorker()
+        service, audio = self._service_without_vocal(tmp_path, worker=worker)
+        assert (
+            service.execute(_project(), str(audio), vocal_choice=chosen) is not None
+        )
+        assert len(worker.calls) == 1
+        chosen.unlink()
+
+        worker2 = _FakeWorker()
+        service2, _ = self._service_without_vocal(tmp_path, worker=worker2)
+        service2._settings.skip_separation = True
+        assert service2.execute(_project(), str(audio)) is not None
+        assert len(worker2.calls) == 1  # 未命中复用人声的旧缓存
+        _, used_audio, _ = worker2.calls[0]
+        assert Path(used_audio) == audio
+
+    def test_window_degrade_keeps_vocal_input_in_cache_key(self, tmp_path):
+        """分窗降级写入的缓存键也必须带 vocal_input（不能退化成整曲
+        分离路径的键），否则之后换路径执行会静默命中原音频结果。"""
+        import json as _json
+
+        class _WindowRejectingWorker(_FakeWorker):
+            def run(
+                self,
+                request,
+                audio_path,
+                model_spec,
+                on_progress=None,
+                timeout_s=None,
+            ):
+                if request.windows:
+                    self.calls.append((request, audio_path, model_spec))
+                    raise RuntimeError("worker 不支持分窗")
+                return super().run(
+                    request, audio_path, model_spec, on_progress, timeout_s
+                )
+
+        worker = _WindowRejectingWorker()
+        service, audio = _make_service(
+            tmp_path,
+            worker=worker,
+            settings=_window_settings(),
+            with_vocal=False,
+        )
+        service._settings.skip_separation = True
+        project = _project()
+        project.audio_duration_ms = 20000
+        project.sentences[0].characters[0].add_timestamp(2000)
+        project.sentences[1].characters[0].add_timestamp(8000)
+        assert service.execute(project, str(audio)) is not None
+        assert len(worker.calls) == 2  # 首次被拒 + 降级整曲成功
+
+        manifests = list(
+            (tmp_path / "ai_cache" / "alignment").glob("*/manifest.json")
+        )
+        payloads = [
+            _json.loads(path.read_text(encoding="utf-8")) for path in manifests
+        ]
+        assert any(
+            payload.get("metadata", {}).get("options", {}).get("vocal_input")
+            == "source_audio"
+            for payload in payloads
+        )
 
 
 class TestWorkerLifecycleClose:

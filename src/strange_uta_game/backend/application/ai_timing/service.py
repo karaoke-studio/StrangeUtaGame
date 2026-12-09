@@ -137,6 +137,10 @@ class AiTimingSnapshot:
     separation_available: bool = False
     """分离环境可用（embedded 跟随宿主；standalone = 共享 Runtime 已装）。"""
 
+    skip_separation: bool = False
+    """用户已勾选「我已分离过人声」：无人声可复用时直接用原始音频对齐，
+    不执行分离；分离环境不可用也不再构成阻断。"""
+
     cache_root: Optional[Path] = None
     """当前 AI 缓存根目录（存储位置状态卡显示用）。"""
 
@@ -172,8 +176,10 @@ class AiTimingSnapshot:
             self.vocal is not None
             and self.vocal.state == "separation"
             and not self.separation_available
+            and not self.skip_separation
         ):
-            # 分离可用时不阻断：执行阶段会自动分离（§6.1 ④）
+            # 分离可用时不阻断：执行阶段会自动分离（§6.1 ④）。
+            # 用户声明「我已分离过人声」时直接对齐原音频，同样不阻断。
             reasons.append(
                 ui_text("没有可复用的人声，且分离组件未就绪：请点击「对齐环境 → 安装 / 修复」自动补装（已装过环境只会补缺失组件），之后即可一键自动分离并对齐")
             )
@@ -394,6 +400,8 @@ class AiTimingService:
             snap.runtime = self._runtime.probe(self._worker_python())
         snap.model = self.model_status()
         snap.separation_follows_host = self._separation_follows_host
+        # 弹窗勾选时同步回填：状态卡/阻断理由与执行阶段使用同一判断
+        snap.skip_separation = bool(getattr(self._settings, "skip_separation", False))
         if self._separation_prober is not None:
             try:
                 snap.separation_available = bool(self._separation_prober())
@@ -565,6 +573,9 @@ class AiTimingService:
         separation_model = str(identity.get("model", ""))
         stem = str(identity.get("stem", ""))
         params = identity.get("params") or {}
+        # 用户声明当前音频已是分离好的人声（弹窗「我已分离过人声」）：
+        # 无人声可复用时不再分离，直接以原始音频作为对齐输入
+        skip_separation = bool(getattr(self._settings, "skip_separation", False))
         progress("vocal", 8, ui_text("查找可复用人声"))
         candidate = self._vocal_service.find_vocal(
             vocal_source,
@@ -580,50 +591,78 @@ class AiTimingService:
                 vocal_choices=candidate.choices,
             )
         if candidate.state == "separation":
-            if self._separation_executor is None:
-                raise AiTimingError(
-                    ui_text("没有可复用的人声。请先在人声分离页完成分离，或配置分离能力后重试")
+            if skip_separation:
+                # 已勾选「我已分离过人声」：跳过分离，直接把原始音频交给
+                # 对齐。缓存登记不做——这不是分离产物，登记会污染人声缓存
+                log(
+                    "已勾选「我已分离过人声」，跳过人声分离，"
+                    f"直接使用原始音频：{vocal_source.name}"
                 )
-            log(f"无可复用人声，触发人声分离：{vocal_source.name}")
-            progress("vocal", 12, ui_text("执行人声分离"))
-
-            def _sep_progress(_stage: str, percent: int, message: str) -> None:
-                # 分离内部 0-100 压进 12-14 区间：整体进度全程单调，
-                # 不再出现「分离冲到 100、对齐又从 15 重新开始」的回跳
-                progress("separation", 12 + int(percent * 0.02), message)
-
-            sep_result = self._separation_executor(
-                vocal_source, _sep_progress, cancel
-            )
-            if isinstance(sep_result, tuple):
-                # 执行器上报了实际身份：embedded 宿主在执行瞬间才决定
-                # 走宿主还是内置分离，登记键必须与产物同源
-                vocal_path, actual_identity = sep_result
-                reg_model = str(actual_identity.get("model", ""))
-                reg_stem = str(actual_identity.get("stem", ""))
-                reg_params = actual_identity.get("params") or {}
+                progress(
+                    "vocal",
+                    12,
+                    ui_text("已跳过人声分离（已勾选「我已分离过人声」）"),
+                )
+                candidate = VocalCandidate(
+                    state="separated",
+                    path=vocal_source,
+                    source_detail=ui_text("用户声明的已分离人声（原始音频）"),
+                )
             else:
-                # 旧式注入（测试/宿主）只返回 Path：沿用执行前解析的身份
-                vocal_path = sep_result
-                reg_model, reg_stem, reg_params = separation_model, stem, params
-            _check_cancel()
-            log(f"人声分离完成：{vocal_path}")
-            candidate = VocalCandidate(
-                state="separated",
-                path=self._vocal_service.register_separated_vocal(
-                    vocal_source,
-                    media_sha256=media_sha,
-                    separation_model=reg_model,
-                    stem=reg_stem,
-                    params=reg_params,
-                    vocal_path=Path(vocal_path),
-                    display_name=vocal_source.stem,
-                ),
-                source_detail=ui_text("本次分离的人声"),
-            )
+                if self._separation_executor is None:
+                    raise AiTimingError(
+                        ui_text("没有可复用的人声。请先在人声分离页完成分离，或配置分离能力后重试")
+                    )
+                log(f"无可复用人声，触发人声分离：{vocal_source.name}")
+                progress("vocal", 12, ui_text("执行人声分离"))
+
+                def _sep_progress(
+                    _stage: str, percent: int, message: str
+                ) -> None:
+                    # 分离内部 0-100 压进 12-14 区间：整体进度全程单调，
+                    # 不再出现「分离冲到 100、对齐又从 15 重新开始」的回跳
+                    progress("separation", 12 + int(percent * 0.02), message)
+
+                sep_result = self._separation_executor(
+                    vocal_source, _sep_progress, cancel
+                )
+                if isinstance(sep_result, tuple):
+                    # 执行器上报了实际身份：embedded 宿主在执行瞬间才决定
+                    # 走宿主还是内置分离，登记键必须与产物同源
+                    vocal_path, actual_identity = sep_result
+                    reg_model = str(actual_identity.get("model", ""))
+                    reg_stem = str(actual_identity.get("stem", ""))
+                    reg_params = actual_identity.get("params") or {}
+                else:
+                    # 旧式注入（测试/宿主）只返回 Path：沿用执行前解析的身份
+                    vocal_path = sep_result
+                    reg_model, reg_stem, reg_params = (
+                        separation_model,
+                        stem,
+                        params,
+                    )
+                _check_cancel()
+                log(f"人声分离完成：{vocal_path}")
+                candidate = VocalCandidate(
+                    state="separated",
+                    path=self._vocal_service.register_separated_vocal(
+                        vocal_source,
+                        media_sha256=media_sha,
+                        separation_model=reg_model,
+                        stem=reg_stem,
+                        params=reg_params,
+                        vocal_path=Path(vocal_path),
+                        display_name=vocal_source.stem,
+                    ),
+                    source_detail=ui_text("本次分离的人声"),
+                )
         vocal_path = candidate.path
         if vocal_path is None or not Path(vocal_path).is_file():
             raise AiTimingError(ui_text("人声文件不可用"))
+        # 对齐输入来源：勾选「我已分离过人声」且无人声可复用时直接对齐
+        # 原音频。源音频指纹相同，若缓存键不区分输入来源，切换勾选会
+        # 静默命中另一条路径的旧结果（错轴且无任何提示）。
+        align_input_is_source_audio = Path(vocal_path) == vocal_source
         _check_cancel()
 
         # 对齐请求
@@ -689,6 +728,12 @@ class AiTimingService:
             " ".join(t.text for t in request.tokens).encode("utf-8")
         ).hexdigest()
         cache_options = {**options, "transcript_digest": transcript_digest}
+        # 输入来源进缓存键（仅「原音频直对齐」写入）：既有分离/复用人声
+        # 的缓存条目保持原键继续有效，只有原音频直对齐结果单独成键。
+        # 两向切换都不会再互相命中（同一源音频指纹相同）。
+        if align_input_is_source_audio:
+            cache_options["vocal_input"] = "source_audio"
+        base_cache_options = dict(cache_options)
         if digest:
             # 锚点变化必须使缓存失效——窗口来自行时间戳，改时间戳后
             # annotation_digest 不变，不加这个键会拿到旧缓存错配
@@ -771,7 +816,7 @@ class AiTimingService:
                     media_sha256=media_sha,
                     alignment_model=self.model_cache_key,
                     annotation_digest=plan.annotation_digest,
-                    options={**options, "transcript_digest": transcript_digest},
+                    options=base_cache_options,
                 )
                 try:
                     result = worker.run(
