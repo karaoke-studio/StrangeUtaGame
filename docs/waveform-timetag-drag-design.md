@@ -44,7 +44,7 @@
 |---|---|---|
 | D1 | 命中方式 | **把手块**命中（位于波形竖直**中央**，与顶部字符/注音标签分离），不命中整条竖线；只扫可见窗 + 二分。命中带 = 中线 ±`_HANDLE_HIT_Y_BAND` |
 | D2 | 密度门控 | 相邻把手 < ~8px 不绘制（保留）。另外：**把手最后绘制、盖在标签之上**，确保把手不被相邻 tag 的长标签覆盖（用户诉求）；**标签文字**另做防重叠优先级布局（见 §4） |
-| D3 | 选择 | 单击把手 = seek + 选中；Ctrl+单击 = 多选切换；拖已选把手 = 改时间；**Ctrl+左键拖动 = 框选加选**（后追加，不清除已有选择） |
+| D3 | 选择 | 单击把手 = seek + 选中；Ctrl+单击 = 多选切换；按下任意把手、位移 >1px 即拖拽（未选中则在该手势起点补选，多选时整组平移；像素位移过了阈值但换算为 0ms 时按单击收尾）；**Ctrl+左键拖动 = 框选加选**（后追加，不清除已有选择） |
 | D4 | 批量拖动 | 多选 = 刚性平移，共享单一 `delta_ms` |
 | D5 | 越界 | **允许**越过相邻点，提交后自动重判为既有紫色非单调警告线 |
 | D6 | 停顿点 | **可拖**（走 `set_sentence_end_ts` 分支） |
@@ -77,12 +77,16 @@
 - 密度门控（D2）：相邻把手 < ~8px 不进入拖拽，hover 提示放大。
 
 鼠标状态机分叉（在现有 pan/seek 之上）：
-- `mousePressEvent`：先做把手命中。命中**已选**把手 → 进入拖拽态（`_is_dragging_tags=True`）+
-  `_suspend_auto_scroll()`；否则维持原 pan 预备态。
+- `mousePressEvent`：先做把手命中。命中任意把手 → 记录按下点（悬停即高亮）；
+  水平位移超过 1px 起手阈值后进入拖拽态（`_is_dragging_tags=True`）+
+  `_suspend_auto_scroll()`；按在未选中的把手上时在拖拽起点补选为唯一选中。
+  未命中 → 维持原 pan 预备态。
 - `mouseMoveEvent`：拖拽态 → 计算 `delta_global_ms`，组级 0 夹紧后写 `_drag_delta_ms`，`update()`；
   否则维持原 pan。
 - `mouseReleaseEvent`：
-  - 拖拽态 → 发 `timetags_drag_committed(handles, delta_ms)`，清拖拽态；
+  - 拖拽态且净 delta 非 0 → 发 `timetags_drag_committed(handles, delta_ms)`，清拖拽态；
+  - 拖拽态但净 delta 为 0，且手势全程未产生有效 delta、松手仍在点击容差（4px）内
+    → 回退为单击语义（深度缩放下 1~2px 抖动换算即 0ms）；其余 0 delta 静默收尾；
   - 命中把手但未拖动 → 发 `tag_clicked(line, char, cp, is_end)` + 选中（Ctrl 则多选切换）+
     `seek_requested(ts)`；
   - 未命中把手且未平移 → 原 seek。

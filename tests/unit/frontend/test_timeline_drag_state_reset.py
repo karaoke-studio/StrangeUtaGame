@@ -39,11 +39,11 @@ def _dirty_drag_state(display: WaveformDisplay) -> None:
     display._press_handle = (0, 0, 0, False)
     display._press_handle_ts = 12345
     display._press_x = 40.0
-    display._drag_armed = True
     display._is_dragging_tags = True
     display._drag_anchor_handle = (0, 0, 0, False)
     display._drag_anchor_ts = 12345
     display._drag_delta_ms = -777
+    display._drag_had_delta = True
     display._lane_dragging = True
     display._lane_press_global_y = 321
     display._pan_start_x = 12.0
@@ -52,10 +52,10 @@ def _dirty_drag_state(display: WaveformDisplay) -> None:
 
 def _assert_drag_cleared(display: WaveformDisplay):
     assert display._press_handle is None
-    assert display._drag_armed is False
     assert display._is_dragging_tags is False
     assert display._drag_anchor_handle is None
     assert display._drag_delta_ms == 0
+    assert display._drag_had_delta is False
     assert display._lane_dragging is False
     assert display._lane_press_global_y is None
     assert display._pan_start_x is None

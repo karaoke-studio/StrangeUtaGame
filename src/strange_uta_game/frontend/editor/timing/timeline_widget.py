@@ -126,8 +126,11 @@ class WaveformDisplay(QWidget):
     _MARQUEE_CLICK_SLOP = 8
     # 把手拖拽起手阈值（px）：按下任意把手后水平位移超过该值即进入拖拽。
     # 1px = 按下即可拖（按在未选中的把手上时，在拖拽起点才补选中，单击语义
-    # 仍是松手才选中 + seek）；调大可抗手抖，越大越接近旧版"按住已选中把手"。
+    # 仍是松手才选中 + seek）；调大可抗手抖（点击更难被误判成拖拽）。
     _TAG_DRAG_THRESHOLD = 1
+    # 松开时判定"其实是单击"的最大位移（px）：深度缩放下 1~2px 抖动换算后
+    # 可能是 0ms，若手势全程没产生过有效 delta 且仍在点击容差内则回退为单击。
+    _TAG_CLICK_SLOP = 4
 
     def _handle_center_y(self, h: int) -> float:
         """tag 把手竖直中心：恒在显示区中央（波形与任意高度的声谱一致），
@@ -295,11 +298,11 @@ class WaveformDisplay(QWidget):
         self._press_handle: Optional[TagHandle] = None
         self._press_handle_ts: int = 0
         self._press_x: float = 0.0
-        self._drag_armed: bool = False                # 按下的是把手 → 允许拖拽
         self._is_dragging_tags: bool = False
         self._drag_anchor_handle: Optional[TagHandle] = None
         self._drag_anchor_ts: int = 0
         self._drag_delta_ms: int = 0
+        self._drag_had_delta: bool = False             # 本次拖拽曾产生有效 delta
 
         # 双谱交界拖拽运行态（悬停高亮 + 按下拖拽）
         self._lane_boundary_hovered: bool = False
@@ -682,7 +685,6 @@ class WaveformDisplay(QWidget):
             self._reset_marquee()
             self._selected_handles.clear()
             self._press_handle = None
-            self._drag_armed = False
             self.unsetCursor()
         self._invalidate_static_layer()
         self.update()
@@ -718,8 +720,8 @@ class WaveformDisplay(QWidget):
         self._drag_anchor_handle = None
         self._drag_anchor_ts = 0
         self._drag_delta_ms = 0
+        self._drag_had_delta = False
         self._press_handle = None
-        self._drag_armed = False
 
     # ── Ctrl+左键框选（橡皮筋多选把手） ──
 
@@ -2837,10 +2839,9 @@ class WaveformDisplay(QWidget):
                 self._press_handle = handle
                 self._press_handle_ts = ts
                 self._press_x = x
-                # 任意把手按下都允许拖拽（不再要求已选中）：位移超过起手阈值
-                # 时才在拖拽起点补选中，单击语义仍由松手分支决定。Ctrl 已在
-                # 上面的框选分支 return，这里的 not ctrl 仅为防御性保留。
-                self._drag_armed = not ctrl
+                # 按下只记录起点：位移超过起手阈值才进入拖拽，并在拖拽起点
+                # 补选中；位移不足则松手按单击处理（Ctrl 已在上面的框选分支
+                # return，能走到这里的按下必为非 Ctrl）。
                 return
         # 回退：原 pan/seek 预备态
         self._pan_start_x = x
@@ -2900,14 +2901,18 @@ class WaveformDisplay(QWidget):
         # 把手按下中：拖拽分支
         if self._press_handle is not None:
             if not self._is_dragging_tags:
-                if (self._drag_armed
-                        and abs(x - self._press_x) > self._TAG_DRAG_THRESHOLD):
+                if self._press_handle not in self._handle_index:
+                    # 按下后句柄被外部刷新删除（撤销/数据变更）：本次手势作废，
+                    # 否则会把 delta 提交到旧的选中集上。
+                    self._reset_drag()
+                    self.unsetCursor()
+                    return
+                if abs(x - self._press_x) > self._TAG_DRAG_THRESHOLD:
                     # 按在未选中的把手上直接拖：起手时才把它设为唯一选中，
                     # 既让拖拽有"组"语义，又不影响单击的"松手才选中+seek"。
                     if self._press_handle not in self._selected_handles:
-                        if self._press_handle in self._handle_index:
-                            self._selected_handles = {self._press_handle}
-                            self._invalidate_static_layer()
+                        self._selected_handles = {self._press_handle}
+                        self._invalidate_static_layer()
                     self._is_dragging_tags = True
                     self._drag_anchor_handle = self._press_handle
                     self._drag_anchor_ts = self._press_handle_ts
@@ -2918,6 +2923,8 @@ class WaveformDisplay(QWidget):
             visible_duration_ms = self._visible_duration_ms()
             raw_delta = (x - self._press_x) / self._plot_width() * visible_duration_ms
             self._drag_delta_ms = self._clamp_drag_delta(int(round(raw_delta)))
+            if self._drag_delta_ms != 0:
+                self._drag_had_delta = True
             self.update()
             return
         # 回退：原 pan 平移
@@ -2984,13 +2991,31 @@ class WaveformDisplay(QWidget):
         # 把手拖拽提交
         if self._is_dragging_tags:
             if self._drag_delta_ms != 0 and self._selected_handles:
-                # 锚点（被按住拖动的把手）置于首位，供下游 preview 选中同步
+                # 锚点（被按住拖动的把手）置于首位，供下游 preview 选中同步；
+                # 锚点已被外部刷新删除时按句柄排序，避免提交顺序随 set 迭代漂移。
                 handles = list(self._selected_handles)
                 anchor = self._drag_anchor_handle
                 if anchor in self._selected_handles:
                     handles.remove(anchor)
                     handles.insert(0, anchor)
+                else:
+                    handles.sort()
                 self.tags_drag_committed.emit(handles, self._drag_delta_ms)
+            elif (self._drag_delta_ms == 0
+                    and not self._drag_had_delta
+                    and abs(a0.position().x() - self._press_x) <= self._TAG_CLICK_SLOP
+                    and self._press_handle in self._handle_index):
+                # 像素位移过了拖拽阈值、但换算到毫秒是 0（深度缩放下的 1~2px
+                # 抖动）：回退成单击语义，保住 seek 与 preview 选中同步。
+                handle = self._press_handle
+                ts = self._press_handle_ts
+                self._reset_drag()
+                self.unsetCursor()
+                self._selected_handles = {handle}
+                self.seek_requested.emit(ts)
+                self.tag_clicked.emit(handle[0], handle[1], handle[2], handle[3])
+                self.update()
+                return
             self._reset_drag()
             self.unsetCursor()
             self.update()
@@ -3010,7 +3035,6 @@ class WaveformDisplay(QWidget):
                 self.seek_requested.emit(ts)
                 self.tag_clicked.emit(handle[0], handle[1], handle[2], handle[3])
             self._press_handle = None
-            self._drag_armed = False
             self.update()
             return
         # 回退：原 seek

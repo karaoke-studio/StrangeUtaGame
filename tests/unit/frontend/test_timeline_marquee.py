@@ -311,9 +311,10 @@ def test_press_unselected_handle_drags_in_one_gesture(qapp):
     display = _display()
     display.set_time_tags(_tags())
     _render(display)
-    commits, seeks = [], []
+    commits, seeks, clicks = [], [], []
     display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
     display.seek_requested.connect(seeks.append)
+    display.tag_clicked.connect(lambda *a: clicks.append(a))
 
     display.mousePressEvent(_MouseEvent(200, 60))
     display.mouseMoveEvent(_MouseEvent(300, 60))
@@ -327,26 +328,46 @@ def test_press_unselected_handle_drags_in_one_gesture(qapp):
     # 可见窗 10000ms / 1000px：拖动 100px → +1000ms，只提交被按下的把手
     assert commits == [([H1], 1000)]
     assert seeks == []
+    assert clicks == []          # 拖拽不触发单击（preview 同步走提交槽）
+    assert display._is_dragging_tags is False
 
 
 def test_press_unselected_handle_below_threshold_is_click(qapp):
-    """位移不超过 1px 起手阈值 → 仍是单击：选中 + seek，不提交时间改动。"""
+    """位移不超过 1px 起手阈值 → 仍是单击：选中 + seek + preview 同步。"""
     display = _display()
     display.set_time_tags(_tags())
     _render(display)
-    commits, seeks = [], []
+    commits, seeks, clicks = [], [], []
     display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
     display.seek_requested.connect(seeks.append)
+    display.tag_clicked.connect(lambda *a: clicks.append(a))
 
     display.mousePressEvent(_MouseEvent(200, 60))
-    display.mouseMoveEvent(_MouseEvent(200.5, 60))
+    display.mouseMoveEvent(_MouseEvent(201.0, 60))   # 恰好 1px：未超过阈值
     assert display._is_dragging_tags is False
 
-    display.mouseReleaseEvent(_release(200.5, 60, ctrl=False))
+    display.mouseReleaseEvent(_release(201.0, 60, ctrl=False))
 
     assert commits == []
     assert seeks == [2000]
+    assert clicks == [(0, 1, 0, False)]
     assert display._selected_handles == {H1}
+
+
+def test_press_unselected_handle_just_over_threshold_drags(qapp):
+    """1.5px（刚过 1px 阈值）按 10ms/px 换算 → 15ms，走拖拽提交。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    _render(display)
+    commits = []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+
+    display.mousePressEvent(_MouseEvent(200, 60))
+    display.mouseMoveEvent(_MouseEvent(201.5, 60))
+    assert display._is_dragging_tags is True
+
+    display.mouseReleaseEvent(_release(201.5, 60, ctrl=False))
+    assert commits == [([H1], 15)]
 
 
 def test_press_unselected_handle_drag_replaces_old_selection(qapp):
@@ -364,6 +385,78 @@ def test_press_unselected_handle_drag_replaces_old_selection(qapp):
 
     assert display._selected_handles == {H1}
     assert commits == [([H1], 500)]
+
+
+def test_deep_zoom_near_click_falls_back_to_click(qapp):
+    """深度缩放（50x）下越过 1px 但换算为 0ms：松手回退为单击，不丢 seek。"""
+    display = _display()
+    display.set_zoom(50.0)          # 可见窗 200ms / 1000px = 0.2ms/px
+    display.set_time_tags([
+        (50, "a", 0, 0, 0, False, None),
+        (100, "b", 0, 1, 0, False, None),
+        (150, "c", 0, 2, 0, False, None),
+    ])
+    _render(display)
+    commits, seeks, clicks = [], [], []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+    display.seek_requested.connect(seeks.append)
+    display.tag_clicked.connect(lambda *a: clicks.append(a))
+
+    display.mousePressEvent(_MouseEvent(500, 60))   # H1 = 100ms
+    display.mouseMoveEvent(_MouseEvent(502, 60))    # 2px → 0.4ms → 0ms
+    assert display._is_dragging_tags is True
+    assert display._drag_delta_ms == 0
+
+    display.mouseReleaseEvent(_release(502, 60, ctrl=False))
+
+    assert commits == []
+    assert seeks == [100]
+    assert clicks == [(0, 1, 0, False)]
+
+
+def test_handle_deleted_after_press_aborts_gesture(qapp):
+    """按下后句柄被外部刷新删除：本次手势作废，不得把 delta 提交给旧选中集。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    display._selected_handles = {H0}
+    _render(display)
+    commits = []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+
+    display.mousePressEvent(_MouseEvent(200, 60))   # H1（未选中）
+    display.set_time_tags([
+        (1000, "a", 0, 0, 0, False, None),
+        (3000, "c", 0, 2, 0, False, None),
+    ])                                              # H1 被删除
+
+    display.mouseMoveEvent(_MouseEvent(300, 60))
+    assert display._is_dragging_tags is False
+    assert display._press_handle is None
+
+    display.mouseReleaseEvent(_release(300, 60, ctrl=False))
+    assert commits == []
+    # 旧选中 H0 不受影响（回归：此前会把 delta 提交给 H0）
+    assert display._selected_handles == {H0}
+
+
+def test_anchor_deleted_mid_drag_commits_deterministic_order(qapp):
+    """拖动中锚点被外部删除：剩余句柄按句柄序提交，顺序不随 set 迭代漂移。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    display._selected_handles = {H0, H1, H2}
+    _render(display)
+    commits = []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+
+    display.mousePressEvent(_MouseEvent(200, 60))   # 锚点 H1
+    display.mouseMoveEvent(_MouseEvent(300, 60))    # +1000ms
+    display.set_time_tags([
+        (1000, "a", 0, 0, 0, False, None),
+        (3000, "c", 0, 2, 0, False, None),
+    ])                                              # 锚点 H1 被删除
+
+    display.mouseReleaseEvent(_release(300, 60, ctrl=False))
+    assert commits == [([H0, H2], 1000)]
 
 
 def test_marquee_falls_back_to_pan_when_tag_edit_disabled(qapp):
@@ -728,7 +821,6 @@ def test_new_plain_press_clears_stale_marquee_and_press_handle(qapp):
     display._marquee_current = QPointF(250, 60)
     display._marquee_moved = True
     display._press_handle = H1
-    display._drag_armed = True
 
     display.mousePressEvent(_MouseEvent(500, 60))
     display.mouseMoveEvent(_MouseEvent(540, 60))
