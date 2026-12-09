@@ -58,6 +58,9 @@ from strange_uta_game.backend.application.export_service import (
     ExportService,
     sanitize_export_basename,
 )
+from strange_uta_game.backend.application.commands.ui_extra_commands import (
+    SingersSnapshotCommand,
+)
 from strange_uta_game.backend.domain import Character, Project, Sentence
 from strange_uta_game.backend.infrastructure.audio import AudioLoadError
 from strange_uta_game.backend.infrastructure.audio.video_converter import (
@@ -2886,6 +2889,8 @@ class EditorInterface(QWidget):
                     focus_char_idx=cmd.undo_position[1],
                     move_cp=getattr(cmd, "move_cp", True),
                 )
+            elif isinstance(cmd, SingersSnapshotCommand):
+                self._refresh_after_singers_command()
             else:
                 # Non-structural commands (for example timestamp edits) mutate the
                 # project in place.  Refresh the preview as well as the waveform;
@@ -2908,6 +2913,8 @@ class EditorInterface(QWidget):
                     focus_char_idx=cmd.redo_position[1],
                     move_cp=getattr(cmd, "move_cp", True),
                 )
+            elif isinstance(cmd, SingersSnapshotCommand):
+                self._refresh_after_singers_command()
             else:
                 # Keep redo symmetric with undo so cached timestamp/checkpoint
                 # rendering is visible immediately.
@@ -2922,6 +2929,24 @@ class EditorInterface(QWidget):
         if self._timing_service:
             pos = self._timing_service.get_current_position()
             self.preview.set_focus_position(pos.line_idx, pos.char_idx)
+
+    def _refresh_after_singers_command(self) -> None:
+        """演唱者快照命令撤销/重做后：重建检查点并通知演唱者页刷新。
+
+        ``SingersSnapshotCommand`` 会整体替换 ``project.singers`` / ``sentences``，
+        与 ``SentenceSnapshotCommand`` 一样属于结构性变更；不重建 checkpoint
+        会让冗余的 ``singer_id`` 停在撤销前的值，不 notify 则演唱者管理页仍
+        显示已撤销删除的演唱者。
+        """
+        self._reapply_global_offset()
+        self._rebuild_checkpoints()
+        self.refresh_lyric_display()
+        self._update_time_tags_display()
+        if self._timing_service:
+            self._apply_checkpoint_position(self._timing_service.get_current_position())
+        self._update_status()
+        if getattr(self, "_store", None) is not None:
+            self._store.notify("singers")
 
     def _on_bulk_change(self):
         """Ctrl+H — 打开批量変更对话框，自动填充当前焦点字符的连词或划选区域"""
@@ -7464,6 +7489,14 @@ class EditorInterface(QWidget):
             or getattr(self, "_ruby_subset_analyzing", False)
         )
 
+    def is_ruby_analysis_in_progress(self) -> bool:
+        """公开查询：注音分析（含按类型删除注音）是否进行中。
+
+        供演唱者管理等外部界面在批量改写逐字歌手前做互斥检查 ——
+        分析完成时会整体替换 ``project.sentences``，期间写入会被回滚。
+        """
+        return self._ruby_analysis_in_progress()
+
     def _reject_during_ruby_analysis(self) -> bool:
         """A4：注音分析期间拒绝打轴/结构编辑输入。
 
@@ -10257,6 +10290,22 @@ class EditorInterface(QWidget):
 
     def refresh_lyric_display(self):
         self.preview._update_display()
+
+    def sync_after_singers_changed(self) -> None:
+        """外部界面（演唱者管理）改写逐字歌手后同步预览 / 节奏点 / 状态栏。
+
+        歌手分配不改变时间轴与节奏点数量，播放头与焦点保持不动；
+        checkpoint 里冗余的 singer_id 由 ``_rebuild_checkpoints`` 一并刷新。
+        数据落盘提示由调用方负责（演唱者管理会发 ``notify("singers")``）。
+        """
+        if not self._project:
+            return
+        self._reapply_global_offset()
+        self._rebuild_checkpoints()
+        self.refresh_lyric_display()
+        self._update_time_tags_display()
+        self._update_status()
+        self._update_line_info()
 
     @staticmethod
     def _build_korean_sub_analyzer(auto_check_flags: dict):

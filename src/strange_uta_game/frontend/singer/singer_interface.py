@@ -9,6 +9,7 @@
 """
 
 import json
+import logging
 from copy import deepcopy
 
 from PyQt6.QtWidgets import (
@@ -43,6 +44,7 @@ from qfluentwidgets import (
     ListWidget,
     ScrollArea,
     TogglePushButton,
+    TransparentToolButton,
     InfoBar,
     InfoBarPosition,
     FluentIcon as FIF,
@@ -54,6 +56,9 @@ from typing import Optional, List, Set
 # 分组过滤哨兵：表示「只显示无分组演唱者」，与「全部」("") 区分
 _FILTER_NO_GROUP = "\x00nogroup"
 
+# 目标下拉里「新建「和声」演唱者」的哨兵（不与 Singer.id 冲突）
+_CHORUS_NEW_TARGET = "\x00new_chorus"
+
 # 演唱者预设导入时是否用第一位导入的演唱者替换默认「未命名」占位演唱者。
 # 用户可在「从软件预设加载演唱者」弹窗里切换，并用本设置记忆上次选择
 # （设置默认值见 app_settings 的 import 段）。
@@ -61,6 +66,16 @@ _PRESET_REPLACE_PLACEHOLDER_KEY = "import.singer_preset_replace_placeholder"
 
 from strange_uta_game.backend.domain import Project, Singer
 from strange_uta_game.backend.application import SingerService
+from strange_uta_game.backend.application.chorus_detection import (
+    DEFAULT_CHORUS_BEGIN_CHARS,
+    DEFAULT_CHORUS_END_CHARS,
+    DEFAULT_CHORUS_SINGER_NAME,
+    apply_chorus_singer,
+    detect_project_chorus_spans,
+    normalize_chorus_symbols,
+    pick_chorus_singer,
+)
+from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.backend.domain.entities import _compute_complement_color
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row, message_question
@@ -674,6 +689,60 @@ class TransferTargetDialog(QDialog):
         return self.combo.currentData()
 
 
+class ChorusSymbolsDialog(QDialog):
+    """「按符号自动识别和声」的识别符号设置弹窗。
+
+    与「设置 → 打轴 → 和声识别」写同一组设置键，这里只是就近入口。
+    """
+
+    def __init__(self, begin_chars: str, end_chars: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(self.tr("识别符号"))
+        self.setMinimumWidth(420)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(10)
+
+        hint = QLabel(
+            self.tr(
+                "成对符号可填多个字符，任意一个都算数；默认同时识别全角与半角圆括号。"
+            )
+        )
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+
+        form = QFormLayout()
+        self.begin_edit = LineEdit(self)
+        self.begin_edit.setText(begin_chars)
+        self.begin_edit.setMaxLength(16)
+        self.end_edit = LineEdit(self)
+        self.end_edit.setText(end_chars)
+        self.end_edit.setMaxLength(16)
+        form.addRow(self.tr("识别起始符号"), self.begin_edit)
+        form.addRow(self.tr("识别结束符号"), self.end_edit)
+        layout.addLayout(form)
+
+        button_row, ok_button, cancel_button = dialog_button_row(
+            self, ok_text=self.tr("确定"), cancel_text=self.tr("取消")
+        )
+        layout.addLayout(button_row)
+        self._ok_button = ok_button
+        self._cancel_button = cancel_button
+        for edit in (self.begin_edit, self.end_edit):
+            edit.textChanged.connect(self._sync_ok_enabled)
+        self._sync_ok_enabled()
+
+    def _sync_ok_enabled(self) -> None:
+        self._ok_button.setEnabled(
+            bool(self.begin_edit.text().strip()) and bool(self.end_edit.text().strip())
+        )
+
+    def symbols(self) -> tuple[str, str]:
+        return (
+            normalize_chorus_symbols(self.begin_edit.text()),
+            normalize_chorus_symbols(self.end_edit.text()),
+        )
+
+
 class _CheckableRowListWidget(ListWidget):
     """复选列表：点击复选框以外的行区域时也切换勾选状态。"""
 
@@ -1124,6 +1193,9 @@ class SingerManagerInterface(QWidget):
         self._selected_ids: Set[str] = set()
         # 分组下拉触发的列表刷新延迟标记（防抖：连续快速切换只刷新一次）
         self._list_refresh_pending = False
+        # 「按符号自动识别和声」目标下拉的当前选择（singer.id 或新建哨兵）；
+        # 切语言重建 / 列表刷新时据此回填，None 表示按关键词自动挑选。
+        self._auto_chorus_target_id: Optional[str] = None
 
         self._init_ui()
 
@@ -1150,8 +1222,27 @@ class SingerManagerInterface(QWidget):
         super().changeEvent(event)
 
     def _init_ui(self):
-        """初始化界面"""
-        layout = QVBoxLayout(self)
+        """初始化界面。
+
+        整页放进滚动区域：底部操作排比窗口宽时自动出现横向滚动条，
+        窗口够宽时自动隐藏；高度不足时同理出现纵向滚动条。
+        """
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+
+        self._scroll_area = ScrollArea(self)
+        self._scroll_area.setWidgetResizable(True)
+        self._scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        self._scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAsNeeded
+        )
+        outer.addWidget(self._scroll_area)
+
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
 
@@ -1251,6 +1342,39 @@ class SingerManagerInterface(QWidget):
         self.btn_disable.setEnabled(False)
         row1.addWidget(self.btn_disable)
 
+        # 「按符号自动识别和声」放在常规操作同一排尾部：按钮触发一次扫描，
+        # 目标演唱者由右侧下拉框选择，齿轮入口修改识别符号（与设置页同一组值）。
+        row1.addSpacing(18)
+        self.btn_auto_chorus = PushButton(self.tr("按符号自动识别和声"), self)
+        self.btn_auto_chorus.setIcon(FIF.PEOPLE)
+        self.btn_auto_chorus.setToolTip(
+            self.tr(
+                "把成对符号之间的文字（含符号本身）分配给所选演唱者；"
+                "识别符号可点右侧齿轮修改。"
+            )
+        )
+        self.btn_auto_chorus.clicked.connect(self._on_auto_chorus_clicked)
+        row1.addWidget(self.btn_auto_chorus)
+
+        self.lbl_auto_chorus_target = CaptionLabel(self.tr("目标："), self)
+        row1.addWidget(self.lbl_auto_chorus_target)
+        self.combo_auto_chorus_target = ComboBox(self)
+        self.combo_auto_chorus_target.setMinimumWidth(108)
+        self.combo_auto_chorus_target.setIconSize(QSize(20, 12))
+        self.combo_auto_chorus_target.setToolTip(
+            self.tr("选择目标演唱者；默认自动选择名字含「和声」或「コーラス」的演唱者")
+        )
+        self.combo_auto_chorus_target.currentIndexChanged.connect(
+            self._on_auto_chorus_target_changed
+        )
+        row1.addWidget(self.combo_auto_chorus_target)
+
+        self.btn_auto_chorus_symbols = TransparentToolButton(FIF.SETTING, self)
+        self.btn_auto_chorus_symbols.setToolTip(self.tr("识别符号…"))
+        self.btn_auto_chorus_symbols.clicked.connect(self._on_edit_chorus_symbols)
+        row1.addWidget(self.btn_auto_chorus_symbols)
+        self._refresh_auto_chorus_controls_enabled()
+
         row1.addStretch()
         layout.addLayout(row1)
 
@@ -1313,6 +1437,10 @@ class SingerManagerInterface(QWidget):
         self.lbl_stats = CaptionLabel(self.tr("共 0 位演唱者"))
         layout.addWidget(self.lbl_stats)
 
+        self._scroll_area.setWidget(content)
+        self._refresh_auto_chorus_targets()
+        self._refresh_auto_chorus_controls_enabled()
+
     # ==================== 数据接入 ====================
 
     def set_project(self, project: Project):
@@ -1320,6 +1448,8 @@ class SingerManagerInterface(QWidget):
         self._project = project
         self._singer_service = SingerService(project)
         self._selected_ids.clear()
+        # 新项目重新按关键词挑目标和声演唱者。
+        self._auto_chorus_target_id = None
         self._repair_legacy_singer_names()
         self._refresh_list()
 
@@ -1378,20 +1508,27 @@ class SingerManagerInterface(QWidget):
                     self._project = None
                     self._singer_service = None
                 self._selected_ids.clear()
+                self._auto_chorus_target_id = None
                 self._refresh_list()
             elif change_type == "singers":
                 self._refresh_list()
+            elif change_type == "lyrics":
+                # 是否有歌词决定识别按钮的可用性；不必整表刷新演唱者列表。
+                self._refresh_auto_chorus_controls_enabled()
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
                 "[SingerInterface] _on_data_changed(%s) 失败: %s",
                 change_type, e, exc_info=True)
-            self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
+            if getattr(self, "_store", None) is not None:
+                self._store.error_notify.emit(self.tr("数据刷新异常"), str(e))
 
     # ==================== 列表刷新 ====================
 
     def _refresh_list(self):
         """刷新演唱者列表（保持当前选中、滚动位置不变）"""
+        self._refresh_auto_chorus_targets()
+        self._refresh_auto_chorus_controls_enabled()
         # 抑制 rowsMoved 信号（清空/填充时不触发 reorder 回调）
         self._suppress_reorder_signal = True
         try:
@@ -2102,7 +2239,366 @@ class SingerManagerInterface(QWidget):
             self._info(self.tr("加载成功"),
                        self.tr("已从预设加载 {n} 位新演唱者").format(n=added))
 
+    # ==================== 按符号自动识别和声 ====================
+
+    def _refresh_auto_chorus_targets(self) -> None:
+        """重建目标下拉：全部演唱者 + 「新建「和声」」，尽量保留当前选择。
+
+        ``_auto_chorus_target_id`` 为 ``None`` 表示「自动挑选」：默认选关键词
+        匹配的演唱者，没有再选「新建「和声」」。用户手动改过下拉或执行过
+        一次后会记住明确目标；记住的目标被删除时回落为自动挑选，保证下拉
+        显示与实际解析结果一致。
+        """
+        combo = getattr(self, "combo_auto_chorus_target", None)
+        if combo is None:
+            return
+        singers = list(self._project.singers) if self._project else []
+        combo.blockSignals(True)
+        try:
+            combo.clear()
+            for singer in singers:
+                # 与左侧列表一致：占位名「未命名」走 tr，用户输入的名字原样显示。
+                display = self.tr("未命名") if singer.name == "未命名" else singer.name
+                combo.addItem(display, userData=singer.id)
+                combo.setItemIcon(
+                    combo.count() - 1,
+                    _make_singer_icon(singer.get_all_colors(), 20, 12),
+                )
+            combo.addItem(self.tr("新建「和声」"), userData=_CHORUS_NEW_TARGET)
+
+            wanted = self._auto_chorus_target_id
+            if (
+                wanted is not None
+                and wanted != _CHORUS_NEW_TARGET
+                and combo.findData(wanted) < 0
+            ):
+                # 目标演唱者已被删除：回落自动挑选，避免下拉显示与实际分配不一致。
+                self._auto_chorus_target_id = None
+                wanted = None
+            if wanted is None:
+                # 优先沿用上次手动选择/执行成功的目标名（跨工程、跨重启）。
+                remembered = self._remembered_auto_chorus_target_name()
+                if remembered:
+                    matched = next((s for s in singers if s.name == remembered), None)
+                    if matched is not None:
+                        wanted = matched.id
+                if wanted is None:
+                    picked = pick_chorus_singer(singers)
+                    wanted = picked.id if picked is not None else _CHORUS_NEW_TARGET
+            index = combo.findData(wanted)
+            if index < 0:
+                index = combo.findData(_CHORUS_NEW_TARGET)
+            if index >= 0:
+                combo.setCurrentIndex(index)
+        finally:
+            combo.blockSignals(False)
+
+    def _refresh_auto_chorus_controls_enabled(self) -> None:
+        """没有项目时目标下拉置灰；没有歌词时识别按钮置灰。
+
+        齿轮改的是应用级设置，不依赖工程，始终可用。
+        """
+        has_project = bool(self._project)
+        has_lyrics = bool(self._project and self._project.sentences)
+        button = getattr(self, "btn_auto_chorus", None)
+        if button is not None:
+            button.setEnabled(has_lyrics)
+        combo = getattr(self, "combo_auto_chorus_target", None)
+        if combo is not None:
+            combo.setEnabled(has_project)
+
+    def _on_auto_chorus_target_changed(self, _index: int) -> None:
+        """记住用户在下拉里选的目标，切语言 / 列表刷新后回填。"""
+        combo = getattr(self, "combo_auto_chorus_target", None)
+        if combo is None:
+            return
+        target = combo.currentData()
+        self._auto_chorus_target_id = target
+        if target and target != _CHORUS_NEW_TARGET and self._project is not None:
+            singer = self._project.get_singer(str(target))
+            self._persist_auto_chorus_target(singer.name if singer is not None else "")
+        else:
+            self._persist_auto_chorus_target("")
+
+    def _remembered_auto_chorus_target_name(self) -> str:
+        """上次使用/选择的目标演唱者名（应用级记忆，空 = 自动挑选）。"""
+        try:
+            return str(AppSettings().get("auto_chorus.target_name", "") or "").strip()
+        except Exception:
+            logging.getLogger(__name__).warning("读取和声识别目标失败", exc_info=True)
+            return ""
+
+    def _persist_auto_chorus_target(self, name: str) -> None:
+        """把目标演唱者名写入应用设置，跨工程与重启记忆。"""
+        value = str(name or "").strip()
+        try:
+            settings = AppSettings()
+            if str(settings.get("auto_chorus.target_name", "") or "") == value:
+                return
+            settings.set("auto_chorus.target_name", value)
+            settings.save()
+        except Exception:
+            logging.getLogger(__name__).warning("保存和声识别目标失败", exc_info=True)
+
+    def _auto_chorus_symbols(self) -> tuple[str, str]:
+        """识别符号（设置 → 打轴 → 和声识别 / 演唱者管理齿轮）；不可读时回落默认值。"""
+        try:
+            settings = AppSettings()
+            begin = normalize_chorus_symbols(
+                settings.get("auto_chorus.begin_chars", DEFAULT_CHORUS_BEGIN_CHARS)
+            )
+            end = normalize_chorus_symbols(
+                settings.get("auto_chorus.end_chars", DEFAULT_CHORUS_END_CHARS)
+            )
+            return begin, end
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "读取和声识别符号失败，使用默认符号", exc_info=True
+            )
+            return DEFAULT_CHORUS_BEGIN_CHARS, DEFAULT_CHORUS_END_CHARS
+
+    def _on_auto_chorus_clicked(self) -> None:
+        """「按符号自动识别和声」按钮：扫描当前工程并分配。"""
+        try:
+            self._run_auto_chorus()
+        except Exception as exc:
+            logging.getLogger(__name__).exception("按符号自动识别和声失败")
+            self._error(self.tr("自动识别和声失败"), str(exc))
+
+    def _on_edit_chorus_symbols(self) -> None:
+        """齿轮入口：修改识别起止符号（与设置页共用同一组设置键）。"""
+        begin_chars, end_chars = self._auto_chorus_symbols()
+        dialog = ChorusSymbolsDialog(begin_chars, end_chars, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        new_begin, new_end = dialog.symbols()
+        new_begin = normalize_chorus_symbols(new_begin)
+        new_end = normalize_chorus_symbols(new_end)
+        if not new_begin or not new_end:
+            self._warn(
+                self.tr("请先设置识别符号"),
+                self.tr("识别起止符号不能为空。"),
+            )
+            return
+        try:
+            settings = AppSettings()
+            settings.set("auto_chorus.begin_chars", new_begin)
+            settings.set("auto_chorus.end_chars", new_end)
+            settings.save()
+        except Exception as exc:
+            logging.getLogger(__name__).exception("保存和声识别符号失败")
+            self._error(self.tr("保存识别符号失败"), str(exc))
+            return
+        self._sync_symbol_settings_cards(new_begin, new_end)
+
+    def _sync_symbol_settings_cards(self, begin_chars: str, end_chars: str) -> None:
+        """把齿轮保存的结果同步到已加载的设置页卡片。
+
+        设置页的自动保存会用卡片当前值整体 ``collect_settings``；不同步时，
+        齿轮的修改会在下一次设置页保存时被旧值静默覆盖。
+        """
+        interface = self._find_setting_interface()
+        timing = getattr(interface, "timingInterface", None)
+        begin_card = getattr(timing, "card_chorus_begin", None)
+        end_card = getattr(timing, "card_chorus_end", None)
+        if begin_card is None or end_card is None:
+            return
+        for card, value in ((begin_card, begin_chars), (end_card, end_chars)):
+            card.blockSignals(True)
+            card.setValue(value)
+            card.blockSignals(False)
+
+    def _find_setting_interface(self):
+        """沿父链找 SUG 设置页（独立版侧边栏 / 嵌入工作台都可用）。"""
+        widget = self
+        while widget is not None:
+            interface = getattr(widget, "settingInterface", None)
+            if interface is not None:
+                return interface
+            widget = widget.parentWidget()
+        return getattr(self.window(), "settingInterface", None)
+
+    def _resolved_auto_chorus_singer(self) -> Optional[Singer]:
+        """解析目标演唱者：下拉所选 / 新建哨兵，必要时复用或新建。"""
+        if self._singer_service is None or self._project is None:
+            return None
+        target = self._auto_chorus_target_id
+        if target and target != _CHORUS_NEW_TARGET:
+            singer = self._project.get_singer(str(target))
+            if singer is not None:
+                return singer
+            # 目标已被删除：回落自动挑选。
+            target = None
+        if target is None:
+            # 自动模式：与下拉的默认显示一致，先按关键词挑选。
+            picked = pick_chorus_singer(self._project.singers)
+            if picked is not None:
+                return picked
+        # 新建哨兵（或已无关键词候选）：优先复用同名，避免重名冲突。
+        name = DEFAULT_CHORUS_SINGER_NAME
+        existing = next((s for s in self._project.singers if s.name == name), None)
+        if existing is not None:
+            return existing
+        return self._singer_service.add_singer(name=name)
+
+    def _run_auto_chorus(self) -> None:
+        """扫描当前工程，把成对符号内的字符分配给目标演唱者。"""
+        if not self._project or not self._project.sentences:
+            self._warn(
+                self.tr("没有可识别的歌词"),
+                self.tr("当前工程还没有歌词。"),
+            )
+            return
+        if self._singer_service is None:
+            self._error(
+                self.tr("自动识别和声失败"),
+                self.tr("演唱者服务尚未初始化，请稍后重试"),
+            )
+            return
+
+        begin_chars, end_chars = self._auto_chorus_symbols()
+        if not begin_chars.strip() or not end_chars.strip():
+            self._warn(
+                self.tr("请先设置识别符号"),
+                self.tr(
+                    "请先在「设置 → 打轴 → 和声识别」或右侧齿轮中填写识别起止符号。"
+                ),
+            )
+            return
+
+        timing_page = self._find_timing_page()
+        checker = getattr(timing_page, "is_ruby_analysis_in_progress", None)
+        if callable(checker) and checker():
+            # 注音分析完成后会整体替换 sentences，期间写入会被静默回滚。
+            self._warn(
+                self.tr("注音分析进行中"),
+                self.tr("请等待当前注音分析完成后再试"),
+            )
+            return
+
+        spans = detect_project_chorus_spans(
+            self._project, begin_chars=begin_chars, end_chars=end_chars
+        )
+        if not spans:
+            self._info(
+                self.tr("没有找到和声"),
+                self.tr(
+                    "主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。"
+                ),
+            )
+            return
+
+        before_singers = deepcopy(self._project.singers)
+        before_sentences = deepcopy(self._project.sentences)
+        try:
+            singer = self._resolved_auto_chorus_singer()
+            if singer is None:
+                self._error(
+                    self.tr("自动识别和声失败"),
+                    self.tr("演唱者服务尚未初始化，请稍后重试"),
+                )
+                return
+            enabled_before = bool(singer.enabled)
+            if not singer.enabled:
+                # 禁用的演唱者不参与上色；本功能需要它可见，顺手启用（可撤销）。
+                singer.enabled = True
+
+            changed_rows = apply_chorus_singer(self._project, spans, singer.id)
+        except Exception:
+            # 失败时回滚半成品（新建/启用演唱者、已改的部分字符），不留混合状态。
+            self._project.singers = deepcopy(before_singers)
+            self._project.sentences = deepcopy(before_sentences)
+            self._refresh_list()
+            raise
+
+        if not changed_rows:
+            # 符号内已经全部是目标演唱者：本功能没有可做的修改。
+            if singer.id not in {s.id for s in before_singers}:
+                # 防御：本次新建过演唱者却没产生变更时一并回滚。
+                self._project.singers = deepcopy(before_singers)
+                self._project.sentences = deepcopy(before_sentences)
+                self._refresh_list()
+            else:
+                singer.enabled = enabled_before
+            self._info(
+                self.tr("无变化"),
+                self.tr("符号内的字符已经全部分配给「{name}」。").format(
+                    name=singer.name
+                ),
+            )
+            return
+
+        self._auto_chorus_target_id = singer.id
+        self._persist_auto_chorus_target(singer.name)
+        self._push_singers_undo(
+            before_singers,
+            self.tr("按符号自动识别和声"),
+            before_sentences=before_sentences,
+        )
+        self._notify_singers_changed()
+        self._sync_timing_after_chorus(timing_page)
+        self._refresh_auto_chorus_targets()
+        InfoBar.success(
+            title=self.tr("已识别和声"),
+            content=self.tr("已把 {count} 行的符号内容分配给「{name}」。").format(
+                count=len(changed_rows), name=singer.name
+            ),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP,
+            duration=2500,
+            parent=self.window(),
+        )
+
+    def _sync_timing_after_chorus(self, timing_page) -> None:
+        """把逐字歌手的改动同步到打轴预览（失败不影响数据落盘）。"""
+        if timing_page is None:
+            return
+        sync = getattr(timing_page, "sync_after_singers_changed", None)
+        if not callable(sync):
+            return
+        try:
+            sync()
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "同步打轴界面（按符号自动识别和声）失败", exc_info=True
+            )
+
+    def _find_timing_page(self):
+        """沿父链找打轴编辑器。
+
+        嵌入宿主的顶端窗口不是 SUG 窗口，迷你浮窗的 ``window()`` 也只是
+        浮窗本身；统一用 parentWidget 链（SUG 主窗口把编辑器挂在
+        ``editorInterface`` 上），再退回 ``window()`` 的编辑器属性。
+        """
+        widget = self
+        while widget is not None:
+            if hasattr(widget, "sync_after_singers_changed"):
+                return widget
+            editor = getattr(widget, "editorInterface", None)
+            if editor is not None and hasattr(editor, "sync_after_singers_changed"):
+                return editor
+            widget = widget.parentWidget()
+        main_window = self.window()
+        for attr in ("editorInterface", "timingInterface"):
+            candidate = getattr(main_window, attr, None)
+            if candidate is not None and hasattr(
+                candidate, "sync_after_singers_changed"
+            ):
+                return candidate
+        return None
+
     # ==================== 工具方法 ====================
+
+    def _find_timing_service(self):
+        """沿父链找共享 TimingService（嵌入宿主 / 迷你浮窗下 window() 不可靠）。"""
+        widget = self
+        while widget is not None:
+            timing_service = getattr(widget, "_timing_service", None)
+            if timing_service is not None:
+                return timing_service
+            widget = widget.parentWidget()
+        return getattr(self.window(), "_timing_service", None)
 
     def _get_shared_command_manager(self):
         """获取主窗口共享的 CommandManager（经打轴服务只读属性），无则 None。
@@ -2110,7 +2606,7 @@ class SingerManagerInterface(QWidget):
         演唱者界面不持有撤销栈；登记到打轴服务的 CommandManager 后，
         演唱者操作与打轴操作共用同一套撤销/重做（同批量变更弹窗的做法）。
         """
-        timing_service = getattr(self.window(), "_timing_service", None)
+        timing_service = self._find_timing_service()
         if timing_service is None:
             return None
         return getattr(timing_service, "command_manager", None)

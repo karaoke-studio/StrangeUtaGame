@@ -9,12 +9,15 @@ from PyQt6.QtCore import Qt
 from qfluentwidgets import FluentIcon as FIF
 from qfluentwidgets import PushButton, SettingCard, SettingCardGroup
 
+from strange_uta_game.backend.application.chorus_detection import (
+    normalize_chorus_symbols,
+)
 from strange_uta_game.frontend.dpi_policy import HIGH_DPI_SCALING_KEY
 from strange_uta_game.frontend.font_utils import ui_font
 
 from ..calibration_dialog import CalibrationDialog
 from ..app_settings import AppSettings
-from ..cards import ComboSettingCard, SpinSettingCard, SwitchSettingCard
+from ..cards import ComboSettingCard, SpinSettingCard, SwitchSettingCard, TextSettingCard
 from ..preview_guide_dialog import PreviewGuideDialog
 from .base import SubSettingInterface
 
@@ -207,6 +210,59 @@ class TimingSubInterface(SubSettingInterface):
             g_sound.addSettingCard(c)
         self.expandLayout.addWidget(g_sound)
 
+        # ── 分组 7：和声识别 ──
+        g_chorus = SettingCardGroup(tr("和声识别"), self.scrollWidget)
+        self._tr_register(g_chorus, title_source="和声识别")
+        self.card_chorus_help = self._tr_register(
+            SettingCard(
+                FIF.PEOPLE,
+                tr("按符号自动识别和声"),
+                tr(
+                    "演唱者管理底部的按钮会用这组符号识别和声；"
+                    "默认同时识别全角 / 半角圆括号。"
+                ),
+                g_chorus,
+            ),
+            title_source="按符号自动识别和声",
+            content_source=(
+                "演唱者管理底部的按钮会用这组符号识别和声；"
+                "默认同时识别全角 / 半角圆括号。"
+            ),
+        )
+        self.card_chorus_begin = self._tr_register(
+            TextSettingCard(
+                FIF.EDIT,
+                tr("识别起始符号"),
+                tr("成对符号的左半边；可填多个字符，任意一个都算数"),
+                placeholder="（(",
+                max_length=16,
+                parent=g_chorus,
+            ),
+            title_source="识别起始符号",
+            content_source="成对符号的左半边；可填多个字符，任意一个都算数",
+        )
+        self._tr_register_text(
+            self.card_chorus_begin.line_edit, "setPlaceholderText", "（("
+        )
+        self.card_chorus_end = self._tr_register(
+            TextSettingCard(
+                FIF.EDIT,
+                tr("识别结束符号"),
+                tr("成对符号的右半边；可填多个字符，任意一个都算数"),
+                placeholder="）)",
+                max_length=16,
+                parent=g_chorus,
+            ),
+            title_source="识别结束符号",
+            content_source="成对符号的右半边；可填多个字符，任意一个都算数",
+        )
+        self._tr_register_text(
+            self.card_chorus_end.line_edit, "setPlaceholderText", "）)"
+        )
+        for c in [self.card_chorus_help, self.card_chorus_begin, self.card_chorus_end]:
+            g_chorus.addSettingCard(c)
+        self.expandLayout.addWidget(g_chorus)
+
     def _open_preview_guide_dialog(self):
         if self._settings_ref is None:
             return
@@ -270,6 +326,8 @@ class TimingSubInterface(SubSettingInterface):
         self.card_keysound.checked_changed.connect(self._notify_changed)
         self.card_keysound_volume.value_changed.connect(self._notify_changed)
         self.card_keysound_style.index_changed.connect(self._notify_changed)
+        self.card_chorus_begin.value_changed.connect(self._notify_changed)
+        self.card_chorus_end.value_changed.connect(self._notify_changed)
 
     _STYLE_KEYS = ["default", "osu", "arcade", "sci"]
 
@@ -316,6 +374,18 @@ class TimingSubInterface(SubSettingInterface):
         idx = self._STYLE_KEYS.index(style) if style in self._STYLE_KEYS else 0
         self.card_keysound_style.setCurrentIndex(idx)
 
+        chorus_defaults = _defaults["auto_chorus"]
+        self.card_chorus_begin.setValue(
+            normalize_chorus_symbols(
+                s.get("auto_chorus.begin_chars", chorus_defaults["begin_chars"])
+            )
+        )
+        self.card_chorus_end.setValue(
+            normalize_chorus_symbols(
+                s.get("auto_chorus.end_chars", chorus_defaults["end_chars"])
+            )
+        )
+
     def collect_settings(self, s):
         if self._high_dpi_setting_available:
             s.set(
@@ -342,6 +412,8 @@ class TimingSubInterface(SubSettingInterface):
         s.set("timing.keysound_volume", self.card_keysound_volume.value())
         idx = self.card_keysound_style.currentIndex()
         s.set("timing.keysound_style", self._STYLE_KEYS[idx] if idx < len(self._STYLE_KEYS) else "default")
+        s.set("auto_chorus.begin_chars", normalize_chorus_symbols(self.card_chorus_begin.value()))
+        s.set("auto_chorus.end_chars", normalize_chorus_symbols(self.card_chorus_end.value()))
 
     def _on_high_dpi_scaling_changed(self, checked: bool) -> None:
         """持久化启动期 DPI 模式；实际切换留到下次启动。"""

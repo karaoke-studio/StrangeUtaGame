@@ -251,6 +251,23 @@ class SettingsProvider(Protocol):
   embedded 下经 `provider.save_partial` 以点路径
   `{"import.singer_preset_replace_placeholder": bool}` 送达宿主；宿主若按白名单
   复制配置字段，需要带上这个键，否则该开关在宿主环境里只在本次会话内生效。
+- **新增设置：`auto_chorus` 顶层 namespace**（`begin_chars` / `end_chars` /
+  `target_name`，均为字符串）。这是「演唱者管理 → 按符号自动识别和声」的
+  识别符号与上次目标：
+  - `begin_chars` / `end_chars` 默认 `（(` / `）)`（同时认全角与半角圆括号），
+    可在「设置 → 打轴 → 和声识别」或演唱者管理界面的齿轮弹窗修改；读取与
+    保存时都会去掉空白字符。
+  - `target_name` 默认空串 = 自动按关键词（和声 / コーラス / chorus /
+    harmony）挑选目标演唱者；用户手动选择或执行成功后写入演唱者名，跨工程
+    与重启记忆。改名/删除后按名字找不到时自动回落到关键词挑选。
+  - embedded 下经 `provider.save_partial` 以点路径送达宿主，例如
+    `{"auto_chorus.begin_chars": str, "auto_chorus.end_chars": str,
+    "auto_chorus.target_name": str}`；宿主若按白名单复制配置字段，需要带上
+    这个顶层 namespace，否则这三项在宿主环境里只在本次会话内生效。宿主旧版
+    配置导入的白名单来自其内置 SUG 的 `DEFAULT_SETTINGS`，因此需要内置 SUG
+    已包含该 namespace（本次改动未 bump 工作台子模块，旧宿主导入会丢弃它）。
+  - 本功能不新增宿主 API / 信号，UI 完全在 SUG 内；嵌入工作台的迷你演唱者
+    浮窗与独立版侧边栏共用同一页面，窗口窄时用按需滚动条查看超宽的操作排。
 
 ## 4. 运行时路径注入
 

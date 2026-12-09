@@ -202,6 +202,15 @@ class AppSettings:
             "defaults": None,
             "window_geometry": "",
         },
+        # 演唱者管理「按符号自动识别和声」的识别符号与上次目标。默认同时认
+        # 全角与半角圆括号；与 backend/application/chorus_detection.py 的默认值
+        # 保持一致（单元测试会校验两处不漂移）。target_name 为空 = 自动按关键词
+        # 挑选目标演唱者；用户手动选择/执行成功后写入名字，跨工程与重启记忆。
+        "auto_chorus": {
+            "begin_chars": "（(",
+            "end_chars": "）)",
+            "target_name": "",
+        },
         "auto_check": {
             "hiragana": True,
             "katakana": True,

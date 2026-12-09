@@ -4805,27 +4805,27 @@
 <context>
     <name>BatchGroupDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="621" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="636" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="603" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="618" />
         <source>批量设置分组</source>
         <translation>批量设置分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="610" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="625" />
         <source>留空则清除分组</source>
         <translation>留空则清除分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="621" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="636" />
         <source>确定</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="607" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="622" />
         <source>选择或输入分组名称（留空则清除分组）：</source>
         <translation>选择或输入分组名称（留空则清除分组）：</translation>
     </message>
@@ -5233,6 +5233,39 @@
         <location filename="src/strange_uta_game/frontend/settings/checkpoint_marker_dialog.py" line="30" />
         <source>首节奏点</source>
         <translation>首节奏点</translation>
+    </message>
+</context>
+<context>
+    <name>ChorusSymbolsDialog</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="725" />
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="706" />
+        <source>成对符号可填多个字符，任意一个都算数；默认同时识别全角与半角圆括号。</source>
+        <translation>成对符号可填多个字符，任意一个都算数；默认同时识别全角与半角圆括号。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="725" />
+        <source>确定</source>
+        <translation>确定</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="700" />
+        <source>识别符号</source>
+        <translation>识别符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="721" />
+        <source>识别结束符号</source>
+        <translation>识别结束符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="720" />
+        <source>识别起始符号</source>
+        <translation>识别起始符号</translation>
     </message>
 </context>
 <context>
@@ -6152,152 +6185,152 @@
 <context>
     <name>EditorInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9110" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9143" />
         <source>
 ...另 {n} 处</source>
         <translation>
 ...另 {n} 处</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4522" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4547" />
         <source>
 ...另 {n} 行</source>
         <translation>
 ...另 {n} 行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3111" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3136" />
         <source>
 ...（还有 {count} 项未显示）</source>
         <translation>
 ...（还有 {count} 项未显示）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3105" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3130" />
         <source>  第 {line} 句 第 {pos} 字「{ch}」：{reason}</source>
         <translation>  第 {line} 句 第 {pos} 字「{ch}」：{reason}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10125" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10158" />
         <source> | 字 {n}/{total} | 「{ch}」 {tags}</source>
         <translation> | 字 {n}/{total} | 「{ch}」 {tags}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10128" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10161" />
         <source> | 字 {n}/{total} | 「{ch}」 未打轴</source>
         <translation> | 字 {n}/{total} | 「{ch}」 未打轴</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10132" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10165" />
         <source> | 已选 {n} 字（跨字符）</source>
         <translation> | 已选 {n} 字（跨字符）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2644" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2647" />
         <source>AI 打轴初始化失败</source>
         <translation>AI 打轴初始化失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1413" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1416" />
         <source>Alt+→ 切换字内节奏点</source>
         <translation>Alt+→ 切换字内节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6168" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6193" />
         <source>BPM 自动识别</source>
         <translation>BPM 自动识别</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7911" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7944" />
         <source>F3连词暂不允许多行选择</source>
         <translation>F3连词暂不允许多行选择</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10451" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11174" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10500" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11223" />
         <source>LLM 注音失败，已回退本地引擎</source>
         <translation>LLM 注音失败，已回退本地引擎</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2168" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2365" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2171" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2368" />
         <source>StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)</source>
         <translation>StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11219" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11268" />
         <source>{label}失败</source>
         <translation>{label}失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11204" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11253" />
         <source>{label}完成</source>
         <translation>{label}完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4318" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4343" />
         <source>{n} 个导唱待办因缺少时间戳、间隔无效或早于 0 秒而跳过（其中 {zero} 处早于 0 秒）。</source>
         <translation>{n} 个导唱待办因缺少时间戳、间隔无效或早于 0 秒而跳过（其中 {zero} 处早于 0 秒）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4355" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4380" />
         <source>{n} 处因缺时间戳、间隔无效或早于 0 秒而跳过。</source>
         <translation>{n} 处因缺时间戳、间隔无效或早于 0 秒而跳过。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5337" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5362" />
         <source>{scope} 没有需要删除的时间戳</source>
         <translation>{scope} 没有需要删除的时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5325" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5350" />
         <source>{scope} 的时间戳已删除</source>
         <translation>{scope} 的时间戳已删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3719" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3744" />
         <source>{segments} 段，共 {n} 字</source>
         <translation>{segments} 段，共 {n} 字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5069" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5094" />
         <source>{start} - {end} 行，共 {total} 字</source>
         <translation>{start} - {end} 行，共 {total} 字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5059" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5084" />
         <source>、</source>
         <translation>、</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4019" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4044" />
         <source>「{action}」已退出跨字符选区，只保留最后选中的字符：{target}。</source>
         <translation>「{action}」已退出跨字符选区，只保留最后选中的字符：{target}。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4023" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4048" />
         <source>「{action}」已退出跨字符选区，按普通单字/单行继续。</source>
         <translation>「{action}」已退出跨字符选区，按普通单字/单行继续。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10557" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10606" />
         <source>「全部重新分析」会覆盖现有注音。
 「仅分析未注音字符」会保留已有的人工/字典注音。</source>
         <translation>「全部重新分析」会覆盖现有注音。
 「仅分析未注音字符」会保留已有的人工/字典注音。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6165" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6190" />
         <source>中</source>
         <translation>中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10561" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10610" />
         <source>仅分析未注音字符</source>
         <translation>仅分析未注音字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4528" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4553" />
         <source>仅有 {done}/{total} 行完成打轴，继续可能导致生成结果不准确。
 
 是否仍要继续？</source>
@@ -6306,27 +6339,27 @@
 是否仍要继续？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9113" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9146" />
         <source>仍有导唱待办未处理</source>
         <translation>仍有导唱待办未处理</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4531" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4556" />
         <source>仍要继续</source>
         <translation>仍要继续</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9859" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9892" />
         <source>从不滚动</source>
         <translation>从不滚动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1501" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1504" />
         <source>从项目读取到全局偏移: {offset}ms，已同步到设置</source>
         <translation>从项目读取到全局偏移: {offset}ms，已同步到设置</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3115" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3140" />
         <source>以下位置为末字/行尾，不能设置连词，已自动跳过：
 
 </source>
@@ -6335,170 +6368,170 @@
 </translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6165" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6190" />
         <source>低</source>
         <translation>低</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4885" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4974" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4910" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4999" />
         <source>作用范围：{label}</source>
         <translation>作用范围：{label}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2317" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2320" />
         <source>保存</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2269" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2298" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2272" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2301" />
         <source>保存失败</source>
         <translation>保存失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2247" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2250" />
         <source>保存完成</source>
         <translation>保存完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2315" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2318" />
         <source>保存当前项目</source>
         <translation>保存当前项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2251" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2287" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2254" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2290" />
         <source>保存成功</source>
         <translation>保存成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2167" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2170" />
         <source>保存项目</source>
         <translation>保存项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3078" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3103" />
         <source>修改字符（第 {line} 句 第 {start}-{end} 字）</source>
         <translation>修改字符（第 {line} 句 第 {start}-{end} 字）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3009" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3034" />
         <source>修改所选字符</source>
         <translation>修改所选字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3014" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3039" />
         <source>修改所选字符暂不允许多行选择</source>
         <translation>修改所选字符暂不允许多行选择</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3147" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3172" />
         <source>修改选中行（第 {line} 句）</source>
         <translation>修改选中行（第 {line} 句）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4769" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4794" />
         <source>候选中另有 {n} 处导唱时间早于 0 秒，未执行且保留待办。</source>
         <translation>候选中另有 {n} 处导唱时间早于 0 秒，未执行且保留待办。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6162" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6187" />
         <source>偏移已对齐首音</source>
         <translation>偏移已对齐首音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1394" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1397" />
         <source>停止</source>
         <translation>停止</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1401" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1404" />
         <source>停顿点</source>
         <translation>停顿点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10123" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10156" />
         <source>停顿点{m:02d}:{s:02d}.{ms:03d}</source>
         <translation>停顿点{m:02d}:{s:02d}.{ms:03d}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11479" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11528" />
         <source>全部转为罗马字注音</source>
         <translation>全部转为罗马字注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10561" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10610" />
         <source>全部重新分析</source>
         <translation>全部重新分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11497" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11546" />
         <source>共处理 {n} 行</source>
         <translation>共处理 {n} 行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4478" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4503" />
         <source>共处理 {total} 个符号（后补偿 {post} 个，前补偿 {pre} 个）</source>
         <translation>共处理 {total} 个符号（后补偿 {post} 个，前补偿 {pre} 个）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4357" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4382" />
         <source>其中 {n} 处导唱时间早于 0 秒。</source>
         <translation>其中 {n} 处导唱时间早于 0 秒。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2429" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3231" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10409" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10631" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10777" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10908" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11427" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2432" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3256" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10458" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10680" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10826" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10957" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11476" />
         <source>准备中...</source>
         <translation>准备中...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8852" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8885" />
         <source>减少节奏点</source>
         <translation>减少节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1400" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1403" />
         <source>减节奏点</source>
         <translation>减节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1397" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1400" />
         <source>减速</source>
         <translation>减速</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4477" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4502" />
         <source>分离完成</source>
         <translation>分离完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5689" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5845" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5714" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5870" />
         <source>分离符号时间戳</source>
         <translation>分离符号时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7698" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7886" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8860" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7731" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7919" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8893" />
         <source>切换停顿点</source>
         <translation>切换停顿点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8897" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8930" />
         <source>切换导唱待办</source>
         <translation>切换导唱待办</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="283" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="672" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="286" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="675" />
         <source>切换歌词预览滚动模式：
 自动滚动 — 操作后挂起 6 秒自动恢复
 始终滚动 — 始终跟随播放位置
@@ -6509,1386 +6542,1386 @@
 不滚动 — 完全停用自动滚动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5886" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8581" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5911" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8614" />
         <source>划选设置演唱者</source>
         <translation>划选设置演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5162" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5221" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5187" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5246" />
         <source>删除</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7659" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7676" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8509" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8525" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8549" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7692" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7709" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8542" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8558" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8582" />
         <source>删除字符</source>
         <translation>删除字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3306" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3431" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3558" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4076" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5184" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5250" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5324" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8511" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3331" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3456" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3583" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4101" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5209" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5275" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5349" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8544" />
         <source>删除完成</source>
         <translation>删除完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5160" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5181" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5185" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5206" />
         <source>删除所有时间戳</source>
         <translation>删除所有时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5219" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5247" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5244" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5272" />
         <source>删除所有时间戳（保留行首）</source>
         <translation>删除所有时间戳（保留行首）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3483" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3508" />
         <source>删除所选字符注音（{label}）</source>
         <translation>删除所选字符注音（{label}）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4074" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5321" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4099" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5346" />
         <source>删除所选范围时间戳</source>
         <translation>删除所选范围时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8600" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8617" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8633" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8650" />
         <source>删除时间戳</source>
         <translation>删除时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8764" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8778" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8797" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8811" />
         <source>删除本行</source>
         <translation>删除本行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3320" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3345" />
         <source>删除注音失败</source>
         <translation>删除注音失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3462" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3487" />
         <source>删除选中行注音（第 {line} 句）</source>
         <translation>删除选中行注音（第 {line} 句）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1396" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1399" />
         <source>前进</source>
         <translation>前进</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1399" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1402" />
         <source>加节奏点</source>
         <translation>加节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6185" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6210" />
         <source>加载失败</source>
         <translation>加载失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5980" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6005" />
         <source>加载完成</source>
         <translation>加载完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1398" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1401" />
         <source>加速</source>
         <translation>加速</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2317" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4532" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5163" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5222" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9119" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10561" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2320" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4557" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5188" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5247" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9152" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10610" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6328" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6353" />
         <source>取消播放区间终点</source>
         <translation>取消播放区间终点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6305" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6330" />
         <source>取消播放区间起点</source>
         <translation>取消播放区间起点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7977" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7985" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8016" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8022" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8010" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8018" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8049" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8055" />
         <source>取消连词</source>
         <translation>取消连词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2364" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2367" />
         <source>另存为</source>
         <translation>另存为</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8729" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8740" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8745" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8762" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8773" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8778" />
         <source>合并上一行</source>
         <translation>合并上一行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1395" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1398" />
         <source>后退</source>
         <translation>后退</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8658" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8691" />
         <source>在前插入空格</source>
         <translation>在前插入空格</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8797" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8830" />
         <source>在前插入空行</source>
         <translation>在前插入空行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4363" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4388" />
         <source>填充完成</source>
         <translation>填充完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4336" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4361" />
         <source>填充所有导唱待办（{count} 处）</source>
         <translation>填充所有导唱待办（{count} 处）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8839" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8872" />
         <source>增加节奏点</source>
         <translation>增加节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4760" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4785" />
         <source>处理 {positions} 处，新增 {chars} 个字符，替换 {replaced} 处已有导唱，清理 {todos} 个待办，跳过 {skipped} 处。</source>
         <translation>处理 {positions} 处，新增 {chars} 个字符，替换 {replaced} 处已有导唱，清理 {todos} 个待办，跳过 {skipped} 处。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1887" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1890" />
         <source>复制字符</source>
         <translation>复制字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1946" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1949" />
         <source>复制纯文本</source>
         <translation>复制纯文本</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9857" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9890" />
         <source>始终滚动</source>
         <translation>始终滚动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9148" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9208" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9181" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9241" />
         <source>导出失败</source>
         <translation>导出失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9198" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9231" />
         <source>导出成功</source>
         <translation>导出成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="340" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="697" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="343" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="700" />
         <source>就绪</source>
         <translation>就绪</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4415" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4440" />
         <source>已为 {n} 个字符补全时间戳</source>
         <translation>已为 {n} 个字符补全时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3662" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3687" />
         <source>已为 {n} 行设置演唱者</source>
         <translation>已为 {n} 行设置演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3857" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3906" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3972" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3882" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3931" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3997" />
         <source>已为选中字符设置演唱者</source>
         <translation>已为选中字符设置演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2490" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2493" />
         <source>已从 {n} 个SUG文件拼接生成新项目，共 {lines} 行歌词。</source>
         <translation>已从 {n} 个SUG文件拼接生成新项目，共 {lines} 行歌词。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="337" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6437" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="340" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6462" />
         <source>已停止</source>
         <translation>已停止</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11205" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11254" />
         <source>已分析所选范围的注音</source>
         <translation>已分析所选范围的注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8512" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8545" />
         <source>已删除 {n} 个字符</source>
         <translation>已删除 {n} 个字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4077" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4102" />
         <source>已删除 {n} 个字符的时间戳</source>
         <translation>已删除 {n} 个字符的时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3432" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3457" />
         <source>已删除 {n} 个字符的节奏点（类型: {labels}）</source>
         <translation>已删除 {n} 个字符的节奏点（类型: {labels}）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3559" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3584" />
         <source>已删除 {n} 个注音</source>
         <translation>已删除 {n} 个注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3307" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3332" />
         <source>已删除 {n} 个注音（类型: {labels}）</source>
         <translation>已删除 {n} 个注音（类型: {labels}）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5185" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5210" />
         <source>已删除所有时间戳</source>
         <translation>已删除所有时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5251" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5276" />
         <source>已删除所有时间戳（保留行首）</source>
         <translation>已删除所有时间戳（保留行首）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="339" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9811" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="342" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9844" />
         <source>已到达锁定终点</source>
         <translation>已到达锁定终点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4353" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4378" />
         <source>已填充 {filled} 处导唱。</source>
         <translation>已填充 {filled} 处导唱。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8091" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8124" />
         <source>已处理 {n} 段选区（{linked} 段设为连词，{unlinked} 段取消连词）</source>
         <translation>已处理 {n} 段选区（{linked} 段设为连词，{unlinked} 段取消连词）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1923" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1968" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1926" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1971" />
         <source>已复制</source>
         <translation>已复制</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1924" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1927" />
         <source>已复制 {n} 个字符</source>
         <translation>已复制 {n} 个字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1969" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1972" />
         <source>已复制纯文本 {n} 个字符</source>
         <translation>已复制纯文本 {n} 个字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8024" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8057" />
         <source>已将第 {line} 句 第 {s}-{e} 字连为一个词</source>
         <translation>已将第 {line} 句 第 {s}-{e} 字连为一个词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5891" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5916" />
         <source>已将第 {line} 行第 {start}~{end} 字的演唱者更改</source>
         <translation>已将第 {line} 行第 {start}~{end} 字的演唱者更改</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7110" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7135" />
         <source>已应用「{char}」的注音</source>
         <translation>已应用「{char}」的注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1500" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1503" />
         <source>已应用项目全局偏移</source>
         <translation>已应用项目全局偏移</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4836" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4923" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5128" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4861" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4948" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5153" />
         <source>已成功偏移 {delta:+d} ms</source>
         <translation>已成功偏移 {delta:+d} ms</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7988" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8021" />
         <source>已断开「{a}」与「{b}」</source>
         <translation>已断开「{a}」与「{b}」</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8026" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8059" />
         <source>已断开第 {line} 句 第 {s}-{e} 字的连词</source>
         <translation>已断开第 {line} 句 第 {s}-{e} 字的连词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7953" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7986" />
         <source>已是最后一个字符</source>
         <translation>已是最后一个字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="336" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6411" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="339" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6436" />
         <source>已暂停</source>
         <translation>已暂停</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4645" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4670" />
         <source>已生成 {n} 处间奏指引</source>
         <translation>已生成 {n} 处间奏指引</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11496" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11545" />
         <source>已转为罗马字注音</source>
         <translation>已转为罗马字注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7987" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8020" />
         <source>已连接「{a}」与「{b}」</source>
         <translation>已连接「{a}」与「{b}」</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4027" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4052" />
         <source>已退出跨字符选区</source>
         <translation>已退出跨字符选区</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10498" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10547" />
         <source>已重新分析注音</source>
         <translation>已重新分析注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10488" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10537" />
         <source>已重新分析注音，并自动删除了 {n} 个注音</source>
         <translation>已重新分析注音，并自动删除了 {n} 个注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3843" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3891" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3954" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3868" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3916" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3979" />
         <source>应用演唱者</source>
         <translation>应用演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="701" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10136" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="704" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10169" />
         <source>当前行: -</source>
         <translation>当前行: -</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1659" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1662" />
         <source>当前项目已有歌词，不能把 TTML/XML 当普通文本插入。请先新建项目，或使用「加载歌词」替换。</source>
         <translation>当前项目已有歌词，不能把 TTML/XML 当普通文本插入。请先新建项目，或使用「加载歌词」替换。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2316" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2319" />
         <source>当前项目有未保存的更改，是否保存？</source>
         <translation>当前项目有未保存的更改，是否保存？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5195" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5261" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5220" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5286" />
         <source>当前项目没有需要删除的时间戳</source>
         <translation>当前项目没有需要删除的时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10255" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10288" />
         <source>待添加导唱符：{n}</source>
         <translation>待添加导唱符：{n}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7315" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7340" />
         <source>微调时间戳</source>
         <translation>微调时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9178" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9211" />
         <source>快捷导出</source>
         <translation>快捷导出</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4839" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4864" />
         <source>所有原始时间戳已整体偏移 {delta:+d} ms</source>
         <translation>所有原始时间戳已整体偏移 {delta:+d} ms</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4720" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4745" />
         <source>所选候选均已失效或参数不可执行，请重新扫描。</source>
         <translation>所选候选均已失效或参数不可执行，请重新扫描。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5046" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5071" />
         <source>所选字符</source>
         <translation>所选字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5131" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5156" />
         <source>所选字符原始时间戳已偏移 {delta:+d} ms</source>
         <translation>所选字符原始时间戳已偏移 {delta:+d} ms</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4091" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4116" />
         <source>所选字符没有需要删除的时间戳</source>
         <translation>所选字符没有需要删除的时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3847" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3895" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3962" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3872" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3920" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3987" />
         <source>所选字符的演唱者未发生变化</source>
         <translation>所选字符的演唱者未发生变化</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3269" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3294" />
         <source>所选类型范围内没有需要删除的注音</source>
         <translation>所选类型范围内没有需要删除的注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3397" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3422" />
         <source>所选类型范围内没有需要删除的节奏点</source>
         <translation>所选类型范围内没有需要删除的节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3531" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3556" />
         <source>所选范围内没有需要删除的注音</source>
         <translation>所选范围内没有需要删除的注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11043" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11092" />
         <source>所选行是翻译/音译/和声副轴，不参与主歌词注音分析</source>
         <translation>所选行是翻译/音译/和声副轴，不参与主歌词注音分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3651" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3676" />
         <source>所选行的演唱者未发生变化</source>
         <translation>所选行的演唱者未发生变化</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="657" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="660" />
         <source>打轴 (Space)</source>
         <translation>打轴 (Space)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="329" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1336" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="332" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1339" />
         <source>打轴 ({key})</source>
         <translation>打轴 ({key})</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4527" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4552" />
         <source>打轴尚未完毕</source>
         <translation>打轴尚未完毕</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2928" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2953" />
         <source>批量变更</source>
         <translation>批量变更</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2932" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2957" />
         <source>批量编辑暂不允许多行选择</source>
         <translation>批量编辑暂不允许多行选择</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6902" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6927" />
         <source>拖动时间标签</source>
         <translation>拖动时间标签</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2507" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2510" />
         <source>拼接失败</source>
         <translation>拼接失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2468" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2489" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2471" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2492" />
         <source>拼接完成</source>
         <translation>拼接完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10677" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10726" />
         <source>拼音注音</source>
         <translation>拼音注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10697" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10746" />
         <source>拼音注音失败</source>
         <translation>拼音注音失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3284" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3309" />
         <source>按类型删除注音</source>
         <translation>按类型删除注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3412" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3437" />
         <source>按类型删除节奏点</source>
         <translation>按类型删除节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11266" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11315" />
         <source>按行注音分析</source>
         <translation>按行注音分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11266" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11315" />
         <source>按行注音分析（仅注音）</source>
         <translation>按行注音分析（仅注音）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3647" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3672" />
         <source>按行设置演唱者</source>
         <translation>按行设置演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4920" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4945" />
         <source>按行调整原始时间戳</source>
         <translation>按行调整原始时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4359" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4384" />
         <source>提醒：{n} 处与前面的歌词重叠，已按设置插入。</source>
         <translation>提醒：{n} 处与前面的歌词重叠，已按设置插入。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4175" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4200" />
         <source>插入导唱符</source>
         <translation>插入导唱符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4228" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4253" />
         <source>插入导唱符（第 {line} 句 第 {pos} 字前）</source>
         <translation>插入导唱符（第 {line} 句 第 {pos} 字前）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7622" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7655" />
         <source>插入换行</source>
         <translation>插入换行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8633" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8665" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8690" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8666" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8698" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8721" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8723" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8731" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8754" />
         <source>插入空格</source>
         <translation>插入空格</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8785" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8807" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8819" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8818" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8840" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8852" />
         <source>插入空行</source>
         <translation>插入空行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1393" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1396" />
         <source>播放</source>
         <translation>播放</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="335" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6383" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="338" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6408" />
         <source>播放中</source>
         <translation>播放中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="338" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9820" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="341" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9853" />
         <source>播放完毕</source>
         <translation>播放完毕</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10091" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10124" />
         <source>操作失败</source>
         <translation>操作失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2317" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2320" />
         <source>放弃</source>
         <translation>放弃</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="824" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="827" />
         <source>数据刷新异常</source>
         <translation>数据刷新异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7611" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7644" />
         <source>断行</source>
         <translation>断行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3268" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3396" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3530" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3650" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3846" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3894" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3961" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11463" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3293" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3421" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3555" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3675" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3871" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3919" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3986" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11512" />
         <source>无变化</source>
         <translation>无变化</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4848" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4936" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5140" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4873" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4961" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5165" />
         <source>无可调整的时间戳</source>
         <translation>无可调整的时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4090" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5194" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5260" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5336" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4115" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5219" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5285" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5361" />
         <source>无时间戳</source>
         <translation>无时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2535" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2547" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2538" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2550" />
         <source>无法使用 AI 打轴</source>
         <translation>无法使用 AI 打轴</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2645" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2648" />
         <source>无法读取应用设置，请重试或检查配置目录权限</source>
         <translation>无法读取应用设置，请重试或检查配置目录权限</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7952" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7985" />
         <source>无法连词</source>
         <translation>无法连词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6346" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6371" />
         <source>无法锁定播放区间</source>
         <translation>无法锁定播放区间</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3578" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3681" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3603" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3706" />
         <source>无演唱者</source>
         <translation>无演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4607" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4632" />
         <source>无符合条件的间隙</source>
         <translation>无符合条件的间隙</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11042" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11091" />
         <source>无需分析</source>
         <translation>无需分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4488" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4513" />
         <source>无需处理</source>
         <translation>无需处理</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4424" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4449" />
         <source>无需补全</source>
         <translation>无需补全</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2142" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2351" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4376" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4437" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4539" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4657" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4786" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4854" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4942" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5148" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5207" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5273" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9126" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11533" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2145" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2354" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4401" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4462" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4564" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4682" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4811" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4879" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4967" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5173" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5232" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5298" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9159" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11582" />
         <source>无项目</source>
         <translation>无项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7729" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7762" />
         <source>时间戳转停顿点</source>
         <translation>时间戳转停顿点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2931" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3013" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7910" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2956" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3038" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7943" />
         <source>暂不允许多行</source>
         <translation>暂不允许多行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4317" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4342" />
         <source>未填充导唱</source>
         <translation>未填充导唱</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4608" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4633" />
         <source>未找到满足最小间隔时间的 is_sentence_end 字符</source>
         <translation>未找到满足最小间隔时间的 is_sentence_end 字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4719" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4744" />
         <source>未插入导唱</source>
         <translation>未插入导唱</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9149" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9182" />
         <source>未知的导出格式: {fmt}</source>
         <translation>未知的导出格式: {fmt}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9209" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9242" />
         <source>未知错误</source>
         <translation>未知错误</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3472" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4955" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5286" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11340" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3497" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4980" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5311" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11389" />
         <source>未选中字符</source>
         <translation>未选中字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3448" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4867" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11257" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3473" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4892" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11306" />
         <source>未选中行</source>
         <translation>未选中行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4460" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4485" />
         <source>未选择符号分组</source>
         <translation>未选择符号分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4399" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4424" />
         <source>未选择适用范围</source>
         <translation>未选择适用范围</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6767" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6792" />
         <source>校验时间戳（截断超长 timestamps）</source>
         <translation>校验时间戳（截断超长 timestamps）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4567" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4592" />
         <source>格式为空</source>
         <translation>格式为空</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1658" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1661" />
         <source>检测到 TTML 歌词</source>
         <translation>检测到 TTML 歌词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9270" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9303" />
         <source>检测到界面卡顿超过 500ms，打轴时间可能存在偏差</source>
         <translation>检测到界面卡顿超过 500ms，打轴时间可能存在偏差</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6220" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6245" />
         <source>模式：打轴</source>
         <translation>模式：打轴</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="654" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6231" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="657" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6256" />
         <source>模式：编辑</source>
         <translation>模式：编辑</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2219" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2222" />
         <source>正在保存</source>
         <translation>正在保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10409" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11130" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10458" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11179" />
         <source>正在分析注音</source>
         <translation>正在分析注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11130" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11179" />
         <source>正在初始化…</source>
         <translation>正在初始化…</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3231" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3256" />
         <source>正在删除注音</source>
         <translation>正在删除注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5918" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5943" />
         <source>正在加载音频</source>
         <translation>正在加载音频</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2429" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2432" />
         <source>正在拼接SUG</source>
         <translation>正在拼接SUG</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10631" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10680" />
         <source>正在拼音注音</source>
         <translation>正在拼音注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10777" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10826" />
         <source>正在片假名注音</source>
         <translation>正在片假名注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10520" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10569" />
         <source>正在等待 LLM 返回…（整首歌词一次性发送，请稍候）</source>
         <translation>正在等待 LLM 返回…（整首歌词一次性发送，请稍候）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11230" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11279" />
         <source>正在等待 LLM 返回…（本批内容一次性发送，请稍候）</source>
         <translation>正在等待 LLM 返回…（本批内容一次性发送，请稍候）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5918" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5943" />
         <source>正在读取音频文件...</source>
         <translation>正在读取音频文件...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11427" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11476" />
         <source>正在转换罗马字注音</source>
         <translation>正在转换罗马字注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10908" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10957" />
         <source>正在韩文注音</source>
         <translation>正在韩文注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11464" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11513" />
         <source>没有可转为罗马字的注音或单假名</source>
         <translation>没有可转为罗马字的注音或单假名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4268" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4293" />
         <source>没有导唱待办</source>
         <translation>没有导唱待办</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4489" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4514" />
         <source>没有找到符合条件的符号时间戳</source>
         <translation>没有找到符合条件的符号时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4425" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4450" />
         <source>没有找到需要补全时间戳的字符</source>
         <translation>没有找到需要补全时间戳的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10469" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10518" />
         <source>注音分析</source>
         <translation>注音分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10510" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10559" />
         <source>注音分析失败</source>
         <translation>注音分析失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10487" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10497" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10536" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10546" />
         <source>注音分析完成</source>
         <translation>注音分析完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11283" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11332" />
         <source>注音分析所选字符</source>
         <translation>注音分析所选字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11283" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11332" />
         <source>注音分析所选字符（仅注音）</source>
         <translation>注音分析所选字符（仅注音）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3184" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3357" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3503" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7477" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11391" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3209" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3382" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3528" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7510" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11440" />
         <source>注音分析进行中</source>
         <translation>注音分析进行中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7109" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7134" />
         <source>注音已更新</source>
         <translation>注音已更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="281" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="664" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="284" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="667" />
         <source>清除当前行时间戳</source>
         <translation>清除当前行时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7774" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7800" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7826" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7807" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7833" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7859" />
         <source>清除所有节奏点</source>
         <translation>清除所有节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5890" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5915" />
         <source>演唱者已更新</source>
         <translation>演唱者已更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10823" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10872" />
         <source>片假名注音</source>
         <translation>片假名注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10843" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10892" />
         <source>片假名注音失败</source>
         <translation>片假名注音失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4644" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4669" />
         <source>生成完成</source>
         <translation>生成完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9269" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9302" />
         <source>界面卡顿</source>
         <translation>界面卡顿</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4899" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4924" />
         <source>目标行已失效</source>
         <translation>目标行已失效</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5161" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5186" />
         <source>确定要删除所有时间戳吗？此操作可撤销。</source>
         <translation>确定要删除所有时间戳吗？此操作可撤销。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5220" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5245" />
         <source>确定要删除所有时间戳（保留行首）吗？此操作可撤销。</source>
         <translation>确定要删除所有时间戳（保留行首）吗？此操作可撤销。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4016" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5053" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5065" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9107" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4041" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5078" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5090" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9140" />
         <source>第 {line} 行 第 {char} 字</source>
         <translation>第 {line} 行 第 {char} 字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5056" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5066" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5081" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5091" />
         <source>第 {line} 行 第 {s}-{e} 字</source>
         <translation>第 {line} 行 第 {s}-{e} 字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4517" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4542" />
         <source>第 {line} 行「{text}」</source>
         <translation>第 {line} 行「{text}」</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4926" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4951" />
         <source>第 {line} 行原始时间戳已整体偏移 {delta:+d} ms</source>
         <translation>第 {line} 行原始时间戳已整体偏移 {delta:+d} ms</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4880" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4905" />
         <source>第 {n} 行</source>
         <translation>第 {n} 行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1755" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1821" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1758" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1824" />
         <source>粘贴内联格式</source>
         <translation>粘贴内联格式</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1700" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1992" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2055" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2112" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1703" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1995" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2058" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2115" />
         <source>粘贴字符</source>
         <translation>粘贴字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2057" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2128" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2060" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2131" />
         <source>粘贴字符注音分析</source>
         <translation>粘贴字符注音分析</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6347" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6372" />
         <source>终点必须晚于起点</source>
         <translation>终点必须晚于起点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9118" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9151" />
         <source>继续导出</source>
         <translation>继续导出</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6971" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6996" />
         <source>编辑字符</source>
         <translation>编辑字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7267" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7292" />
         <source>编辑字符（第 {line} 句 第 {pos} 字）</source>
         <translation>编辑字符（第 {line} 句 第 {pos} 字）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7078" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7103" />
         <source>编辑注音（第 {line} 句 第 {pos} 字）</source>
         <translation>编辑注音（第 {line} 句 第 {pos} 字）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7263" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7288" />
         <source>编辑连词（第 {line} 句 第 {start}-{end} 字）</source>
         <translation>编辑连词（第 {line} 句 第 {start}-{end} 字）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10607" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10753" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10656" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10802" />
         <source>缺少依赖</source>
         <translation>缺少依赖</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11509" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11558" />
         <source>罗马字转换失败</source>
         <translation>罗马字转换失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6169" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6194" />
         <source>置信度</source>
         <translation>置信度</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10553" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10602" />
         <source>自动分析全部注音</source>
         <translation>自动分析全部注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4773" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4798" />
         <source>自动导唱完成</source>
         <translation>自动导唱完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4738" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4763" />
         <source>自动插入导唱符（{n} 处）</source>
         <translation>自动插入导唱符（{n} 处）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="669" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9860" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="672" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9893" />
         <source>自动滚动</source>
         <translation>自动滚动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4627" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4652" />
         <source>自动生成间奏指引（{n} 处）</source>
         <translation>自动生成间奏指引（{n} 处）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10133" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10166" />
         <source>行 {idx}/{total}: {preview}{char_info}</source>
         <translation>行 {idx}/{total}: {preview}{char_info}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="706" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10237" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="709" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10270" />
         <source>行: 0/0 | 进度: 0%</source>
         <translation>行: 0/0 | 进度: 0%</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10247" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10280" />
         <source>行: {total} | 已打轴: {timed}/{total_again} ({pct}%)</source>
         <translation>行: {total} | 已打轴: {timed}/{total_again} ({pct}%)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4414" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4439" />
         <source>补全完成</source>
         <translation>补全完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5593" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5618" />
         <source>补全时间戳</source>
         <translation>补全时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3661" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3856" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3905" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3971" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3686" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3881" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3930" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3996" />
         <source>设置完成</source>
         <translation>设置完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2143" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2352" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4377" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4438" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4540" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4658" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4787" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4855" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4943" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5149" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5208" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5274" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9127" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11534" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2146" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2355" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4402" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4463" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4565" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4683" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4812" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4880" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4968" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5174" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5233" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5299" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9160" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11583" />
         <source>请先创建或打开项目</source>
         <translation>请先创建或打开项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2536" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2539" />
         <source>请先加载或创建包含歌词正文的工程</source>
         <translation>请先加载或创建包含歌词正文的工程</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2548" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2551" />
         <source>请先加载音频，AI 打轴需要人声/音频素材</source>
         <translation>请先加载音频，AI 打轴需要人声/音频素材</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11258" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11307" />
         <source>请先在歌词中选择要分析的行</source>
         <translation>请先在歌词中选择要分析的行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3449" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3474" />
         <source>请先在歌词中选择要删除注音的行</source>
         <translation>请先在歌词中选择要删除注音的行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4868" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4893" />
         <source>请先选中要调整的歌词行</source>
         <translation>请先选中要调整的歌词行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11341" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11390" />
         <source>请先选择要分析的字符</source>
         <translation>请先选择要分析的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5287" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5312" />
         <source>请先选择要删除时间戳的字符</source>
         <translation>请先选择要删除时间戳的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3473" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3498" />
         <source>请先选择要删除注音的字符</source>
         <translation>请先选择要删除注音的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4956" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4981" />
         <source>请先选择要调整的字符</source>
         <translation>请先选择要调整的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3185" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3358" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3504" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7478" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11392" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3210" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3383" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3529" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7511" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11441" />
         <source>请等待当前注音分析完成后再试</source>
         <translation>请等待当前注音分析完成后再试</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4461" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4486" />
         <source>请至少选择一个符号分组</source>
         <translation>请至少选择一个符号分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4400" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4425" />
         <source>请至少选择一种字符类型</source>
         <translation>请至少选择一种字符类型</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4568" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4593" />
         <source>请输入间奏指引格式字符串</source>
         <translation>请输入间奏指引格式字符串</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10554" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10603" />
         <source>请选择分析范围：</source>
         <translation>请选择分析范围：</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4833" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4858" />
         <source>调整原始时间戳</source>
         <translation>调整原始时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4838" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4925" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5130" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4863" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4950" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5155" />
         <source>调整完成</source>
         <translation>调整完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5125" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5150" />
         <source>调整所选字符原始时间戳</source>
         <translation>调整所选字符原始时间戳</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7864" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7897" />
         <source>调整节奏点</source>
         <translation>调整节奏点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4132" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4157" />
         <source>跨字符选区操作</source>
         <translation>跨字符选区操作</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5058" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5083" />
         <source>跨字符选区：{parts}（共 {total} 字）</source>
         <translation>跨字符选区：{parts}（共 {total} 字）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5060" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5085" />
         <source>跨字符选区：{segments} 段，共 {total} 字</source>
         <translation>跨字符选区：{segments} 段，共 {total} 字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9114" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9147" />
         <source>还剩 {n} 个标记点未添加导唱符。</source>
         <translation>还剩 {n} 个标记点未添加导唱符。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7977" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7985" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8016" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8022" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8087" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8010" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8018" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8049" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8055" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8120" />
         <source>连词</source>
         <translation>连词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8090" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8123" />
         <source>连词已更新</source>
         <translation>连词已更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5080" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5088" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5090" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5105" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5113" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5115" />
         <source>选区已失效</source>
         <translation>选区已失效</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4361" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4386" />
         <source>部分时间戳越界已自动设为0ms。</source>
         <translation>部分时间戳越界已自动设为0ms。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3114" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3139" />
         <source>部分连词设置未应用</source>
         <translation>部分连词设置未应用</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6341" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6366" />
         <source>锁定播放区间终点</source>
         <translation>锁定播放区间终点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6318" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6343" />
         <source>锁定播放区间起点</source>
         <translation>锁定播放区间起点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10954" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11003" />
         <source>韩文注音</source>
         <translation>韩文注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10974" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="11023" />
         <source>韩文注音失败</source>
         <translation>韩文注音失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6045" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6070" />
         <source>音频已加载</source>
         <translation>音频已加载</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4269" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4294" />
         <source>项目中没有导唱待办标记。</source>
         <translation>项目中没有导唱待办标记。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3579" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3682" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3604" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3707" />
         <source>项目中没有演唱者，请先添加演唱者</source>
         <translation>项目中没有演唱者，请先添加演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5091" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5116" />
         <source>项目结构已改变，请重新选择要调整的字符</source>
         <translation>项目结构已改变，请重新选择要调整的字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6164" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6189" />
         <source>高</source>
         <translation>高</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10549" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10598" />
         <source>（保留现有节奏点不动）</source>
         <translation>（保留现有节奏点不动）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10547" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10596" />
         <source>（分析后会重算节奏点）</source>
         <translation>（分析后会重算节奏点）</translation>
     </message>
@@ -13527,18 +13560,18 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>SingerColorPreviewPanel</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1094" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1163" />
         <source>已选中 {n} 位</source>
         <translation>已选中 {n} 位</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1065" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1098" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1134" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1167" />
         <source>未选中</source>
         <translation>未选中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1057" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1126" />
         <source>颜色预览</source>
         <translation>颜色预览</translation>
     </message>
@@ -13546,132 +13579,132 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>SingerEditDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="256" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="271" />
         <source>+ 添加颜色</source>
         <translation>+ 添加颜色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="209" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="224" />
         <source>从已有演唱者加载颜色…</source>
         <translation>从已有演唱者加载颜色…</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="205" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="220" />
         <source>分组:</source>
         <translation>分组:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="218" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="233" />
         <source>分色（最多5色）</source>
         <translation>分色（最多5色）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="217" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="232" />
         <source>单色</source>
         <translation>单色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="284" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="299" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="565" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="580" />
         <source>名称中会破坏歌词标注/导出序列的字符已替换为全角：{name}</source>
         <translation>名称中会破坏歌词标注/导出序列的字符已替换为全角：{name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="191" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="206" />
         <source>显示名称:</source>
         <translation>显示名称:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="531" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="546" />
         <source>暂无已用颜色</source>
         <translation>暂无已用颜色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="165" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="180" />
         <source>添加演唱者</source>
         <translation>添加演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="564" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="579" />
         <source>演唱者名称已自动修正</source>
         <translation>演唱者名称已自动修正</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="367" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="382" />
         <source>点击选中此颜色位，然后从右侧面板选择颜色</source>
         <translation>点击选中此颜色位，然后从右侧面板选择颜色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="195" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="210" />
         <source>留空为默认分组</source>
         <translation>留空为默认分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="284" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="299" />
         <source>确定</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="165" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="180" />
         <source>编辑演唱者</source>
         <translation>编辑演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="275" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="290" />
         <source>设为默认演唱者</source>
         <translation>设为默认演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="279" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="294" />
         <source>该演唱者已是默认演唱者</source>
         <translation>该演唱者已是默认演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="190" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="205" />
         <source>输入演唱者名称（留空自动编号）...</source>
         <translation>输入演唱者名称（留空自动编号）...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="324" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="339" />
         <source>选择演唱者颜色</source>
         <translation>选择演唱者颜色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="390" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="405" />
         <source>选择颜色 {n}</source>
         <translation>选择颜色 {n}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="237" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="252" />
         <source>选择颜色...</source>
         <translation>选择颜色...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="502" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="517" />
         <source>项目已用颜色</source>
         <translation>项目已用颜色</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="261" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="276" />
         <source>预览：</source>
         <translation>预览：</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="370" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="385" />
         <source>颜色 {n}</source>
         <translation>颜色 {n}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="211" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="226" />
         <source>颜色来源:</source>
         <translation>颜色来源:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="227" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="242" />
         <source>颜色模式:</source>
         <translation>颜色模式:</translation>
     </message>
@@ -13679,322 +13712,391 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>SingerManagerInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1504" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1572" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1623" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1691" />
         <source>  [过滤中：{n} 项可见]</source>
         <translation>  [过滤中：{n} 项可见]</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1446" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1565" />
         <source> (已禁用)</source>
         <translation> (已禁用)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1444" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1563" />
         <source> [默认]</source>
         <translation> [默认]</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1501" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1570" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1620" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1689" />
         <source> — 已选中 {n} 位</source>
         <translation> — 已选中 {n} 位</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1838" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1957" />
         <source> 等 {n} 位</source>
         <translation> 等 {n} 位</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1266" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1373" />
         <source>上移</source>
         <translation>上移</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1272" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1379" />
         <source>下移</source>
         <translation>下移</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1297" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2437" />
+        <source>主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。</source>
+        <translation>主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1404" />
         <source>从软件设置中加载已保存的演唱者预设到当前项目</source>
         <translation>从软件设置中加载已保存的演唱者预设到当前项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1295" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1402" />
         <source>从软件预设加载</source>
         <translation>从软件预设加载</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1287" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1394" />
         <source>保存为软件预设</source>
         <translation>保存为软件预设</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1995" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2114" />
         <source>保存成功</source>
         <translation>保存成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1798" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2340" />
+        <source>保存识别符号失败</source>
+        <translation>保存识别符号失败</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1917" />
         <source>修改失败</source>
         <translation>修改失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1795" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1914" />
         <source>修改成功</source>
         <translation>修改成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1179" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1405" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1251" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1524" />
         <source>全部</source>
         <translation>全部</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1313" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1420" />
         <source>共 0 位演唱者</source>
         <translation>共 0 位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1498" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1567" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1617" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1686" />
         <source>共 {total} 位演唱者（{enabled} 位启用）</source>
         <translation>共 {total} 位演唱者（{enabled} 位启用）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1177" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1249" />
         <source>分组:</source>
         <translation>分组:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1225" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1297" />
         <source>删除</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1867" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1986" />
         <source>删除 {n} 位演唱者</source>
         <translation>删除 {n} 位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1862" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1981" />
         <source>删除失败</source>
         <translation>删除失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1871" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1990" />
         <source>删除成功</source>
         <translation>删除成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2102" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2221" />
         <source>加载成功</source>
         <translation>加载成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2095" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2214" />
         <source>加载演唱者预设（{n} 位）</source>
         <translation>加载演唱者预设（{n} 位）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1847" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1966" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1242" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1314" />
         <source>启用</source>
         <translation>启用</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1890" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
         <source>启用演唱者</source>
         <translation>启用演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1663" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1782" />
         <source>复制成功</source>
         <translation>复制成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1301" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1408" />
         <source>复制演唱者名称</source>
         <translation>复制演唱者名称</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1894" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1923" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2013" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2042" />
         <source>完成</source>
         <translation>完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1290" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1397" />
         <source>将当前演唱者列表保存到软件设置，每次启动自动加载</source>
         <translation>将当前演唱者列表保存到软件设置，每次启动自动加载</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1354" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1466" />
         <source>工程中有会破坏歌词标注/导出序列的字符，已替换为全角：{names}</source>
         <translation>工程中有会破坏歌词标注/导出序列的字符，已替换为全角：{names}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2103" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2222" />
         <source>已从预设加载 {n} 位新演唱者</source>
         <translation>已从预设加载 {n} 位新演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1996" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2115" />
         <source>已保存 {n} 位演唱者预设到软件设置</source>
         <translation>已保存 {n} 位演唱者预设到软件设置</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1872" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1991" />
         <source>已删除 {n} 位演唱者</source>
         <translation>已删除 {n} 位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1895" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2014" />
         <source>已启用 {n} 位演唱者</source>
         <translation>已启用 {n} 位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1664" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1783" />
         <source>已复制 {n} 位演唱者的名称</source>
         <translation>已复制 {n} 位演唱者的名称</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1924" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2043" />
         <source>已将 {n} 位演唱者设为分组 {label}</source>
         <translation>已将 {n} 位演唱者设为分组 {label}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1796" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2494" />
+        <source>已把 {count} 行的符号内容分配给「{name}」。</source>
+        <translation>已把 {count} 行的符号内容分配给「{name}」。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1915" />
         <source>已更新演唱者: {name}</source>
         <translation>已更新演唱者: {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1746" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1865" />
         <source>已添加演唱者: {name}</source>
         <translation>已添加演唱者: {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1895" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2014" />
         <source>已禁用 {n} 位演唱者</source>
         <translation>已禁用 {n} 位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1950" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2493" />
+        <source>已识别和声</source>
+        <translation>已识别和声</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2401" />
+        <source>当前工程还没有歌词。</source>
+        <translation>当前工程还没有歌词。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2069" />
         <source>当前没有演唱者可保存</source>
         <translation>当前没有演唱者可保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1812" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1931" />
         <source>必须至少保留一个演唱者</source>
         <translation>必须至少保留一个演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1304" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1411" />
         <source>忽略分组和当前筛选，将项目中的全部演唱者名称复制为 JSON 数组</source>
         <translation>忽略分组和当前筛选，将项目中的全部演唱者名称复制为 JSON 数组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1172" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1332" />
+        <source>把成对符号之间的文字（含符号本身）分配给所选演唱者；识别符号可点右侧齿轮修改。</source>
+        <translation>把成对符号之间的文字（含符号本身）分配给所选演唱者；识别符号可点右侧齿轮修改。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1329" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2486" />
+        <source>按符号自动识别和声</source>
+        <translation>按符号自动识别和声</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1244" />
         <source>搜索演唱者名称...</source>
         <translation>搜索演唱者名称...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1884" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1917" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2003" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2036" />
         <source>操作失败</source>
         <translation>操作失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1389" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1506" />
         <source>数据刷新异常</source>
         <translation>数据刷新异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1950" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2249" />
+        <source>新建「和声」</source>
+        <translation>新建「和声」</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2476" />
+        <source>无变化</source>
+        <translation>无变化</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2069" />
         <source>无法保存</source>
         <translation>无法保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1812" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1823" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1931" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1942" />
         <source>无法删除</source>
         <translation>无法删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2011" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2130" />
         <source>无预设</source>
         <translation>无预设</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1715" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1834" />
         <source>服务未就绪</source>
         <translation>服务未就绪</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1419" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1658" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1712" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2002" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1538" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1777" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1831" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2121" />
         <source>未加载项目</source>
         <translation>未加载项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1440" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1559" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2243" />
         <source>未命名</source>
         <translation>未命名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1823" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1942" />
         <source>没有可用的转移目标</source>
         <translation>没有可用的转移目标</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1214" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2400" />
+        <source>没有可识别的歌词</source>
+        <translation>没有可识别的歌词</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2436" />
+        <source>没有找到和声</source>
+        <translation>没有找到和声</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2426" />
+        <source>注音分析进行中</source>
+        <translation>注音分析进行中</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1286" />
         <source>添加</source>
         <translation>添加</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1748" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1867" />
         <source>添加失败</source>
         <translation>添加失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1745" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1864" />
         <source>添加成功</source>
         <translation>添加成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1742" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1861" />
         <source>添加演唱者 {name}</source>
         <translation>添加演唱者 {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1353" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1465" />
         <source>演唱者名称已自动修复</source>
         <translation>演唱者名称已自动修复</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1715" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1834" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2407" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2450" />
         <source>演唱者服务尚未初始化，请稍后重试</source>
         <translation>演唱者服务尚未初始化，请稍后重试</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1159" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1231" />
         <source>演唱者管理</source>
         <translation>演唱者管理</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1149" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1221" />
         <source>界面重建异常</source>
         <translation>界面重建异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1842" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1340" />
+        <source>目标：</source>
+        <translation>目标：</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1961" />
         <source>确定要删除 {n} 位演唱者吗？
 
 {names}
@@ -14007,110 +14109,153 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 这些演唱者的歌词将转移到你下一步选择的演唱者.</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1841" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1960" />
         <source>确认批量删除</source>
         <translation>确认批量删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1248" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1320" />
         <source>禁用</source>
         <translation>禁用</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1890" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
         <source>禁用演唱者</source>
         <translation>禁用演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1938" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2057" />
         <source>移动演唱者</source>
         <translation>移动演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1165" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2477" />
+        <source>符号内的字符已经全部分配给「{name}」。</source>
+        <translation>符号内的字符已经全部分配给「{name}」。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1237" />
         <source>管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。</source>
         <translation>管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1846" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1965" />
         <source>继续</source>
         <translation>继续</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1219" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1291" />
         <source>编辑</source>
         <translation>编辑</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1792" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1911" />
         <source>编辑演唱者 {name}</source>
         <translation>编辑演唱者 {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1278" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1385" />
         <source>置底</source>
         <translation>置底</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1260" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1367" />
         <source>置顶</source>
         <translation>置顶</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1234" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2316" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2406" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2449" />
+        <source>自动识别和声失败</source>
+        <translation>自动识别和声失败</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1306" />
         <source>设置分组</source>
         <translation>设置分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1920" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2039" />
         <source>设置演唱者分组</source>
         <translation>设置演唱者分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1658" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1712" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2002" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1356" />
+        <source>识别符号…</source>
+        <translation>识别符号…</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2330" />
+        <source>识别起止符号不能为空。</source>
+        <translation>识别起止符号不能为空。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2415" />
+        <source>请先在「设置 → 打轴 → 和声识别」或右侧齿轮中填写识别起止符号。</source>
+        <translation>请先在「设置 → 打轴 → 和声识别」或右侧齿轮中填写识别起止符号。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1777" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1831" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2121" />
         <source>请先打开或创建一个项目</source>
         <translation>请先打开或创建一个项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1862" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2329" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2414" />
+        <source>请先设置识别符号</source>
+        <translation>请先设置识别符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1981" />
         <source>请检查转移目标是否有效</source>
         <translation>请检查转移目标是否有效</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1699" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2427" />
+        <source>请等待当前注音分析完成后再试</source>
+        <translation>请等待当前注音分析完成后再试</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1818" />
         <source>调整演唱者顺序</source>
         <translation>调整演唱者顺序</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2011" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2130" />
         <source>软件中没有保存的演唱者预设，请先保存</source>
         <translation>软件中没有保存的演唱者预设，请先保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1917" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1346" />
+        <source>选择目标演唱者；默认自动选择名字含「和声」或「コーラス」的演唱者</source>
+        <translation>选择目标演唱者；默认自动选择名字含「和声」或「コーラス」的演唱者</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2036" />
         <source>部分演唱者分组未能更新</source>
         <translation>部分演唱者分组未能更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1885" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2004" />
         <source>部分演唱者未能启用</source>
         <translation>部分演唱者未能启用</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1885" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2004" />
         <source>部分演唱者状态未能更新</source>
         <translation>部分演唱者状态未能更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1407" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1922" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1526" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2041" />
         <source>（无分组）</source>
         <translation>（无分组）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1351" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1463" />
         <source>；等 {count} 个</source>
         <translation>；等 {count} 个</translation>
     </message>
@@ -14118,115 +14263,115 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>SingerPresetLoadDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="968" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1037" />
         <source> 等 {n} 位</source>
         <translation> 等 {n} 位</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="869" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="938" />
         <source>{name}  (已存在)</source>
         <translation>{name}  (已存在)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="727" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="796" />
         <source>从软件预设加载演唱者</source>
         <translation>从软件预设加载演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1011" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1080" />
         <source>保存预设时出错: {err}</source>
         <translation>保存预设时出错: {err}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="783" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="852" />
         <source>全不选</source>
         <translation>全不选</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="779" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="848" />
         <source>全选</source>
         <translation>全选</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="757" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="840" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="826" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="909" />
         <source>全部分组</source>
         <translation>全部分组</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="755" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="824" />
         <source>分组:</source>
         <translation>分组:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="974" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1043" />
         <source>删除</source>
         <translation>删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1010" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1079" />
         <source>删除失败</source>
         <translation>删除失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1006" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1075" />
         <source>删除成功</source>
         <translation>删除成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="798" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="867" />
         <source>删除选中演唱者</source>
         <translation>删除选中演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="822" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="891" />
         <source>加载选中</source>
         <translation>加载选中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="828" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="975" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="897" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1044" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="812" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="881" />
         <source>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</source>
         <translation>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1007" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1076" />
         <source>已删除 {n} 位演唱者预设</source>
         <translation>已删除 {n} 位演唱者预设</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="947" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1016" />
         <source>已选 {checked}/{total}</source>
         <translation>已选 {checked}/{total}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="817" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="886" />
         <source>当前项目没有可替换的默认「未命名」演唱者。</source>
         <translation>当前项目没有可替换的默认「未命名」演唱者。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="982" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1051" />
         <source>无法访问设置</source>
         <translation>无法访问设置</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="808" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="877" />
         <source>替换默认「未命名」</source>
         <translation>替换默认「未命名」</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="961" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1021" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1030" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1090" />
         <source>未选择</source>
         <translation>未选择</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="973" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1042" />
         <source>确定要从预设中删除以下演唱者吗？
 
 {names}
@@ -14239,34 +14384,34 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 删除后将无法恢复。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="972" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1041" />
         <source>确认删除</source>
         <translation>确认删除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="961" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1021" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1030" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1090" />
         <source>请至少选择一位演唱者</source>
         <translation>请至少选择一位演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="751" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="820" />
         <source>输入名称搜索...</source>
         <translation>输入名称搜索...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="749" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="818" />
         <source>过滤:</source>
         <translation>过滤:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="982" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1051" />
         <source>错误</source>
         <translation>错误</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="761" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="844" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="830" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="913" />
         <source>（无分组）</source>
         <translation>（无分组）</translation>
     </message>
@@ -14469,257 +14614,292 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>TimingSubInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="94" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="97" />
         <source>Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长</source>
         <translation>Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="43" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="46" />
         <source>低性能模式（30 帧）</source>
         <translation>低性能模式（30 帧）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="42" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="45" />
         <source>低配置电脑可选择 30 帧；仅降低界面动画刷新率，不影响打轴时间戳精度</source>
         <translation>低配置电脑可选择 30 帧；仅降低界面动画刷新率，不影响打轴时间戳精度</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="87" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="90" />
         <source>全局偏移</source>
         <translation>全局偏移</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="88" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="91" />
         <source>全局偏移，用于控制本软件内整体轴时间偏移（毫秒），（负值=提前，正值=延后）</source>
         <translation>全局偏移，用于控制本软件内整体轴时间偏移（毫秒），（负值=提前，正值=延后）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="148" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="151" />
         <source>关闭单击字符/节奏点延迟后跳转到目标行的功能（双击跳转不受影响）</source>
         <translation>关闭单击字符/节奏点延迟后跳转到目标行的功能（双击跳转不受影响）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="56" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="59" />
         <source>关闭后由 Windows 缩放整个程序，可降低高分屏渲染开销，但画面会变模糊；重启软件后生效</source>
         <translation>关闭后由 Windows 缩放整个程序，可降低高分屏渲染开销，但画面会变模糊；重启软件后生效</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="153" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="156" />
         <source>单击或双击字符/节奏点时不再把目标行滚动到视口中央（光标仍会移动；播放自动滚动与键盘导航不受影响）</source>
         <translation>单击或双击字符/节奏点时不再把目标行滚动到视口中央（光标仍会移动；播放自动滚动与键盘导航不受影响）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="120" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="214" />
+        <source>和声识别</source>
+        <translation>和声识别</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="123" />
         <source>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式</source>
         <translation>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="130" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="133" />
         <source>在波形时间标签上显示对应的本体字符文本；关闭后该字符不在波形上标注</source>
         <translation>在波形时间标签上显示对应的本体字符文本；关闭后该字符不在波形上标注</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="135" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="138" />
         <source>在波形时间标签上显示对应的注音(ruby)文本；关闭后注音不在波形上标注</source>
         <translation>在波形时间标签上显示对应的注音(ruby)文本；关闭后注音不在波形上标注</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="77" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="80" />
         <source>建议用下方的offset校正来矫正，用于设备引起的反应延迟（负值=提前，正值=延后）</source>
         <translation>建议用下方的offset校正来矫正，用于设备引起的反应延迟（负值=提前，正值=延后）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="104" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="107" />
         <source>开始校准</source>
         <translation>开始校准</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="93" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="96" />
         <source>微调时间戳步长</source>
         <translation>微调时间戳步长</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="36" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="39" />
         <source>性能</source>
         <translation>性能</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="101" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="251" />
+        <source>成对符号的右半边；可填多个字符，任意一个都算数</source>
+        <translation>成对符号的右半边；可填多个字符，任意一个都算数</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="236" />
+        <source>成对符号的左半边；可填多个字符，任意一个都算数</source>
+        <translation>成对符号的左半边；可填多个字符，任意一个都算数</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="104" />
         <source>打开校准弹窗，跟随节拍器按空格键测量 Offset</source>
         <translation>打开校准弹窗，跟随节拍器按空格键测量 Offset</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="171" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="174" />
         <source>打轴指引总开关（默认开）：播放时在当前行以光标为锚用过渡色提示上一个/正在/下一个打的字；未打轴注音以 30% 透明度灰显、已打轴注音全亮，关闭后恢复纯色渲染。过渡色各档不透明度与开关可在下方「预览指引方式」中自定义</source>
         <translation>打轴指引总开关（默认开）：播放时在当前行以光标为锚用过渡色提示上一个/正在/下一个打的字；未打轴注音以 30% 透明度灰显、已打轴注音全亮，关闭后恢复纯色渲染。过渡色各档不透明度与开关可在下方「预览指引方式」中自定义</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="193" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="196" />
         <source>打轴时按下按键播放按下音、抬起停顿点按键播放抬起音</source>
         <translation>打轴时按下按键播放按下音、抬起停顿点按键播放抬起音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="83" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="86" />
         <source>打轴时间戳的速度修正系数</source>
         <translation>打轴时间戳的速度修正系数</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="41" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="44" />
         <source>打轴界面刷新率</source>
         <translation>打轴界面刷新率</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="170" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="173" />
         <source>打轴预览指引</source>
         <translation>打轴预览指引</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="76" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="219" />
+        <source>按符号自动识别和声</source>
+        <translation>按符号自动识别和声</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="79" />
         <source>按键补偿</source>
         <translation>按键补偿</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="192" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="195" />
         <source>按键音</source>
         <translation>按键音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="189" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="192" />
         <source>按键音效</source>
         <translation>按键音效</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="197" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="200" />
         <source>按键音的播放音量（100 = 原始音量）</source>
         <translation>按键音的播放音量（100 = 原始音量）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="196" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="199" />
         <source>按键音音量</source>
         <translation>按键音音量</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="201" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="204" />
         <source>按键音风格</source>
         <translation>按键音风格</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="124" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="127" />
         <source>播放头居中模式</source>
         <translation>播放头居中模式</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="125" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="128" />
         <source>播放时将播放头锁定在时间轴中央，由波形和时间标签随播放向左滚动</source>
         <translation>播放时将播放头锁定在时间轴中央，由波形和时间标签随播放向左滚动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="73" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="76" />
         <source>时间补正</source>
         <translation>时间补正</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="116" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="119" />
         <source>波形时间标签</source>
         <translation>波形时间标签</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="119" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="122" />
         <source>波形时间标签拖拽</source>
         <translation>波形时间标签拖拽</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="129" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="132" />
         <source>波形标签显示字符</source>
         <translation>波形标签显示字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="134" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="137" />
         <source>波形标签显示注音</source>
         <translation>波形标签显示注音</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="43" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="46" />
         <source>流畅（60 帧）</source>
         <translation>流畅（60 帧）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="147" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="220" />
+        <source>演唱者管理底部的按钮会用这组符号识别和声；默认同时识别全角 / 半角圆括号。</source>
+        <translation>演唱者管理底部的按钮会用这组符号识别和声；默认同时识别全角 / 半角圆括号。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="150" />
         <source>禁用单击跳转</source>
         <translation>禁用单击跳转</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="152" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="155" />
         <source>禁用点击时居中</source>
         <translation>禁用点击时居中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="100" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="103" />
         <source>节拍器校准</source>
         <translation>节拍器校准</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="203" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="206" />
         <source>街机风</source>
         <translation>街机风</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="179" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="182" />
         <source>设置指引</source>
         <translation>设置指引</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="176" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="179" />
         <source>设置预览指引中上一个/正在/下一个字群的不透明度和开关</source>
         <translation>设置预览指引中上一个/正在/下一个字群的不透明度和开关</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="202" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="250" />
+        <source>识别结束符号</source>
+        <translation>识别结束符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="235" />
+        <source>识别起始符号</source>
+        <translation>识别起始符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="205" />
         <source>选择按键音音效风格</source>
         <translation>选择按键音音效风格</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="82" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="85" />
         <source>速度补正</source>
         <translation>速度补正</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="203" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="206" />
         <source>金属感</source>
         <translation>金属感</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="158" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="161" />
         <source>隐藏 current 域和 focus 域的 hitbox 高亮背景；启用后仅在拖拽多选时显示 focus 域高亮</source>
         <translation>隐藏 current 域和 focus 域的 hitbox 高亮背景；启用后仅在拖拽多选时显示 focus 域高亮</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="157" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="160" />
         <source>隐藏焦点高亮</source>
         <translation>隐藏焦点高亮</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="167" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="170" />
         <source>预览指引</source>
         <translation>预览指引</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="175" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="178" />
         <source>预览指引方式</source>
         <translation>预览指引方式</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="55" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="58" />
         <source>高分屏适配</source>
         <translation>高分屏适配</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="203" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="206" />
         <source>默认</source>
         <translation>默认</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="144" />
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="147" />
         <source>鼠标与焦点</source>
         <translation>鼠标与焦点</translation>
     </message>
@@ -14727,27 +14907,27 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>TransferTargetDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="669" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="684" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="669" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="684" />
         <source>确定</source>
         <translation>确定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="655" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="670" />
         <source>被删除演唱者的歌词将转移到以下演唱者：</source>
         <translation>被删除演唱者的歌词将转移到以下演唱者：</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="648" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="663" />
         <source>选择转移目标</source>
         <translation>选择转移目标</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="660" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="675" />
         <source>（默认）</source>
         <translation>（默认）</translation>
     </message>
@@ -16873,7 +17053,7 @@ KS 来源的配置将优先覆盖同名设置。</translation>
 <context>
     <name>_ColorSwatch</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="99" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="114" />
         <source>点击设置颜色
 {color}</source>
         <translation>点击设置颜色
