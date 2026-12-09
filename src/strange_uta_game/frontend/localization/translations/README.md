@@ -1,24 +1,15 @@
 # app translations
 
-本目录存放 app 自己的 Qt 翻译文件：
+本目录存放 app 自己的 Qt 翻译文件（zh_CN / en_US / ja_JP）：
 
-- `app.zh_CN.ts` — 源（简体中文）。`pylupdate6` 扫描源码生成。
-- `app.zh_CN.qm` — 编译产物。`lrelease` 由 `.ts` 编译而成。
-- 未来 `app.en_US.ts` / `app.ja_JP.ts` 同理。
+- `app.ja_JP.ts` / `app.en_US.ts` — 由 `scripts/extract_ts.py`（AST 抽取器）扫描源码生成，
+  再按 `scripts/translations_ja_JP.json` / `scripts/translations_en_US.json` 灌入译文。
+- `app.zh_CN.ts` — 源串本身即简体中文，由 `app.ja_JP.ts` 恒等派生
+  （`source == translation`），因此与 ja_JP 的条目集合始终一致。
+- `app.*.qm` — `lrelease` 编译产物，运行时实际加载的是它们。
 
 注意：源字符串本身就是简体中文。`zh_CN` 的 `.qm` 即使为空或缺失，运行时 `tr()`
-会回落到源字符串，行为正确——这就是为什么本次只搭骨架不提供 zh_CN.qm 也 OK。
-
-构建流程（之后做 EN/JA 时使用）：
-
-```bash
-# 1. 扫描源码生成/更新 .ts
-pylupdate6 src/strange_uta_game/frontend/**/*.py \
-    -ts src/strange_uta_game/frontend/localization/translations/app.zh_CN.ts
-
-# 2. 翻译完成后编译为 .qm
-lrelease src/strange_uta_game/frontend/localization/translations/app.zh_CN.ts
-```
+会回落到源字符串，行为正确。
 
 qfluentwidgets 自己的翻译由其包内 `:/qfluentwidgets/i18n/qfluentwidgets.<locale>.qm`
 提供，不需要我们维护——见 `manager.py::_build_fluent_translator`。
@@ -29,12 +20,18 @@ qfluentwidgets 自己的翻译由其包内 `:/qfluentwidgets/i18n/qfluentwidgets
 python scripts/update_translations.py
 ```
 
-该脚本封装完整流水线：`pylupdate6` 扫描刷新 `.ts`（location 全自动）→
-恢复被误标 `vanished` 的活条目 → `lrelease` 编译 `.qm`。
+该脚本封装完整流水线：AST 抽取刷新 ja_JP / en_US 的 `.ts`（location 全自动）→
+灌入 JSON 译文 → 由 ja_JP 派生 zh_CN 恒等映射 → `lrelease` 编译三份 `.qm`。
 
-**为什么需要恢复步骤**：pylupdate6 只能静态识别 `self.tr("字面量")` 直呼；
-本项目存在两类它看不见的调用形态——`_tr = self.tr` 别名枚举（按类型删除/
-补全时间戳对话框）和「字典 + 动态 `tr(变量)`」分发。这些字符串会被整批
-误标 `type="vanished"`，而 lrelease 不编译 vanished 条目 → 运行时丢翻译。
-脚本按「source 字符串仍以 tr 族字面量存在于 frontend 源码」判据恢复并
-回填 location。真正从源码消失的字符串保持 vanished（正确清理语义）。
+**为什么三种语言统一用 AST 抽取器，而不是 pylupdate6**：pylupdate6 只认
+`self.tr("字面量")` 直呼形态，且只扫 `frontend/**/*.py`。后端 `ui_text` /
+`worker_text`、`updater_app` 的 `UpdaterUI` / `Installer` /
+`UpdateProgressWindow`、`AiTimingSeparation` 等条目它看不见，会把它们标成
+`type="vanished"`；`lrelease` 不编译 vanished 条目 → 这些译文会从 zh_CN /
+en_US 的 `.qm` 里静默消失（历史事故：`BackendMessages` 480 条 + `UpdaterLog`
+149 条在 zh/en 里整批丢失，ja 因为一直走 AST 抽取才保住）。
+
+`extract_ts.py` 覆盖 `tr` 族调用（`self.tr` / 裸 `tr` / `_tr` 别名）、
+`ui_text` / `worker_text`（后端提示）、`translate_noop`（静态选项标记）
+以及更新器的 `log.*` 文案，扫描范围含 `src/strange_uta_game` 与 `updater_app`；
+它按 `(context, source)` 从目标 `.ts` 回读已有译文，因此不会覆盖人手翻译。

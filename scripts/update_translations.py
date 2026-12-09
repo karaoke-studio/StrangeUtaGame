@@ -1,72 +1,49 @@
-# -*- coding: utf-8 -*-
-"""翻译资源流水线：扫描 .ts → 恢复误标 vanished 的活条目 → 编译 .qm。
+"""翻译资源流水线：AST 抽取 .ts → 灌入 JSON 译文 → 编译 .qm。
 
 用法（仓库根目录）::
 
     python scripts/update_translations.py
 
-背景（为什么不能只跑 pylupdate6）：
+三种语言共用**同一套抽取器**（``scripts/extract_ts.py``，AST 实现）：
 
-- pylupdate6 只能静态识别 ``self.tr("字面量")`` 这类直呼形态；
-- 项目里相当一部分 UI 字符串走「别名 + 枚举」（``_tr = self.tr`` 后
-  ``_tr("...")``，见按类型删除/补全时间戳对话框）或「字典/列表 +
-  动态 ``tr(变量)``」分发，扫描器看不见 → 会被整批误标
-  ``type="vanished"``，而 lrelease 不编译 vanished 条目 → 运行时丢翻译；
-- 本脚本在 pylupdate6 扫描后，按「该 source 字符串仍以 tr 族调用字面量
-  形态存在于 frontend 源码」的判据，把这些条目恢复为 active 并回填
-  location（文件:行号取自源码扫描），再统一跑 lrelease。
+- 它能识别 ``self.tr`` / 裸 ``tr`` / ``_tr`` 别名、``ui_text`` /
+  ``worker_text``（后端提示）、``translate_noop``（静态选项标记）以及
+  更新器的 ``log.*`` 日志文案；
+- 扫描范围覆盖 ``src/strange_uta_game`` 与 ``updater_app``；
+- 因此「后端模板」「更新器日志」这类上下文也能进 ``.ts`` 并被翻译。
 
-真正已从源码消失的字符串保持 vanished（lrelease 自然忽略），这是正确
-的清理语义——下次确认无回滚需求后可手动删除或加 ``--prune`` 处理。
+为什么不再用 pylupdate6：它只认 ``self.tr("字面量")`` 直呼形态，且只扫
+``frontend/**/*.py``。后端 ``ui_text``、``updater_app`` 的
+``UpdaterUI``/``Installer``/``UpdateProgressWindow``、
+``AiTimingSeparation`` 等条目它看不见 → 会被标成 ``type="vanished"``；
+``lrelease`` 不编译 vanished 条目 → 这些译文从 ``.qm`` 里静默消失
+（实测一次运行 zh_CN/en_US 各丢 124 条）。旧的「恢复误标 vanished」
+补救逻辑同样只扫 frontend 正则，救不回来；本脚本改用 AST 后该补救逻辑
+已不再需要。
+
+各语言的处理：
+
+- ``ja_JP``：AST 抽取 → 用 ``scripts/translations_ja_JP.json`` 灌译文；
+- ``en_US``：AST 抽取（保留该文件已有译文）→ 用
+  ``scripts/translations_en_US.json`` 灌译文；
+- ``zh_CN``：源串本身就是简体中文，由 ``app.ja_JP.ts`` 派生**恒等映射**
+  （``source == translation``），所以必须在 ja_JP 之后执行。
+
+抽取会按 ``(context, source)`` 从目标 ``.ts`` 回读已有译文，因此本脚本
+不会覆盖人手翻译；JSON 里没有的条目保持 ``type="unfinished"``。
 """
 
 from __future__ import annotations
 
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FRONTEND_GLOB = "src/strange_uta_game/frontend/**/*.py"
 TS_DIR = ROOT / "src/strange_uta_game/frontend/localization/translations"
-TS_FILES = ["app.zh_CN.ts", "app.en_US.ts", "app.ja_JP.ts"]
-
-# tr 族调用：self.tr(...) / 局部别名 _tr(...) / 裸 tr(...)，
-# 参数为单/双引号字符串字面量（拼接串的每个片段各自计一条）
-_TR_LITERAL_RE = re.compile(
-    r"(?:self\.tr|(?<![\w.])_tr|(?<![\w.])tr)\(\s*"
-    r"(\"|')((?:\\.|(?!\1).)*?)\1"
-)
-
-
-def _frontend_py_files() -> list:
-    return sorted((ROOT / "src/strange_uta_game/frontend").rglob("*.py"))
-
-
-def _collect_live_literals() -> dict:
-    """扫描 frontend 源码，返回 {字符串: [(相对路径, 行号), ...]}。"""
-    live: dict = {}
-    for path in _frontend_py_files():
-        rel = path.relative_to(ROOT).as_posix()
-        text = path.read_text(encoding="utf-8")
-        for lineno, line in enumerate(text.splitlines(), start=1):
-            for m in _TR_LITERAL_RE.finditer(line):
-                lit = m.group(2)
-                if lit:
-                    live.setdefault(lit, []).append((rel, lineno))
-    return live
-
-
-def _collect_alive_contexts() -> set:
-    """源码中仍存活的翻译上下文名：class 定义名 + translate("Ctx") 字面量。"""
-    ctxs: set = set()
-    for path in _frontend_py_files():
-        text = path.read_text(encoding="utf-8")
-        ctxs.update(re.findall(r"^class\s+(\w+)", text, re.M))
-        ctxs.update(re.findall(r"""translate\(\s*["']([^"']+)["']""", text))
-    return ctxs
+# 顺序有意义：zh_CN 由 ja_JP 派生（恒等映射），必须排在 ja_JP 之后。
+TS_FILES = ["app.ja_JP.ts", "app.en_US.ts", "app.zh_CN.ts"]
 
 
 def _run(cmd: list) -> None:
@@ -74,6 +51,9 @@ def _run(cmd: list) -> None:
     proc = subprocess.run(cmd, cwd=str(ROOT), capture_output=True, text=True)
     if proc.returncode != 0:
         sys.exit(f"命令失败: {cmd}\n{proc.stdout}\n{proc.stderr}")
+    tail = (proc.stdout or "").strip().splitlines()
+    for line in tail[-4:]:
+        print("   ", line)
 
 
 def _find_tool(*names: str) -> str:
@@ -83,81 +63,39 @@ def _find_tool(*names: str) -> str:
     sys.exit(f"未找到工具（尝试过: {', '.join(names)}），请先安装 PySide6/PyQt6 工具链")
 
 
-def restore_live_entries(ts_path: Path, live: dict, alive_ctx: set) -> tuple[int, int]:
-    """把「仍存在于源码」的 vanished 条目恢复为 active 并回填 location。
-
-    上下文级判据：source 字符串仍以 tr 族字面量存活，**且**条目所属
-    上下文在源码中存活（class 定义或 translate("Ctx") 引用）——避免把
-    死上下文（改过名/删掉的类）里的同名条目误救回来。
-    返回 (恢复数, 剩余 vanished 数)。文本级手术修改，保持 pylupdate6 的
-    序列化格式不被重排。
-    """
-    text = ts_path.read_text(encoding="utf-8")
-
-    # 上下文名按 <context><name> 分段预取
-    ctx_spans: list = []
-    for m in re.finditer(r"<context>\s*<name>(.*?)</name>(.*?)</context>", text, re.S):
-        ctx_spans.append((m.start(2), m.end(2), m.group(1)))
-
-    def _ctx_at(pos: int) -> str:
-        for start, end, name in ctx_spans:
-            if start <= pos < end:
-                return name
-        return ""
-
-    restored = 0
-    remaining = 0
-
-    def _fix(m: re.Match) -> str:
-        nonlocal restored, remaining
-        block = m.group(0)
-        if ' type="vanished"' not in block:
-            return block  # active 条目，不动也不计数
-        src = re.search(r"<source>(.*?)</source>", block, re.S)
-        lit = src.group(1) if src else None
-        if lit in live and _ctx_at(m.start()) in alive_ctx:
-            restored += 1
-            block = block.replace(' type="vanished"', "", 1)
-            if "<location" not in block:
-                locs = "".join(
-                    f'\n        <location filename="{f}" line="{n}" />'
-                    for f, n in live[lit]
-                )
-                block = block.replace("<message>", "<message>" + locs, 1)
-        else:
-            remaining += 1
-        return block
-
-    text = re.sub(
-        r"<message>(?:(?!</message>).)*?</message>", _fix, text, flags=re.S
-    )
-    ts_path.write_text(text, encoding="utf-8")
-    return restored, remaining
-
-
 def main() -> int:
-    lupdate = _find_tool("pylupdate6", "pyside6-lupdate")
     lrelease = _find_tool("pyside6-lrelease", "lrelease", "lrelease6")
 
-    live = _collect_live_literals()
-    alive_ctx = _collect_alive_contexts()
-    print(f"源码 tr 族字面量：{len(live)} 个；存活上下文：{len(alive_ctx)} 个")
-
-    py_files = [str(p) for p in _frontend_py_files()]
     for name in TS_FILES:
         ts_path = TS_DIR / name
+        lang = Path(name).stem.split(".", 1)[1]  # app.zh_CN.ts -> zh_CN
         print(f"\n== {name} ==")
-        if name == "app.ja_JP.ts":
-            # 后端的具名模板和独立更新器使用项目的 AST 抽取器，Qt 自带扫描会漏收。
-            _run([sys.executable, "scripts/extract_ts.py"])
-            _run([sys.executable, "scripts/apply_translations.py", "--lang", "ja_JP"])
-            _run([lrelease, str(ts_path)])
-            continue
-        _run([lupdate, *py_files, "-ts", str(ts_path)])
-        restored, remaining = restore_live_entries(ts_path, live, alive_ctx)
-        print(f"  恢复误标 vanished：{restored}（真实 vanished 保留：{remaining}）")
+        if lang == "zh_CN":
+            # 恒等映射：源串即简体中文，直接由 ja_JP.ts 派生（不单独扫源码，
+            # 保证 zh_CN 与 ja_JP 的条目集合始终一致）。
+            _run([sys.executable, "scripts/build_zh_CN.py"])
+        else:
+            _run(
+                [
+                    sys.executable,
+                    "scripts/extract_ts.py",
+                    "--ts",
+                    str(ts_path),
+                    "--language",
+                    lang,
+                ]
+            )
+            _run(
+                [
+                    sys.executable,
+                    "scripts/apply_translations.py",
+                    "--lang",
+                    lang,
+                ]
+            )
         _run([lrelease, str(ts_path)])
-    print("\n完成：.ts 已刷新（location 为自动生成），.qm 已重新编译。")
+
+    print("\n完成：.ts 已按 AST 抽取刷新（三种语言同源），.qm 已重新编译。")
     return 0
 
 

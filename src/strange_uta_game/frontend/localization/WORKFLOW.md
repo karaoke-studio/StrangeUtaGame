@@ -71,41 +71,24 @@ self._tr_register_text(widget, "setText" | "setToolTip" | "setPlaceholderText", 
 ## 三、新增字符串后的发布步骤
 
 ```bash
-# 1. 抽取最新源串到 .ts
-python scripts/extract_ts.py
-
-# 2. 看 (差异 / 是否有未匹配)
-python scripts/apply_translations.py --show-unmatched
-
-# 3. 编辑 scripts/translations_ja_JP.json / translations_en_US.json，把
-#    unmatched 列出来的源串逐一补译
-
-# 4. 应用 → .ts 写回
-python scripts/apply_translations.py            # 默认 ja_JP
-python scripts/apply_translations.py --lang en_US
-
-# 5. zh_CN 走恒等映射（不用手写）
-python scripts/build_zh_CN.py
-
-# 6. 编译 .qm（需要 pyside6-lrelease；仅开发期）
-pip install pyside6
-pyside6-lrelease src/strange_uta_game/frontend/localization/translations/app.ja_JP.ts \
-    -qm src/strange_uta_game/frontend/localization/translations/app.ja_JP.qm
-pyside6-lrelease src/strange_uta_game/frontend/localization/translations/app.zh_CN.ts \
-    -qm src/strange_uta_game/frontend/localization/translations/app.zh_CN.qm
-pyside6-lrelease src/strange_uta_game/frontend/localization/translations/app.en_US.ts \
-    -qm src/strange_uta_game/frontend/localization/translations/app.en_US.qm
-pip uninstall pyside6 PySide6_Essentials PySide6_Addons shiboken6 -y    # 运行时不需要
+# 一条命令跑完：AST 抽取 ja/en .ts → 灌 JSON 译文 → 派生 zh_CN → 编译 .qm
+pip install pyside6                        # 仅开发期需要 lrelease
+python scripts/update_translations.py
+pip uninstall pyside6 PySide6_Essentials PySide6_Addons shiboken6 -y   # 运行时不需要
 ```
 
-**en_US 例外**：在线 .ts 是从 ja_JP 复制改的，所以 `apply_translations --lang en_US` 之前要确认 `app.en_US.ts` 不为空；如缺失：
+补充：
 
-```bash
-cp src/strange_uta_game/frontend/localization/translations/app.ja_JP.ts \
-   src/strange_uta_game/frontend/localization/translations/app.en_US.ts
-# 然后跑 apply_translations 即可（脚本会把 ja_JP 翻译重置为 unfinished
-# 再按 en_US JSON 重灌）
-```
+- 新串要同时补进 `scripts/translations_ja_JP.json` 与 `scripts/translations_en_US.json`；
+  没补的会以 `type="unfinished"` 落盘（运行时回落到中文源串）。
+- 查漏翻：`python scripts/apply_translations.py --show-unmatched`。
+- 需要只改单一语言/调试时才手动逐步跑：
+  `extract_ts.py --ts app.<lang>.ts --language <lang>` → `apply_translations.py --lang <lang>`
+  → `pyside6-lrelease <ts>`；zh_CN 用 `build_zh_CN.py` 从 ja_JP 派生。
+- **三种语言必须同源（同一 AST 抽取器）**。不要对 zh/en 改用 pylupdate6：它只扫
+  `frontend/**/*.py`，看不到后端 `ui_text` / `worker_text` 与 `updater_app` 的条目，
+  会把它们标成 `type="vanished"`，lrelease 之后这些译文就从 `.qm` 里静默消失
+  （详见 `translations/README.md` 的历史事故说明）。
 
 ---
 
