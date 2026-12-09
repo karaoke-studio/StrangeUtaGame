@@ -2120,15 +2120,16 @@ class SingerManagerInterface(QWidget):
                 kept_presets.append(ep)
 
         # 当前项目演唱者转预设（放在顶部）
+        # 只存「角色本身」的属性：颜色/分色/分组。像 is_default、is_placeholder、
+        # backend_number 这类属于工程运行期状态（默认只能有一个、编号按工程递增），
+        # 存进角色库会在导入时反写别人的工程，因此不再写入；老 singers.json 里
+        # 残留的这几个键在读取时被忽略，下次保存预设时自然消失。
         new_presets = [
             {
                 "name": s.name,
                 "color": s.color,
                 "color_mode": s.color_mode,
                 "split_colors": s.split_colors,
-                "is_default": s.is_default,
-                "is_placeholder": s.is_placeholder,
-                "backend_number": s.backend_number,
                 "group": s.group,
             }
             for s in current_singers
@@ -2188,11 +2189,9 @@ class SingerManagerInterface(QWidget):
             return
 
         replace_placeholder = dialog.should_replace_placeholder()
-        # 未勾选时保留占位演唱者：此时不应再把预设里的 is_default 套到导入的
-        # 演唱者上，否则占位符虽然留着，默认演唱者却被换成了预设——与开关文案
-        # 和「只追加」语义矛盾。
-        keep_placeholder = placeholder_singer is not None and not replace_placeholder
-
+        # 默认演唱者只在「替换占位演唱者」时转移给第一位导入者（删占位符前必须
+        # 先有别的默认）。其余情况下导入一律不动默认：角色库不携带工程的默认
+        # 标记，导入只是往工程里追加角色。
         unnamed_default_id = (
             placeholder_singer.id
             if placeholder_singer is not None and replace_placeholder
@@ -2229,8 +2228,6 @@ class SingerManagerInterface(QWidget):
                         unnamed_default_id, transfer_to=singer.id
                     )
                     unnamed_default_id = None
-                elif preset.get("is_default", False) and not keep_placeholder:
-                    self._singer_service.set_default_singer(singer.id)
                 added += 1
                 existing_names.add(name)
             except Exception:
