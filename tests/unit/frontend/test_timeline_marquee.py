@@ -303,6 +303,69 @@ def test_plain_click_blank_clears_selection(qapp):
     assert display._selected_handles == set()
 
 
+# ── 按下未选中把手即可直接拖拽（1px 起手阈值） ─────────────────────
+
+
+def test_press_unselected_handle_drags_in_one_gesture(qapp):
+    """按下未选中的把手，越过起手阈值即直接拖拽：一次手势完成选中 + 提交。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    _render(display)
+    commits, seeks = [], []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+    display.seek_requested.connect(seeks.append)
+
+    display.mousePressEvent(_MouseEvent(200, 60))
+    display.mouseMoveEvent(_MouseEvent(300, 60))
+
+    assert display._is_dragging_tags is True
+    # 拖拽起点才补选中，且只选中被按下的把手
+    assert display._selected_handles == {H1}
+
+    display.mouseReleaseEvent(_release(300, 60, ctrl=False))
+
+    # 可见窗 10000ms / 1000px：拖动 100px → +1000ms，只提交被按下的把手
+    assert commits == [([H1], 1000)]
+    assert seeks == []
+
+
+def test_press_unselected_handle_below_threshold_is_click(qapp):
+    """位移不超过 1px 起手阈值 → 仍是单击：选中 + seek，不提交时间改动。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    _render(display)
+    commits, seeks = [], []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+    display.seek_requested.connect(seeks.append)
+
+    display.mousePressEvent(_MouseEvent(200, 60))
+    display.mouseMoveEvent(_MouseEvent(200.5, 60))
+    assert display._is_dragging_tags is False
+
+    display.mouseReleaseEvent(_release(200.5, 60, ctrl=False))
+
+    assert commits == []
+    assert seeks == [2000]
+    assert display._selected_handles == {H1}
+
+
+def test_press_unselected_handle_drag_replaces_old_selection(qapp):
+    """已有别的选中集时，按下未选中把手拖动 → 只拖它一个，不带上旧选中。"""
+    display = _display()
+    display.set_time_tags(_tags())
+    display._selected_handles = {H0}
+    _render(display)
+    commits = []
+    display.tags_drag_committed.connect(lambda hs, d: commits.append((hs, d)))
+
+    display.mousePressEvent(_MouseEvent(200, 60))
+    display.mouseMoveEvent(_MouseEvent(250, 60))
+    display.mouseReleaseEvent(_release(250, 60, ctrl=False))
+
+    assert display._selected_handles == {H1}
+    assert commits == [([H1], 500)]
+
+
 def test_marquee_falls_back_to_pan_when_tag_edit_disabled(qapp):
     display = _display()
     display.set_zoom(4.0)

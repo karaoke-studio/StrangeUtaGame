@@ -124,6 +124,10 @@ class WaveformDisplay(QWidget):
     # 「框选只覆盖起手把手」时按 Ctrl+单击切换的最大框尺寸（px）：更大的拖动
     # 即使没有新增把手也应保持加选语义，不能把已选把手误取消
     _MARQUEE_CLICK_SLOP = 8
+    # 把手拖拽起手阈值（px）：按下任意把手后水平位移超过该值即进入拖拽。
+    # 1px = 按下即可拖（按在未选中的把手上时，在拖拽起点才补选中，单击语义
+    # 仍是松手才选中 + seek）；调大可抗手抖，越大越接近旧版"按住已选中把手"。
+    _TAG_DRAG_THRESHOLD = 1
 
     def _handle_center_y(self, h: int) -> float:
         """tag 把手竖直中心：恒在显示区中央（波形与任意高度的声谱一致），
@@ -291,7 +295,7 @@ class WaveformDisplay(QWidget):
         self._press_handle: Optional[TagHandle] = None
         self._press_handle_ts: int = 0
         self._press_x: float = 0.0
-        self._drag_armed: bool = False                # 按下的是已选中把手 → 允许拖拽
+        self._drag_armed: bool = False                # 按下的是把手 → 允许拖拽
         self._is_dragging_tags: bool = False
         self._drag_anchor_handle: Optional[TagHandle] = None
         self._drag_anchor_ts: int = 0
@@ -2833,8 +2837,10 @@ class WaveformDisplay(QWidget):
                 self._press_handle = handle
                 self._press_handle_ts = ts
                 self._press_x = x
-                # 已选中且非 Ctrl → 允许拖动；否则按下仅用于点击选中
-                self._drag_armed = (handle in self._selected_handles) and not ctrl
+                # 任意把手按下都允许拖拽（不再要求已选中）：位移超过起手阈值
+                # 时才在拖拽起点补选中，单击语义仍由松手分支决定。Ctrl 已在
+                # 上面的框选分支 return，这里的 not ctrl 仅为防御性保留。
+                self._drag_armed = not ctrl
                 return
         # 回退：原 pan/seek 预备态
         self._pan_start_x = x
@@ -2894,7 +2900,14 @@ class WaveformDisplay(QWidget):
         # 把手按下中：拖拽分支
         if self._press_handle is not None:
             if not self._is_dragging_tags:
-                if self._drag_armed and abs(x - self._press_x) > 4:
+                if (self._drag_armed
+                        and abs(x - self._press_x) > self._TAG_DRAG_THRESHOLD):
+                    # 按在未选中的把手上直接拖：起手时才把它设为唯一选中，
+                    # 既让拖拽有"组"语义，又不影响单击的"松手才选中+seek"。
+                    if self._press_handle not in self._selected_handles:
+                        if self._press_handle in self._handle_index:
+                            self._selected_handles = {self._press_handle}
+                            self._invalidate_static_layer()
                     self._is_dragging_tags = True
                     self._drag_anchor_handle = self._press_handle
                     self._drag_anchor_ts = self._press_handle_ts
