@@ -2378,11 +2378,7 @@ class SingerManagerInterface(QWidget):
 
     def _on_auto_chorus_clicked(self) -> None:
         """「按符号自动识别和声」按钮：扫描当前工程并分配。"""
-        try:
-            self._run_auto_chorus()
-        except Exception as exc:
-            logging.getLogger(__name__).exception("按符号自动识别和声失败")
-            self._error(self.tr("自动识别和声失败"), str(exc))
+        self.run_auto_chorus_from_menu()
 
     def _on_edit_chorus_symbols(self) -> None:
         """齿轮入口：修改识别起止符号（与设置页共用同一组设置键）。"""
@@ -2460,18 +2456,20 @@ class SingerManagerInterface(QWidget):
             return existing
         return self._singer_service.add_singer(name=name)
 
-    def _run_auto_chorus(self) -> None:
+    def _run_auto_chorus(self, *, notify_parent=None) -> None:
         """扫描当前工程，把成对符号内的字符分配给目标演唱者。"""
         if not self._project or not self._project.sentences:
             self._warn(
                 self.tr("没有可识别的歌词"),
                 self.tr("当前工程还没有歌词。"),
+                parent=notify_parent,
             )
             return
         if self._singer_service is None:
             self._error(
                 self.tr("自动识别和声失败"),
                 self.tr("演唱者服务尚未初始化，请稍后重试"),
+                parent=notify_parent,
             )
             return
 
@@ -2482,6 +2480,7 @@ class SingerManagerInterface(QWidget):
                 self.tr(
                     "请先在「设置 → 打轴 → 和声识别」或右侧齿轮中填写识别起止符号。"
                 ),
+                parent=notify_parent,
             )
             return
 
@@ -2492,6 +2491,7 @@ class SingerManagerInterface(QWidget):
             self._warn(
                 self.tr("注音分析进行中"),
                 self.tr("请等待当前注音分析完成后再试"),
+                parent=notify_parent,
             )
             return
 
@@ -2504,6 +2504,7 @@ class SingerManagerInterface(QWidget):
                 self.tr(
                     "主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。"
                 ),
+                parent=notify_parent,
             )
             return
 
@@ -2515,6 +2516,7 @@ class SingerManagerInterface(QWidget):
                 self._error(
                     self.tr("自动识别和声失败"),
                     self.tr("演唱者服务尚未初始化，请稍后重试"),
+                    parent=notify_parent,
                 )
                 return
             enabled_before = bool(singer.enabled)
@@ -2544,6 +2546,7 @@ class SingerManagerInterface(QWidget):
                 self.tr("符号内的字符已经全部分配给「{name}」。").format(
                     name=singer.name
                 ),
+                parent=notify_parent,
             )
             return
 
@@ -2566,8 +2569,20 @@ class SingerManagerInterface(QWidget):
             isClosable=True,
             position=InfoBarPosition.TOP,
             duration=2500,
-            parent=self.window(),
+            parent=notify_parent or self.window(),
         )
+
+    def run_auto_chorus_from_menu(self, parent=None) -> None:
+        """打轴工具栏「演唱者相关 → 按符号自动识别和声」入口。
+
+        与按钮共用同一执行逻辑；提示弹在传入的宿主界面（打轴页），
+        演唱者管理页未打开时也能看到结果。
+        """
+        try:
+            self._run_auto_chorus(notify_parent=parent)
+        except Exception as exc:
+            logging.getLogger(__name__).exception("按符号自动识别和声失败")
+            self._error(self.tr("自动识别和声失败"), str(exc), parent=parent)
 
     def _sync_timing_after_chorus(self, timing_page) -> None:
         """把逐字歌手的改动同步到打轴预览（失败不影响数据落盘）。"""
@@ -2674,7 +2689,7 @@ class SingerManagerInterface(QWidget):
             self._store.notify("singers")
         self.singers_changed.emit()
 
-    def _info(self, title: str, content: str, duration: int = 2000):
+    def _info(self, title: str, content: str, duration: int = 2000, *, parent=None):
         InfoBar.success(
             title=title,
             content=content,
@@ -2682,10 +2697,10 @@ class SingerManagerInterface(QWidget):
             isClosable=True,
             position=InfoBarPosition.TOP,
             duration=duration,
-            parent=self,
+            parent=parent or self,
         )
 
-    def _warn(self, title: str, content: str, duration: int = 3000):
+    def _warn(self, title: str, content: str, duration: int = 3000, *, parent=None):
         InfoBar.warning(
             title=title,
             content=content,
@@ -2693,10 +2708,10 @@ class SingerManagerInterface(QWidget):
             isClosable=True,
             position=InfoBarPosition.TOP,
             duration=duration,
-            parent=self,
+            parent=parent or self,
         )
 
-    def _error(self, title: str, content: str, duration: int = 5000):
+    def _error(self, title: str, content: str, duration: int = 5000, *, parent=None):
         InfoBar.error(
             title=title,
             content=content,
@@ -2704,5 +2719,5 @@ class SingerManagerInterface(QWidget):
             isClosable=True,
             position=InfoBarPosition.TOP,
             duration=duration,
-            parent=self,
+            parent=parent or self,
         )

@@ -648,6 +648,21 @@ def test_timing_settings_roundtrip_symbols(qapp):
         page.deleteLater()
 
 
+def test_menu_entry_runs_with_external_parent(qapp, monkeypatch):
+    """打轴工具栏入口：提示弹在外部 parent，执行逻辑与按钮一致。"""
+    monkeypatch.setattr(si_mod, "InfoBar", _InfoBarRecorder)
+    _InfoBarRecorder.calls.clear()
+    page, project, _default = _make_page(qapp, "（い）")
+    external_parent = QWidget()
+    try:
+        page.run_auto_chorus_from_menu(parent=external_parent)
+        assert _harmony_singers(project)
+        success = [kw for kind, kw in _InfoBarRecorder.calls if kind == "success"]
+        assert success and success[0]["parent"] is external_parent
+    finally:
+        external_parent.deleteLater()
+
+
 def test_settings_defaults_match_backend_constants(qapp):
     defaults = AppSettings.DEFAULT_SETTINGS["auto_chorus"]
     assert defaults["begin_chars"] == DEFAULT_CHORUS_BEGIN_CHARS

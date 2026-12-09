@@ -555,6 +555,7 @@ class EditorInterface(QWidget):
         self.toolbar.set_singer_by_line_clicked.connect(self._on_set_singer_by_line)
         self.toolbar.apply_singer_clicked.connect(self._on_apply_singer)
         self.toolbar.singer_manager_clicked.connect(self._on_singer_manager_clicked)
+        self.toolbar.auto_chorus_clicked.connect(self._on_auto_chorus_clicked)
         self.toolbar.complete_timestamp_clicked.connect(self._on_complete_timestamp)
         self.toolbar.separate_symbol_timestamp_clicked.connect(self._on_separate_symbol_timestamp)
         self.toolbar.adjust_raw_timestamp_clicked.connect(self._on_adjust_raw_timestamp)
@@ -4206,6 +4207,46 @@ class EditorInterface(QWidget):
 
     def _on_mini_singer_manager_closed(self):
         self._mini_singer_manager = None
+
+    def _find_singer_page(self):
+        """沿父链找 SUG 主窗口的演唱者管理页（嵌入 / 独立版都适用）。"""
+        widget = self
+        while widget is not None:
+            page = getattr(widget, "singerInterface", None)
+            if page is not None:
+                return page
+            widget = widget.parentWidget()
+        return getattr(self.window(), "singerInterface", None)
+
+    def _on_auto_chorus_clicked(self):
+        """工具栏「演唱者相关 → 按符号自动识别和声」。
+
+        执行逻辑复用演唱者管理页（目标选择/应用设置记忆/撤销/预览同步一致），
+        提示弹在打轴界面，演唱者页未打开时也能看到结果。
+        """
+        page = self._find_singer_page()
+        run = (
+            getattr(page, "run_auto_chorus_from_menu", None)
+            if page is not None
+            else None
+        )
+        if not callable(run):
+            # 与演唱者管理页共用翻译上下文。
+            InfoBar.error(
+                title=QCoreApplication.translate(
+                    "SingerManagerInterface", "自动识别和声失败"
+                ),
+                content=QCoreApplication.translate(
+                    "SingerManagerInterface", "演唱者服务尚未初始化，请稍后重试"
+                ),
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP,
+                duration=4000,
+                parent=self,
+            )
+            return
+        run(parent=self)
 
     def _on_insert_guide(self):
         """打开插入导唱符对话框（针对 focus 字符）。

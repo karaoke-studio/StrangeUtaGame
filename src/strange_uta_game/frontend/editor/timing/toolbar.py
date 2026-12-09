@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt, pyqtSignal
 from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel
 from qfluentwidgets import (
     Action,
@@ -58,6 +58,7 @@ class EditorToolBar(QFrame):
     set_singer_by_line_clicked = pyqtSignal()
     apply_singer_clicked = pyqtSignal()
     singer_manager_clicked = pyqtSignal()
+    auto_chorus_clicked = pyqtSignal()                  # 按符号自动识别和声
     complete_timestamp_clicked = pyqtSignal()          # 补全时间戳
     separate_symbol_timestamp_clicked = pyqtSignal()   # 分离符号时间戳
     adjust_raw_timestamp_clicked = pyqtSignal()          # 整体调整原始时间戳
@@ -161,6 +162,12 @@ class EditorToolBar(QFrame):
         singer_menu.addAction(Action(FIF.PEOPLE, tr("演唱者管理"), self, triggered=self.singer_manager_clicked.emit))
         singer_menu.addAction(Action(FIF.PEOPLE, tr("应用演唱者"), self, triggered=self.apply_singer_clicked.emit))
         singer_menu.addAction(Action(FIF.PEOPLE, tr("按行设置演唱者"), self, triggered=self.set_singer_by_line_clicked.emit))
+        singer_menu.addSeparator()
+        # 与演唱者管理页的同名入口共用翻译上下文，避免维护两份译文。
+        auto_chorus_text = QCoreApplication.translate(
+            "SingerManagerInterface", "按符号自动识别和声"
+        )
+        singer_menu.addAction(Action(FIF.PEOPLE, auto_chorus_text, self, triggered=self.auto_chorus_clicked.emit))
         self.btn_singer.setMenu(singer_menu)
         layout.addWidget(self.btn_singer)
 

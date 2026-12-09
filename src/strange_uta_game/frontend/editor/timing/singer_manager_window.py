@@ -28,7 +28,9 @@ class MiniSingerManager(QWidget):
             Qt.WindowType.Window
             | Qt.WindowType.WindowCloseButtonHint
         )
-        fit_to_screen(self, 420, 560)
+        # 默认打开得足够大，完整展示底部操作排（含目标下拉/齿轮）；
+        # 屏幕放不下时由 fit_to_screen 收缩，页面内的按需滚动条接管。
+        fit_to_screen(self, 1060, 660)
         self._init_ui()
         self._drag_pos = None
 
