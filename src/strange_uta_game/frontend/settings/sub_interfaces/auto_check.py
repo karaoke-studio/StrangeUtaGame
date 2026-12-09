@@ -106,7 +106,7 @@ class AutoCheckSubInterface(SubSettingInterface):
                     ("check_empty_lines", tr("空行check")), ("check_line_start", tr("行首check")),
                     ("check_line_end", tr("行尾check")),
                     ("check_space_as_line_end", tr("空格视为停顿点")),
-                    ("check_space_as_line_end_after_kanji", tr("  ↳汉字后空格check")),
+                    ("check_space_as_line_end_after_kanji", tr("  ↳汉字后空格视为停顿点")),
                     ("check_english_word_end", tr("英文单词结尾停顿点")),
                     ("english_syllable_check", tr("按音节Check英文单词")),
                 ], parent=g),

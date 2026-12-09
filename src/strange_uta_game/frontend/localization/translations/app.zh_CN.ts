@@ -1418,8 +1418,8 @@
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="109" />
-        <source>  ↳汉字后空格check</source>
-        <translation>  ↳汉字后空格check</translation>
+        <source>  ↳汉字后空格视为停顿点</source>
+        <translation>  ↳汉字后空格视为停顿点</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="95" />

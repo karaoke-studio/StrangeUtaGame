@@ -1418,7 +1418,7 @@
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="109" />
-        <source>  ↳汉字后空格check</source>
+        <source>  ↳汉字后空格视为停顿点</source>
         <translation>  ↳ 漢字の後のスペースも停止点とみなす</translation>
     </message>
     <message>

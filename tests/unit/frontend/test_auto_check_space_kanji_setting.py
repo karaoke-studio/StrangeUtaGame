@@ -1,4 +1,4 @@
-"""AutoCheck「额外check规则 → 汉字后空格check」设置项测试。"""
+"""AutoCheck「额外check规则 → 汉字后空格视为停顿点」设置项测试。"""
 
 from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.frontend.settings.sub_interfaces.auto_check import (

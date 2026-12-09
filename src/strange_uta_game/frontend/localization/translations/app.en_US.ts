@@ -1418,8 +1418,8 @@ Install log: {p}</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="109" />
-        <source>  ↳汉字后空格check</source>
-        <translation>  ↳ space-after-kanji pause-point check</translation>
+        <source>  ↳汉字后空格视为停顿点</source>
+        <translation>  ↳ space after kanji as pause point</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="95" />
