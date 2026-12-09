@@ -13,13 +13,16 @@
 - 因此「后端模板」「更新器日志」这类上下文也能进 ``.ts`` 并被翻译。
 
 为什么不再用 pylupdate6：它只认 ``self.tr("字面量")`` 直呼形态，且只扫
-``frontend/**/*.py``。后端 ``ui_text``、``updater_app`` 的
-``UpdaterUI``/``Installer``/``UpdateProgressWindow``、
-``AiTimingSeparation`` 等条目它看不见 → 会被标成 ``type="vanished"``；
-``lrelease`` 不编译 vanished 条目 → 这些译文从 ``.qm`` 里静默消失
-（实测一次运行 zh_CN/en_US 各丢 124 条）。旧的「恢复误标 vanished」
-补救逻辑同样只扫 frontend 正则，救不回来；本脚本改用 AST 后该补救逻辑
-已不再需要。
+``frontend/**/*.py``。后端 ``ui_text`` / ``worker_text``、``updater_app`` 的
+``UpdaterUI`` / ``Installer`` / ``UpdateProgressWindow``、
+``AiTimingSeparation`` 等条目它根本抽不到——它们不会写进 zh_CN / en_US 的
+``.ts``，``.qm`` 里也就没有译文。以引入本脚本之前的状态为例：ja_JP 有 3171
+条，zh_CN / en_US 各只有 2343 条，少 828 条，其中 ``BackendMessages`` 480 条
++ ``UpdaterLog`` 149 条整段缺失（ja_JP 因为一直走 AST 抽取才保住）。此外，
+已经写进 ``.ts``、后来 pylupdate6 又没能重新抽到的条目会被标成
+``type="vanished"``，``lrelease`` 不编译 vanished 条目。旧的「恢复误标
+vanished」补救逻辑同样只扫 frontend 正则，救不回来；本脚本改用 AST 后该
+补救逻辑已不再需要。
 
 各语言的处理：
 
@@ -29,8 +32,11 @@
 - ``zh_CN``：源串本身就是简体中文，由 ``app.ja_JP.ts`` 派生**恒等映射**
   （``source == translation``），所以必须在 ja_JP 之后执行。
 
-抽取会按 ``(context, source)`` 从目标 ``.ts`` 回读已有译文，因此本脚本
-不会覆盖人手翻译；JSON 里没有的条目保持 ``type="unfinished"``。
+译文真源是 ``scripts/translations_*.json``：抽取会按 ``(context, source)``
+从目标 ``.ts`` 回读已有译文（JSON 未收录的条目因此不会丢），但随后的
+``apply_translations`` 会把 JSON 命中的 source **无条件覆盖**成 JSON 的值并
+去掉它的 ``type="unfinished"``。所以不要直接手改 ``.ts`` 里的译文——下次
+流水线会覆盖它；要改就改 JSON。
 """
 
 from __future__ import annotations
@@ -54,6 +60,14 @@ def _run(cmd: list) -> None:
     tail = (proc.stdout or "").strip().splitlines()
     for line in tail[-4:]:
         print("   ", line)
+    # 成功返回也可能带告警：extract_ts 遇到非 UTF-8 源码或语法错误只往 stderr
+    # 打一行 skip 就 continue（返回码仍是 0），被吞掉就会静默少抽一些字符串，
+    # 进而从三语 .ts / .qm 里消失。这里把它透传出来。
+    err_tail = (proc.stderr or "").strip().splitlines()
+    if err_tail:
+        print("   [stderr]")
+        for line in err_tail[-6:]:
+            print("    ", line)
 
 
 def _find_tool(*names: str) -> str:

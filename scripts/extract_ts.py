@@ -216,13 +216,20 @@ def write_ts(
 
 
 def load_existing(ts_path: Path) -> dict[tuple[str, str], str]:
-    """从已存在 .ts 收集 (context, source) → translation，保留人手翻译。"""
+    """从已存在 .ts 收集 (context, source) → translation，保留已有译文。"""
     if not ts_path.exists():
         return {}
     import xml.etree.ElementTree as ET
     try:
         tree = ET.parse(ts_path)
-    except ET.ParseError:
+    except ET.ParseError as e:
+        # 不能静默当空文件继续：目标 .ts 被写坏时，这里返回 {} 会让整份文件
+        # 重写成 unfinished，JSON 未收录的译文随之丢失。打到 stderr 让调用方
+        # （update_translations 会透传 stderr）与人工都能看见。
+        print(
+            f"警告: {ts_path} 解析失败（{e}），将忽略其中的既有译文并整份重写",
+            file=sys.stderr,
+        )
         return {}
     root = tree.getroot()
     out: dict[tuple[str, str], str] = {}

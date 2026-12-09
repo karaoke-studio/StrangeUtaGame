@@ -81,14 +81,20 @@ pip uninstall pyside6 PySide6_Essentials PySide6_Addons shiboken6 -y   # 运行�
 
 - 新串要同时补进 `scripts/translations_ja_JP.json` 与 `scripts/translations_en_US.json`；
   没补的会以 `type="unfinished"` 落盘（运行时回落到中文源串）。
-- 查漏翻：`python scripts/apply_translations.py --show-unmatched`。
-- 需要只改单一语言/调试时才手动逐步跑：
-  `extract_ts.py --ts app.<lang>.ts --language <lang>` → `apply_translations.py --lang <lang>`
-  → `pyside6-lrelease <ts>`；zh_CN 用 `build_zh_CN.py` 从 ja_JP 派生。
+- 查漏翻（两种语言分别查；该命令会顺带重写对应 `.ts`，不是只读检查）：
+  `python scripts/apply_translations.py --lang ja_JP --show-unmatched`
+  `python scripts/apply_translations.py --lang en_US --show-unmatched`
+- 需要只改单一语言/调试时才手动逐步跑（注意 `--ts` 要给完整仓库内路径，
+  `apply_translations` 只认 `src/strange_uta_game/frontend/localization/translations/` 下的文件）：
+  `python scripts/extract_ts.py --ts src/strange_uta_game/frontend/localization/translations/app.<lang>.ts --language <lang>`
+  → `python scripts/apply_translations.py --lang <lang>` → `pyside6-lrelease <ts>`；
+  zh_CN 用 `build_zh_CN.py` 从 ja_JP 派生。
 - **三种语言必须同源（同一 AST 抽取器）**。不要对 zh/en 改用 pylupdate6：它只扫
-  `frontend/**/*.py`，看不到后端 `ui_text` / `worker_text` 与 `updater_app` 的条目，
-  会把它们标成 `type="vanished"`，lrelease 之后这些译文就从 `.qm` 里静默消失
-  （详见 `translations/README.md` 的历史事故说明）。
+  `frontend/**/*.py`，抽不到后端 `ui_text` / `worker_text` 与 `updater_app` 的条目
+  （这些条目会直接从 `.ts` 里缺失），已写进 `.ts` 却抽不到的还会被标成
+  `type="vanished"`、被 lrelease 跳过（详见 `translations/README.md` 的历史事故说明）。
+- **译文的唯一真源是 `scripts/translations_*.json`**；流水线会用 JSON 覆盖 `.ts`
+  里命中的译文，所以别直接手改 `.ts`。
 
 ---
 
@@ -98,9 +104,12 @@ pip uninstall pyside6 PySide6_Essentials PySide6_Addons shiboken6 -y   # 运行�
    ```python
    Language(code="ko_KR", native_name="한국어", qlocale_name="ko_KR"),
    ```
-2. 复制 `app.ja_JP.ts` → `app.ko_KR.ts`，把 `language="ja_JP"` 改成 `ko_KR`，所有 translation 元素改 `type="unfinished"`。
-3. 新建 `scripts/translations_ko_KR.json`，逐条翻译。
-4. 执行三步：apply_translations.py --lang ko_KR → lrelease → 完成。
+2. 把 `ko_KR` 加进 `scripts/update_translations.py` 的 `TS_FILES`（该列表是硬编码的，
+   一键流水线只刷新列表里的语言），并确认它排在 `app.ja_JP.ts` 之后。
+3. 新建 `scripts/translations_ko_KR.json`（空字典即可），然后跑
+   `python scripts/update_translations.py` —— `extract_ts` 会按 `--ts` / `--language`
+   新建 `app.ko_KR.ts`，`apply_translations --lang ko_KR` 再从 JSON 灌译文；
+   没译的条目留 `type="unfinished"`，可分批补 JSON 后重跑。
 
 ---
 

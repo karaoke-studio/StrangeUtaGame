@@ -60,8 +60,8 @@ _FILTER_NO_GROUP = "\x00nogroup"
 _CHORUS_NEW_TARGET = "\x00new_chorus"
 
 # 演唱者预设导入时是否用第一位导入的演唱者替换默认「未命名」占位演唱者。
-# 用户可在「从软件预设加载演唱者」弹窗里切换，并用本设置记忆上次选择
-# （设置默认值见 app_settings 的 import 段）。
+# 用户可在「从软件预设加载演唱者」弹窗里切换，并用本设置记忆上次选择；
+# 读取处 fallback True（见 _on_load_preset），app_settings 的 import 段同名项需一起改。
 _PRESET_REPLACE_PLACEHOLDER_KEY = "import.singer_preset_replace_placeholder"
 
 from strange_uta_game.backend.domain import Project, Singer
@@ -877,13 +877,23 @@ class SingerPresetLoadDialog(QDialog):
         self.chk_replace_placeholder = CheckBox(self.tr("替换默认「未命名」"), self)
         self.chk_replace_placeholder.setChecked(self._replace_placeholder)
         self.chk_replace_placeholder.setEnabled(self._has_placeholder)
+        # 小屏 / 高缩放下 fit_to_screen 会把弹窗裁窄，QHBoxLayout 会持续压缩
+        # 按钮行里唯一可压缩的这个 CheckBox，直到文字被截断且无省略号。用
+        # sizeHint 锁住最小宽度（WORKFLOW「多语言下的 UI 大小」），这样窄窗口
+        # 下是整窗放不下、而不是标签被切一半。
+        self.chk_replace_placeholder.setMinimumWidth(
+            self.chk_replace_placeholder.sizeHint().width()
+        )
         self.chk_replace_placeholder.setToolTip(
             self.tr(
                 "导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，"
                 "该占位演唱者名下的歌词会一并转移。"
             )
             if self._has_placeholder
-            else self.tr("当前项目没有可替换的默认「未命名」演唱者。")
+            else self.tr(
+                "当前项目没有可替换的默认「未命名」演唱者"
+                "（仅当项目里只有这一位时才替换）。"
+            )
         )
         button_layout.addWidget(self.chk_replace_placeholder)
 
@@ -2178,10 +2188,10 @@ class SingerManagerInterface(QWidget):
             return
 
         replace_placeholder = dialog.should_replace_placeholder()
-        if placeholder_singer is not None:
-            # 只在确实存在可替换的占位演唱者时记忆，避免把开关的禁用状态写回设置
-            app_settings.set(_PRESET_REPLACE_PLACEHOLDER_KEY, replace_placeholder)
-            app_settings.save()
+        # 未勾选时保留占位演唱者：此时不应再把预设里的 is_default 套到导入的
+        # 演唱者上，否则占位符虽然留着，默认演唱者却被换成了预设——与开关文案
+        # 和「只追加」语义矛盾。
+        keep_placeholder = placeholder_singer is not None and not replace_placeholder
 
         unnamed_default_id = (
             placeholder_singer.id
@@ -2219,12 +2229,24 @@ class SingerManagerInterface(QWidget):
                         unnamed_default_id, transfer_to=singer.id
                     )
                     unnamed_default_id = None
-                elif preset.get("is_default", False):
+                elif preset.get("is_default", False) and not keep_placeholder:
                     self._singer_service.set_default_singer(singer.id)
                 added += 1
                 existing_names.add(name)
             except Exception:
                 pass
+
+        if added > 0 and placeholder_singer is not None:
+            # 确实导入成功后记忆开关选择；值没变化就不落盘/不通知宿主。
+            # 没有可替换的占位演唱者时不写，避免把禁用状态写回设置。
+            if (
+                app_settings.get(_PRESET_REPLACE_PLACEHOLDER_KEY, True)
+                != replace_placeholder
+            ):
+                app_settings.set(
+                    _PRESET_REPLACE_PLACEHOLDER_KEY, replace_placeholder
+                )
+                app_settings.save()
 
         if added > 0:
             self._push_singers_undo(

@@ -26,12 +26,18 @@ python scripts/update_translations.py
 **为什么三种语言统一用 AST 抽取器，而不是 pylupdate6**：pylupdate6 只认
 `self.tr("字面量")` 直呼形态，且只扫 `frontend/**/*.py`。后端 `ui_text` /
 `worker_text`、`updater_app` 的 `UpdaterUI` / `Installer` /
-`UpdateProgressWindow`、`AiTimingSeparation` 等条目它看不见，会把它们标成
-`type="vanished"`；`lrelease` 不编译 vanished 条目 → 这些译文会从 zh_CN /
-en_US 的 `.qm` 里静默消失（历史事故：`BackendMessages` 480 条 + `UpdaterLog`
-149 条在 zh/en 里整批丢失，ja 因为一直走 AST 抽取才保住）。
+`UpdateProgressWindow`、`AiTimingSeparation` 等条目它根本抽不到，不会写进
+zh_CN / en_US 的 `.ts`（历史事故：ja_JP 3171 条，zh/en 各 2343 条，少 828 条，
+其中 `BackendMessages` 480 条 + `UpdaterLog` 149 条整段缺失；ja 因为一直走
+AST 抽取才保住）；已经写进 `.ts` 却没能被重新抽到的条目还会被标成
+`type="vanished"`，`lrelease` 直接跳过。
 
 `extract_ts.py` 覆盖 `tr` 族调用（`self.tr` / 裸 `tr` / `_tr` 别名）、
 `ui_text` / `worker_text`（后端提示）、`translate_noop`（静态选项标记）
-以及更新器的 `log.*` 文案，扫描范围含 `src/strange_uta_game` 与 `updater_app`；
-它按 `(context, source)` 从目标 `.ts` 回读已有译文，因此不会覆盖人手翻译。
+以及更新器的 `log.*` 文案，扫描范围含 `src/strange_uta_game` 与 `updater_app`。
+
+**译文的唯一真源是 `scripts/translations_*.json`**。抽取会按
+`(context, source)` 从目标 `.ts` 回读已有译文（JSON 未收录的条目因此保留），
+但随后 `apply_translations.py` 会把 JSON 命中的 source 无条件覆盖成 JSON 的
+值。所以不要直接手改 `.ts` 里的译文——下次流水线会把它们覆盖掉；要改就改
+JSON，再用 `--show-unmatched` 检查缺口。

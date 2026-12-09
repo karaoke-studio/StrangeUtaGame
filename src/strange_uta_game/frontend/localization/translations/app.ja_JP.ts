@@ -13561,18 +13561,18 @@ KS側の設定が優先されます。</translation>
 <context>
     <name>SingerColorPreviewPanel</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1163" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1173" />
         <source>已选中 {n} 位</source>
         <translation>{n} 名選択中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1134" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1167" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1144" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1177" />
         <source>未选中</source>
         <translation>未選択</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1126" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1136" />
         <source>颜色预览</source>
         <translation>色プレビュー</translation>
     </message>
@@ -13713,391 +13713,391 @@ KS側の設定が優先されます。</translation>
 <context>
     <name>SingerManagerInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1623" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1691" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1651" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1719" />
         <source>  [过滤中：{n} 项可见]</source>
         <translation>  [絞り込み中：{n} 件表示]</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1565" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1593" />
         <source> (已禁用)</source>
         <translation> (無効)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1563" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1591" />
         <source> [默认]</source>
         <translation> [デフォルト]</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1620" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1689" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1648" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1717" />
         <source> — 已选中 {n} 位</source>
         <translation> — {n} 名選択中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1957" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1985" />
         <source> 等 {n} 位</source>
         <translation> 他 {n} 名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1373" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1400" />
         <source>上移</source>
         <translation>上へ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1379" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1406" />
         <source>下移</source>
         <translation>下へ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2437" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2507" />
         <source>主歌词中没有成对的起止符号（翻译 / 音译 / 和声副轴行不参与）。</source>
         <translation>メイン歌詞に開始・終了記号の対がありません（翻訳・音写・コーラス副軸の行は対象外です）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1404" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1431" />
         <source>从软件设置中加载已保存的演唱者预设到当前项目</source>
         <translation>ソフト設定から保存済み歌手プリセットを現在のプロジェクトへ読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1402" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1429" />
         <source>从软件预设加载</source>
         <translation>ソフトプリセットから読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1394" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1421" />
         <source>保存为软件预设</source>
         <translation>ソフトプリセットとして保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2114" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2142" />
         <source>保存成功</source>
         <translation>保存しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2340" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2412" />
         <source>保存识别符号失败</source>
         <translation>検出記号の保存に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1917" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1945" />
         <source>修改失败</source>
         <translation>変更に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1914" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1942" />
         <source>修改成功</source>
         <translation>変更しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1251" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1524" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1280" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1552" />
         <source>全部</source>
         <translation>全員</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1420" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1447" />
         <source>共 0 位演唱者</source>
         <translation>歌手 0 名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1617" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1686" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1645" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1714" />
         <source>共 {total} 位演唱者（{enabled} 位启用）</source>
         <translation>歌手 {total} 名（{enabled} 名有効）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1249" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1278" />
         <source>分组:</source>
         <translation>グループ:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1297" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1326" />
         <source>删除</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1986" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2014" />
         <source>删除 {n} 位演唱者</source>
         <translation>歌手を {n} 人削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1981" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
         <source>删除失败</source>
         <translation>削除に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1990" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2018" />
         <source>删除成功</source>
         <translation>削除しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2221" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2261" />
         <source>加载成功</source>
         <translation>読み込みました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2214" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2254" />
         <source>加载演唱者预设（{n} 位）</source>
         <translation>歌手プリセットを読み込む（{n} 人）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1966" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1994" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1314" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1343" />
         <source>启用</source>
         <translation>有効</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2037" />
         <source>启用演唱者</source>
         <translation>歌手を有効にする</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1782" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1810" />
         <source>复制成功</source>
         <translation>コピーしました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1408" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1435" />
         <source>复制演唱者名称</source>
         <translation>歌手名をコピー</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2013" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2042" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2041" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2070" />
         <source>完成</source>
         <translation>完了</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1397" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1424" />
         <source>将当前演唱者列表保存到软件设置，每次启动自动加载</source>
         <translation>現在の歌手リストをソフト設定に保存し、起動時に自動読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1466" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1494" />
         <source>工程中有会破坏歌词标注/导出序列的字符，已替换为全角：{names}</source>
         <translation>プロジェクト内で歌詞のタグや書き出し形式に使えない文字を全角に置き換えました：{names}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2222" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2262" />
         <source>已从预设加载 {n} 位新演唱者</source>
         <translation>プリセットから歌手 {n} 名を新規読み込みしました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2115" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2143" />
         <source>已保存 {n} 位演唱者预设到软件设置</source>
         <translation>歌手プリセット {n} 名をソフト設定に保存しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1991" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2019" />
         <source>已删除 {n} 位演唱者</source>
         <translation>歌手 {n} 名を削除しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2014" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2042" />
         <source>已启用 {n} 位演唱者</source>
         <translation>歌手 {n} 名を有効化しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1783" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1811" />
         <source>已复制 {n} 位演唱者的名称</source>
         <translation>{n}人の歌手名をコピーしました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2043" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2071" />
         <source>已将 {n} 位演唱者设为分组 {label}</source>
         <translation>歌手 {n} 名をグループ {label} に設定しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2494" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2565" />
         <source>已把 {count} 行的符号内容分配给「{name}」。</source>
         <translation>記号で囲まれた {count} 行の内容を「{name}」に割り当てました。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1915" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1943" />
         <source>已更新演唱者: {name}</source>
         <translation>歌手を更新しました: {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1865" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1893" />
         <source>已添加演唱者: {name}</source>
         <translation>歌手を追加しました: {name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2014" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2042" />
         <source>已禁用 {n} 位演唱者</source>
         <translation>歌手 {n} 名を無効化しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2493" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2564" />
         <source>已识别和声</source>
         <translation>ハモリを検出しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2401" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2471" />
         <source>当前工程还没有歌词。</source>
         <translation>現在のプロジェクトにはまだ歌詞がありません。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2069" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2097" />
         <source>当前没有演唱者可保存</source>
         <translation>保存できる歌手がありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1931" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1959" />
         <source>必须至少保留一个演唱者</source>
         <translation>歌手を最低 1 名残す必要があります</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1411" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1438" />
         <source>忽略分组和当前筛选，将项目中的全部演唱者名称复制为 JSON 数组</source>
         <translation>グループと現在のフィルターを無視し、プロジェクト内のすべての歌手名をJSON配列としてコピーします</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1332" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1361" />
         <source>把成对符号之间的文字（含符号本身）分配给所选演唱者；识别符号可点右侧齿轮修改。</source>
         <translation>対になった記号の間の文字（記号自体を含む）を選択中の歌手に割り当てます。記号は右側の歯車ボタンで変更できます。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1329" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2486" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1358" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2557" />
         <source>按符号自动识别和声</source>
         <translation>記号でハモリを自動検出</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1244" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1273" />
         <source>搜索演唱者名称...</source>
         <translation>歌手名で検索...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2003" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2036" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2031" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2064" />
         <source>操作失败</source>
         <translation>操作に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1506" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1534" />
         <source>数据刷新异常</source>
         <translation>データの更新に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2249" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2289" />
         <source>新建「和声」</source>
         <translation>「和声」を新規作成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2476" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2546" />
         <source>无变化</source>
         <translation>変更なし</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2069" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2097" />
         <source>无法保存</source>
         <translation>保存できません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1931" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1942" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1959" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1970" />
         <source>无法删除</source>
         <translation>削除できません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2130" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2158" />
         <source>无预设</source>
         <translation>プリセットなし</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1834" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1862" />
         <source>服务未就绪</source>
         <translation>サービスを利用できません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1538" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1777" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1831" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2121" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1566" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1805" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1859" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2149" />
         <source>未加载项目</source>
         <translation>プロジェクト未読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1559" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2243" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1587" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2283" />
         <source>未命名</source>
         <translation>無題</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1942" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1970" />
         <source>没有可用的转移目标</source>
         <translation>利用可能な転送先がありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2400" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2470" />
         <source>没有可识别的歌词</source>
         <translation>検出できる歌詞がありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2436" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2506" />
         <source>没有找到和声</source>
         <translation>ハモリが見つかりません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2426" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2496" />
         <source>注音分析进行中</source>
         <translation>ルビ解析中</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1286" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1315" />
         <source>添加</source>
         <translation>追加</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1867" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1895" />
         <source>添加失败</source>
         <translation>追加に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1864" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1892" />
         <source>添加成功</source>
         <translation>追加しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1861" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1889" />
         <source>添加演唱者 {name}</source>
         <translation>歌手「{name}」を追加</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1465" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1493" />
         <source>演唱者名称已自动修复</source>
         <translation>歌手名を自動修復しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1834" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2407" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2450" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1862" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2477" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2520" />
         <source>演唱者服务尚未初始化，请稍后重试</source>
         <translation>歌手サービスの初期化が完了していません。しばらくしてからもう一度お試しください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1231" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1260" />
         <source>演唱者管理</source>
         <translation>歌手管理</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1221" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1231" />
         <source>界面重建异常</source>
         <translation>画面を再構築できませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1340" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1369" />
         <source>目标：</source>
         <translation>対象：</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1961" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1989" />
         <source>确定要删除 {n} 位演唱者吗？
 
 {names}
@@ -14110,153 +14110,153 @@ KS側の設定が優先されます。</translation>
 これらの歌手の歌詞は次のステップで選択する歌手に転送されます。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1960" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1988" />
         <source>确认批量删除</source>
         <translation>一括削除の確認</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1320" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1349" />
         <source>禁用</source>
         <translation>無効</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2037" />
         <source>禁用演唱者</source>
         <translation>歌手を無効にする</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2057" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2085" />
         <source>移动演唱者</source>
         <translation>歌手を移動</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2477" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2547" />
         <source>符号内的字符已经全部分配给「{name}」。</source>
         <translation>記号内の文字はすでにすべて「{name}」に割り当てられています。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1237" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1266" />
         <source>管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。</source>
         <translation>歌手管理：ダブルクリックで編集。Ctrl/Shift 複数選択で一括操作。ドラッグで順序変更。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1965" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1993" />
         <source>继续</source>
         <translation>続行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1291" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1320" />
         <source>编辑</source>
         <translation>編集</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1911" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1939" />
         <source>编辑演唱者 {name}</source>
         <translation>歌手「{name}」を編集</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1385" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1412" />
         <source>置底</source>
         <translation>最下部へ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1367" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1394" />
         <source>置顶</source>
         <translation>最上部へ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2316" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2406" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2449" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2388" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2476" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2519" />
         <source>自动识别和声失败</source>
         <translation>ハモリの自動検出に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1306" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1335" />
         <source>设置分组</source>
         <translation>グループを設定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2039" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2067" />
         <source>设置演唱者分组</source>
         <translation>歌手のグループを設定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1356" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1383" />
         <source>识别符号…</source>
         <translation>検出記号…</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2330" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2402" />
         <source>识别起止符号不能为空。</source>
         <translation>開始・終了記号は空にできません。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2415" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2485" />
         <source>请先在「设置 → 打轴 → 和声识别」或右侧齿轮中填写识别起止符号。</source>
         <translation>「設定 → タイミング → ハモリ検出」または右側の歯車で開始・終了記号を入力してください。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1777" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1831" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2121" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1805" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1859" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2149" />
         <source>请先打开或创建一个项目</source>
         <translation>先にプロジェクトを開くか作成してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2329" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2414" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2401" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2484" />
         <source>请先设置识别符号</source>
         <translation>検出記号を先に設定してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1981" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2009" />
         <source>请检查转移目标是否有效</source>
         <translation>転送先が有効か確認してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2427" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2497" />
         <source>请等待当前注音分析完成后再试</source>
         <translation>現在のルビ解析が完了してから再試行してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1818" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1846" />
         <source>调整演唱者顺序</source>
         <translation>歌手の順序を変更</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2130" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2158" />
         <source>软件中没有保存的演唱者预设，请先保存</source>
         <translation>ソフトに保存された歌手プリセットがありません。先に保存してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1346" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1375" />
         <source>选择目标演唱者；默认自动选择名字含「和声」或「コーラス」的演唱者</source>
         <translation>対象の歌手を選択します。既定では「和声」または「コーラス」を含む名前の歌手が自動選択されます。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2036" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2064" />
         <source>部分演唱者分组未能更新</source>
         <translation>一部の歌手グループを更新できませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2004" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2032" />
         <source>部分演唱者未能启用</source>
         <translation>一部の歌手を有効化できませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2004" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2032" />
         <source>部分演唱者状态未能更新</source>
         <translation>一部の歌手状態を更新できませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1526" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2041" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1554" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="2069" />
         <source>（无分组）</source>
         <translation>（グループなし）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1463" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1491" />
         <source>；等 {count} 个</source>
         <translation> など計 {count} 件</translation>
     </message>
@@ -14264,12 +14264,12 @@ KS側の設定が優先されます。</translation>
 <context>
     <name>SingerPresetLoadDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1037" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1047" />
         <source> 等 {n} 位</source>
         <translation> 他 {n} 名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="938" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="948" />
         <source>{name}  (已存在)</source>
         <translation>{name}  (既に存在)</translation>
     </message>
@@ -14279,7 +14279,7 @@ KS側の設定が優先されます。</translation>
         <translation>ソフトプリセットから歌手を読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1080" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1090" />
         <source>保存预设时出错: {err}</source>
         <translation>プリセット保存時にエラー: {err}</translation>
     </message>
@@ -14295,7 +14295,7 @@ KS側の設定が優先されます。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="826" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="909" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="919" />
         <source>全部分组</source>
         <translation>全グループ</translation>
     </message>
@@ -14305,17 +14305,17 @@ KS側の設定が優先されます。</translation>
         <translation>グループ:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1043" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1053" />
         <source>删除</source>
         <translation>削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1079" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1089" />
         <source>删除失败</source>
         <translation>削除に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1075" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1085" />
         <source>删除成功</source>
         <translation>削除しました</translation>
     </message>
@@ -14325,38 +14325,38 @@ KS側の設定が優先されます。</translation>
         <translation>選択した歌手を削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="891" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="901" />
         <source>加载选中</source>
         <translation>選択を読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="897" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1044" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="907" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1054" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="881" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="888" />
         <source>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</source>
         <translation>インポート時、最初の歌手でプロジェクト既定の「無題」プレースホルダー歌手を置き換えます（その歌手名義の歌詞も引き継がれます）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1076" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1086" />
         <source>已删除 {n} 位演唱者预设</source>
         <translation>歌手プリセット {n} 名を削除しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1016" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1026" />
         <source>已选 {checked}/{total}</source>
         <translation>選択 {checked}/{total}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="886" />
-        <source>当前项目没有可替换的默认「未命名」演唱者。</source>
-        <translation>現在のプロジェクトに置き換え可能な既定の「無題」歌手はありません。</translation>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="893" />
+        <source>当前项目没有可替换的默认「未命名」演唱者（仅当项目里只有这一位时才替换）。</source>
+        <translation>現在のプロジェクトに置き換え可能な既定の「無題」歌手はありません（この 1 名だけのときのみ置き換えます）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1051" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1061" />
         <source>无法访问设置</source>
         <translation>設定にアクセスできません</translation>
     </message>
@@ -14366,13 +14366,13 @@ KS側の設定が優先されます。</translation>
         <translation>既定の「無題」を置き換え</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1030" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1090" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1040" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1100" />
         <source>未选择</source>
         <translation>未選択</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1042" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1052" />
         <source>确定要从预设中删除以下演唱者吗？
 
 {names}
@@ -14385,13 +14385,13 @@ KS側の設定が優先されます。</translation>
 削除後は復元できません。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1041" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1051" />
         <source>确认删除</source>
         <translation>削除確認</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1030" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1090" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1040" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1100" />
         <source>请至少选择一位演唱者</source>
         <translation>歌手を最低 1 名選択してください</translation>
     </message>
@@ -14406,13 +14406,13 @@ KS側の設定が優先されます。</translation>
         <translation>絞り込み:</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1051" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1061" />
         <source>错误</source>
         <translation>エラー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="830" />
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="913" />
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="923" />
         <source>（无分组）</source>
         <translation>（グループなし）</translation>
     </message>

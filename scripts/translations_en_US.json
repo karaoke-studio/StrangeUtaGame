@@ -158,7 +158,7 @@
   "从软件预设加载演唱者": "Load singers from preset",
   "替换默认「未命名」": "Replace default 'Untitled'",
   "导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。": "Replace the project's default 'Untitled' placeholder singer with the first imported singer; that placeholder's lyrics are transferred along with it.",
-  "当前项目没有可替换的默认「未命名」演唱者。": "This project has no replaceable default 'Untitled' singer.",
+  "当前项目没有可替换的默认「未命名」演唱者（仅当项目里只有这一位时才替换）。": "This project has no replaceable default 'Untitled' singer (replacement applies only when it is the project's only singer).",
   "从项目读取到全局偏移: {offset}ms，已同步到设置": "Read global offset from project: {offset}ms, synced to settings",
   "代理可正常访问 GitHub，但官方 API 对你的出口 IP 限流（403）。检查更新会自动改用网页端探测，通常不受影响。": "The proxy can reach GitHub fine, but the official API is rate-limiting your egress IP (403). Update checks fall back to web-page detection automatically, so this usually has no impact.",
   "代理模式": "Proxy mode",
