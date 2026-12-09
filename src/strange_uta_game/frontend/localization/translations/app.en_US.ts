@@ -10675,6 +10675,16 @@ Their lyrics will be transferred to the singer you pick next.</translation>
         <translation>Cancel</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="811" />
+        <source>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</source>
+        <translation>Replace the project's default 'Untitled' placeholder singer with the first imported singer; that placeholder's lyrics are transferred along with it.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="816" />
+        <source>当前项目没有可替换的默认「未命名」演唱者。</source>
+        <translation>This project has no replaceable default 'Untitled' singer.</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="972" />
         <source>已删除 {n} 位演唱者预设</source>
         <translation>Deleted {n} singer presets</translation>
@@ -10688,6 +10698,11 @@ Their lyrics will be transferred to the singer you pick next.</translation>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="947" />
         <source>无法访问设置</source>
         <translation>Cannot access settings</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="807" />
+        <source>替换默认「未命名」</source>
+        <translation>Replace default 'Untitled'</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="926" />

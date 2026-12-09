@@ -240,6 +240,10 @@ class AppSettings:
         "import": {
             # TTML 导入时“无法在 SUG 中修改、导出会丢弃”的提示；勾选不再提示后置真。
             "ttml_dropped_features_suppressed": False,
+            # 从软件预设加载演唱者时，用第一位导入的演唱者替换项目里默认的
+            # 「未命名」占位演唱者（其歌词会转移过去）。默认替换；弹窗里的
+            # 开关会记忆到本项，embedded 下随 provider 存入宿主设置。
+            "singer_preset_replace_placeholder": True,
         },
         "ui": {
             "theme": "auto",

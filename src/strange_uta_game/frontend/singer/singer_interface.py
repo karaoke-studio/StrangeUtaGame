@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QEvent, Qt, QRect, QSize, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QPixmap, QPainter
 from qfluentwidgets import (
+    CheckBox,
     ComboBox,
     EditableComboBox,
     PushButton,
@@ -52,6 +53,11 @@ from typing import Optional, List, Set
 
 # 分组过滤哨兵：表示「只显示无分组演唱者」，与「全部」("") 区分
 _FILTER_NO_GROUP = "\x00nogroup"
+
+# 演唱者预设导入时是否用第一位导入的演唱者替换默认「未命名」占位演唱者。
+# 用户可在「从软件预设加载演唱者」弹窗里切换，并用本设置记忆上次选择
+# （设置默认值见 app_settings 的 import 段）。
+_PRESET_REPLACE_PLACEHOLDER_KEY = "import.singer_preset_replace_placeholder"
 
 from strange_uta_game.backend.domain import Project, Singer
 from strange_uta_game.backend.application import SingerService
@@ -707,14 +713,27 @@ class _CheckableRowListWidget(ListWidget):
 class SingerPresetLoadDialog(QDialog):
     """从软件预设加载演唱者的多选对话框（用 CheckState 驱动选中，避免 MultiSelection UI 刷新 BUG）"""
 
-    def __init__(self, presets: list, existing_names: set, app_settings=None, parent=None):
+    def __init__(
+        self,
+        presets: list,
+        existing_names: set,
+        app_settings=None,
+        parent=None,
+        *,
+        replace_placeholder: bool = True,
+        has_placeholder: bool = False,
+    ):
         super().__init__(parent)
         self.setWindowTitle(self.tr("从软件预设加载演唱者"))
-        fit_to_screen(self, 400, 450)
+        # 底部按钮行多了「替换默认「未命名」」开关；英文/日文按钮文案比中文长
+        # （实测日文整行约 660px），窗口要足够宽才不会被裁断。
+        fit_to_screen(self, 680, 450)
 
         self._presets = presets
         self._existing_names = existing_names
         self._app_settings = app_settings
+        self._has_placeholder = bool(has_placeholder)
+        self._replace_placeholder = bool(replace_placeholder)
 
         self._init_ui()
         self._populate_list()
@@ -782,6 +801,22 @@ class SingerPresetLoadDialog(QDialog):
         button_layout.addWidget(self.btn_delete_selected)
 
         button_layout.addStretch()
+
+        # 是否替换默认「未命名」占位演唱者：勾选后，导入的第一位演唱者会接管
+        # 项目里默认占位演唱者的位置（其歌词一并转移）。没有可替换的占位演唱者
+        # 时禁用，但仍按记忆的设置显示勾选状态。
+        self.chk_replace_placeholder = CheckBox(self.tr("替换默认「未命名」"), self)
+        self.chk_replace_placeholder.setChecked(self._replace_placeholder)
+        self.chk_replace_placeholder.setEnabled(self._has_placeholder)
+        self.chk_replace_placeholder.setToolTip(
+            self.tr(
+                "导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，"
+                "该占位演唱者名下的歌词会一并转移。"
+            )
+            if self._has_placeholder
+            else self.tr("当前项目没有可替换的默认「未命名」演唱者。")
+        )
+        button_layout.addWidget(self.chk_replace_placeholder)
 
         # 加载选中按钮
         btn_load = PushButton(self.tr("加载选中"), self)
@@ -987,6 +1022,10 @@ class SingerPresetLoadDialog(QDialog):
                             parent=self, duration=2000)
             return
         self.accept()
+
+    def should_replace_placeholder(self) -> bool:
+        """是否用导入的第一位演唱者替换默认「未命名」占位演唱者。"""
+        return bool(self.chk_replace_placeholder.isChecked())
 
     def get_selected_presets(self) -> list:
         """获取勾选的预设列表"""
@@ -1974,8 +2013,26 @@ class SingerManagerInterface(QWidget):
 
         existing_names = {s.name for s in self._project.singers}
 
+        # 若项目中仅有一个占位演唱者（软件初始占位符），可用导入的第一位替换它。
+        # 是否替换由弹窗开关决定，并记忆在设置里（默认替换）。
+        placeholder_singer = None
+        if (
+            len(self._project.singers) == 1
+            and self._project.singers[0].is_placeholder
+        ):
+            placeholder_singer = self._project.singers[0]
+
         # 弹出多选对话框
-        dialog = SingerPresetLoadDialog(presets, existing_names, app_settings, self)
+        dialog = SingerPresetLoadDialog(
+            presets,
+            existing_names,
+            app_settings,
+            self,
+            replace_placeholder=bool(
+                app_settings.get(_PRESET_REPLACE_PLACEHOLDER_KEY, True)
+            ),
+            has_placeholder=placeholder_singer is not None,
+        )
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
@@ -1983,13 +2040,17 @@ class SingerManagerInterface(QWidget):
         if not selected_presets:
             return
 
-        # 若项目中仅有一个占位演唱者（软件初始占位符），导入后将其替换
-        unnamed_default_id = None
-        if (
-            len(self._project.singers) == 1
-            and self._project.singers[0].is_placeholder
-        ):
-            unnamed_default_id = self._project.singers[0].id
+        replace_placeholder = dialog.should_replace_placeholder()
+        if placeholder_singer is not None:
+            # 只在确实存在可替换的占位演唱者时记忆，避免把开关的禁用状态写回设置
+            app_settings.set(_PRESET_REPLACE_PLACEHOLDER_KEY, replace_placeholder)
+            app_settings.save()
+
+        unnamed_default_id = (
+            placeholder_singer.id
+            if placeholder_singer is not None and replace_placeholder
+            else None
+        )
 
         # 导入会添加演唱者并删除占位符（句子转移），两者都要快照
         before_singers = deepcopy(self._project.singers)

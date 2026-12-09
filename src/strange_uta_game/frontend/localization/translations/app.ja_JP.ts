@@ -14130,6 +14130,16 @@ KS側の設定が優先されます。</translation>
         <translation>キャンセル</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="811" />
+        <source>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</source>
+        <translation>インポート時、最初の歌手でプロジェクト既定の「無題」プレースホルダー歌手を置き換えます（その歌手名義の歌詞も引き継がれます）。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="816" />
+        <source>当前项目没有可替换的默认「未命名」演唱者。</source>
+        <translation>現在のプロジェクトに置き換え可能な既定の「無題」歌手はありません。</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="972" />
         <source>已删除 {n} 位演唱者预设</source>
         <translation>歌手プリセット {n} 名を削除しました</translation>
@@ -14143,6 +14153,11 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="947" />
         <source>无法访问设置</source>
         <translation>設定にアクセスできません</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="807" />
+        <source>替换默认「未命名」</source>
+        <translation>既定の「無題」を置き換え</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="926" />

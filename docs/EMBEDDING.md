@@ -244,6 +244,13 @@ class SettingsProvider(Protocol):
   save_partial 无法表达删除）。此前打包默认的模式键会在深度合并后遮蔽
   旧扁平键，老嵌入用户的自定义键位会静默失效。此外词典引导等既有迁移
   也会在宿主存储为空时首次写入。
+- **新增设置键（宿主桥接需保留）**：`import.singer_preset_replace_placeholder`
+  （布尔，默认 `true`）。「从软件预设加载演唱者」弹窗按钮行里的「替换默认
+  「未命名」」开关会写入该键：勾选时，导入的第一位演唱者会替换项目里默认的
+  「未命名」占位演唱者（其名下歌词一并转移），未勾选则只追加、保留占位演唱者。
+  embedded 下经 `provider.save_partial` 以点路径
+  `{"import.singer_preset_replace_placeholder": bool}` 送达宿主；宿主若按白名单
+  复制配置字段，需要带上这个键，否则该开关在宿主环境里只在本次会话内生效。
 
 ## 4. 运行时路径注入
 

@@ -10690,6 +10690,16 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <translation>取消</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="811" />
+        <source>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</source>
+        <translation>导入时用第一位演唱者替换项目里默认的「未命名」占位演唱者，该占位演唱者名下的歌词会一并转移。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="816" />
+        <source>当前项目没有可替换的默认「未命名」演唱者。</source>
+        <translation>当前项目没有可替换的默认「未命名」演唱者。</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="972" />
         <source>已删除 {n} 位演唱者预设</source>
         <translation>已删除 {n} 位演唱者预设</translation>
@@ -10703,6 +10713,11 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="947" />
         <source>无法访问设置</source>
         <translation>无法访问设置</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="807" />
+        <source>替换默认「未命名」</source>
+        <translation>替换默认「未命名」</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="926" />
