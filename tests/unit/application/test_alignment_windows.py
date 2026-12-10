@@ -302,6 +302,44 @@ class TestWindowedCtcEquivalence:
         assert grouped[3][0] == 50
         assert grouped[2][1] == 52
 
+    def test_window_without_alignable_tokens_is_left_unaligned(self, monkeypatch):
+        """整窗 token 归一化后都为空（如只有「ー」「〜」「♪」或数字的带锚点行）。
+
+        与 MMS_FA 分窗口径一致：该窗跳过、token 留 (-1, -1)，不再把空分组交给
+        CTC 对齐而让整次 AI 打轴报「没有可对齐的 token」。
+        """
+        provider = self._provider()
+        calls = []
+
+        def fake_sub(emission, token_groups, blank):
+            calls.append(list(token_groups))
+            return [(0, 1) for _ in token_groups]
+
+        monkeypatch.setattr(provider, "_ctc_align_groups", fake_sub)
+
+        class _E:
+            frames = 100
+
+            def size(self, dim):
+                return self.frames if dim == 1 else 1
+
+            def cpu(self):
+                return self
+
+            def __getitem__(self, item):
+                return self
+
+        windows = [
+            {"start_ms": 0, "end_ms": 500, "token_lo": 0, "token_hi": 2},
+            {"start_ms": 500, "end_ms": 1000, "token_lo": 2, "token_hi": 4},
+        ]
+        grouped = provider._ctc_align_groups_windowed(
+            _E(), [[1], [2], [], []], blank=0, windows=windows, duration_ms=1000
+        )
+        assert calls == [[[1], [2]]]
+        assert grouped[2:] == [(-1, -1), (-1, -1)]
+        assert grouped[0][0] >= 0 and grouped[1][0] >= 0
+
     def test_overlapping_windows_clamped_to_commit_boundary(self, monkeypatch):
         """规划器真实输出形态：相邻窗音频重叠（搜索边距），span 必须裁到
         重叠区中点（提交边界）以内，拼接后全局单调（P1 回归）。"""

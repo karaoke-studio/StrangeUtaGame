@@ -683,8 +683,13 @@ class _TorchProviderBase(ForcedAlignmentProvider):
                 if f0 >= num_frames:
                     continue
                 f1 = f0 + 1
-            sub = emission[:, f0:f1]
             sub_groups = list(token_groups[tlo:thi])
+            if not any(sub_groups):
+                # 整窗 token 归一化后都为空（如只有「ー」「〜」「♪」或数字的
+                # 带锚点行）：与 MMS_FA 分窗同口径跳过，留 (-1, -1)，不让空
+                # 分组把整次对齐报成「没有可对齐的 token」
+                continue
+            sub = emission[:, f0:f1]
             sub_grouped = self._ctc_align_groups(sub, sub_groups, blank=blank)
             # 提交范围仲裁：窗口 end/相邻窗 start 带 margin 重叠（搜索边距），
             # 双方 span 各自裁到重叠区中点以内，拼接后才满足全局单调。
