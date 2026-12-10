@@ -759,6 +759,9 @@ class ExportInterface(QWidget):
         """接入 ProjectStore 统一数据中心。"""
         self._store = store
         store.data_changed.connect(self._on_data_changed)
+        host_dirs_changed = getattr(store, "host_dirs_changed", None)
+        if host_dirs_changed is not None:
+            host_dirs_changed.connect(self._on_host_dirs_changed)
 
     def _on_data_changed(self, change_type: str):
         """响应 ProjectStore 的数据变更。"""
@@ -804,6 +807,21 @@ class ExportInterface(QWidget):
                 # 需手动触发以确保格式专属控件（Nicokara 区块等）正确刷新
                 self._on_format_selected(item, None)
                 return
+
+    def _on_host_dirs_changed(self) -> None:
+        """宿主切换作品文件夹：重新预填，并放弃上一个作品里浏览选过的路径。
+
+        关闭作品文件夹后若再也推不出目录，清空预填，不留下旧作品文件夹的路径。
+        """
+        try:
+            self._sync_default_output_dir(reset_user_choice=True)
+            if self._store and not self._store.export_dir:
+                self.line_output.setText("")
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning(
+                "[ExportInterface] 刷新宿主导出目录失败", exc_info=True
+            )
 
     def _sync_default_output_dir(self, reset_user_choice: bool = False):
         """根据 store 的导出目录自动预填导出路径（仅影响预填值）。

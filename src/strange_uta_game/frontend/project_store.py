@@ -5,6 +5,7 @@ ProjectStore 是整个前端的唯一数据来源，替代之前的信号链同�
 所有数据变更后调用 ``store.notify(change_type)``，由 store 统一广播并自动保存。
 """
 
+import logging
 import re
 from datetime import datetime
 from time import perf_counter
@@ -23,6 +24,8 @@ from strange_uta_game.backend.infrastructure.persistence.sug_io import (
 )
 from strange_uta_game.frontend.perf_log import log_elapsed, log_perf_event, perf_enabled
 from strange_uta_game.frontend.workers import ProjectSaveWorker
+
+logger = logging.getLogger(__name__)
 
 
 def _get_cache_dir() -> Path:
@@ -65,6 +68,12 @@ def _untitled_temp_path() -> Path:
     return _temp_dir() / ".untitled.sug.temp"
 
 
+#: 宿主目录提供者的用途参数（见 :meth:`ProjectStore.set_host_dir_provider`）。
+HOST_DIR_OPEN = "open"
+HOST_DIR_SAVE = "save"
+HOST_DIR_EXPORT = "export"
+
+
 class ProjectStore(QObject):
     """统一数据中心 — 替代信号链的集中式数据管理。
 
@@ -91,6 +100,9 @@ class ProjectStore(QObject):
     # 全局错误通知（供 _on_data_changed 等信号处理器在兜底时发射）
     error_notify = pyqtSignal(str, str)  # title, message
 
+    # 宿主提供的目录变了（例如切换了作品文件夹）；导出页据此刷新预填路径
+    host_dirs_changed = pyqtSignal()
+
     def __init__(self, parent: Optional[QObject] = None):
         super().__init__(parent)
 
@@ -104,6 +116,8 @@ class ProjectStore(QObject):
         # 最近一次被加载/导入的歌词文件所在目录（不持久化，仅运行时使用，
         # 优先级介于 audio 与 last_export_dir 之间）
         self._last_lyric_dir: Optional[str] = None
+        # 宿主（嵌入模式）提供的目录：purpose -> 目录；None 表示不提供
+        self._host_dir_provider: Optional[Callable[[str], Optional[str]]] = None
         self._dirty = False
         # 每次 load_project 递增，用于防止异步保存回调在项目被替换后覆盖 _save_path。
         self._load_count: int = 0
@@ -230,12 +244,41 @@ class ProjectStore(QObject):
         target = path if path is not None else self._save_path
         return self._is_in_cache_dir(target) or self._is_in_temp_dir(target)
 
+    def set_host_dir_provider(
+        self, provider: Optional[Callable[[str], Optional[str]]]
+    ) -> None:
+        """注册宿主提供的目录（嵌入模式，例如宿主的「作品文件夹」）。
+
+        ``provider(purpose)`` 返回目录字符串，或 ``None`` / ``""`` 表示该用途
+        不提供；``purpose`` 为 :data:`HOST_DIR_OPEN` / :data:`HOST_DIR_SAVE` /
+        :data:`HOST_DIR_EXPORT`。返回的目录不存在或调用抛异常时按未提供处理。
+        宿主目录变化后调用 :meth:`notify_host_dirs_changed`。
+        """
+        self._host_dir_provider = provider
+        self.host_dirs_changed.emit()
+
+    def notify_host_dirs_changed(self) -> None:
+        self.host_dirs_changed.emit()
+
+    def _host_dir(self, purpose: str) -> str:
+        provider = self._host_dir_provider
+        if provider is None:
+            return ""
+        try:
+            directory = provider(purpose) or ""
+        except Exception:
+            logger.warning("宿主目录提供者调用失败（%s）", purpose, exc_info=True)
+            return ""
+        directory = str(directory)
+        return directory if directory and Path(directory).is_dir() else ""
+
     @property
     def working_dir(self) -> str:
         """派生：当前工作目录（"已保存项目 > 上次加载目录"的通用基准）。
 
         优先级：
           1. 已正式保存的项目目录（排除 .cache 临时项目）
+          1b. 宿主提供的打开目录（嵌入模式的作品文件夹，见 set_host_dir_provider）
           2. 音频文件所在目录
           3. 最近加载/导入的歌词文件所在目录
           4. settings["export.last_export_dir"]（系统自动记录的最后操作目录）
@@ -249,6 +292,9 @@ class ProjectStore(QObject):
             parent = str(Path(self._save_path).parent)
             if parent and Path(parent).is_dir():
                 return parent
+        host = self._host_dir(HOST_DIR_OPEN)
+        if host:
+            return host
         if self._audio_path and not self._is_in_cache_dir(self._audio_path):
             parent = str(Path(self._audio_path).parent)
             if parent and Path(parent).is_dir():
@@ -280,22 +326,31 @@ class ProjectStore(QObject):
     def export_dir(self) -> str:
         """派生：导出预填目录（仅供导出界面使用，区别于 working_dir）。
 
-        优先级：**默认导出目录 > 已保存项目 > 上次加载目录**。即用户在设置中
-        显式指定的 ``export.default_export_dir`` 最优先；未设置时回退到
+        优先级：**宿主导出目录 > 默认导出目录 > 已保存项目 > 上次加载目录**。
+        嵌入模式下宿主提供的导出目录（作品文件夹）最优先；其次是用户在设置中
+        显式指定的 ``export.default_export_dir``；都没有时回退到
         ``working_dir``（已保存项目 / 音频 / 歌词 / last_export_dir）。
         保存场景不受此影响。
         """
-        return self._user_default_dir("export.default_export_dir") or self.working_dir
+        return (
+            self._host_dir(HOST_DIR_EXPORT)
+            or self._user_default_dir("export.default_export_dir")
+            or self.working_dir
+        )
 
     @property
     def save_dir(self) -> str:
         """派生：项目保存预填目录（供 untitled / 另存场景使用）。
 
-        优先级：**SUG默认保存目录 > 已保存项目 > 上次加载目录**。即用户在设置中
-        显式指定的 ``auto_save.default_save_dir`` 最优先；未设置时回退到
-        ``working_dir``。
+        优先级：**宿主保存目录 > SUG默认保存目录 > 已保存项目 > 上次加载目录**。
+        嵌入模式下宿主提供的保存目录（作品文件夹）最优先；其次是用户在设置中
+        显式指定的 ``auto_save.default_save_dir``；都没有时回退到 ``working_dir``。
         """
-        return self._user_default_dir("auto_save.default_save_dir") or self.working_dir
+        return (
+            self._host_dir(HOST_DIR_SAVE)
+            or self._user_default_dir("auto_save.default_save_dir")
+            or self.working_dir
+        )
 
     def suggested_save_path(self, ext: str = ".sug") -> str:
         """根据 save_dir + 项目标题/音频名生成建议的保存全路径。

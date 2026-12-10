@@ -2320,11 +2320,25 @@ class MainWindow(MSFluentWindow):
         if callable(sync_mode):
             sync_mode()
 
+    def set_host_dir_provider(self, provider) -> None:
+        """宿主提供打开 / 保存 / 导出的默认目录（例如宿主的「作品文件夹」）。
+
+        ``provider(purpose)`` 中 ``purpose`` 为 ``"open"`` / ``"save"`` /
+        ``"export"``，返回目录字符串或 ``None``。优先级见
+        :class:`ProjectStore` 的 ``working_dir`` / ``save_dir`` / ``export_dir``。
+        """
+        self._store.set_host_dir_provider(provider)
+
+    def notify_host_dirs_changed(self) -> None:
+        """宿主目录变化（切换 / 关闭作品文件夹）后调用，刷新导出页预填路径。"""
+        self._store.notify_host_dirs_changed()
+
     @staticmethod
     def for_embedding(
         parent: "Optional[object]" = None,
         settings_provider=None,
         ai_timing_host=None,
+        host_dir_provider=None,
     ) -> "MainWindow":
         """创建一个可作为子 widget 嵌入宿主程序的 MainWindow 实例。
 
@@ -2342,6 +2356,8 @@ class MainWindow(MSFluentWindow):
             ai_timing_host: AI 打轴宿主能力（阶段 G 契约，
                 :class:`...ai_timing.host.AiTimingHost`）；None 表示
                 宿主未提供，AI 打轴回落 standalone 默认配置。
+            host_dir_provider: 宿主提供的默认目录（见
+                :meth:`set_host_dir_provider`）；None 表示不提供。
 
         返回:
             一个 ``MainWindow`` 实例，``_embedded=True``，无顶层
@@ -2352,6 +2368,8 @@ class MainWindow(MSFluentWindow):
             settings_provider=settings_provider,
             ai_timing_host=ai_timing_host,
         )
+        if host_dir_provider is not None:
+            instance.set_host_dir_provider(host_dir_provider)
         instance.setWindowFlags(Qt.WindowType.Widget)
         instance._remove_embedded_title_bar()
         instance._apply_embedded_ui_policy()

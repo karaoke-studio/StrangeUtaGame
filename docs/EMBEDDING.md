@@ -41,11 +41,12 @@ class MainWindow(MSFluentWindow):
         super().__init__()
 
     @staticmethod
-    def for_embedding(parent=None, settings_provider=None, ai_timing_host=None) -> "MainWindow":
+    def for_embedding(parent=None, settings_provider=None, ai_timing_host=None,
+                      host_dir_provider=None) -> "MainWindow":
         # 构造 embedded 实例，剥离顶层窗口装饰，挂到 parent。宿主拿去 addWidget。
 ```
 
-**契约**：宿主用 `for_embedding(parent, settings_provider, ai_timing_host=...)` 创建，得到一个可直接 `addWidget` 到任意 layout 的 widget。
+**契约**：宿主用 `for_embedding(parent, settings_provider, ai_timing_host=..., host_dir_provider=...)` 创建，得到一个可直接 `addWidget` 到任意 layout 的 widget。`host_dir_provider` 可选，见 §4.1。
 
 ## 2. 宿主调用的公开方法
 
@@ -59,6 +60,7 @@ class MainWindow(MSFluentWindow):
 | `import_ttml_from_file(file_path, switch_to_editor=True, force=False) -> bool` | 读取宿主下载/缓存的 `.ttml` 文件并走同一导入流程（§2.2） |
 | `ttml_import_finished(success: bool, message: str)` | 已受理的 TTML 异步导入完成/失败信号（§2.2） |
 | `export_ttml_text() -> str \| None` | 不落盘返回当前项目的 AMLL TTML 字符串；空项目/失败返回 `None`（§2.2） |
+| `set_host_dir_provider(provider)` / `notify_host_dirs_changed()` | 注册宿主提供的默认目录（作品文件夹），以及宿主目录变化后通知 SUG 刷新导出页预填路径（§4.1） |
 | `on_host_visibility_changed(visible: bool)` | 宿主切入/切出整个 SUG 控件时调用；切出时只要音频仍在播放就立即暂停（不受“离开打轴界面时暂停”设置约束），并从音频实际状态同步快捷键模式；同时转发给前后台节流器——宿主隐藏 SUG 区域而宿主窗口仍可见时，只有这条显式通知能让非音频服务（UI 轮询/主题轮询等）降频 |
 
 embedded 实例还公开 `export_to_next_requested` 信号。SUG 的导出页仅在
@@ -291,6 +293,18 @@ class SettingsProvider(Protocol):
 **注意**：`SUG_CACHE_DIR` 必须在 import SUG 任何模块**之前**设置（虽已惰性化降低风险，但宿主仍应尽早设）。`SUG_LOGS_DIR` 同理尽早设置——`logs_dir()` 惰性解析，但 AI 打轴的 worker 子进程由宿主侧 SUG 进程经 `SUG_AI_TIMING_LOG`（内部机制，宿主无需关心）传递最终路径，两进程写同一份文件。
 
 另有一份日志**不**跟随 `SUG_LOGS_DIR`：AI 打轴的安装流水 `install.log` 始终写在运行环境目录（`<ai_runtime>/install.log`，嵌入模式即宿主托管 runtime 所在处），因为它与运行环境共存亡、随环境重建。
+
+### 4.1 宿主默认目录（作品文件夹）
+
+宿主可以通过 `for_embedding(..., host_dir_provider=...)` 或 `set_host_dir_provider(provider)` 提供打开 / 保存 / 导出的默认目录。`provider(purpose)` 的 `purpose` 为 `"open"` / `"save"` / `"export"`（`project_store.HOST_DIR_*`），返回目录字符串；返回 `None` / `""`、目录不存在或调用抛异常时，按未提供处理。宿主目录只叠加在 `ProjectStore` 原有优先级链的最前面，SUG 自己的设置不被改写：
+
+| 派生目录 | 优先级 | 使用处 |
+|---|---|---|
+| `working_dir` | 已保存项目 > 宿主 `open` > 音频 > 歌词 > `export.last_export_dir` | 打开歌词 / 音频 / 项目、主页 |
+| `save_dir` | 宿主 `save` > `auto_save.default_save_dir` > `working_dir` | 未命名项目保存、另存为 |
+| `export_dir` | 宿主 `export` > `export.default_export_dir` > `working_dir` | 导出页预填路径、快捷导出 |
+
+宿主目录变化（切换 / 关闭作品文件夹）后调用 `notify_host_dirs_changed()`：`ProjectStore.host_dirs_changed` 触发导出页重新预填，并放弃上一个作品里「浏览」选过的路径。standalone 模式不注册提供者，行为不变。
 
 ## 5. embedded 模式下 SUG 内部的行为契约
 
