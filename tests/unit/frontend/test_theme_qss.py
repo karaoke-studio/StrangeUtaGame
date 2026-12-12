@@ -38,6 +38,7 @@ def test_switch_once_without_nested_events_or_replacing_application_qss(qapp, mo
     hidden.ensurePolished()
     header = table.horizontalHeader()
     source = styleSheetManager.source(button)
+    original_qss = button.styleSheet()
     applied = []
     monkeypatch.setattr(qapp, "setStyleSheet", applied.append)
 
@@ -54,9 +55,12 @@ def test_switch_once_without_nested_events_or_replacing_application_qss(qapp, mo
         assert pending
         assert calls == [True]
         assert not applied
-        assert button.property("dirty-qss")
+        assert button._sug_fluent_pending
+        assert not button.property("dirty-qss")
+        assert button.styleSheet() == original_qss
         assert not header.property("sugDark")
         hidden.show()
+        assert not button._sug_fluent_pending
         assert header.property("sugDark")
         assert not button.property("dirty-qss")
         assert button.styleSheet() == getStyleSheet(source, FluentTheme.DARK)
@@ -150,4 +154,91 @@ def test_fulltext_editor_defers_highlighting_until_visible(qapp, monkeypatch):
     finally:
         editor.close()
         editor.deleteLater()
+        theme.mode = original
+
+
+def test_host_palette_reaches_plain_children_below_styled_ancestor(qapp):
+    from PyQt6.QtGui import QColor, QPalette
+    from PyQt6.QtWidgets import QLabel
+
+    original = theme.mode
+    host = QWidget()
+    host.setObjectName("host")
+    host.setStyleSheet("#host { padding: 1px; }")
+    page = QWidget(host)
+    label = QLabel("test", page)
+    custom = QLabel("custom", page)
+    role = QPalette.ColorRole.WindowText
+    colors = custom.palette()
+    colors.setColor(role, QColor("#bb3355"))
+    custom.setPalette(colors)
+
+    def customize(palette, dark):
+        palette.setColor(role, QColor("#eeeeee" if dark else "#222222"))
+
+    try:
+        theme.mode = ThemeMode.LIGHT
+        theme.set_palette_customizer(customize)
+        host.show()
+        for mode, expected in ((ThemeMode.DARK, "#eeeeee"), (ThemeMode.LIGHT, "#222222")):
+            theme.mode = mode
+            assert label.palette().color(role) == QColor(expected)
+            assert custom.palette().color(role) == QColor("#bb3355")
+            page.hide()
+            theme.mode = ThemeMode.LIGHT if theme.is_dark else ThemeMode.DARK
+            theme.mode = mode
+            page.show()
+            assert label.palette().color(role) == QColor(expected)
+    finally:
+        host.close()
+        host.deleteLater()
+        theme.set_palette_customizer(None)
+        theme.mode = original
+
+
+def test_repeated_fluent_templates_render_once_and_preserve_overrides(qapp, monkeypatch):
+    from qfluentwidgets.common import style_sheet
+
+    original = theme.mode
+    theme.mode = ThemeMode.LIGHT
+    host = QWidget()
+    buttons = [PushButton(str(i), host) for i in range(3)]
+    style_sheet.setCustomStyleSheet(buttons[2], "PushButton { padding: 3px; }", "PushButton { padding: 4px; }")
+    host.show()
+    calls = []
+    render = style_sheet.renderQss
+
+    def record(raw):
+        calls.append(raw)
+        return render(raw)
+
+    monkeypatch.setattr(style_sheet, "renderQss", record)
+    try:
+        theme.mode = ThemeMode.DARK
+        raw = styleSheetManager.source(buttons[0]).content(FluentTheme.DARK)
+        assert calls.count(raw) == 1
+        assert buttons[0].styleSheet() == buttons[1].styleSheet() == render(raw)
+        assert "padding: 4px" in buttons[2].styleSheet()
+        theme.mode = ThemeMode.LIGHT
+        assert "padding: 3px" in buttons[2].styleSheet()
+    finally:
+        host.close()
+        host.deleteLater()
+        theme.mode = original
+
+
+def test_hidden_fluent_render_uses_latest_theme_without_show(qapp):
+    original = theme.mode
+    theme.mode = ThemeMode.LIGHT
+    button = PushButton("test")
+    button.ensurePolished()
+    try:
+        theme.mode = ThemeMode.DARK
+        assert button._sug_fluent_pending
+        button.grab()
+        assert not button.isVisible()
+        assert not button._sug_fluent_pending
+        assert button.styleSheet() == getStyleSheet(styleSheetManager.source(button), FluentTheme.DARK)
+    finally:
+        button.deleteLater()
         theme.mode = original

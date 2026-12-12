@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import sys
 from enum import Enum, auto
-from typing import Optional
+from typing import Callable, Optional
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal, QObject, QTimer
@@ -374,6 +374,11 @@ class _DialogTitleBarThemeFilter(QObject):
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
         kind = event.type()
+        if kind == QEvent.Type.Paint:
+            # A hidden widget can be rendered directly without receiving Show.
+            if getattr(watched, "_sug_fluent_pending", False):
+                self._theme._refresh_widget(watched)
+            return False
         if kind in (QEvent.Type.Polish, QEvent.Type.Show) and isinstance(watched, QWidget):
             if kind == QEvent.Type.Polish:
                 self._theme._prepare_widget(watched)
@@ -414,6 +419,7 @@ class Theme(QObject):
         self._poll_timer: Optional[QTimer] = None
         self._is_win10: bool = self._detect_windows_version()
         self._revision = 0
+        self._palette_customizer: Optional[Callable[[QPalette, bool], None]] = None
         self._titlebar_filter: Optional[_DialogTitleBarThemeFilter] = None
 
         # 检测初始系统主题
@@ -520,18 +526,19 @@ class Theme(QObject):
             return
         self._titlebar_filter = _DialogTitleBarThemeFilter(self)
         observe_app_events(
-            app, self._titlebar_filter, (QEvent.Type.Polish, QEvent.Type.Show, QEvent.Type.WinIdChange)
+            app, self._titlebar_filter,
+            (QEvent.Type.Polish, QEvent.Type.Show, QEvent.Type.Paint, QEvent.Type.WinIdChange),
         )
 
     def _sync_dialog_titlebar_theme(self) -> None:
-        """主题变化后，把所有已存在弹窗的原生标题栏重刷为新主题明暗。"""
+        """只更新可见弹窗。隐藏弹窗在 Show 时同步，避免提前创建原生窗口。"""
         self._setup_dialog_titlebar_sync()
         app = QApplication.instance()
         if not app:
             return
         dark = self.is_dark
         for widget in app.topLevelWidgets():
-            if isinstance(widget, QDialog):
+            if isinstance(widget, QDialog) and widget.isVisible():
                 _apply_native_titlebar_theme(widget, dark)
 
     def _start_polling(self) -> None:
@@ -593,6 +600,12 @@ class Theme(QObject):
         elif old_dark != self._system_is_dark:
             self._apply_theme_change()
 
+    def set_palette_customizer(self, customizer: Optional[Callable[[QPalette, bool], None]]) -> None:
+        """Let the embedding host adjust roles before Qt broadcasts PaletteChange."""
+        if self._palette_customizer is not customizer:
+            self._palette_customizer = customizer
+            self._sync_app_palette()
+
     def _sync_app_palette(self) -> None:
         """强制 QApplication palette 与当前主题一致。
 
@@ -638,6 +651,8 @@ class Theme(QObject):
             palette.setColor(QPalette.ColorRole.Link,            QColor(0, 0, 255))
             palette.setColor(QPalette.ColorRole.Mid,             QColor(160, 160, 160))
             palette.setColor(QPalette.ColorRole.Dark,            QColor(160, 160, 160))
+        if self._palette_customizer is not None:
+            self._palette_customizer(palette, self.is_dark)
         app.setPalette(palette)
 
     def _build_global_qss(self) -> str:
@@ -774,22 +789,30 @@ class Theme(QObject):
 
     def _apply_qfluentwidgets_theme(self, *, restore: bool = False) -> None:
         from qfluentwidgets import Theme as QfwTheme, qconfig
-        from qfluentwidgets.common.style_sheet import getStyleSheet, styleSheetManager
+        from qfluentwidgets.common.style_sheet import renderQss, styleSheetManager
 
         target = QfwTheme.DARK if self.is_dark else QfwTheme.LIGHT
         if not restore or qconfig.theme != target:
             qconfig.set(qconfig.themeMode, target, save=False)
             # setTheme(lazy=True) 会把已登记的组合样式再次包入组合，随切换次数
-            # 累积。沿用 DirtyStyleSheetWatcher，但只读取既有 source。
+            # 累积。只读取既有 source。隐藏控件的待刷新标志放在 Python 侧，
+            # 避免第一次切换时给数千个控件逐个派发 DynamicPropertyChange。
+            # The composed content includes per-widget overrides. Cache only
+            # for this pass so later font and accent changes take effect.
+            rendered: dict[str, str] = {}
             for widget, source in list(styleSheetManager.items()):
                 if sip.isdeleted(widget):
                     styleSheetManager.deregister(widget)
                 elif widget.isVisible():
+                    widget._sug_fluent_pending = False
                     if widget.property("dirty-qss"):
                         widget.setProperty("dirty-qss", False)
-                    self._set_fluent_qss(widget, getStyleSheet(source, target))
-                elif not widget.property("dirty-qss"):
-                    widget.setProperty("dirty-qss", True)
+                    raw = source.content(target)
+                    if raw not in rendered:
+                        rendered[raw] = renderQss(raw)
+                    self._set_fluent_qss(widget, rendered[raw])
+                else:
+                    widget._sug_fluent_pending = True
         # MSFluentWindow 在此重新同步 Mica。
         qconfig.themeChangedFinished.emit()
 
@@ -808,19 +831,31 @@ class Theme(QObject):
     def _refresh_widget(self, widget: QWidget) -> None:
         # 在 Show 时先于局部样式处理待更新的 Fluent QSS，避免首帧 Paint
         # 内改写父控件样式，或覆盖业务控件刚写入的配色。
-        if widget.property("dirty-qss"):
+        dirty = widget.property("dirty-qss")
+        if dirty or getattr(widget, "_sug_fluent_pending", False):
             from qfluentwidgets.common.style_sheet import getStyleSheet, styleSheetManager
 
-            widget.setProperty("dirty-qss", False)
+            widget._sug_fluent_pending = False
+            if dirty:
+                widget.setProperty("dirty-qss", False)
             if widget in styleSheetManager.widgets:
                 qss = getStyleSheet(styleSheetManager.source(widget))
                 self._set_fluent_qss(widget, qss)
         if getattr(widget, "_sug_theme_revision", None) == self._revision:
             return
         self._prepare_widget(widget)
-        style = widget.style()
-        style.unpolish(widget)
-        style.polish(widget)
+        if (
+            widget.testAttribute(Qt.WidgetAttribute.WA_StyleSheetTarget)
+            or isinstance(widget, (QHeaderView, QScrollBar))
+            or widget.inherits("QTipLabel")
+        ):
+            style = widget.style()
+            style.unpolish(widget)
+            style.polish(widget)
+        else:
+            # Qt stops palette propagation at stylesheet boundaries, even for
+            # plain descendants. Resolve inherited roles without reparsing QSS.
+            QApplication.sendEvent(widget, QEvent(QEvent.Type.ApplicationPaletteChange))
         widget.update()
 
     def _refresh_visible_widgets(self) -> None:
