@@ -25,6 +25,7 @@ from PyQt6.QtCore import QEvent, Qt, pyqtSignal, QObject, QTimer
 from PyQt6.QtGui import QColor, QPalette
 from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QScrollBar, QWidget
 
+from strange_uta_game.frontend.app_events import observe_app_events
 from strange_uta_game.frontend.background_throttle import background_throttle
 
 
@@ -518,7 +519,9 @@ class Theme(QObject):
         if not app:
             return
         self._titlebar_filter = _DialogTitleBarThemeFilter(self)
-        app.installEventFilter(self._titlebar_filter)
+        observe_app_events(
+            app, self._titlebar_filter, (QEvent.Type.Polish, QEvent.Type.Show, QEvent.Type.WinIdChange)
+        )
 
     def _sync_dialog_titlebar_theme(self) -> None:
         """主题变化后，把所有已存在弹窗的原生标题栏重刷为新主题明暗。"""
@@ -728,8 +731,8 @@ class Theme(QObject):
         if self._mode == ThemeMode.AUTO:
             return
         self._sync_app_palette()
-        self._apply_qfluentwidgets_theme(restore=True)
         self._revision += 1
+        self._apply_qfluentwidgets_theme(restore=True)
         self._refresh_visible_widgets()
         self._sync_dialog_titlebar_theme()
 
@@ -782,14 +785,20 @@ class Theme(QObject):
                 if sip.isdeleted(widget):
                     styleSheetManager.deregister(widget)
                 elif widget.isVisible():
-                    widget.setProperty("dirty-qss", False)
-                    qss = getStyleSheet(source, target)
-                    if widget.styleSheet() != qss:
-                        widget.setStyleSheet(qss)
-                else:
+                    if widget.property("dirty-qss"):
+                        widget.setProperty("dirty-qss", False)
+                    self._set_fluent_qss(widget, getStyleSheet(source, target))
+                elif not widget.property("dirty-qss"):
                     widget.setProperty("dirty-qss", True)
         # MSFluentWindow 在此重新同步 Mica。
         qconfig.themeChangedFinished.emit()
+
+    def _set_fluent_qss(self, widget: QWidget, qss: str) -> None:
+        if widget.styleSheet() != qss:
+            # Qt repolishes the widget itself on setStyleSheet. Set selectors
+            # first and let the visible walk skip that second polish.
+            self._prepare_widget(widget)
+            widget.setStyleSheet(qss)
 
     def _prepare_widget(self, widget: QWidget) -> None:
         widget._sug_theme_revision = self._revision
@@ -805,8 +814,7 @@ class Theme(QObject):
             widget.setProperty("dirty-qss", False)
             if widget in styleSheetManager.widgets:
                 qss = getStyleSheet(styleSheetManager.source(widget))
-                if widget.styleSheet() != qss:
-                    widget.setStyleSheet(qss)
+                self._set_fluent_qss(widget, qss)
         if getattr(widget, "_sug_theme_revision", None) == self._revision:
             return
         self._prepare_widget(widget)

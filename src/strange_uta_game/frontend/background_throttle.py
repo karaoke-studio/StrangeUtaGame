@@ -32,6 +32,8 @@ from typing import Optional
 
 from PyQt6.QtCore import QEvent, QObject, pyqtSignal
 
+from strange_uta_game.frontend.app_events import observe_app_events
+
 # 触发重估的窗口事件。ShowToParent/HideToParent 覆盖嵌入宿主模式下子窗口
 # 被宿主显隐的场景（此时 SUG 主窗口不是顶层 widget）。
 _REEVALUATE_EVENTS = frozenset(
@@ -55,7 +57,7 @@ class BackgroundThrottle(QObject):
         self._app = app
         self._host_hidden = False  # 嵌入式宿主显式通知的隐藏态
         app.applicationStateChanged.connect(self._refresh_visibility)
-        app.installEventFilter(self)
+        observe_app_events(app, self, _REEVALUATE_EVENTS)
 
     @property
     def is_visible(self) -> bool:

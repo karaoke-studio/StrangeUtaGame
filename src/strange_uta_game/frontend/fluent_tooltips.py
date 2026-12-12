@@ -8,6 +8,8 @@ from PyQt6.QtCore import QEvent, QObject
 from PyQt6.QtWidgets import QApplication, QWidget
 from qfluentwidgets import ToolTipFilter, ToolTipPosition
 
+from strange_uta_game.frontend.app_events import observe_app_events
+
 _FILTER_ATTRIBUTE = "_strange_uta_game_fluent_tooltip_filter"
 _MANAGER_ATTRIBUTE = "_strange_uta_game_fluent_tooltip_manager"
 
@@ -45,7 +47,7 @@ def install_fluent_tooltips(app: QApplication | None = None) -> None:
     manager = getattr(app, _MANAGER_ATTRIBUTE, None)
     if manager is None:
         manager = _FluentToolTipManager(app)
-        app.installEventFilter(manager)
+        observe_app_events(app, manager, (QEvent.Type.ToolTipChange,))
         setattr(app, _MANAGER_ATTRIBUTE, manager)
 
     for widget in app.allWidgets():

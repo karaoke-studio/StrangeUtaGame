@@ -5,6 +5,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QEvent, QObject, Qt
 from PyQt6.QtWidgets import QApplication, QDialog
 
+from strange_uta_game.frontend.app_events import observe_app_events
+
 
 def install_frameless_native_sibling_guard(app: QApplication) -> None:
     """Prevent native child widgets from promoting their siblings.
@@ -49,6 +51,6 @@ def install_non_modal_dialog_policy(app: QApplication) -> None:
         return
 
     event_filter = _NonModalDialogFilter(app)
-    app.installEventFilter(event_filter)
+    observe_app_events(app, event_filter, (QEvent.Type.Show,))
     # Keep a Python reference for the lifetime of the application.
     app._sug_non_modal_dialog_filter = event_filter  # type: ignore[attr-defined]

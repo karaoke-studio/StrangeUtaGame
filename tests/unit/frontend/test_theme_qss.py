@@ -95,3 +95,59 @@ def test_forced_theme_tracks_system_for_return_to_auto(qapp, monkeypatch):
     finally:
         theme._system_is_dark = previous
         theme.mode = original
+
+
+def test_fluent_qss_change_does_not_require_a_second_polish(qapp, monkeypatch):
+    original = theme.mode
+    button = PushButton("test")
+    button.show()
+    revisions = []
+    refresh = theme._refresh_widget
+
+    def record(widget):
+        if widget is button:
+            # The visible walk should find the new revision already installed.
+            revisions.append(getattr(widget, "_sug_theme_revision", None))
+        refresh(widget)
+
+    monkeypatch.setattr(theme, "_refresh_widget", record)
+    try:
+        theme.mode = ThemeMode.LIGHT if theme.is_dark else ThemeMode.DARK
+        assert revisions == [theme._revision]
+        assert button.styleSheet() == getStyleSheet(styleSheetManager.source(button))
+    finally:
+        button.close()
+        button.deleteLater()
+        theme.mode = original
+
+
+def test_fulltext_editor_defers_highlighting_until_visible(qapp, monkeypatch):
+    from strange_uta_game.frontend.editor.fulltext_interface import RubyInterface
+
+    original = theme.mode
+    editor = RubyInterface()
+    editor.text_edit.setPlainText("[00:03.00]test")
+    calls = []
+    refresh = editor._highlighter.rehighlight_with_theme
+
+    def record():
+        calls.append(theme.is_dark)
+        refresh()
+
+    monkeypatch.setattr(editor._highlighter, "rehighlight_with_theme", record)
+    try:
+        for mode in (ThemeMode.DARK, ThemeMode.LIGHT, ThemeMode.DARK):
+            theme.mode = mode
+        assert not calls
+        editor.show()
+        assert calls == [True]
+        assert editor._highlighter._formats["start"].foreground().color() == theme.syntax_timestamp
+        editor.hide()
+        editor.show()
+        assert calls == [True]
+        theme.mode = ThemeMode.LIGHT
+        assert calls == [True, False]
+    finally:
+        editor.close()
+        editor.deleteLater()
+        theme.mode = original

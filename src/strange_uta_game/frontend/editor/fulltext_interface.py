@@ -331,8 +331,10 @@ class _TimedFormatHighlighter(QSyntaxHighlighter):
 
     def rehighlight_with_theme(self):
         """主题切换后重建颜色并重刷。"""
-        self._formats = self._build_formats()
-        self.rehighlight()
+        formats = self._build_formats()
+        if formats != self._formats:
+            self._formats = formats
+            self.rehighlight()
 
     def highlightBlock(self, text: str) -> None:
         # 分隔符着色仅限合规块内（不合规的 {..} 当普通文字，不着色）
@@ -708,6 +710,7 @@ class RubyInterface(QWidget):
         self.text_edit.zoom_requested.connect(self._on_zoom_requested)
         # 主题切换时刷新着色 / 行号栏 / 当前行高亮颜色
         from strange_uta_game.frontend.theme import theme
+        self._theme_refresh_pending = False
         theme.changed.connect(self._on_theme_changed)
         layout.addWidget(self.text_edit, stretch=1)
 
@@ -902,6 +905,17 @@ class RubyInterface(QWidget):
 
     def _on_theme_changed(self):
         """主题切换：重建着色配色、刷新行号栏与当前行高亮。"""
+        self._theme_refresh_pending = not self.isVisible()
+        if not self._theme_refresh_pending:
+            self._refresh_theme()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self._theme_refresh_pending:
+            self._theme_refresh_pending = False
+            self._refresh_theme()
+
+    def _refresh_theme(self):
         if hasattr(self, "_highlighter"):
             self._highlighter.rehighlight_with_theme()
         self.text_edit._line_number_area.update()
