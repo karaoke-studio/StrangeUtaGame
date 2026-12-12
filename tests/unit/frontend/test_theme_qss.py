@@ -146,7 +146,10 @@ def test_fulltext_editor_defers_highlighting_until_visible(qapp, monkeypatch):
         editor.show()
         assert calls == [True]
         assert editor._highlighter._formats["start"].foreground().color() == theme.syntax_timestamp
+        theme.refresh_accent()
+        assert calls == [True]
         editor.hide()
+        theme.refresh_accent()
         editor.show()
         assert calls == [True]
         theme.mode = ThemeMode.LIGHT
@@ -242,3 +245,72 @@ def test_hidden_fluent_render_uses_latest_theme_without_show(qapp):
     finally:
         button.deleteLater()
         theme.mode = original
+
+
+def test_refresh_accent_updates_fluent_without_changing_mode_or_editor(qapp, monkeypatch):
+    from PyQt6.QtGui import QColor
+    from qfluentwidgets import PrimaryPushButton, themeColor
+
+    previous_mode, previous_accent = theme.mode, qconfig.get(qconfig.themeColor)
+    theme.mode = ThemeMode.LIGHT
+    visible = PrimaryPushButton("visible")
+    hidden = PrimaryPushButton("hidden")
+    visible.show()
+    hidden.ensurePolished()
+    original_qss = hidden.styleSheet()
+    editor_colors = theme.colors
+    playhead = theme.accent_primary
+    calls = []
+    monkeypatch.setattr(theme, "_sync_dialog_titlebar_theme", lambda: calls.append("native"))
+    monkeypatch.setattr(qapp, "setStyleSheet", lambda *_: calls.append("global"))
+    try:
+        qconfig.set(qconfig.themeColor, QColor("#2843af"), save=False)
+        theme.refresh_accent()
+        assert theme.mode is ThemeMode.LIGHT
+        assert theme.colors is editor_colors
+        assert theme.accent_primary == playhead
+        assert themeColor().name() in visible.styleSheet().lower()
+        assert hidden.styleSheet() == original_qss
+        assert not calls
+        hidden.show()
+        assert hidden.styleSheet() == visible.styleSheet()
+
+        # A hidden control may also have missed a complete mode change.
+        hidden.hide()
+        theme.mode = ThemeMode.DARK
+        theme.refresh_accent()
+        hidden.show()
+        assert hidden.styleSheet() == getStyleSheet(styleSheetManager.source(hidden), FluentTheme.DARK)
+        assert hidden.styleSheet() == visible.styleSheet()
+    finally:
+        for button in (visible, hidden):
+            button.close()
+            button.deleteLater()
+        qconfig.set(qconfig.themeColor, previous_accent, save=False)
+        theme.refresh_accent()
+        theme.mode = previous_mode
+
+
+def test_accent_refresh_preserves_waveform_cache_and_recolors_page_marker(qapp, monkeypatch):
+    from PyQt6.QtGui import QColor
+    from qfluentwidgets import themeColor
+    from strange_uta_game.frontend.editor.timing.timeline_widget import WaveformDisplay
+    from strange_uta_game.frontend.export.kirakara_page_dialog import KirakaraPage, _KirakaraPageCard
+
+    original = qconfig.get(qconfig.themeColor)
+    waveform = WaveformDisplay()
+    card = _KirakaraPageCard(0, KirakaraPage((), ""), "")
+    card.show()
+    invalidations = []
+    monkeypatch.setattr(waveform, "_invalidate_static_layer", lambda: invalidations.append(True))
+    try:
+        qconfig.set(qconfig.themeColor, QColor("#2857cf"), save=False)
+        theme.refresh_accent()
+        assert not invalidations
+        assert card._marker.palette().windowText().color().name() == themeColor().name()
+    finally:
+        waveform.deleteLater()
+        card.close()
+        card.deleteLater()
+        qconfig.set(qconfig.themeColor, original, save=False)
+        theme.refresh_accent()

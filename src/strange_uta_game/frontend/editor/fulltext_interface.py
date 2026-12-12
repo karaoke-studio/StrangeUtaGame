@@ -711,7 +711,7 @@ class RubyInterface(QWidget):
         # 主题切换时刷新着色 / 行号栏 / 当前行高亮颜色
         from strange_uta_game.frontend.theme import theme
         self._theme_refresh_pending = False
-        theme.changed.connect(self._on_theme_changed)
+        theme.editorColorsChanged.connect(self._on_theme_changed)
         layout.addWidget(self.text_edit, stretch=1)
 
         self._find_shortcut = QShortcut(QKeySequence.StandardKey.Find, self.text_edit)

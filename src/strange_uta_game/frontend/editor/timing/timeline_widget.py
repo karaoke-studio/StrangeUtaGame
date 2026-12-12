@@ -321,7 +321,7 @@ class WaveformDisplay(QWidget):
         self.setMouseTracking(True)
 
         # 监听主题变化，触发重绘
-        theme.changed.connect(self._on_theme_changed)
+        theme.editorColorsChanged.connect(self._on_theme_changed)
 
     def _invalidate_static_layer(self) -> None:
         self._static_layer = None

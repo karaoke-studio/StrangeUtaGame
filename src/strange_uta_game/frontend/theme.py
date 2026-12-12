@@ -23,7 +23,7 @@ from typing import Callable, Optional
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal, QObject, QTimer
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QScrollBar, QWidget
+from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QProgressBar, QScrollBar, QWidget
 
 from strange_uta_game.frontend.app_events import observe_app_events
 from strange_uta_game.frontend.background_throttle import background_throttle
@@ -398,6 +398,7 @@ class Theme(QObject):
 
     changing = pyqtSignal()  # 宿主先更新选择器和强调色，再统一刷新 Fluent 样式
     changed = pyqtSignal()  # 主题变化信号
+    editorColorsChanged = pyqtSignal()  # 编辑器色板变化，单独更换界面强调色时不触发
 
     _instance: Optional[Theme] = None
 
@@ -419,6 +420,7 @@ class Theme(QObject):
         self._poll_timer: Optional[QTimer] = None
         self._is_win10: bool = self._detect_windows_version()
         self._revision = 0
+        self._mode_revision = 0
         self._palette_customizer: Optional[Callable[[QPalette, bool], None]] = None
         self._titlebar_filter: Optional[_DialogTitleBarThemeFilter] = None
 
@@ -725,21 +727,30 @@ class Theme(QObject):
             return
         app.setStyleSheet(self._build_global_qss())
 
-    def _apply_theme_change(self) -> None:
+    def _apply_theme_change(self, *, accent_only: bool = False) -> None:
         """应用主题变更（统一入口）"""
-        self._invalidate()
+        if not accent_only:
+            self._invalidate()
         if self._titlebar_filter is None:
             # 有些嵌入宿主在 QApplication 构造前已导入 theme。
             self._apply_global_qss()
             self._setup_system_theme_listener()
             self._setup_dialog_titlebar_sync()
         self._revision += 1
+        if not accent_only:
+            self._mode_revision = self._revision
         self.changing.emit()
         self._sync_app_palette()
-        self._apply_qfluentwidgets_theme()
+        self._apply_qfluentwidgets_theme(accent_only=accent_only)
         self._refresh_visible_widgets()
-        self._sync_dialog_titlebar_theme()
+        if not accent_only:
+            self._sync_dialog_titlebar_theme()
+            self.editorColorsChanged.emit()
         self.changed.emit()
+
+    def refresh_accent(self) -> None:
+        """Refresh the host UI accent without changing mode or editor colors."""
+        self._apply_theme_change(accent_only=True)
 
     def _reapply_win11_appearance(self) -> None:
         """系统覆盖强制模式时恢复调色板和原生外观，不重复通知业务界面。"""
@@ -747,6 +758,7 @@ class Theme(QObject):
             return
         self._sync_app_palette()
         self._revision += 1
+        self._mode_revision = self._revision
         self._apply_qfluentwidgets_theme(restore=True)
         self._refresh_visible_widgets()
         self._sync_dialog_titlebar_theme()
@@ -787,13 +799,15 @@ class Theme(QObject):
         """清除颜色缓存"""
         self._colors = None
 
-    def _apply_qfluentwidgets_theme(self, *, restore: bool = False) -> None:
+    def _apply_qfluentwidgets_theme(self, *, restore: bool = False, accent_only: bool = False) -> None:
         from qfluentwidgets import Theme as QfwTheme, qconfig
         from qfluentwidgets.common.style_sheet import renderQss, styleSheetManager
 
         target = QfwTheme.DARK if self.is_dark else QfwTheme.LIGHT
         if not restore or qconfig.theme != target:
-            qconfig.set(qconfig.themeMode, target, save=False)
+            accent_only = accent_only and qconfig.theme == target
+            if not accent_only:
+                qconfig.set(qconfig.themeMode, target, save=False)
             # setTheme(lazy=True) 会把已登记的组合样式再次包入组合，随切换次数
             # 累积。只读取既有 source。隐藏控件的待刷新标志放在 Python 侧，
             # 避免第一次切换时给数千个控件逐个派发 DynamicPropertyChange。
@@ -804,17 +818,22 @@ class Theme(QObject):
                 if sip.isdeleted(widget):
                     styleSheetManager.deregister(widget)
                 elif widget.isVisible():
-                    widget._sug_fluent_pending = False
-                    if widget.property("dirty-qss"):
-                        widget.setProperty("dirty-qss", False)
+                    dirty = widget.property("dirty-qss")
                     raw = source.content(target)
+                    if (accent_only and not dirty and not getattr(widget, "_sug_fluent_pending", False)
+                            and "--ThemeColor" not in raw):
+                        continue
+                    widget._sug_fluent_pending = False
+                    if dirty:
+                        widget.setProperty("dirty-qss", False)
                     if raw not in rendered:
                         rendered[raw] = renderQss(raw)
                     self._set_fluent_qss(widget, rendered[raw])
                 else:
                     widget._sug_fluent_pending = True
         # MSFluentWindow 在此重新同步 Mica。
-        qconfig.themeChangedFinished.emit()
+        if not accent_only:
+            qconfig.themeChangedFinished.emit()
 
     def _set_fluent_qss(self, widget: QWidget, qss: str) -> None:
         if widget.styleSheet() != qss:
@@ -841,9 +860,19 @@ class Theme(QObject):
             if widget in styleSheetManager.widgets:
                 qss = getStyleSheet(styleSheetManager.source(widget))
                 self._set_fluent_qss(widget, qss)
-        if getattr(widget, "_sug_theme_revision", None) == self._revision:
+        previous = getattr(widget, "_sug_theme_revision", -1)
+        if previous == self._revision:
             return
-        self._prepare_widget(widget)
+        if previous >= self._mode_revision:
+            widget._sug_theme_revision = self._revision
+            # Palette changes stop at QSS boundaries. Progress chunks also
+            # cache palette(accent) in the style until polished again.
+            QApplication.sendEvent(widget, QEvent(QEvent.Type.ApplicationPaletteChange))
+            if not isinstance(widget, QProgressBar):
+                widget.update()
+                return
+        else:
+            self._prepare_widget(widget)
         if (
             widget.testAttribute(Qt.WidgetAttribute.WA_StyleSheetTarget)
             or isinstance(widget, (QHeaderView, QScrollBar))

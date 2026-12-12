@@ -23,7 +23,7 @@ from qfluentwidgets import (
     SimpleCardWidget,
     StrongBodyLabel,
     TransparentPushButton,
-    themeColor,
+    setCustomStyleSheet,
 )
 
 from strange_uta_game.backend.infrastructure.exporters.kasugamuki_romaji_exporter import (
@@ -70,7 +70,8 @@ class _KirakaraPageCard(SimpleCardWidget):
             )
         )
         self._marker = CaptionLabel()
-        self._marker.setStyleSheet(f"color: {themeColor().name()};")
+        marker_style = "CaptionLabel { color: --ThemeColorPrimary; }"
+        setCustomStyleSheet(self._marker, marker_style, marker_style)
         row.addWidget(self._marker)
         row.addStretch()
         self._reset = TransparentPushButton(self.tr("恢复自动"))
