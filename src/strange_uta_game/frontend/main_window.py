@@ -322,7 +322,7 @@ class MainWindow(MSFluentWindow):
         self._pending_error_msg: Optional[str] = None
 
         # 监听主题变化，更新 Win10 兜底背景色
-        theme.changed.connect(self._on_theme_changed)
+        theme.changing.connect(self._on_theme_changed)
 
         # 启动时清空上一次会话的 LLM 注音日志（.cache/llm_ruby/）。
         # 历史方案是「启动 + 退出双清」，但退出清会把崩溃前的请求/响应一并删掉，
@@ -668,7 +668,7 @@ class MainWindow(MSFluentWindow):
     def _on_theme_changed(self):
         """主题变化时更新 Win10 兜底背景色"""
         try:
-            self._apply_win10_fallback_bg()
+            self.setProperty("sugDark", theme.is_dark)
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
@@ -710,13 +710,33 @@ class MainWindow(MSFluentWindow):
         解决方案：无论深浅色均设置纯色背景，完全覆盖 Mica，保证
         强制模式和跟随系统模式下视觉一致。
         """
-        if theme.is_dark:
-            bg = theme.bg_primary.name()
-            self.setStyleSheet(f"MSFluentWindow {{ background-color: {bg}; }}")
-        else:
-            # 浅色背景：用 #F9F9F9 而非空字符串，确保覆盖掉任何残留的
-            # 深色 Mica 材质（强制浅色 + 系统深色的场景）。
-            self.setStyleSheet("MSFluentWindow { background-color: #F9F9F9; }")
+        from qfluentwidgets.common.style_sheet import styleSheetManager
+
+        # Fluent 默认在整个页面栈上替换 FLUENT_WINDOW，所有隐藏界面都会
+        # 被重算。这里只有栈的边框和底色需要随主题变，标题栏仍交给 Fluent。
+        styleSheetManager.deregister(self.stackedWidget)
+        self.stackedWidget.setProperty("dirty-qss", False)
+        self.stackedWidget.setStyleSheet("")
+        self.setProperty("sugDark", theme.is_dark)
+        self.setStyleSheet("""
+            MSFluentWindow { background-color: #F9F9F9; }
+            MSFluentWindow[sugDark="true"] { background-color: #1E1E1E; }
+            MSFluentWindow > StackedWidget {
+                border: 1px solid rgba(0, 0, 0, 0.068);
+                border-right: none;
+                border-bottom: none;
+                border-top-left-radius: 10px;
+                background-color: rgba(255, 255, 255, 0.5);
+            }
+            MSFluentWindow[sugDark="true"] > StackedWidget {
+                border-color: rgba(0, 0, 0, 0.18);
+                background-color: rgba(255, 255, 255, 0.0314);
+            }
+            MSFluentWindow > StackedWidget[isTransparent=true] {
+                background-color: transparent;
+                border: none;
+            }
+        """)
 
     def _init_interfaces(self):
         """初始化所有子界面"""

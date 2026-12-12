@@ -20,9 +20,10 @@ import sys
 from enum import Enum, auto
 from typing import Optional
 
+from PyQt6 import sip
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal, QObject, QTimer
 from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication, QDialog, QWidget
+from PyQt6.QtWidgets import QApplication, QDialog, QHeaderView, QScrollBar, QWidget
 
 from strange_uta_game.frontend.background_throttle import background_throttle
 
@@ -364,21 +365,20 @@ def _apply_native_titlebar_theme(dialog: QDialog, dark: bool) -> None:
 
 
 class _DialogTitleBarThemeFilter(QObject):
-    """弹窗显示（或原生窗口重建）时，把原生标题栏明暗同步为当前主题。
-
-    应用级事件过滤器：无需逐个弹窗改造，现有及未来新增的 QDialog 全部
-    覆盖（与 dialog_policy 的非模态弹窗策略同一手法）。
-    """
+    """共用一个应用级过滤器，处理控件首次样式、隐藏页补刷和弹窗标题栏。"""
 
     def __init__(self, theme_ref: Theme):
         super().__init__(theme_ref)
         self._theme = theme_ref
 
     def eventFilter(self, watched, event) -> bool:  # noqa: N802
-        if (
-            event.type() in (QEvent.Type.Show, QEvent.Type.WinIdChange)
-            and isinstance(watched, QDialog)
-        ):
+        kind = event.type()
+        if kind in (QEvent.Type.Polish, QEvent.Type.Show) and isinstance(watched, QWidget):
+            if kind == QEvent.Type.Polish:
+                self._theme._prepare_widget(watched)
+            elif self._theme._revision:
+                self._theme._refresh_widget(watched)
+        if kind in (QEvent.Type.Show, QEvent.Type.WinIdChange) and isinstance(watched, QDialog):
             _apply_native_titlebar_theme(watched, self._theme.is_dark)
         return False
 
@@ -390,6 +390,7 @@ class Theme(QObject):
     监听系统主题变化，自动更新颜色方案。
     """
 
+    changing = pyqtSignal()  # 宿主先更新选择器和强调色，再统一刷新 Fluent 样式
     changed = pyqtSignal()  # 主题变化信号
 
     _instance: Optional[Theme] = None
@@ -411,8 +412,7 @@ class Theme(QObject):
         self._system_is_dark: bool = False
         self._poll_timer: Optional[QTimer] = None
         self._is_win10: bool = self._detect_windows_version()
-        self._refreshing_widgets: bool = False
-        self._refresh_widgets_pending: bool = False
+        self._revision = 0
         self._titlebar_filter: Optional[_DialogTitleBarThemeFilter] = None
 
         # 检测初始系统主题
@@ -583,17 +583,11 @@ class Theme(QObject):
         其 lazy 更新会在下一个 singleShot(0) 触发。用 double-singleShot(0)
         确保在那之后再重新强制我们的主题外观（标题栏 + 窗口背景色）。
         """
-        if self._mode != ThemeMode.AUTO:
-            # double-singleShot(0)：
-            #   pass 1 → 排在 qfluentwidgets lazy-singleShot 之后入队
-            #   pass 2 → 确保 qfluentwidgets 的延迟更新全部 settle 后再覆盖
-            QTimer.singleShot(0, lambda: QTimer.singleShot(0, self._reapply_win11_appearance))
-            return
-
         old_dark = self._system_is_dark
-        self._system_is_dark = (scheme == Qt.ColorScheme.Dark)
-
-        if old_dark != self._system_is_dark:
+        self._system_is_dark = scheme == Qt.ColorScheme.Dark
+        if self._mode != ThemeMode.AUTO:
+            QTimer.singleShot(0, lambda: QTimer.singleShot(0, self._reapply_win11_appearance))
+        elif old_dark != self._system_is_dark:
             self._apply_theme_change()
 
     def _sync_app_palette(self) -> None:
@@ -657,53 +651,53 @@ class Theme(QObject):
         其余原生控件（QGroupBox / QMessageBox / QDialogButtonBox 按钮等）已统一改用
         Fluent 控件接管，不在此处理。
         """
-        dark = self.colors.is_dark
-        # 滚动条滑块：深色用半透明白、浅色用半透明黑，hover 加深
-        handle = "rgba(255, 255, 255, 0.28)" if dark else "rgba(0, 0, 0, 0.28)"
-        handle_hover = "rgba(255, 255, 255, 0.45)" if dark else "rgba(0, 0, 0, 0.45)"
-        tooltip_bg = "#2D2D2D" if dark else "#FFFFDC"
-        tooltip_text = "#FFFFFF" if dark else "#000000"
-        tooltip_border = "#555555" if dark else "#A0A0A0"
-        header_bg = "#2D2D2D" if dark else "#F0F0F0"
-        header_hover = "#3E3E3E" if dark else "#E5E5E5"
-        header_text = "#CCCCCC" if dark else "#333333"
-        header_border = "#3E3E3E" if dark else "#DDDDDD"
-        return f"""
-        /* ── Win10 原生悬浮提示（palette 的 ToolTipBase/Text 在该平台不可靠）── */
-        QToolTip {{
-            color: {tooltip_text};
-            background-color: {tooltip_bg};
-            border: 1px solid {tooltip_border};
+        # 两套规则只安装一次。替换 QApplication QSS 会沿每层父子关系重复
+        # 发送 StyleChange；即使只改一个滚动条颜色也会波及所有隐藏页面。
+        return """
+        QToolTip {
+            color: #000000;
+            background-color: #FFFFDC;
+            border: 1px solid #A0A0A0;
             padding: 4px;
-        }}
-
-        /* ── 原生表格表头（应用演唱者、按行设置演唱者等对话框）── */
-        QHeaderView::section {{
-            color: {header_text};
-            background-color: {header_bg};
+        }
+        QToolTip[sugDark="true"] {
+            color: #FFFFFF;
+            background-color: #2D2D2D;
+            border-color: #555555;
+        }
+        QHeaderView::section {
+            color: #333333;
+            background-color: #F0F0F0;
             border: none;
-            border-right: 1px solid {header_border};
-            border-bottom: 1px solid {header_border};
+            border-right: 1px solid #DDDDDD;
+            border-bottom: 1px solid #DDDDDD;
             padding: 4px;
-        }}
-        QHeaderView::section:hover {{ background-color: {header_hover}; }}
-
-        /* ── 原生滚动条（波形 timeline / karaoke 预览的独立滑条）── */
-        QScrollBar:vertical, QScrollBar:horizontal {{
+        }
+        QHeaderView::section:hover { background-color: #E5E5E5; }
+        QHeaderView[sugDark="true"]::section {
+            color: #CCCCCC;
+            background-color: #2D2D2D;
+            border-right: 1px solid #3E3E3E;
+            border-bottom: 1px solid #3E3E3E;
+        }
+        QHeaderView[sugDark="true"]::section:hover { background-color: #3E3E3E; }
+        QScrollBar:vertical, QScrollBar:horizontal {
             background: transparent;
             border: none;
-        }}
-        QScrollBar::handle:vertical, QScrollBar::handle:horizontal {{
-            background: {handle};
+        }
+        QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+            background: rgba(0, 0, 0, 0.28);
             border-radius: 4px;
-        }}
-        QScrollBar::handle:vertical {{ min-height: 24px; }}
-        QScrollBar::handle:horizontal {{ min-width: 24px; }}
-        QScrollBar::handle:hover {{ background: {handle_hover}; }}
-        QScrollBar::add-line, QScrollBar::sub-line {{
+        }
+        QScrollBar::handle:vertical { min-height: 24px; }
+        QScrollBar::handle:horizontal { min-width: 24px; }
+        QScrollBar::handle:hover { background: rgba(0, 0, 0, 0.45); }
+        QScrollBar[sugDark="true"]::handle { background: rgba(255, 255, 255, 0.28); }
+        QScrollBar[sugDark="true"]::handle:hover { background: rgba(255, 255, 255, 0.45); }
+        QScrollBar::add-line, QScrollBar::sub-line {
             width: 0px; height: 0px; background: none; border: none;
-        }}
-        QScrollBar::add-page, QScrollBar::sub-page {{ background: none; }}
+        }
+        QScrollBar::add-page, QScrollBar::sub-page { background: none; }
         """
 
     def _apply_global_qss(self) -> None:
@@ -716,37 +710,28 @@ class Theme(QObject):
     def _apply_theme_change(self) -> None:
         """应用主题变更（统一入口）"""
         self._invalidate()
+        if self._titlebar_filter is None:
+            # 有些嵌入宿主在 QApplication 构造前已导入 theme。
+            self._apply_global_qss()
+            self._setup_system_theme_listener()
+            self._setup_dialog_titlebar_sync()
+        self._revision += 1
+        self.changing.emit()
         self._sync_app_palette()
-        self._apply_global_qss()
-        self._apply_qfluentwidgets_theme(lazy=True)
-        self._refresh_all_widgets()
+        self._apply_qfluentwidgets_theme()
+        self._refresh_visible_widgets()
         self._sync_dialog_titlebar_theme()
         self.changed.emit()
 
     def _reapply_win11_appearance(self) -> None:
-        """Win11 专用：重新强制主题外观（全量刷新）。
-
-        在两种场景下通过 double-singleShot(0) 延迟调用：
-        1. 强制模式下系统主题改变时 —— Qt 平台层已把系统 QPalette 更新为暗色，
-           若不进行全量刷新，用 autoFillBackground 或 QPalette 渲染背景的子界面
-           仍会跟着系统暗色走；
-        2. 用户手动切换主题时，确保 event loop 完全 settle 后标题栏/背景状态正确。
-
-        与 _apply_theme_change 的区别：
-        - _sync_app_palette()：在 setTheme 之前先强制 QPalette，覆盖 Qt 平台层刚
-          写入的系统 dark palette，使 autoFillBackground 控件立即呈现正确背景；
-        - lazy=False：对 styleSheetManager 中的 **所有** 控件（含隐藏页）立即写入
-          正确的 QSS，不依赖 DirtyStyleSheetWatcher 的延迟机制，从根本上消除
-          「隐藏子界面切出来时仍显示系统颜色」的问题；
-        - _refresh_all_widgets()：unpolish/polish 所有可见控件，使样式重新生效；
-        - 不重复调用 _invalidate()，因 _mode 未变，颜色缓存无需重建。
-        """
+        """系统覆盖强制模式时恢复调色板和原生外观，不重复通知业务界面。"""
+        if self._mode == ThemeMode.AUTO:
+            return
         self._sync_app_palette()
-        self._apply_global_qss()
-        self._apply_qfluentwidgets_theme(lazy=False)
-        self._refresh_all_widgets()
+        self._apply_qfluentwidgets_theme(restore=True)
+        self._revision += 1
+        self._refresh_visible_widgets()
         self._sync_dialog_titlebar_theme()
-        self.changed.emit()
 
     @property
     def mode(self) -> ThemeMode:
@@ -756,14 +741,15 @@ class Theme(QObject):
     def mode(self, value: ThemeMode) -> None:
         if self._mode == value:
             return
+        was_dark = self.is_dark
         self._mode = value
-        self._apply_theme_change()
-        # Win11：setTheme(lazy=True) 触发的 DwmAttribute / MSFluentWindow stylesheet
-        # 更新可能在 _apply_theme_change 的 processEvents() 之后仍有残留。
-        # 用 double-singleShot(0) 在 event loop 完全 settle 后再 re-assert 一次，
-        # 确保标题栏颜色和 Mica 覆盖背景色都处于正确状态。
-        if not self._is_win10:
-            QTimer.singleShot(0, lambda: QTimer.singleShot(0, self._reapply_win11_appearance))
+        if value == ThemeMode.AUTO and self._is_win10:
+            self._detect_system_theme()
+        if self.is_dark != was_dark or self._titlebar_filter is None:
+            self._apply_theme_change()
+        else:
+            # 在系统和固定模式之间切换，即使明暗相同也重新确认原生标题栏。
+            self._sync_dialog_titlebar_theme()
 
     @property
     def is_dark(self) -> bool:
@@ -783,72 +769,66 @@ class Theme(QObject):
         """清除颜色缓存"""
         self._colors = None
 
-    def _apply_qfluentwidgets_theme(self, lazy: bool = True) -> None:
-        """同步应用 qfluentwidgets 主题。
+    def _apply_qfluentwidgets_theme(self, *, restore: bool = False) -> None:
+        from qfluentwidgets import Theme as QfwTheme, qconfig
+        from qfluentwidgets.common.style_sheet import getStyleSheet, styleSheetManager
 
-        Parameters
-        ----------
-        lazy : bool
-            True（默认）：仅对可见控件立即更新，隐藏控件标记 dirty-qss。
-            False：对 styleSheetManager 内所有控件立即写入 QSS（含隐藏控件），
-                   消除依赖 DirtyStyleSheetWatcher 时序的隐患。
+        target = QfwTheme.DARK if self.is_dark else QfwTheme.LIGHT
+        if not restore or qconfig.theme != target:
+            qconfig.set(qconfig.themeMode, target, save=False)
+            # setTheme(lazy=True) 会把已登记的组合样式再次包入组合，随切换次数
+            # 累积。沿用 DirtyStyleSheetWatcher，但只读取既有 source。
+            for widget, source in list(styleSheetManager.items()):
+                if sip.isdeleted(widget):
+                    styleSheetManager.deregister(widget)
+                elif widget.isVisible():
+                    widget.setProperty("dirty-qss", False)
+                    qss = getStyleSheet(source, target)
+                    if widget.styleSheet() != qss:
+                        widget.setStyleSheet(qss)
+                else:
+                    widget.setProperty("dirty-qss", True)
+        # MSFluentWindow 在此重新同步 Mica。
+        qconfig.themeChangedFinished.emit()
 
-        Win10 上需要多次调用以确保所有控件正确更新。
-        """
-        try:
-            from qfluentwidgets import setTheme, Theme as QfwTheme
-            target = QfwTheme.DARK if self.is_dark else QfwTheme.LIGHT
-            setTheme(target, lazy=lazy)
-            # Win10 兼容：某些控件需要额外的强制刷新
-            if self._is_win10:
-                app = QApplication.instance()
-                if app:
-                    app.processEvents()
-                    setTheme(target, lazy=lazy)
-        except Exception:
-            pass
+    def _prepare_widget(self, widget: QWidget) -> None:
+        widget._sug_theme_revision = self._revision
+        if isinstance(widget, (QHeaderView, QScrollBar)) or widget.inherits("QTipLabel"):
+            widget.setProperty("sugDark", self.is_dark)
 
-    def _refresh_all_widgets(self) -> None:
-        """强制刷新所有顶层窗口及其子控件的样式表。
+    def _refresh_widget(self, widget: QWidget) -> None:
+        # 在 Show 时先于局部样式处理待更新的 Fluent QSS，避免首帧 Paint
+        # 内改写父控件样式，或覆盖业务控件刚写入的配色。
+        if widget.property("dirty-qss"):
+            from qfluentwidgets.common.style_sheet import getStyleSheet, styleSheetManager
 
-        注意：qfluentwidgets 主题的应用（setTheme）已在 _apply_theme_change()
-        中调用过一次；这里只负责 unpolish/polish 刷新，不重复调用 setTheme，
-        避免多次调用引发控件中间状态渲染异常。
-        """
-        if self._refreshing_widgets:
-            self._refresh_widgets_pending = True
+            widget.setProperty("dirty-qss", False)
+            if widget in styleSheetManager.widgets:
+                qss = getStyleSheet(styleSheetManager.source(widget))
+                if widget.styleSheet() != qss:
+                    widget.setStyleSheet(qss)
+        if getattr(widget, "_sug_theme_revision", None) == self._revision:
             return
+        self._prepare_widget(widget)
+        style = widget.style()
+        style.unpolish(widget)
+        style.polish(widget)
+        widget.update()
+
+    def _refresh_visible_widgets(self) -> None:
+        """父控件先更新。隐藏子树在 Show 时补齐，期间不嵌套事件循环。"""
         app = QApplication.instance()
         if not app:
             return
-
-        self._refreshing_widgets = True
-        try:
-            for _ in range(2):
-                self._refresh_widgets_pending = False
-                # 先让 setTheme(lazy=True) 排队的事件跑完
-                app.processEvents()
-                # 遍历所有顶层窗口，强制重新 polish
-                for widget in app.topLevelWidgets():
-                    self._update_widget_style(widget)
-                # 再刷新一次，确保 polish 触发的重绘已入队
-                app.processEvents()
-                if not self._refresh_widgets_pending:
-                    break
-        finally:
-            self._refreshing_widgets = False
-
-    def _update_widget_style(self, widget) -> None:
-        """递归更新控件及其子控件的样式"""
-        # 强制重新应用样式表
-        widget.style().unpolish(widget)
-        widget.style().polish(widget)
-        widget.update()
-        # 递归处理子控件
-        for child in widget.findChildren(QWidget):
-            child.style().unpolish(child)
-            child.style().polish(child)
-            child.update()
+        pending = list(app.topLevelWidgets())
+        while pending:
+            widget = pending.pop()
+            if sip.isdeleted(widget) or not widget.isVisible():
+                continue
+            self._refresh_widget(widget)
+            pending.extend(child for child in widget.findChildren(
+                QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
+            ) if not child.isWindow())
 
     def refresh(self) -> None:
         """刷新主题（重新检测系统主题）"""
