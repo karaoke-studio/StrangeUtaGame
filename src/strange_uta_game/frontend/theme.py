@@ -944,11 +944,27 @@ def _patch_round_menu() -> None:
     """
     try:
         from qfluentwidgets import RoundMenu, MenuAnimationType
+        from PyQt6 import sip
+
         _orig_init = RoundMenu.__init__
         _orig_exec = RoundMenu.exec
+        _orig_set_style = RoundMenu.setStyle
+
+        def _set_style(self, style):
+            # RoundMenu creates a private Fusion style in __init__. setStyle
+            # only retains a Python reference. GC can clear it between
+            # deleteLater() and the last native Polish/FontChange event.
+            if (getattr(self, "_sug_creating_menu", False) and style is not None
+                    and sip.ispyowned(style) and style.parent() is None):
+                style.setParent(self)
+            _orig_set_style(self, style)
 
         def _slim_init(self, *args, **kwargs):
-            _orig_init(self, *args, **kwargs)
+            self._sug_creating_menu = True
+            try:
+                _orig_init(self, *args, **kwargs)
+            finally:
+                self._sug_creating_menu = False
             self.setShadowEffect(blurRadius=2, offset=(0, 1))
             self.hBoxLayout.setContentsMargins(1, 1, 1, 2)
 
@@ -966,6 +982,7 @@ def _patch_round_menu() -> None:
                 pass
             _orig_exec(self, pos, ani=False, aniType=MenuAnimationType.FADE_IN_DROP_DOWN)
 
+        RoundMenu.setStyle = _set_style
         RoundMenu.__init__ = _slim_init
         RoundMenu.exec = _no_ani_exec
     except Exception:

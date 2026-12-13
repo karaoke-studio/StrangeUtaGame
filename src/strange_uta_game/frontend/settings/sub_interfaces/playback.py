@@ -10,14 +10,16 @@ from .base import SubSettingInterface
 
 
 class PlaybackSubInterface(SubSettingInterface):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, defer_cards=False):
         super().__init__(parent)
-        self._init_ui()
+        if not defer_cards:
+            for _ in self.build_cards():
+                pass
 
     _HQ_SPEED_DESC = ("开启后无爆音，但倍速切换可能有延迟，且需占用 .cache 进行离线预渲染；"
                       "关闭后占用较小、切换即时，但可能会有爆音。默认开启。")
 
-    def _init_ui(self):
+    def build_cards(self):
         # 类常量 .ts 抽取器拿不到字面参数；显式 self.tr 让源串落入本类
         # 上下文，运行时 tr(self._HQ_SPEED_DESC) 才能命中翻译。
         self.tr("开启后无爆音，但倍速切换可能有延迟，且需占用 .cache 进行离线预渲染；"
@@ -37,6 +39,7 @@ class PlaybackSubInterface(SubSettingInterface):
             DoubleSpinSettingCard(FIF.SPEED_HIGH, tr("速度滑块最小值"), tr("播放栏速度滑块的下限"),
                 min_val=0.2, max_val=2.0, step=0.05, decimals=2, suffix=" x", parent=g),
             title_source="速度滑块最小值", content_source="播放栏速度滑块的下限")
+        yield
         self.card_speed_max = self._tr_register(
             DoubleSpinSettingCard(FIF.SPEED_HIGH, tr("速度滑块最大值"), tr("播放栏速度滑块的上限"),
                 min_val=0.2, max_val=2.0, step=0.05, decimals=2, suffix=" x", parent=g),
@@ -49,6 +52,7 @@ class PlaybackSubInterface(SubSettingInterface):
             SpinSettingCard(FIF.LEFT_ARROW, tr("快退量"), tr("按下快退键后退的时间"),
                 min_val=1000, max_val=30000, step=1000, suffix=" ms", parent=g),
             title_source="快退量", content_source="按下快退键后退的时间")
+        yield
         self.card_auto_play = self._tr_register(
             SwitchSettingCard(FIF.PLAY, tr("自动播放"), tr("加载音频文件后自动开始播放"), parent=g),
             title_source="自动播放", content_source="加载音频文件后自动开始播放")
@@ -65,6 +69,7 @@ class PlaybackSubInterface(SubSettingInterface):
         self.card_hq_speed = self._tr_register(
             SwitchSettingCard(FIF.SPEED_HIGH, tr("高质量倍速"), tr(self._HQ_SPEED_DESC), parent=g),
             title_source="高质量倍速", content_source=self._HQ_SPEED_DESC)
+        yield
         self.card_jump_before = self._tr_register(
             SpinSettingCard(FIF.HISTORY, tr("删除节奏点跳转提前量"),
                 tr("删除节奏点时跳转到该时间戳前的毫秒数"),

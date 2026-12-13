@@ -182,7 +182,6 @@ class KeySoundPlayer:
 import functools
 import threading
 
-import sounddevice as _sd
 import soundfile as _sf
 import numpy as _np
 
@@ -229,6 +228,8 @@ class SdSampleStreamPool:
         # 丢弃在途样本）。
         if portaudio_refresh_in_progress():
             return
+        import sounddevice as _sd
+
         ch = int(data.shape[1]) if data.ndim > 1 else 1
         started = False
         with self._lock:

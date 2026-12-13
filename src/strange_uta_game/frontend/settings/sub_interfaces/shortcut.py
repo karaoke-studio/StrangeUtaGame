@@ -7,7 +7,8 @@ _on_shortcut_changed 与原始 SettingsInterface 逻辑完全一致：
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, QCoreApplication, QTimer
+from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QTimer
+from PyQt6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import FluentIcon as FIF, InfoBar, InfoBarPosition, SettingCardGroup
 
 from ..cards import ComboSettingCard, ShortcutSettingCard
@@ -17,6 +18,21 @@ from .base import SubSettingInterface
 # 翻译统一走显式 QCoreApplication.translate 直呼（pylupdate6 只认直呼
 # 形态，别名转发会把条目误标 vanished；不依赖 self，单测的
 # SimpleNamespace 替身同样可用）。
+
+def _shortcut_pairs(value: str) -> list[tuple[str, str]]:
+    """Parse both slots just like ShortcutSettingCard, including legacy keys."""
+    pairs = []
+    for raw in (value or "").split(","):
+        if not raw.strip():
+            continue
+        key, sep, trigger = raw.strip().rpartition(":")
+        if not sep:
+            key, trigger = trigger, "short"
+        pairs.append((key.strip().upper(), trigger.strip().lower() or "short"))
+        if len(pairs) == 2:
+            break
+    return pairs
+
 
 class ShortcutSubInterface(SubSettingInterface):
 
@@ -158,7 +174,7 @@ class ShortcutSubInterface(SubSettingInterface):
         ("固定功能（不可修改）", "undo"),
     ]
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, defer_rows=False):
         super().__init__(parent)
         self._shortcut_cards: dict[str, dict[str, ShortcutSettingCard]] = {
             mode_key: {} for mode_key, _ in self._SHORTCUT_MODES
@@ -167,7 +183,14 @@ class ShortcutSubInterface(SubSettingInterface):
         # 注音编辑窗口下拉的延迟应用标记：避免在 RoundMenu 关闭栈内
         # 同步触发设置保存，并合并连续快速切换。
         self._f2_editor_apply_pending = False
-        self._init_ui()
+        self._pending_rows = {}
+        self._bindings = {}
+        self._fill_timer = QTimer(self)
+        self._fill_timer.setSingleShot(True)
+        self._fill_timer.timeout.connect(self._fill_nearby_rows)
+        self._init_ui(defer_rows)
+        if defer_rows:
+            self.verticalScrollBar().valueChanged.connect(self._schedule_fill)
 
         # 主题变化时刷新快捷键标签前缀颜色（深/浅模式颜色不同）
         from strange_uta_game.frontend.theme import theme
@@ -370,92 +393,105 @@ class ShortcutSubInterface(SubSettingInterface):
                 "该组永远不会被创建"
             )
 
-    def _init_ui(self):
-        # 哑调用，仅为让 extractor 把所有 action title/content 字符串
-        # 收录到本类上下文（参见方法 docstring）
-        self._register_action_strings_for_extractor()
-        colors = self._tag_colors()
-        tr = self.tr
-
+    def _init_ui(self, defer_rows):
         self._validate_group_boundaries()
-        # action key → 组标题源串；遇到边界 key 就另起一个 SettingCardGroup。
-        # 首个 action 必是边界（上方断言保证），无需再设无组回退分支。
-        boundaries = {first_key: title for title, first_key in self._SHORTCUT_GROUPS}
-
-        def _wrap(t, s):
-            # 类级常量里的 title 是源字符串；显示前过一遍 tr() 走翻译表
-            return self._make_tag_html(s, tr(t), colors)
-
-        group = None
-        for row in self._SHORTCUT_ACTIONS:
-            key, icon, title, content, dt, de, scope, tc, ec, ro = row
+        boundaries = {first: title for title, first in self._SHORTCUT_GROUPS}
+        for index, row in enumerate(self._SHORTCUT_ACTIONS):
+            key, scope = row[0], row[6]
             if key in boundaries:
                 group_title = boundaries[key]
-                group = SettingCardGroup(tr(group_title), self.scrollWidget)
+                group = SettingCardGroup(self.tr(group_title), self.scrollWidget)
                 self._tr_register(group, title_source=group_title)
                 self.expandLayout.addWidget(group)
-            if scope == "both":
-                card = ShortcutSettingCard(icon, "", tr(content), dt, parent=group)
-                card.setTitle(_wrap(title, "both"))
-                if ro: card.setReadOnly(True)
-                self._shortcut_cards["timing_mode"][key] = card
-                self._shortcut_cards["edit_mode"][key] = card
-                group.addSettingCard(card)
-                if not ro:
-                    card.value_changed.connect(lambda v, c=card: self._on_shortcut_changed(c, v))
-            elif scope == "timing_only":
-                card = ShortcutSettingCard(icon, "", tr(content), dt, parent=group)
-                card.setTitle(_wrap(title, "timing_only"))
-                if ro: card.setReadOnly(True)
-                self._shortcut_cards["timing_mode"][key] = card
-                group.addSettingCard(card)
-                if not ro:
-                    card.value_changed.connect(lambda v, c=card: self._on_shortcut_changed(c, v))
-            elif scope == "edit_only":
-                card = ShortcutSettingCard(icon, "", tr(content), de, parent=group)
-                card.setTitle(_wrap(title, "edit_only"))
-                if ro: card.setReadOnly(True)
-                self._shortcut_cards["edit_mode"][key] = card
-                group.addSettingCard(card)
-                if not ro:
-                    card.value_changed.connect(lambda v, c=card: self._on_shortcut_changed(c, v))
-            elif scope == "split":
-                ct = tr(tc) if tc else tr(content)
-                ce = tr(ec) if ec else tr(content)
-                card_t = ShortcutSettingCard(icon, "", ct, dt, parent=group)
-                card_t.setTitle(_wrap(title, "split_timing"))
-                if ro: card_t.setReadOnly(True)
-                self._shortcut_cards["timing_mode"][key] = card_t
-                group.addSettingCard(card_t)
-                if not ro:
-                    card_t.value_changed.connect(lambda v, c=card_t: self._on_shortcut_changed(c, v))
-                card_e = ShortcutSettingCard(icon, "", ce, de, parent=group)
-                card_e.setTitle(_wrap(title, "split_edit"))
-                if ro: card_e.setReadOnly(True)
-                self._shortcut_cards["edit_mode"][key] = card_e
-                group.addSettingCard(card_e)
-                if not ro:
-                    card_e.value_changed.connect(lambda v, c=card_e: self._on_shortcut_changed(c, v))
+            # Keep the first buttons usable on the very first paint.
+            if not defer_rows or index < 3:
+                self._build_row(row, group, group.addSettingCard)
+                continue
+            # Reserve the full scroll range so End and scrollbar jumps work
+            # before any off-screen shortcut buttons have been constructed.
+            slot = QWidget(group)
+            count = 2 if scope == "split" or key == "edit_ruby" else 1
+            slot.setFixedHeight(70 * count + group.cardLayout.spacing() * (count - 1))
+            group.addSettingCard(slot)
+            self._pending_rows[slot] = row
 
-            if key == "edit_ruby":
-                self.card_f2_ruby_editor = self._tr_register(
-                    ComboSettingCard(
-                        FIF.EDIT,
-                        tr("注音编辑窗口"),
-                        tr("选择使用迷你浮窗或完整编辑窗口"),
-                        items=[tr("迷你浮窗"), tr("经典大窗口")],
-                        parent=group,
-                    ),
-                    title_source="注音编辑窗口",
-                    content_source="选择使用迷你浮窗或完整编辑窗口",
-                )
-                self.card_f2_ruby_editor.set_item_sources(
-                    ["迷你浮窗", "经典大窗口"]
-                )
-                self.card_f2_ruby_editor.index_changed.connect(
-                    self._schedule_f2_editor_apply
-                )
-                group.addSettingCard(self.card_f2_ruby_editor)
+    def _build_row(self, row, parent, add):
+        key, icon, title, content, dt, de, scope, tc, ec, readonly = row
+        tr = self.tr
+        colors = self._tag_colors()
+
+        def make(tag, modes, description, default):
+            # Shared cards previously received the edit binding last.
+            value = self._bindings.get(modes[-1], {}).get(key, default)
+            card = ShortcutSettingCard(icon, "", tr(description), value or "", parent=parent)
+            card.setTitle(self._make_tag_html(tag, tr(title), colors))
+            for mode in modes:
+                self._shortcut_cards[mode][key] = card
+            if readonly:
+                card.setReadOnly(True)
+            else:
+                card.value_changed.connect(lambda v: self._on_shortcut_changed(card, v))
+            add(card)
+
+        if scope == "both":
+            make(scope, ("timing_mode", "edit_mode"), content, dt)
+        elif scope == "timing_only":
+            make(scope, ("timing_mode",), content, dt)
+        elif scope == "edit_only":
+            make(scope, ("edit_mode",), content, de)
+        elif scope == "split":
+            make("split_timing", ("timing_mode",), tc or content, dt)
+            make("split_edit", ("edit_mode",), ec or content, de)
+
+        if key == "edit_ruby":
+            self.card_f2_ruby_editor = self._tr_register(
+                ComboSettingCard(
+                    FIF.EDIT, tr("注音编辑窗口"), tr("选择使用迷你浮窗或完整编辑窗口"),
+                    items=[tr("迷你浮窗"), tr("经典大窗口")], parent=parent,
+                ),
+                title_source="注音编辑窗口",
+                content_source="选择使用迷你浮窗或完整编辑窗口",
+            )
+            self.card_f2_ruby_editor.set_item_sources(["迷你浮窗", "经典大窗口"])
+            self.card_f2_ruby_editor.setCurrentIndex(getattr(self, "_f2_index", 0))
+            self.card_f2_ruby_editor.index_changed.connect(self._schedule_f2_editor_apply)
+            add(self.card_f2_ruby_editor)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._schedule_fill()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._schedule_fill()
+
+    def _schedule_fill(self, *_):
+        if self._pending_rows and self.isVisible() and not self._fill_timer.isActive():
+            self._fill_timer.start(0)
+
+    def _fill_nearby_rows(self):
+        if not self.isVisible():
+            return
+        viewport = self.viewport()
+        visible, nearby = [], []
+        for slot in self._pending_rows:
+            top = slot.mapTo(viewport, QPoint()).y()
+            bottom = top + slot.height()
+            if bottom > 0 and top < viewport.height():
+                visible.append(slot)
+            elif bottom > -280 and top < viewport.height() + 280:
+                nearby.append(slot)
+        # Create the visible buttons first. Prepare the next few rows in
+        # small batches and re-evaluate the scroll position on every turn.
+        slots = visible + nearby
+        for slot in slots[:3]:
+            row = self._pending_rows.pop(slot)
+            layout = QVBoxLayout(slot)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(slot.parentWidget().cardLayout.spacing())
+            self._build_row(row, slot, layout.addWidget)
+        if len(slots) > 3:
+            self._fill_timer.start(1 if len(visible) > 3 else 20)
 
     # connect_signals 不需要额外操作，信号已在 _init_ui 中连接
     def connect_signals(self):
@@ -506,16 +542,7 @@ class ShortcutSubInterface(SubSettingInterface):
         if self._loading:
             return
 
-        new_pairs: list[tuple[str, str]] = []
-        for k in new_value.split(","):
-            k = k.strip()
-            if not k:
-                continue
-            if ":" in k:
-                kp, tp = k.rsplit(":", 1)
-                new_pairs.append((kp.strip().upper(), tp.strip().lower()))
-            else:
-                new_pairs.append((k.upper(), "short"))
+        new_pairs = _shortcut_pairs(new_value)
 
         # action title 走翻译表，冲突提示里也用翻译版本。用模块级 _tr 而非
         # self.tr：_on_shortcut_changed 单测用 SimpleNamespace 替身调用本函数，
@@ -527,10 +554,16 @@ class ShortcutSubInterface(SubSettingInterface):
             mode_actions = self._shortcut_cards[mode_key]
             if not any(card is changed_card for card in mode_actions.values()):
                 continue
-            for action_key, card in mode_actions.items():
+            # A shortcut outside the viewport still reserves its keys.
+            saved = getattr(self, "_bindings", {}).get(mode_key, {})
+            for action_key in saved or mode_actions:
+                card = mode_actions.get(action_key)
                 if card is changed_card:
                     continue
-                other_pairs = card.all_keys_with_trigger()
+                if card is not None:
+                    other_pairs = card.all_keys_with_trigger()
+                else:
+                    other_pairs = _shortcut_pairs(saved[action_key])
                 if action_key == "select_all":
                     # Ctrl+A 为固定「全选」：短按与长按都保留给全选，
                     # 不允许其它动作占用（运行时 Ctrl+A 优先于映射表）。
@@ -570,32 +603,32 @@ class ShortcutSubInterface(SubSettingInterface):
     def load_settings(self, s):
         self._loading = True
         try:
-            for mode_key, _ in self._SHORTCUT_MODES:
-                for row in self._SHORTCUT_ACTIONS:
-                    action_key = row[0]
-                    default_timing = row[4]
-                    default_edit = row[5]
-                    default_key = default_timing if mode_key == "timing_mode" else default_edit
-                    card = self._shortcut_cards[mode_key].get(action_key)
-                    if card is None:
+            self._bindings = {"timing_mode": {}, "edit_mode": {}}
+            for key, _, _, _, dt, de, scope, *_ in self._SHORTCUT_ACTIONS:
+                for mode, default in (("timing_mode", dt), ("edit_mode", de)):
+                    if (mode == "edit_mode" and scope == "timing_only") or (
+                        mode == "timing_mode" and scope == "edit_only"
+                    ):
                         continue
-                    value = s.get(f"shortcuts.{mode_key}.{action_key}", default_key)
-                    card.setValue(value)
-            f2_editor_idx = {
-                "compact": 0,
-                "classic": 1,
-            }.get(s.get("ui.f2_ruby_editor_mode", "compact"), 0)
-            self.card_f2_ruby_editor.setCurrentIndex(f2_editor_idx)
+                    value = s.get(f"shortcuts.{mode}.{key}", default)
+                    self._bindings[mode][key] = value
+                    card = self._shortcut_cards[mode].get(key)
+                    if card is not None:
+                        card.setValue(value)
+            self._f2_index = int(s.get("ui.f2_ruby_editor_mode", "compact") == "classic")
+            if hasattr(self, "card_f2_ruby_editor"):
+                self.card_f2_ruby_editor.setCurrentIndex(self._f2_index)
         finally:
             self._loading = False
 
     def collect_settings(self, s):
-        s.set(
-            "ui.f2_ruby_editor_mode",
-            {0: "compact", 1: "classic"}.get(
-                self.card_f2_ruby_editor.currentIndex(), "compact"
-            ),
-        )
+        if hasattr(self, "card_f2_ruby_editor"):
+            s.set(
+                "ui.f2_ruby_editor_mode",
+                {0: "compact", 1: "classic"}.get(
+                    self.card_f2_ruby_editor.currentIndex(), "compact"
+                ),
+            )
         for mode_key, _ in self._SHORTCUT_MODES:
             for row in self._SHORTCUT_ACTIONS:
                 action_key = row[0]

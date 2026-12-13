@@ -30,7 +30,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import QEvent, QObject, pyqtSignal
+from PyQt6.QtCore import QEvent, QObject, QTimer, pyqtSignal
 
 from strange_uta_game.frontend.app_events import observe_app_events
 
@@ -56,6 +56,12 @@ class BackgroundThrottle(QObject):
         super().__init__(parent)
         self._app = app
         self._host_hidden = False  # 嵌入式宿主显式通知的隐藏态
+        # A page change sends Show/Hide for every descendant. Re-evaluate
+        # once after the tree settles instead of scanning every window for
+        # every button. Explicit host overrides remain synchronous.
+        self._visibility_timer = QTimer(self)
+        self._visibility_timer.setSingleShot(True)
+        self._visibility_timer.timeout.connect(self._refresh_visibility)
         app.applicationStateChanged.connect(self._refresh_visibility)
         observe_app_events(app, self, _REEVALUATE_EVENTS)
 
@@ -87,8 +93,8 @@ class BackgroundThrottle(QObject):
         self.visibility_maybe_changed.emit()
 
     def eventFilter(self, obj, event) -> bool:
-        if event.type() in _REEVALUATE_EVENTS and obj.isWidgetType():
-            self._refresh_visibility()
+        if event.type() in _REEVALUATE_EVENTS and obj.isWidgetType() and not self._visibility_timer.isActive():
+            self._visibility_timer.start(0)
         return super().eventFilter(obj, event)
 
     def _refresh_visibility(self, *args) -> None:

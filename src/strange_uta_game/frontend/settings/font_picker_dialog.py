@@ -46,6 +46,9 @@ class FontPickerDialog(MessageBoxBase):
         self.searchEdit.setPlaceholderText(self.tr("输入字体名称过滤（支持中/日/韩文名）…"))
         self.searchEdit.setClearButtonEnabled(True)
         self.listWidget = ListWidget(self)
+        # All rows use the same point size. Let the view measure one row
+        # and load each actual font face only when its preview is painted.
+        self.listWidget.setUniformItemSizes(True)
         self.listWidget.setMinimumHeight(380)
         self.hintLabel = BodyLabel("", self)
         self.hintLabel.setWordWrap(True)

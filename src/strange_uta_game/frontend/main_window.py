@@ -211,7 +211,10 @@ class MainWindow(MSFluentWindow):
     # TTML 导入时发现 SUG 无法修改、导出会丢弃的内容；宿主可自行展示/记录。
     ttml_import_warnings = pyqtSignal(list)
 
-    def __init__(self, embedded: bool = False, settings_provider=None, progress_callback=None, ai_timing_host=None):
+    def __init__(
+        self, embedded: bool = False, settings_provider=None, progress_callback=None,
+        ai_timing_host=None, *, _defer_interfaces: bool = False, _prepared_engine=None,
+    ):
         # 嵌入模式不经过仓库根目录的 main.py，因此在主窗口入口也安装一次。
         # 安装函数可重复调用，确保 standalone / embedded 的所有弹窗行为一致。
         app = QApplication.instance()
@@ -270,7 +273,7 @@ class MainWindow(MSFluentWindow):
         # 引擎按"启用高质量音频变速"设置选择：
         #   开（默认）→ BassTsmEngine：离线 TSM 预渲染，变速不变调、无爆音；
         #   关        → BassEngine：原版 BASS 实时变速，零缓存但可能爆音。
-        self._audio_engine = self._make_audio_engine()
+        self._audio_engine = _prepared_engine if _prepared_engine is not None else self._make_audio_engine()
         # 无 BASS 平台：注入"系统默认输出设备"监视，播放跟随默认设备切换（#126）
         self._setup_default_output_device_monitor()
 
@@ -303,8 +306,14 @@ class MainWindow(MSFluentWindow):
 
         self._report_progress(40, self.tr("正在初始化窗口..."))
         self._init_window()
+        if not _defer_interfaces:
+            for _ in self._finish_initialization():
+                pass
+
+    def _finish_initialization(self):
         self._report_progress(45, self.tr("正在加载界面组件..."))
-        self._init_interfaces()
+        yield from self._init_interfaces()
+        yield
         self._report_progress(88, self.tr("正在配置导航栏..."))
         self._init_navigation()
         self._apply_embedded_ui_policy()
@@ -739,7 +748,7 @@ class MainWindow(MSFluentWindow):
         """)
 
     def _init_interfaces(self):
-        """初始化所有子界面"""
+        """在界面之间交还事件循环，未完成前不公开窗口。"""
         from .home.home_interface import HomeInterface
         from .editor.timing_interface import EditorInterface
         from .export.export_interface import ExportInterface
@@ -749,6 +758,7 @@ class MainWindow(MSFluentWindow):
         from .editor.line_interface import EditInterface
         from .online.online_interface import OnlineQueryInterface
 
+        yield
         self._report_progress(48, self.tr("正在加载主页..."))
         self.homeInterface = HomeInterface(self)
         self.homeInterface.setObjectName("homeInterface")
@@ -757,12 +767,14 @@ class MainWindow(MSFluentWindow):
         self.homeInterface.project_save_requested.connect(self._on_save_project)
         self.homeInterface.hide()  # 已废弃，仅保留信号连接
 
+        yield
         self._report_progress(55, self.tr("正在加载编辑器..."))
         self.editorInterface = EditorInterface(self)
         self.editorInterface.setObjectName("editorInterface")
         self.editorInterface.set_timing_service(self._timing_service)
         self.editorInterface.project_saved.connect(self._update_title)
 
+        yield
         self._report_progress(63, self.tr("正在加载导出界面..."))
         self.exportInterface = ExportInterface(self, embedded=self._embedded)
         self.exportInterface.setObjectName("exportInterface")
@@ -770,15 +782,18 @@ class MainWindow(MSFluentWindow):
             self.export_to_next_requested.emit
         )
 
+        yield
         self._report_progress(68, self.tr("正在加载演唱者管理..."))
         self.singerInterface = SingerManagerInterface(self)
         self.singerInterface.setObjectName("singerInterface")
 
+        yield
         self._report_progress(72, self.tr("正在加载注音界面..."))
         self.rubyInterface = RubyInterface(self)
         self.rubyInterface.setObjectName("rubyInterface")
         self.rubyInterface.hide()  # 已废弃，仅保留与 Timing 共用的功能
 
+        yield
         self._report_progress(77, self.tr("正在加载设置界面..."))
         self.settingInterface = SettingsInterface(
             self,
@@ -787,6 +802,7 @@ class MainWindow(MSFluentWindow):
         )
         self.settingInterface.setObjectName("settingInterface")
 
+        yield
         self._report_progress(82, self.tr("正在加载编辑视图..."))
         self.editViewInterface = EditInterface(self)
         self.editViewInterface.setObjectName("editViewInterface")
@@ -796,6 +812,7 @@ class MainWindow(MSFluentWindow):
         self.onlineInterface.setObjectName("onlineInterface")
         self.onlineInterface.hide()  # 已废弃，占位界面
 
+        yield
         self._report_progress(85, self.tr("正在连接数据存储..."))
         # 将 store 传递给所有子界面
         self.homeInterface.set_store(self._store)
@@ -807,6 +824,7 @@ class MainWindow(MSFluentWindow):
         self.settingInterface.set_store(self._store)
 
         # 初始广播设置，确保 EditorInterface 等在启动时就能读取设置值
+        yield
         self._store.notify("settings")
 
     def _init_navigation(self):
@@ -839,7 +857,7 @@ class MainWindow(MSFluentWindow):
             self.editorInterface.pause_poll_for_page_animation()
         # 切换到设置界面时从磁盘重新加载配置
         if hasattr(self, "settingInterface") and interface is self.settingInterface:
-            self.settingInterface.reload_from_disk()
+            self.settingInterface.reload_from_disk(refresh_on_show=True)
         # 切换到导出界面时同步默认格式和输出目录
         if hasattr(self, "exportInterface") and interface is self.exportInterface:
             self.exportInterface._sync_default_format()
@@ -1089,14 +1107,8 @@ class MainWindow(MSFluentWindow):
         上部分可用；macOS 上不劣于修复前）。Qt 查询全部发生在主线程，
         provider 闭包只读一个被主线程更新的 dict 单元（GIL 下原子）。
         """
-        from strange_uta_game.backend.infrastructure.audio import SoundDeviceEngine
-
-        # BASS 平台引擎不是 SoundDeviceEngine，无需监视；SoundDeviceEngine
-        # 在 sounddevice 缺失的环境里导入失败时为 None，isinstance 会抛
-        # TypeError，须先排除（与 _apply_audio_engine_setting 同一坑）。
-        if SoundDeviceEngine is None or not isinstance(
-            self._audio_engine, SoundDeviceEngine
-        ):
+        # Don't import the PortAudio engine just to identify a BASS player.
+        if not hasattr(self._audio_engine, "set_default_output_device_provider"):
             return
         try:
             from PyQt6.QtMultimedia import QMediaDevices
@@ -2383,17 +2395,58 @@ class MainWindow(MSFluentWindow):
             一个 ``MainWindow`` 实例，``_embedded=True``，无顶层
             窗口装饰，可以直接 ``addWidget`` 到任意 layout 中。
         """
-        instance = MainWindow(
-            embedded=True,
-            settings_provider=settings_provider,
-            ai_timing_host=ai_timing_host,
+        steps = MainWindow.prepare_embedding(
+            parent, settings_provider, ai_timing_host, host_dir_provider,
         )
-        if host_dir_provider is not None:
-            instance.set_host_dir_provider(host_dir_provider)
-        instance.setWindowFlags(Qt.WindowType.Widget)
-        instance._remove_embedded_title_bar()
-        instance._apply_embedded_ui_policy()
-        if parent is not None:
-            instance.setParent(parent)  # type: ignore[arg-type]
-        instance.winId()
+        while True:
+            try:
+                next(steps)
+            except StopIteration as done:
+                return done.value
+
+    @staticmethod
+    def prepare_embedding(
+        parent=None, settings_provider=None, ai_timing_host=None, host_dir_provider=None,
+        *, background_audio=False,
+    ):
+        """Yield between GUI steps. Closing this iterator releases a partial editor."""
+        engine = None
+        if background_audio:
+            from strange_uta_game.backend.infrastructure.audio import prepare_embedded_bass
+            from .settings.app_settings import AppSettings
+
+            settings = AppSettings(provider=settings_provider)
+            engine = yield from prepare_embedded_bass(bool(settings.get("audio.hq_speed_change", True)))
+        try:
+            instance = MainWindow(
+                embedded=True, settings_provider=settings_provider,
+                ai_timing_host=ai_timing_host, _defer_interfaces=True, _prepared_engine=engine,
+            )
+        except BaseException:
+            if engine is not None:
+                engine.release()
+            raise
+        try:
+            yield
+            # Attach only the shell. Reparenting the completed editor used to
+            # propagate window, style and font changes to every descendant.
+            instance.hide()
+            instance.setParent(parent, Qt.WindowType.Widget)
+            instance._remove_embedded_title_bar()
+            instance.winId()
+            yield
+            yield from instance._finish_initialization()
+            if host_dir_provider is not None:
+                instance.set_host_dir_provider(host_dir_provider)
+            yield
+        except BaseException:
+            try:
+                editor = getattr(instance, "editorInterface", None)
+                if editor is None:
+                    instance._timing_service.release()
+                else:
+                    editor.release_resources()
+            finally:
+                instance.deleteLater()
+            raise
         return instance

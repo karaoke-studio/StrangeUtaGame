@@ -11,7 +11,6 @@ import time as _time
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
-import sounddevice as sd
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPaintEvent, QPen
 from strange_uta_game.frontend.background_throttle import background_throttle
@@ -265,6 +264,8 @@ class CalibrationDialog(QDialog):
     def _play_metronome_loop(self):
         stream = None
         try:
+            import sounddevice as sd
+
             stream = sd.OutputStream(
                 samplerate=self._sample_rate,
                 channels=1,

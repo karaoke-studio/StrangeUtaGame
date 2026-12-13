@@ -19,16 +19,18 @@ from .base import SubSettingInterface
 
 
 class UISubInterface(SubSettingInterface):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, defer_cards=False):
         super().__init__(parent)
         self._store = None
         self._settings_ref = None
-        self._init_ui()
+        if not defer_cards:
+            for _ in self.build_cards():
+                pass
 
     def set_store(self, store):
         self._store = store
 
-    def _init_ui(self):
+    def build_cards(self):
         tr = self.tr
         # 预览直接挂在 viewport 上，而不是 scrollWidget 中：设置列表滚动时它仍固定
         # 在右上角。浮层不接收鼠标事件，不会挡住下方卡片的操作。
@@ -38,6 +40,7 @@ class UISubInterface(SubSettingInterface):
 
         g = SettingCardGroup(tr("界面设定"), self.scrollWidget)
         self._tr_register(g, title_source="界面设定")
+        yield
         self.card_theme = self._tr_register(
             ComboSettingCard(FIF.BRUSH, tr("主题"),
                 tr("选择界面主题，或设为自动跟随系统切换"),
@@ -60,6 +63,7 @@ class UISubInterface(SubSettingInterface):
                 tr("卡拉OK预览主文字（当前行/上下文行）字体，取自系统已安装字体；同时用于全文本编辑的字宽统计"), parent=g),
             title_source="主文字字体",
             content_source="卡拉OK预览主文字（当前行/上下文行）字体，取自系统已安装字体；同时用于全文本编辑的字宽统计")
+        yield
         self.card_ruby_font = self._tr_register(
             FontSettingCard(FIF.FONT, tr("注音字体"),
                 tr("卡拉OK预览 Ruby 注音字体（节奏点标记跟随界面字体）"), parent=g),
@@ -80,6 +84,7 @@ class UISubInterface(SubSettingInterface):
                 tr("Ruby注音的字体像素大小"),
                 min_val=1, max_val=99, step=1, suffix=" px", parent=g),
             title_source="注音字体大小", content_source="Ruby注音的字体像素大小")
+        yield
         self.card_ruby_spacing = self._tr_register(
             SpinSettingCard(FIF.FONT_SIZE, tr("注音与主文字间距"),
                 tr("Ruby注音与主文字之间的垂直间距"),
@@ -96,6 +101,7 @@ class UISubInterface(SubSettingInterface):
                 min_val=0, max_val=99, step=1, suffix=" px", parent=g),
             title_source="节奏点与主文字间距",
             content_source="节奏点标记顶端与主文字底部的垂直间距（增大避免大字号时被文字遮挡）")
+        yield
         self.card_line_height_factor = self._tr_register(
             DoubleSpinSettingCard(FIF.FONT_SIZE, tr("行间距系数"),
                 tr("行高 = (当前行字体 + 注音 + 注音间距 + 节奏点)高度 × 系数"),
@@ -115,6 +121,7 @@ class UISubInterface(SubSettingInterface):
             title_source="歌词对齐方式",
             content_source="卡拉OK预览中歌词文本的水平对齐方式（左对齐时注意行号区域不被覆盖）")
         self.card_lyrics_alignment.set_item_sources(["左对齐", "居中对齐", "右对齐"])
+        yield
         self.card_checkpoint_markers = self._tr_register(
             SettingCard(FIF.FONT_SIZE, tr("Checkpoint 字符设定"),
                 tr("自定义节奏点标记的显示字符（首节奏点 / 后续 / 停顿点，已打轴 / 未打轴）"), g),

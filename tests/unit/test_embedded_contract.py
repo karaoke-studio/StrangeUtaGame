@@ -1092,3 +1092,163 @@ class TestLogsDirContract:
         monkeypatch.setenv("SUG_LOGS_DIR", str(tmp_path / "host-logs"))
         monkeypatch.setenv("SUG_AI_TIMING_LOG", str(exact))
         assert ai_log_path() == exact
+
+
+def test_embedded_settings_create_only_requested_tabs(qapp):
+    from strange_uta_game.frontend.settings.settings_interface import SettingsInterface
+
+    provider = MockProvider()
+    provider.main = {"audio": {"default_volume": 41}, "auto_save": {"backup_count": 32}}
+    settings = SettingsInterface(settings_provider=provider, embedded=True)
+    try:
+        assert not settings._tabs
+        settings.switch_to_tab("auto_check")
+        assert list(settings._tabs) == ["auto_check"]
+        assert settings.stackedWidget.currentWidget() is settings.autoCheckInterface
+        settings.switch_to_tab("playback")
+        player = settings.playbackInterface
+        assert player.card_volume.value() == 41
+        player.card_volume.setValue(38)
+        settings._do_auto_save()
+        assert provider.main["auto_save"]["backup_count"] == 32
+        assert provider.main["audio"]["default_volume"] == 38
+        for key, _ in reversed(settings._tab_config):
+            settings.switch_to_tab(key)
+            assert settings.stackedWidget.currentWidget() is settings._tabs[key]
+        assert settings.networkInterface is None
+        assert settings.playbackInterface is player
+        assert settings.stackedWidget.count() == len(settings._tab_config)
+        provider.main["audio"]["default_volume"] = 54
+        settings.reload_from_disk()
+        assert player.card_volume.value() == 54
+    finally:
+        settings.close()
+        settings.deleteLater()
+
+
+def test_standalone_settings_preload_reuses_manually_opened_tab(qapp, monkeypatch):
+    from PyQt6.QtCore import QTimer
+    from strange_uta_game.frontend.settings.settings_interface import SettingsInterface
+
+    monkeypatch.setattr(SettingsInterface, "_apply_theme_setting", lambda self: None)
+    settings = SettingsInterface(settings_provider=MockProvider(), embedded=False)
+    try:
+        settings.switch_to_tab("network")
+        network = settings.networkInterface
+        # Drive the timer callbacks explicitly without depending on wall time.
+        with monkeypatch.context() as patch:
+            patch.setattr(QTimer, "singleShot", lambda *args: None)
+            for _ in settings._tab_config:
+                settings._preload()
+        assert settings.networkInterface is network
+        assert settings.stackedWidget.currentWidget() is network
+        assert settings.stackedWidget.count() == len(settings._tab_config)
+    finally:
+        settings.deleteLater()
+
+
+def test_embedded_shortcut_rows_keep_unseen_bindings_and_conflicts(qtbot, monkeypatch):
+    from PyQt6.QtCore import QPoint
+    from strange_uta_game.frontend.settings.settings_interface import SettingsInterface
+    from strange_uta_game.frontend.settings.sub_interfaces.shortcut import InfoBar
+
+    provider = MockProvider()
+    custom = "CTRL+E:short,ALT+F10:long"
+    provider.main = {
+        "shortcuts": {mode: {"quick_export": custom} for mode in ("timing_mode", "edit_mode")},
+        "ui": {"f2_ruby_editor_mode": "classic"},
+    }
+    settings = SettingsInterface(settings_provider=provider, embedded=True)
+    qtbot.addWidget(settings)
+    settings.resize(1080, 720)
+    settings.switch_to_tab("shortcut")
+    settings.show()
+    page = settings.shortcutInterface
+    cards = page._shortcut_cards["timing_mode"]
+    play = cards["play_pause"]
+    qtbot.waitUntil(lambda: "volume_up" in cards)
+    assert play.isVisible()
+    assert "select_all" not in cards and "quick_export" not in cards
+    warnings = []
+    monkeypatch.setattr(InfoBar, "warning", lambda **kwargs: warnings.append(kwargs))
+    for value in ("CTRL+A:long", "ALT+F10:long"):
+        page._on_shortcut_changed(play, value)
+    assert len(warnings) == 2
+    assert not settings._auto_save_timer.isActive()
+
+    play.setValue("F11:short")
+    settings._do_auto_save()
+    for mode in ("timing_mode", "edit_mode"):
+        assert provider.main["shortcuts"][mode]["quick_export"] == custom
+        assert provider.main["shortcuts"][mode]["play_pause"] == "F11:short"
+    assert provider.main["ui"]["f2_ruby_editor_mode"] == "classic"
+
+    bar = page.verticalScrollBar()
+    initial_max = bar.maximum()
+    targets = {
+        row[0]: slot.mapTo(page.scrollWidget, QPoint()).y()
+        for slot, row in page._pending_rows.items()
+    }
+    for key in ("select_all", "edit_ruby", "quick_export"):
+        bar.setValue(targets[key])
+        qtbot.waitUntil(lambda: key in cards and cards[key].isVisible())
+        assert not cards[key].visibleRegion().isEmpty()
+    assert not cards["select_all"].btn_key1.isEnabled()
+    assert page.card_f2_ruby_editor.currentIndex() == 1
+    assert cards["quick_export"].value() == custom
+    bar.setValue(0)
+    qtbot.waitUntil(lambda: not page._fill_timer.isActive())
+    assert bar.maximum() == initial_max
+    assert cards["play_pause"] is play and play.value() == "F11:short"
+
+
+def test_font_picker_filters_and_retains_selected_preview(qtbot, monkeypatch):
+    from PyQt6.QtWidgets import QWidget
+    from strange_uta_game.frontend.settings import font_picker_dialog as picker
+
+    names = [("Arial", "Arial", "arial"), ("Yu Gothic", "游ゴシック", "yu gothic 游ゴシック")]
+    monkeypatch.setattr(picker, "font_picker_entries", lambda: names)
+    parent = QWidget()
+    qtbot.addWidget(parent)
+    dialog = picker.FontPickerDialog("Yu Gothic", parent=parent)
+    assert dialog.listWidget.uniformItemSizes()
+    assert dialog.listWidget.currentItem().font().family() == "Yu Gothic"
+    dialog.searchEdit.setText("游")
+    assert dialog.listWidget.count() == 1
+    assert dialog.listWidget.currentItem().text() == "游ゴシック"
+    dialog.searchEdit.clear()
+    assert dialog.listWidget.currentRow() == 1
+    assert dialog.selected_family() == "Yu Gothic"
+
+
+def test_idle_tabs_can_be_opened_mid_build_without_saving_unvisited_values(qtbot):
+    from strange_uta_game.frontend.settings.settings_interface import SettingsInterface
+
+    provider = MockProvider()
+    provider.main = {"audio": {"default_volume": 43}, "llm_ruby": {"model": "preserve me"}}
+    settings = SettingsInterface(settings_provider=provider, embedded=True)
+    qtbot.addWidget(settings)
+    steps = settings.prepare_embedded_tabs()
+    next(steps)
+    player, _ = settings._prepared["playback"]
+    assert not settings._tabs
+    settings.show()
+    qtbot.waitUntil(player.isVisible)
+    assert settings.playbackInterface is player
+    assert player.card_volume.value() == 43
+    player.card_volume.setValue(45)
+    for _ in steps:
+        pass
+    assert list(settings._tabs) == ["playback"]
+    assert settings.stackedWidget.count() == 1
+    assert all(not page.isVisible() for page, _ in settings._prepared.values())
+    settings._do_auto_save()
+    assert provider.main["audio"]["default_volume"] == 45
+    assert provider.main["llm_ruby"]["model"] == "preserve me"
+    for key in ("ui", "timing", "dictionary"):
+        page, _ = settings._prepared[key]
+        settings.switch_to_tab(key)
+        qtbot.waitUntil(page.isVisible)
+        assert settings.stackedWidget.currentWidget() is page
+    assert settings.dictionaryInterface._llm_model_edit.text() == "preserve me"
+    assert not settings._prepared

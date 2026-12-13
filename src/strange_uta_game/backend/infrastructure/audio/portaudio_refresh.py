@@ -26,7 +26,6 @@ from __future__ import annotations
 import threading
 from typing import Callable
 
-import sounddevice as sd
 
 # RLock：串行化刷新本身；监听器回调（各组件关流）内部允许再进本锁
 # （如注销自己），不会自锁。
@@ -75,6 +74,8 @@ def refresh_portaudio_devices() -> bool:
         异常兜底处理即可）。
     """
     global _refreshing
+    import sounddevice as sd
+
     with _lock:
         _refreshing = True
         try:

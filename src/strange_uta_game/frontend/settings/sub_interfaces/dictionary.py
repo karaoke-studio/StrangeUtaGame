@@ -155,14 +155,16 @@ class PriorityOrderDialog(QDialog):
 
 
 class DictionarySubInterface(SubSettingInterface):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, defer_cards=False):
         super().__init__(parent)
         self._settings_ref = None
         # 更新间隔变更的延迟应用标记（防抖：连续快速调整只应用最后一次）
         self._interval_apply_pending = False
-        self._init_ui()
+        if not defer_cards:
+            for _ in self.build_cards():
+                pass
 
-    def _init_ui(self):
+    def build_cards(self):
         tr = self.tr
         g = SettingCardGroup(tr("读音词典"), self.scrollWidget)
         self._tr_register(g, title_source="读音词典")
@@ -203,6 +205,7 @@ class DictionarySubInterface(SubSettingInterface):
         self.net_card = net_card
 
         # 3b. 网络源自动更新开关
+        yield
         self.card_auto_update_enabled = self._tr_register(
             SwitchSettingCard(
                 FIF.SYNC, tr("启用网络源自动更新"),
@@ -248,6 +251,7 @@ class DictionarySubInterface(SubSettingInterface):
         self.prio_card = prio_card
 
         # 5. 片假名标注英文开关
+        yield
         self.card_annotate_katakana_with_english = self._tr_register(
             SwitchSettingCard(
                 FIF.LANGUAGE, tr("根据用户词典给片假名标注英文"),
@@ -265,6 +269,7 @@ class DictionarySubInterface(SubSettingInterface):
         g.addSettingCard(self.card_annotate_katakana_with_english)
         self.expandLayout.addWidget(g)
 
+        yield
         self._init_llm_ui()
 
     _LLM_DESC = ("开启后注音改用 LLM（整首一次发送、保留上下文），跳过 WinRT/Sudachi/pykakasi；"

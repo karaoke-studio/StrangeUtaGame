@@ -10,7 +10,8 @@ import threading
 
 import pytest
 
-import strange_uta_game.backend.infrastructure.audio.keysound_player as kp
+import sounddevice as sd
+
 import strange_uta_game.backend.infrastructure.audio.portaudio_refresh as par
 from strange_uta_game.backend.infrastructure.audio.keysound_player import (
     SdSampleStreamPool,
@@ -24,8 +25,8 @@ def _stub_portaudio(monkeypatch):
     monkeypatch.setattr(par, "_listeners", [])
     monkeypatch.setattr(par, "_lock", threading.RLock())
     monkeypatch.setattr(par, "_refreshing", False)
-    monkeypatch.setattr(par.sd, "_terminate", lambda: order.append("terminate"))
-    monkeypatch.setattr(par.sd, "_initialize", lambda: order.append("initialize"))
+    monkeypatch.setattr(sd, "_terminate", lambda: order.append("terminate"))
+    monkeypatch.setattr(sd, "_initialize", lambda: order.append("initialize"))
     return order
 
 
@@ -91,7 +92,7 @@ class TestRefreshCoordination:
         def _boom() -> None:
             raise RuntimeError("init boom")
 
-        monkeypatch.setattr(par.sd, "_initialize", _boom)
+        monkeypatch.setattr(sd, "_initialize", _boom)
         assert par.refresh_portaudio_devices() is False
         # terminate 仍已执行（配平尝试）
         assert _stub_portaudio == ["terminate"]
@@ -144,8 +145,8 @@ class TestPoolIntegration:
             def __init__(self, **kwargs) -> None:
                 created.append(kwargs)
 
-        monkeypatch.setattr(kp._sd, "OutputStream", _Never)
-        monkeypatch.setattr(kp._sd, "play", lambda *a, **k: created.append("sd.play"))
+        monkeypatch.setattr(sd, "OutputStream", _Never)
+        monkeypatch.setattr(sd, "play", lambda *a, **k: created.append("sd.play"))
         pool = SdSampleStreamPool(size=2)
 
         par._refreshing = True

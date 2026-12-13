@@ -28,6 +28,20 @@ from strange_uta_game.backend.domain import (
 )
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _dialog_language(qapp):
+    # Assertions below use Chinese text. Restoring "auto" after the Japanese
+    # case would otherwise switch the rest of the file to the machine locale.
+    from strange_uta_game.frontend.localization import install_translators, localization
+
+    previous = localization.current_code
+    install_translators("zh_CN")
+    try:
+        yield
+    finally:
+        install_translators(previous)
+
+
 class _FakeService:
     """跳过真实 snapshot 的假 AiTimingService。"""
 

@@ -23,7 +23,7 @@ from .base import SubSettingInterface
 
 
 class TimingSubInterface(SubSettingInterface):
-    def __init__(self, parent=None, *, embedded: Optional[bool] = None):
+    def __init__(self, parent=None, *, embedded: Optional[bool] = None, defer_cards=False):
         super().__init__(parent)
         # None preserves compatibility for direct callers that historically
         # identified embedded mode through AppSettings._provider.
@@ -31,9 +31,11 @@ class TimingSubInterface(SubSettingInterface):
         self._settings_ref = None
         self._calibration_dialog = None
         self._high_dpi_setting_available = False
-        self._init_ui()
+        if not defer_cards:
+            for _ in self.build_cards():
+                pass
 
-    def _init_ui(self):
+    def build_cards(self):
         tr = self.tr
         # ── 分组 1：性能 ──
         g_performance = SettingCardGroup(tr("性能"), self.scrollWidget)
@@ -72,6 +74,7 @@ class TimingSubInterface(SubSettingInterface):
         g_performance.addSettingCard(self.card_high_dpi_scaling)
         self.expandLayout.addWidget(g_performance)
 
+        yield
         # ── 分组 2：时间补正 ──
         g_correct = SettingCardGroup(tr("时间补正"), self.scrollWidget)
         self._tr_register(g_correct, title_source="时间补正")
@@ -115,6 +118,7 @@ class TimingSubInterface(SubSettingInterface):
             g_correct.addSettingCard(c)
         self.expandLayout.addWidget(g_correct)
 
+        yield
         # ── 分组 3：波形时间标签 ──
         g_wave = SettingCardGroup(tr("波形时间标签"), self.scrollWidget)
         self._tr_register(g_wave, title_source="波形时间标签")
@@ -143,6 +147,7 @@ class TimingSubInterface(SubSettingInterface):
             g_wave.addSettingCard(c)
         self.expandLayout.addWidget(g_wave)
 
+        yield
         # ── 分组 4：鼠标与焦点 ──
         g_mouse = SettingCardGroup(tr("鼠标与焦点"), self.scrollWidget)
         self._tr_register(g_mouse, title_source="鼠标与焦点")
@@ -166,6 +171,7 @@ class TimingSubInterface(SubSettingInterface):
             g_mouse.addSettingCard(c)
         self.expandLayout.addWidget(g_mouse)
 
+        yield
         # ── 分组 5：预览指引 ──
         g_guide = SettingCardGroup(tr("预览指引"), self.scrollWidget)
         self._tr_register(g_guide, title_source="预览指引")
@@ -188,6 +194,7 @@ class TimingSubInterface(SubSettingInterface):
             g_guide.addSettingCard(c)
         self.expandLayout.addWidget(g_guide)
 
+        yield
         # ── 分组 6：按键音效 ──
         g_sound = SettingCardGroup(tr("按键音效"), self.scrollWidget)
         self._tr_register(g_sound, title_source="按键音效")
@@ -210,6 +217,7 @@ class TimingSubInterface(SubSettingInterface):
             g_sound.addSettingCard(c)
         self.expandLayout.addWidget(g_sound)
 
+        yield
         # ── 分组 7：和声识别 ──
         g_chorus = SettingCardGroup(tr("和声识别"), self.scrollWidget)
         self._tr_register(g_chorus, title_source="和声识别")

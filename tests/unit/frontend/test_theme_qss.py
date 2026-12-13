@@ -6,6 +6,18 @@ from qfluentwidgets.common.style_sheet import getStyleSheet, styleSheetManager
 from strange_uta_game.frontend.theme import ThemeMode, theme
 
 
+def test_round_menu_owns_its_private_style_until_native_deletion(qtbot):
+    from PyQt6.QtWidgets import QStyle
+    from qfluentwidgets import RoundMenu
+
+    menu = RoundMenu()
+    qtbot.addWidget(menu)
+    # PyQt can clear wrapper references before the deferred Qt deletion.
+    # A late font or polish event still needs the underlying Fusion style.
+    styles = menu.findChildren(QStyle, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    assert any(style.objectName().lower() == "fusion" for style in styles)
+
+
 def test_dark_global_qss_styles_native_tooltips_and_headers():
     qss = theme._build_global_qss()
 

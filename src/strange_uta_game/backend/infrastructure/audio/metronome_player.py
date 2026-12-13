@@ -186,7 +186,6 @@ class MetronomePlayer:
 
 # ── mac（BASS 不可用）回退实现 ──────────────────────────────────────────────
 
-import sounddevice as _sd
 import soundfile as _sf
 import numpy as _np
 

@@ -9,9 +9,9 @@
     collect_settings(s)  从 UI 读取值写入 AppSettings
     connect_signals()    把控件变更信号连到 _notify_changed
 - SettingsInterface 作为协调层：
-    _preload()           在主事件循环空闲时初始化子页面（QTimer.singleShot(0, ...)）
+    _ensure_tab()        创建并绑定选中的设置页，未访问页保留原始设置
     _schedule_auto_save  防抖，500ms 后触发 _do_auto_save
-    _do_auto_save        遍历所有子页面 collect_settings → save → notify
+    _do_auto_save        遍历已创建子页面 collect_settings → save → notify
 - reload_from_disk() / get_settings() 等外部接口保持兼容。
 
 re-export（向后兼容原有 import 路径）
@@ -143,8 +143,10 @@ class SettingsInterface(ScrollArea):
             item for item in self.TAB_CONFIG
             if not (self._embedded and item[0] == "network")
         ]
-        self._initialized = False       # True = _preload 已调度（但可能还未完成）
-        self._fully_initialized = False  # True = 所有子页面全部创建并连接完毕
+        self._tabs: dict[str, QWidget] = {}
+        self._prepared = {}
+        self._selected_tab = self._tab_config[0][0]
+        self.networkInterface = None
 
         # 防抖自动保存定时器
         self._auto_save_timer = QTimer(self)
@@ -178,7 +180,8 @@ class SettingsInterface(ScrollArea):
         # 注意：不能用 singleShot(0)，那会在 MSFluentWindow.showEvent 处理期间
         # 触发大量子控件创建，导致窗口重新布局重置任务栏图标。
         # 用 500ms 延迟确保窗口完全显示稳定后再初始化。
-        QTimer.singleShot(500, self._preload)
+        if not self._embedded:
+            QTimer.singleShot(500, self._preload)
 
     # ── 初始化 ────────────────────────────────────────────────────────
 
@@ -230,81 +233,87 @@ class SettingsInterface(ScrollArea):
         self.pivot.setCurrentItem(self._tab_config[0][0])
         self.stackedWidget.setCurrentIndex(0)
 
+    _TAB_FACTORIES = {
+        "playback": ("playbackInterface", PlaybackSubInterface),
+        "timing": ("timingInterface", TimingSubInterface),
+        "auto_save": ("autoSaveInterface", AutoSaveSubInterface),
+        "auto_check": ("autoCheckInterface", AutoCheckSubInterface),
+        "dictionary": ("dictionaryInterface", DictionarySubInterface),
+        "ui": ("uiInterface", UISubInterface),
+        "export": ("exportInterface", ExportSubInterface),
+        "shortcut": ("shortcutInterface", ShortcutSubInterface),
+        "network": ("networkInterface", NetworkSubInterface),
+        "about": ("aboutInterface", AboutSubInterface),
+    }
+
     def _preload(self):
-        """分批创建子页面，每批之间让事件循环有机会处理消息，避免阻塞 UI。"""
-        if self._initialized:
+        """Standalone keeps its early initialization, one tab per event."""
+        for key, _ in self._tab_config:
+            if key not in self._tabs:
+                self._ensure_tab(key)
+                QTimer.singleShot(0, self._preload)
+                return
+        self._apply_theme_setting()
+
+    def prepare_embedded_tabs(self):
+        """Construct hidden cards in idle slices. Bind only when actually visited."""
+        if not self._embedded:
             return
-        self._initialized = True
+        for key in ("playback", "timing", "ui", "dictionary"):
+            if key in self._tabs or key in self._prepared:
+                continue
+            _, factory = self._TAB_FACTORIES[key]
+            options = {"embedded": True} if key == "timing" else {}
+            page = factory(self.stackedWidget, defer_cards=True, **options)
+            page.hide()
+            steps = page.build_cards()
+            self._prepared[key] = (page, steps)
+            try:
+                for _ in steps:
+                    yield
+            except Exception:
+                self._prepared.pop(key, None)
+                page.deleteLater()
+                raise
+            yield
 
-        # 第一批：创建子页面实例（分两次，每次让出事件循环）
-        self.playbackInterface  = PlaybackSubInterface(self)
-        self.timingInterface    = TimingSubInterface(
-            self,
-            embedded=self._embedded,
-        )
-        self.autoSaveInterface  = AutoSaveSubInterface(self)
-        self.autoCheckInterface = AutoCheckSubInterface(self)
-        self.dictionaryInterface= DictionarySubInterface(self)
-
-        QTimer.singleShot(0, self._preload_second_batch)
-
-    def _preload_second_batch(self):
-        """第二批：创建剩余子页面。"""
-        self.uiInterface        = UISubInterface(self)
-        self.exportInterface    = ExportSubInterface(self)
-        self.shortcutInterface  = ShortcutSubInterface(self)
-        self.networkInterface   = None if self._embedded else NetworkSubInterface(self)
-        self.aboutInterface     = AboutSubInterface(self)
-
-        QTimer.singleShot(0, self._preload_finalize)
-
-    def _preload_finalize(self):
-        """第三批：连接信号、加载设置、注入 updater UI。"""
-        # 把所有子页面按顺序加入 stackedWidget
-        interfaces = [
-            self.playbackInterface, self.timingInterface, self.autoSaveInterface,
-            self.autoCheckInterface, self.dictionaryInterface, self.uiInterface,
-            self.exportInterface, self.shortcutInterface,
-            self.aboutInterface,
-        ]
-        if self.networkInterface is not None:
-            interfaces.insert(-1, self.networkInterface)
-        for iface in interfaces:
-            self.stackedWidget.addWidget(iface)
-
-        # 传入 store（若已由外层设置）
-        if self._store is not None:
-            self.uiInterface.set_store(self._store)
-
-        # 连接保存/重置/KS导入按钮
-        self.aboutInterface.btn_save.clicked.connect(self._on_save)
-        self.aboutInterface.btn_reset.clicked.connect(self._reset_settings)
-        self.aboutInterface.btn_import_ks.clicked.connect(self._import_from_ks_settings)
-
-        # 让每个子页面把控件变更信号连到各自的 _notify_changed，
-        # 再通过 set_change_callback 冒泡到 _schedule_auto_save。
-        # 同时注入 _silent_save 通道：用于那些只在导出/导入时才被消费、
-        # 改完不影响任何运行时状态的设置项，绕开整条 settings cascade。
-        for iface in [
-            self.playbackInterface, self.timingInterface, self.autoSaveInterface,
-            self.autoCheckInterface, self.dictionaryInterface, self.uiInterface,
-            self.exportInterface, self.shortcutInterface,
-        ]:
-            iface.set_change_callback(self._schedule_auto_save)
-            iface.set_silent_save_callback(self._silent_save_setting)
-            iface.connect_signals()
-        # aboutInterface 不参与 dirty 自动保存（FFmpeg 路径与语言均即时落盘），
-        # 但仍需 connect_signals 把语言下拉的 index_changed 连到自己的 handler。
-        self.aboutInterface.connect_signals()
-
-        # 初始加载设置
-        self._load_current_settings()
-
-        # 注入 updater UI（只在初始化阶段执行一次）
-        if self.networkInterface is not None:
-            self.networkInterface.attach_updater_ui(self._settings)
-
-        self._fully_initialized = True
+    def _ensure_tab(self, key: str) -> QWidget:
+        if key in self._tabs:
+            return self._tabs[key]
+        name, factory = self._TAB_FACTORIES[key]
+        options = {"embedded": self._embedded} if key == "timing" else {}
+        if key == "shortcut":
+            options["defer_rows"] = self._embedded
+        # Construct under the final parent to avoid restyling the whole tree.
+        if key in self._prepared:
+            page, steps = self._prepared.pop(key)
+            # A click can overtake an idle build. Finish the same instance.
+            for _ in steps:
+                pass
+        else:
+            page = factory(self.stackedWidget, **options)
+        setattr(self, name, page)
+        if key == "ui" and self._store is not None:
+            page.set_store(self._store)
+        if key == "about":
+            page.btn_save.clicked.connect(self._on_save)
+            page.btn_reset.clicked.connect(self._reset_settings)
+            page.btn_import_ks.clicked.connect(self._import_from_ks_settings)
+        elif key != "network":
+            page.set_change_callback(self._schedule_auto_save)
+            page.set_silent_save_callback(self._silent_save_setting)
+        self._loading_settings = True
+        try:
+            if key != "network":
+                page.connect_signals()
+            page.load_settings(self._settings)
+            if key == "network":
+                page.attach_updater_ui(self._settings)
+        finally:
+            self._loading_settings = False
+        self._tabs[key] = page
+        self.stackedWidget.addWidget(page)
+        return page
 
     # ── 热更新：Qt 自动派发的 LanguageChange ─────────────────────────
 
@@ -341,8 +350,9 @@ class SettingsInterface(ScrollArea):
     # ── 选项卡切换 ────────────────────────────────────────────────────
 
     def _on_tab_changed(self, routeKey: str):
-        tab_map = {k: i for i, (k, _) in enumerate(self._tab_config)}
-        self.stackedWidget.setCurrentIndex(tab_map.get(routeKey, 0))
+        if routeKey in dict(self._tab_config):
+            self._selected_tab = routeKey
+            self.stackedWidget.setCurrentWidget(self._ensure_tab(routeKey))
 
     def switch_to_tab(self, routeKey: str) -> None:
         """程序化切换子页面（供外部跳转入口使用，如导出页「跳转到设置」）。"""
@@ -360,16 +370,16 @@ class SettingsInterface(ScrollArea):
     def set_store(self, store):
         """由 MainWindow 注入 ProjectStore。"""
         self._store = store
-        if self._fully_initialized:
+        if "ui" in self._tabs:
             self.uiInterface.set_store(store)
 
     def get_settings(self) -> AppSettings:
         return self._settings
 
-    def reload_from_disk(self):
-        """从磁盘重新加载配置并刷新 UI（由 MainWindow.switchTo 调用）。"""
+    def reload_from_disk(self, *, refresh_on_show=False):
+        """Refresh immediately for imports. Navigation will refresh in showEvent."""
         self._settings.reload()
-        if self._fully_initialized:
+        if self._tabs and (not refresh_on_show or self.isVisible()):
             self._load_current_settings()
 
     # ── 自动保存 ──────────────────────────────────────────────────────
@@ -396,7 +406,7 @@ class SettingsInterface(ScrollArea):
             print(f"[Settings] 静默保存 {path} 失败: {e}")
 
     def _do_auto_save(self):
-        if not self._fully_initialized:
+        if not self._tabs:
             return
         self._collect_settings()
         self._settings.save()
@@ -421,43 +431,31 @@ class SettingsInterface(ScrollArea):
     def _load_current_settings(self):
         self._loading_settings = True
         try:
-            s = self._settings
-            for iface in [
-                self.playbackInterface, self.timingInterface, self.autoSaveInterface,
-                self.autoCheckInterface, self.dictionaryInterface, self.uiInterface,
-                self.exportInterface, self.shortcutInterface, self.aboutInterface,
-            ]:
-                iface.load_settings(s)
-            if self.networkInterface is not None:
-                self.networkInterface.load_settings(s)
+            for page in self._tabs.values():
+                page.load_settings(self._settings)
             self._apply_theme_setting()
         finally:
             self._loading_settings = False
 
     def _collect_settings(self):
-        s = self._settings
-        for iface in [
-            self.playbackInterface, self.timingInterface, self.autoSaveInterface,
-            self.autoCheckInterface, self.dictionaryInterface, self.uiInterface,
-            self.exportInterface, self.shortcutInterface,
-        ]:
-            iface.collect_settings(s)
-
-    # ── 事件 ──────────────────────────────────────────────────────────
+        # Do not replace unvisited settings with widget defaults. The About
+        # and Network pages manage their own immediate saves.
+        for key, _ in self._tab_config:
+            if key not in ("about", "network") and key in self._tabs:
+                self._tabs[key].collect_settings(self._settings)
 
     def showEvent(self, a0):
-        """切换到设置页面时刷新数据（完全初始化后才刷新）。"""
-        if self._fully_initialized:
+        if self._tabs:
             self._load_current_settings()
+        self._on_tab_changed(self._selected_tab)
         super().showEvent(a0)
 
     def hideEvent(self, a0):
-        """离开设置页面时：关闭校准弹窗、flush 未完成的自动保存。"""
-        if self._fully_initialized:
+        if "timing" in self._tabs:
             self.timingInterface.close_calibration()
-            if self._auto_save_timer.isActive():
-                self._auto_save_timer.stop()
-                self._do_auto_save()
+        if self._auto_save_timer.isActive():
+            self._auto_save_timer.stop()
+            self._do_auto_save()
         super().hideEvent(a0)
 
     def keyPressEvent(self, a0: QKeyEvent | None):

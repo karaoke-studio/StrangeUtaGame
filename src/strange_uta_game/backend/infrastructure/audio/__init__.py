@@ -9,6 +9,7 @@ Windows（bass.dll）与放置了对应平台运行库的 mac/linux（libbass.dy
 from __future__ import annotations
 
 import os
+import sys
 
 from .base import (
     IAudioEngine,
@@ -18,12 +19,22 @@ from .base import (
     PlaybackState,
     AudioInfo,
 )
-# sounddevice 是播放引擎依赖：AI Runtime 等无播放组件的环境里缺失时，
-# 不能让整个 backend 包导入失败（曾导致对齐 worker 启动即崩）。
-try:
-    from .sounddevice_engine import SoundDeviceEngine
-except ImportError:  # pragma: no cover - 环境相关
-    SoundDeviceEngine = None  # type: ignore[assignment,misc]
+
+def _sounddevice_engine():
+    # Importing sounddevice enumerates audio devices in PortAudio. A lyrics
+    # parser or a BASS player shouldn't pay for that, or require PortAudio.
+    try:
+        from .sounddevice_engine import SoundDeviceEngine
+    except ImportError:  # AI runtime without playback dependencies
+        return None
+    return SoundDeviceEngine
+
+
+def __getattr__(name: str):
+    if name == "SoundDeviceEngine":
+        return _sounddevice_engine()
+    raise AttributeError(name)
+
 
 # BASS 能力信号：运行库加载成功才为 True（Windows: bass.dll；mac/linux:
 # libbass.dylib/.so，目录映射见 bass_engine.py）。失败时静默回落，绝不让
@@ -45,6 +56,49 @@ except (ImportError, OSError, AttributeError):
     BassTsmEngine = None  # type: ignore[assignment,misc]
 
 
+def prepare_embedded_bass(hq_enabled: bool):
+    """Open the Windows output device off the GUI thread, then adopt it there.
+
+    Only native BASS objects cross this boundary. PortAudio and the Qt device
+    monitor keep their existing startup path. Closing the generator while the
+    driver is opening must still release the resulting engine.
+    """
+    if (sys.platform != "win32" or not bass_available or os.environ.get("SUG_FORCE_SD_AUDIO")
+            or not hasattr(_bass_lib, "BASS_GetDevice") or not hasattr(_bass_lib, "BASS_SetDevice")):
+        return None
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    def create():
+        engine = BassTsmEngine() if hq_enabled else BassEngine()
+        device = _bass_lib.BASS_GetDevice() if engine._initialized else None
+        return engine, device
+
+    def discard(work):
+        if not work.cancelled() and work.exception() is None:
+            engine, device = work.result()
+            if device is not None:
+                _bass_lib.BASS_SetDevice(device)
+            engine.release()
+
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="SUG-Audio")
+    work = pool.submit(create)
+    adopted = False
+    try:
+        yield work
+        engine, device = work.result()
+        # BASS keeps the current output device per thread. Use the resolved
+        # index, not the -1 default selector, including on a silent device.
+        if device is not None and not _bass_lib.BASS_SetDevice(device):
+            return None
+        adopted = True
+        return engine
+    finally:
+        if not adopted:
+            work.add_done_callback(discard)
+        pool.shutdown(wait=False, cancel_futures=True)
+
+
 def select_audio_engine(hq_enabled: bool) -> IAudioEngine:
     """按 BASS 可用性选择音频引擎实例。
 
@@ -56,11 +110,14 @@ def select_audio_engine(hq_enabled: bool) -> IAudioEngine:
     实测回退引擎的行为（如 #126 默认输出设备切换跟随）——BASS 平台平时
     走不到该引擎，只能这样打开。正常发布路径不受影响。
     """
-    if os.environ.get("SUG_FORCE_SD_AUDIO") and SoundDeviceEngine is not None:
-        return SoundDeviceEngine()
-    if bass_available and BassEngine is not None and BassTsmEngine is not None:
-        return BassTsmEngine() if hq_enabled else BassEngine()
-    return SoundDeviceEngine()
+    use_bass = bass_available and BassEngine is not None and BassTsmEngine is not None
+    if os.environ.get("SUG_FORCE_SD_AUDIO") or not use_bass:
+        engine = _sounddevice_engine()
+        if engine is not None:
+            return engine()
+        if not use_bass:
+            raise ImportError("No available playback engine")
+    return BassTsmEngine() if hq_enabled else BassEngine()
 
 
 __all__ = [
