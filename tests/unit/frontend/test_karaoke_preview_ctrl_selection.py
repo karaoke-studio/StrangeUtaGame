@@ -1013,6 +1013,43 @@ def test_select_all_lyrics_selects_first_to_last_non_empty_line(qapp):
         preview.close()
 
 
+@pytest.mark.parametrize("keyboard", [True, False])
+def test_delete_all_lyrics_and_undo(qapp, keyboard):
+    from strange_uta_game.backend.application.command_manager import CommandManager
+
+    project = _project()
+    preview = _preview(qapp, project)
+    try:
+        editor = _fake_editor(project, preview)
+        manager = CommandManager()
+        editor._timing_service = SimpleNamespace(command_manager=manager)
+        for name in (
+            "_execute_structural_edit",
+            "_delete_char_range",
+            "_on_delete_chars_multi_requested",
+        ):
+            setattr(editor, name, getattr(EditorInterface, name).__get__(editor))
+        updates = []
+        editor._sync_after_structure_change = lambda **kwargs: updates.append(kwargs)
+
+        preview.select_all_lyrics()
+        if keyboard:
+            EditorInterface._delete_current_selection_or_char(editor)
+        else:
+            editor._on_delete_chars_multi_requested(*preview.get_normalized_selection())
+
+        assert project.sentences == []
+        assert len(updates) == 1
+        assert updates[0]["checkpoint_idx"] is None
+        assert updates[0]["move_cp"] is keyboard
+        manager.undo()
+        assert [line.text for line in project.sentences] == [LINE1, LINE2, LINE3]
+        manager.redo()
+        assert project.sentences == []
+    finally:
+        preview.close()
+
+
 def test_select_all_lyrics_replaces_scattered_selection(qapp):
     preview = _preview(qapp)
     try:

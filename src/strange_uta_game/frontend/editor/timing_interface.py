@@ -7739,23 +7739,7 @@ class EditorInterface(QWidget):
             sel = self.preview.get_normalized_selection()
             if sel is None:
                 return
-            start_line, start_char, end_line, end_char = sel
-            def _multi_delete():
-                for line_idx in range(end_line, start_line - 1, -1):
-                    if line_idx < 0 or line_idx >= len(self._project.sentences):
-                        continue
-                    sentence = self._project.sentences[line_idx]
-                    if not sentence.characters:
-                        continue
-                    s = start_char if line_idx == start_line else 0
-                    e = end_char if line_idx == end_line else len(sentence.characters) - 1
-                    if s > e:
-                        continue
-                    self._delete_char_range(line_idx, s, e + 1)
-                total = len(self._project.sentences)
-                fl = max(0, min(start_line, total - 1)) if total > 0 else 0
-                return (fl, min(start_char, len(self._project.sentences[fl].characters) - 1) if self._project.sentences[fl].characters else 0, 0, "lyrics")
-            self._execute_structural_edit(_tr("删除字符"), _multi_delete)
+            self._on_delete_chars_multi_requested(*sel, move_cp=True)
             return
 
         if (
@@ -8626,11 +8610,16 @@ class EditorInterface(QWidget):
             move_cp=False,
         )
 
-    def _on_delete_chars_multi_requested(self, start_line: int, start_char: int, end_line: int, end_char: int):
+    def _on_delete_chars_multi_requested(
+        self, start_line: int, start_char: int, end_line: int, end_char: int,
+        *, move_cp: bool = False,
+    ):
         if self._preview_has_extended_selection():
             self._on_delete_selection_ranges(self.preview.get_selected_char_ranges())
             return
+
         def _mutate():
+            focus = None
             for line_idx in range(end_line, start_line - 1, -1):
                 if line_idx < 0 or line_idx >= len(self._project.sentences):
                     continue
@@ -8641,11 +8630,10 @@ class EditorInterface(QWidget):
                 e = end_char if line_idx == end_line else len(sentence.characters) - 1
                 if s > e:
                     continue
-                self._delete_char_range(line_idx, s, e + 1)
-            total = len(self._project.sentences)
-            fl = max(0, min(start_line, total - 1)) if total > 0 else 0
-            return (fl, min(start_char, len(self._project.sentences[fl].characters) - 1) if self._project.sentences[fl].characters else 0, 0, "lyrics")
-        self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=False)
+                focus = self._delete_char_range(line_idx, s, e + 1)
+            return focus
+
+        self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=move_cp)
 
     def _on_singer_change_multi_requested(self, start_line: int, start_char: int, end_line: int, end_char: int, singer_id: str):
         if not self._project:
