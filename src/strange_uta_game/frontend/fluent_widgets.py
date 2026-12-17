@@ -286,7 +286,6 @@ class WorkspaceSwitcher(QWidget):
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(0, 0, 0, 26))
             painter.drawRoundedRect(thumb.adjusted(0, 1, 0, 1.5), radius, radius)
-            # SUG 的 Fluent 控件主题色由 main_window 统一设为 #FF6B6B；
             # 这里跟随 themeColor()，不能误用时间轴专用的青色 accent_primary。
             painter.setBrush(themeColor())
             painter.drawRoundedRect(thumb, radius, radius)

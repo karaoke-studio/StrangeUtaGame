@@ -104,7 +104,7 @@ if not _icon_path.exists():
     _icon_path = Path(_base) / "strange_uta_game" / "resource" / "icon.ico"
 
 # 初始化主题管理器（必须在创建主窗口之前）
-from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.appearance import apply_appearance
 
 # 先按用户设置安装语言包，闪屏和第一条初始化进度在构造时即可显示对应语言。
 from strange_uta_game.frontend.font_utils import set_ui_font_override
@@ -113,21 +113,8 @@ from strange_uta_game.frontend.localization import install_translators
 set_ui_font_override(settings.get("ui.interface_font", ""))
 install_translators(settings.get("ui.language", "auto"))
 
-theme_value = settings.get("ui.theme", "auto")
-from strange_uta_game.frontend.theme import ThemeMode
-mode_map = {
-    "light": ThemeMode.LIGHT,
-    "dark": ThemeMode.DARK,
-    "auto": ThemeMode.AUTO,
-}
-theme.mode = mode_map.get(theme_value, ThemeMode.AUTO)
+apply_appearance(settings)
 
-# 应用 qfluentwidgets 主题色和明暗模式（在创建任何 qfluentwidgets 控件之前）
-from qfluentwidgets import setThemeColor, setTheme, Theme
-setThemeColor("#FF6B6B", lazy=True)
-setTheme(Theme.DARK if theme.is_dark else Theme.LIGHT, lazy=True)
-
-# 在主题初始化完成后设置应用图标，避免 setTheme 内部重置图标
 if _icon_path.exists():
     app.setWindowIcon(QIcon(str(_icon_path)))
 

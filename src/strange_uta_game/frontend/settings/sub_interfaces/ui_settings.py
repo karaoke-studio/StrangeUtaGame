@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer, Qt
-from qfluentwidgets import FluentIcon as FIF, PushButton, SettingCard, SettingCardGroup
+from PyQt6.QtCore import QSignalBlocker, Qt, QTimer
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PyQt6.QtWidgets import QColorDialog
+from qfluentwidgets import FluentIcon as FIF
+from qfluentwidgets import PushButton, SettingCard, SettingCardGroup
 
+from strange_uta_game.frontend.appearance import (
+    UI_ACCENTS,
+    accent_color,
+    normalize_ui_accent,
+)
 from strange_uta_game.frontend.font_utils import (
     DEFAULT_FONT_FAMILY,
     resolve_font_family,
@@ -12,15 +20,35 @@ from strange_uta_game.frontend.font_utils import (
     set_ui_font_override,
 )
 
-from ..cards import ComboSettingCard, DoubleSpinSettingCard, FontSettingCard, SpinSettingCard, TextSettingCard
+from ..cards import (
+    ComboSettingCard,
+    DoubleSpinSettingCard,
+    FontSettingCard,
+    SpinSettingCard,
+    TextSettingCard,
+)
 from ..checkpoint_marker_dialog import CheckpointMarkerDialog
 from ..ui_preview import InterfacePreview
 from .base import SubSettingInterface
 
 
 class UISubInterface(SubSettingInterface):
-    def __init__(self, parent=None, *, defer_cards=False):
+    @staticmethod
+    def _swatch(key: str) -> QIcon:
+        pixmap = QPixmap(40, 40)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QColor(128, 128, 128, 120))
+        painter.setBrush(QColor(key if key.startswith("#") else accent_color(key, False)))
+        painter.drawEllipse(3, 3, 34, 34)
+        painter.end()
+        return QIcon(pixmap)
+
+    def __init__(self, parent=None, *, defer_cards=False, embedded=False):
         super().__init__(parent)
+        self._embedded = embedded
+        self._owns_appearance = False
         self._store = None
         self._settings_ref = None
         if not defer_cards:
@@ -32,8 +60,7 @@ class UISubInterface(SubSettingInterface):
 
     def build_cards(self):
         tr = self.tr
-        # 预览直接挂在 viewport 上，而不是 scrollWidget 中：设置列表滚动时它仍固定
-        # 在右上角。浮层不接收鼠标事件，不会挡住下方卡片的操作。
+        # 预览随视口固定，独立版默认下移，留出顶部主题和配色控件。
         self.preview = InterfacePreview(self.viewport(), floating=True)
         self.preview.show()
         QTimer.singleShot(0, self._position_preview)
@@ -47,6 +74,17 @@ class UISubInterface(SubSettingInterface):
                 items=[tr("自动"), tr("浅色"), tr("深色")], parent=g),
             title_source="主题", content_source="选择界面主题，或设为自动跟随系统切换")
         self.card_theme.set_item_sources(["自动", "浅色", "深色"])
+        self.card_accent = self._tr_register(
+            ComboSettingCard(FIF.PALETTE, tr("界面配色"),
+                tr("按钮和选中项随明暗模式调整，不影响歌词颜色"), items=[], parent=g),
+            title_source="界面配色", content_source="按钮和选中项随明暗模式调整，不影响歌词颜色")
+        combo = self.card_accent.combo
+        for key, label in zip(UI_ACCENTS, ("默认", "凛红", "海蓝", "藤紫", "薄荷", "琥珀")):
+            combo.addItem(tr(label), self._swatch(key), userData=key)
+        self.custom_accent = PushButton(tr("自选颜色"), self.card_accent)
+        self.custom_accent.clicked.connect(self._choose_accent)
+        self.card_accent.hBoxLayout.addWidget(self.custom_accent)
+        self.card_accent.hBoxLayout.addSpacing(16)
         self.card_interface_font = self._tr_register(
             FontSettingCard(
                 FIF.FONT,
@@ -146,7 +184,7 @@ class UISubInterface(SubSettingInterface):
             title_source="导唱待办标记大小",
             content_source="导唱待办标记符号的字体像素大小")
 
-        for c in [self.card_theme, self.card_interface_font,
+        for c in [self.card_theme, self.card_accent, self.card_interface_font,
                   self.card_main_font, self.card_ruby_font,
                   self.card_font_size, self.card_current_line_font_size,
                   self.card_ruby_size, self.card_ruby_spacing, self.card_cp_size,
@@ -173,7 +211,8 @@ class UISubInterface(SubSettingInterface):
         else:
             self.preview.move(
                 max(margin, viewport_width - width - margin),
-                margin,
+                min(240, max(margin, viewport_height - self.preview.height() - margin))
+                if self._owns_appearance else margin,
             )
         self.preview.raise_()
 
@@ -200,12 +239,58 @@ class UISubInterface(SubSettingInterface):
             # 通知外层
             self._notify_changed()
 
+    def _select_accent(self, key):
+        combo = self.card_accent.combo
+        with QSignalBlocker(combo):
+            if key.startswith("#"):
+                if combo.count() > len(UI_ACCENTS):
+                    combo.removeItem(len(UI_ACCENTS))
+                combo.addItem(key.upper(), self._swatch(key), userData=key)
+            combo.setCurrentIndex(combo.findData(key))
+            combo.setIcon(combo.itemIcon(combo.currentIndex()))
+
+    def _choose_accent(self):
+        key = self.card_accent.combo.currentData()
+        initial = key if key.startswith("#") else accent_color(key, False)
+        color = QColorDialog.getColor(QColor(initial), self, self.tr("自选颜色"))
+        if color.isValid():
+            self._select_accent(color.name())
+            # The dialog has closed. Commit the first custom entry immediately,
+            # even when inserting it did not emit currentIndexChanged.
+            self._appearance_timer.stop()
+            self._save_appearance()
+
+    def _appearance_changed(self):
+        combo = self.card_accent.combo
+        combo.setIcon(combo.itemIcon(combo.currentIndex()))
+        if self._owns_appearance:
+            self._appearance_timer.start()
+
+    def _save_appearance(self):
+        s = self._settings_ref
+        if s is None or not self._owns_appearance:
+            return
+        from strange_uta_game.frontend.appearance import apply_appearance
+        self._collect_appearance(s)
+        s.save()
+        apply_appearance(s)
+
+    def _collect_appearance(self, s):
+        if self._owns_appearance:
+            s.set("ui.theme", ("auto", "light", "dark")[self.card_theme.currentIndex()])
+            s.set("ui.accent", self.card_accent.combo.currentData())
+
     def connect_signals(self):
+        # Apply after the Fluent popup closes, without reloading the editor.
+        self._appearance_timer = QTimer(self)
+        self._appearance_timer.setSingleShot(True)
+        self._appearance_timer.timeout.connect(self._save_appearance)
+        self.card_theme.index_changed.connect(self._appearance_changed)
+        self.card_accent.index_changed.connect(self._appearance_changed)
         self.card_interface_font.value_changed.connect(
             self._on_interface_font_changed
         )
         for signal in (
-            self.card_theme.index_changed,
             self.card_main_font.value_changed,
             self.card_ruby_font.value_changed,
             self.card_font_size.value_changed,
@@ -267,11 +352,15 @@ class UISubInterface(SubSettingInterface):
         self._settings_ref = s
         # embedded 模式下宿主接管主题（见 EMBEDDING.md §5）；隐藏 SUG 自己的
         # 主题选择卡，避免用户在子模块里改主题导致与宿主状态不一致。
-        embedded = getattr(s, "_provider", None) is not None
+        embedded = self._embedded or getattr(s, "_provider", None) is not None
+        self._owns_appearance = not embedded
+        self.card_accent.setVisible(not embedded)
         self.card_theme.setVisible(not embedded)
         self.card_interface_font.setVisible(not embedded)
         theme_idx = {"auto": 0, "light": 1, "dark": 2}.get(s.get("ui.theme", "auto"), 0)
-        self.card_theme.setCurrentIndex(theme_idx)
+        with QSignalBlocker(self.card_theme):
+            self.card_theme.setCurrentIndex(theme_idx)
+        self._select_accent(normalize_ui_accent(s.get("ui.accent")))
         self.card_interface_font.setValue(
             resolve_ui_font_override(s.get("ui.interface_font", ""))
         )
@@ -294,7 +383,7 @@ class UISubInterface(SubSettingInterface):
         self._refresh_preview()
 
     def collect_settings(self, s):
-        s.set("ui.theme", {0: "auto", 1: "light", 2: "dark"}.get(self.card_theme.currentIndex(), "auto"))
+        self._collect_appearance(s)
         s.set("ui.interface_font", self.card_interface_font.value())
         s.set("ui.main_font", self.card_main_font.value())
         s.set("ui.ruby_font", self.card_ruby_font.value())

@@ -15,10 +15,7 @@ from PyQt6.QtWidgets import QApplication, QFileDialog
 from qfluentwidgets import (
     NavigationItemPosition,
     MSFluentWindow,
-    setThemeColor,
     NavigationBarPushButton,
-    setTheme,
-    Theme,
     FluentIcon as FIF,
 )
 from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
@@ -258,6 +255,9 @@ class MainWindow(MSFluentWindow):
             except Exception:
                 _lang = "zh_CN"
                 _interface_font = ""
+            else:
+                from strange_uta_game.frontend.appearance import apply_appearance
+                apply_appearance(_startup_settings)
             set_ui_font_override(_interface_font)
             install_translators(_lang)
 
@@ -420,13 +420,6 @@ class MainWindow(MSFluentWindow):
             self._remove_embedded_title_bar()
             self._apply_win10_fallback_bg()
             return
-
-        setThemeColor("#FF6B6B", lazy=True)
-        # 使用主题管理器的设置，而不是硬编码
-        if theme.is_dark:
-            setTheme(Theme.DARK, lazy=True)
-        else:
-            setTheme(Theme.LIGHT, lazy=True)
 
         # Win10 兜底：Mica 材质不可用时，强制设置纯深色背景
         # 避免白底白字的灾难性渲染

@@ -263,7 +263,7 @@ class SettingsInterface(ScrollArea):
             if key in self._tabs or key in self._prepared:
                 continue
             _, factory = self._TAB_FACTORIES[key]
-            options = {"embedded": True} if key == "timing" else {}
+            options = {"embedded": True} if key in ("timing", "ui") else {}
             page = factory(self.stackedWidget, defer_cards=True, **options)
             page.hide()
             steps = page.build_cards()
@@ -281,7 +281,7 @@ class SettingsInterface(ScrollArea):
         if key in self._tabs:
             return self._tabs[key]
         name, factory = self._TAB_FACTORIES[key]
-        options = {"embedded": self._embedded} if key == "timing" else {}
+        options = {"embedded": self._embedded} if key in ("timing", "ui") else {}
         if key == "shortcut":
             options["defer_rows"] = self._embedded
         # Construct under the final parent to avoid restyling the whole tree.
@@ -421,10 +421,8 @@ class SettingsInterface(ScrollArea):
         # 工作台出现"半亮半暗"崩坏画面（EMBEDDING.md §5 红线）。
         if self._embedded:
             return
-        from strange_uta_game.frontend.theme import theme, ThemeMode
-        theme_value = self._settings.get("ui.theme", "auto")
-        theme.mode = {"light": ThemeMode.LIGHT, "dark": ThemeMode.DARK}.get(
-            theme_value, ThemeMode.AUTO)
+        from strange_uta_game.frontend.appearance import apply_appearance
+        apply_appearance(self._settings)
 
     # ── 数据绑定 ──────────────────────────────────────────────────────
 
@@ -575,7 +573,7 @@ class SettingsInterface(ScrollArea):
                 "  - 用户词典\n"
                 "  - 演唱者预设\n"
                 "  - 网络词典缓存\n"
-                "  - 界面主题\n"
+                "  - 界面主题和配色\n"
                 "  - 更新器设置\n\n"
                 "KS 来源的配置将优先覆盖同名设置。"
             ),
@@ -711,6 +709,12 @@ class SettingsInterface(ScrollArea):
         if isinstance(ks_theme, str) and ks_theme in ("auto", "light", "dark"):
             s.set("ui.theme", ks_theme)
             imported_items.append(self.tr("界面主题"))
+
+        from strange_uta_game.frontend.appearance import normalize_ui_accent
+        accent = ks_config.get("ui_accent")
+        if isinstance(accent, str) and normalize_ui_accent(accent) == accent.lower():
+            s.set("ui.accent", accent.lower())
+            imported_items.append(self.tr("界面配色"))
 
         # ── 6. 更新器设置 (updater) ──
         ks_updater = ks_config.get("updater")

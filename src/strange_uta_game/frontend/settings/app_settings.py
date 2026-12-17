@@ -291,6 +291,7 @@ class AppSettings:
         },
         "ui": {
             "theme": "auto",
+            "accent": "classic",
             "language": "auto",
             # Windows 高分屏适配；关闭时进程按 96 DPI 绘制并由系统缩放整窗。
             # DPI awareness 在 QApplication 创建时确定，因此修改后重启生效。

@@ -181,3 +181,59 @@ def test_preview_uses_real_renderer_and_ruby_sample(qapp):
     assert preview.canvas._visible_lines >= 3
     assert preview.canvas._project.sentences[1].characters[2].ruby.text == "うた"
     preview.close()
+
+
+def test_standalone_appearance(qapp, monkeypatch):
+    from PyQt6.QtGui import QColor
+    from PyQt6.QtWidgets import QColorDialog
+
+    from strange_uta_game.frontend import appearance
+    from strange_uta_game.frontend.settings.sub_interfaces.ui_settings import UISubInterface
+
+    applied = []
+    monkeypatch.setattr(appearance, "apply_appearance", lambda s: applied.append(s.values.copy()))
+    assert appearance.normalize_ui_accent(None) == "classic"
+    for dark in (False, True):
+        assert appearance.accent_color("classic", dark) == "#FF6B6B"
+        assert appearance.accent_color("red", dark) != "#FF6B6B"
+    settings = _SettingsStub({"ui.theme": "light", "ui.accent": "blue"})
+    page = UISubInterface()
+    page.connect_signals()
+    page.load_settings(settings)
+    page.resize(1100, 750)
+    page.show()
+    qapp.processEvents()
+    assert not applied
+    assert page.card_accent.isVisible()
+    assert page.card_accent.combo.currentData() == "blue"
+    assert page.card_accent.mapTo(page.viewport(), QPoint(0, page.card_accent.height())).y() < page.preview.y()
+    page.card_theme.setCurrentIndex(2)
+    page.card_accent.setCurrentIndex(page.card_accent.combo.findData("mint"))
+    qapp.processEvents()
+    assert applied == [{"ui.theme": "dark", "ui.accent": "mint"}]
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *_: QColor("#11cc88"))
+    page.custom_accent.click()
+    assert applied[-1]["ui.accent"] == "#11cc88"
+    assert settings.values["ui.accent"] == "#11cc88"
+    qapp.processEvents()
+    assert len(applied) == 2
+    page.load_settings(settings)
+    assert page.card_accent.combo.currentData() == "#11cc88"
+    page.close()
+    page.deleteLater()
+
+
+def test_embedded_appearance_without_provider(qapp):
+    from strange_uta_game.frontend.settings.sub_interfaces.ui_settings import UISubInterface
+
+    page = UISubInterface(embedded=True)
+    settings = _SettingsStub({})
+    page.connect_signals()
+    page.load_settings(settings)
+    assert page.card_theme.isHidden() and page.card_accent.isHidden()
+    page.card_accent.setCurrentIndex(1)
+    qapp.processEvents()
+    page.collect_settings(settings)
+    assert "ui.theme" not in settings.values and "ui.accent" not in settings.values
+    assert settings.save_count == 0
+    page.deleteLater()
