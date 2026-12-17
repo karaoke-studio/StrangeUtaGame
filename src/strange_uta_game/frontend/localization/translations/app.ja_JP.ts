@@ -7150,7 +7150,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7411" />
         <source>插入Ruby停顿符</source>
-        <translation type="unfinished" />
+        <translation>ルビ休止符を挿入</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4272" />
@@ -12517,7 +12517,7 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="717" />
         <source>界面配色</source>
-        <translation type="unfinished" />
+        <translation>アクセントカラー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="569" />
@@ -12532,7 +12532,17 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
   - 更新器设置
 
 KS 来源的配置将优先覆盖同名设置。</source>
-        <translation type="unfinished" />
+        <translation>Karaoke Studio の settings.json から設定をインポートしますか？
+
+以下の項目を現在のSUG設定にマージします：
+  - メイン設定（再生、タイミング、UI、ショートカット等）
+  - ユーザー辞書
+  - 歌手プリセット
+  - ネット辞書キャッシュ
+  - UIテーマとアクセントカラー
+  - アップデーター設定
+
+KS側の設定が優先されます。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="480" />
@@ -13036,7 +13046,7 @@ KS 来源的配置将优先覆盖同名设置。</source>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="279" />
         <source>在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值</source>
-        <translation type="unfinished" />
+        <translation>現在のリズム点の後にルビ休止符を挿入します。前後に時間がある場合は中間値を使用します</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="309" />
@@ -13313,7 +13323,7 @@ KS 来源的配置将优先覆盖同名设置。</source>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="279" />
         <source>插入Ruby停顿符</source>
-        <translation type="unfinished" />
+        <translation>ルビ休止符を挿入</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="280" />
@@ -15180,7 +15190,7 @@ KS 来源的配置将优先覆盖同名设置。</source>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="79" />
         <source>按钮和选中项随明暗模式调整，不影响歌词颜色</source>
-        <translation type="unfinished" />
+        <translation>ボタンと選択項目はライト/ダークモードに合わせて調整されます。歌詞の色には影響しません</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="176" />
@@ -15230,7 +15240,7 @@ KS 来源的配置将优先覆盖同名设置。</source>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="78" />
         <source>界面配色</source>
-        <translation type="unfinished" />
+        <translation>アクセントカラー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="74" />
@@ -15246,7 +15256,7 @@ KS 来源的配置将优先覆盖同名设置。</source>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="84" />
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="255" />
         <source>自选颜色</source>
-        <translation type="unfinished" />
+        <translation>カスタムカラー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="137" />

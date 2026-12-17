@@ -974,7 +974,7 @@
   "直接应用（用逗号手动分段，无逗号则不分段）": "Apply directly (manual split by comma; no comma = no split)",
   "短按": "Short press",
   "确定": "OK",
-  "确定要从前 Karaoke Studio 的 settings.json 导入配置吗？\n\n将从 KS 配置中提取以下内容并合并到当前 SUG 配置：\n  - 主设置（播放、打轴、界面、快捷键等）\n  - 用户词典\n  - 演唱者预设\n  - 网络词典缓存\n  - 界面主题\n  - 更新器设置\n\nKS 来源的配置将优先覆盖同名设置。": "Import settings from Karaoke Studio's settings.json?\n\nThe following will be extracted and merged into current SUG config:\n  - Main settings (playback, timing, UI, shortcuts, etc.)\n  - Dictionary\n  - Singer presets\n  - Network dict cache\n  - UI theme\n  - Updater settings\n\nKS config values will take priority.",
+  "确定要从前 Karaoke Studio 的 settings.json 导入配置吗？\n\n将从 KS 配置中提取以下内容并合并到当前 SUG 配置：\n  - 主设置（播放、打轴、界面、快捷键等）\n  - 用户词典\n  - 演唱者预设\n  - 网络词典缓存\n  - 界面主题和配色\n  - 更新器设置\n\nKS 来源的配置将优先覆盖同名设置。": "Import settings from Karaoke Studio's settings.json?\n\nThe following will be extracted and merged into current SUG config:\n  - Main settings (playback, timing, UI, shortcuts, etc.)\n  - Dictionary\n  - Singer presets\n  - Network dict cache\n  - UI theme and accent color\n  - Updater settings\n\nKS config values will take priority.",
   "确定要从预设中删除以下演唱者吗？\n\n{names}\n\n删除后将无法恢复。": "Delete the following singers from the preset?\n\n{names}\n\nThis cannot be undone.",
   "确定要删除 {n} 位演唱者吗？\n\n{names}\n\n这些演唱者的歌词将转移到你下一步选择的演唱者.": "Delete {n} singers?\n\n{names}\n\nTheir lyrics will be transferred to the singer you pick next.",
   "确定要删除所有时间戳吗？此操作可撤销。": "Delete all timestamps? This can be undone.",
@@ -2806,5 +2806,10 @@
   "已跳过（已勾选「我已分离过人声」）": "Skipped (\"I have already separated the vocals\" is checked)",
   "已跳过人声分离（已勾选「我已分离过人声」）": "Vocal separation skipped (\"I have already separated the vocals\" is checked)",
   "用户声明的已分离人声（原始音频）": "User-declared separated vocals (original audio)",
-  "勾选后不再自动执行人声分离：已有可复用人声时直接复用，否则把当前音频当作人声进行对齐。对仍含伴奏的原曲或非纯人声素材使用会明显降低对齐精度。": "When checked, automatic vocal separation is skipped: an existing reusable vocal is reused; otherwise the current audio is treated as the vocal track. Using this with a song that still has accompaniment or other non-vocal material will noticeably reduce alignment accuracy."
+  "勾选后不再自动执行人声分离：已有可复用人声时直接复用，否则把当前音频当作人声进行对齐。对仍含伴奏的原曲或非纯人声素材使用会明显降低对齐精度。": "When checked, automatic vocal separation is skipped: an existing reusable vocal is reused; otherwise the current audio is treated as the vocal track. Using this with a song that still has accompaniment or other non-vocal material will noticeably reduce alignment accuracy.",
+  "插入Ruby停顿符": "Insert Ruby pause",
+  "在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值": "Insert a Ruby pause after the current checkpoint; when both neighbours have times, it takes the midpoint",
+  "界面配色": "Accent color",
+  "按钮和选中项随明暗模式调整，不影响歌词颜色": "Buttons and selections adapt to light/dark mode; lyric colors are not affected",
+  "自选颜色": "Custom color"
 }

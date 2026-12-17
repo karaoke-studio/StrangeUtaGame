@@ -7149,7 +7149,7 @@ Never — disable auto-scroll</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="7411" />
         <source>插入Ruby停顿符</source>
-        <translation type="unfinished" />
+        <translation>Insert Ruby pause</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4272" />
@@ -12515,7 +12515,7 @@ Browse for the file manually?</translation>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="717" />
         <source>界面配色</source>
-        <translation type="unfinished" />
+        <translation>Accent color</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="569" />
@@ -12530,7 +12530,17 @@ Browse for the file manually?</translation>
   - 更新器设置
 
 KS 来源的配置将优先覆盖同名设置。</source>
-        <translation type="unfinished" />
+        <translation>Import settings from Karaoke Studio's settings.json?
+
+The following will be extracted and merged into current SUG config:
+  - Main settings (playback, timing, UI, shortcuts, etc.)
+  - Dictionary
+  - Singer presets
+  - Network dict cache
+  - UI theme and accent color
+  - Updater settings
+
+KS config values will take priority.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/settings_interface.py" line="480" />
@@ -13034,7 +13044,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="279" />
         <source>在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值</source>
-        <translation type="unfinished" />
+        <translation>Insert a Ruby pause after the current checkpoint; when both neighbours have times, it takes the midpoint</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="309" />
@@ -13311,7 +13321,7 @@ This overwrites your current settings (user dict and singer presets are unaffect
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="279" />
         <source>插入Ruby停顿符</source>
-        <translation type="unfinished" />
+        <translation>Insert Ruby pause</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="280" />
@@ -15178,7 +15188,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="79" />
         <source>按钮和选中项随明暗模式调整，不影响歌词颜色</source>
-        <translation type="unfinished" />
+        <translation>Buttons and selections adapt to light/dark mode; lyric colors are not affected</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="176" />
@@ -15228,7 +15238,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="78" />
         <source>界面配色</source>
-        <translation type="unfinished" />
+        <translation>Accent color</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="74" />
@@ -15244,7 +15254,7 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="84" />
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="255" />
         <source>自选颜色</source>
-        <translation type="unfinished" />
+        <translation>Custom color</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="137" />
