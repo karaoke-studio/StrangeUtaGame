@@ -615,6 +615,8 @@ class _KeyCaptureButton(PushButton):
             # timing_interface._qt_key_to_name 必须使用相同的占位名。
             Qt.Key.Key_Comma: "COMMA",
             Qt.Key.Key_Period: ".",
+            Qt.Key.Key_Greater: ".",
+            Qt.Key.Key_At: "2",
             Qt.Key.Key_Slash: "/",
             Qt.Key.Key_Semicolon: ";",
             Qt.Key.Key_Apostrophe: "'",

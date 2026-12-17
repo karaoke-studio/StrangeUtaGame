@@ -85,6 +85,7 @@ class ShortcutSubInterface(SubSettingInterface):
         ("cycle_checkpoint_prev", FIF.SYNC, "切换字内节奏点（反向）", "在当前字符的多个节奏点之间反向循环切换（Alt+←）", "ALT+LEFT:short", "ALT+LEFT:short", "both", None, None, False),
         ("clear_all_checkpoints", FIF.DELETE, "清除所有节奏点", "删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）", "CTRL+\\:short", "CTRL+\\:short", "both", None, None, False),
         ("toggle_line_end", FIF.TAG, "切换停顿点", "切换当前字符的停顿点标记", "2:short", ".:short", "split", "切换当前字符的停顿点标记（默认 2）", "切换当前字符的停顿点标记（默认句号）", False),
+        ("insert_ruby_pause", FIF.TAG, "插入Ruby停顿符", "在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值", "Shift+2:short", "Shift+.:short", "split", None, None, False),
         ("timestamps_to_sentence_end", FIF.TAG, "时间戳转停顿点", "取消所有节奏点、清除时间戳并标记为停顿点", "P:short", "P:short", "both", None, None, False),
 
         # ── 字符与行编辑 ──
@@ -272,6 +273,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("后退"); tr("前进"); tr("删除当前时间戳并回滚")
         tr("切换波形/声谱/双谱")
         tr("增加节奏点"); tr("删除节奏点"); tr("切换停顿点")
+        tr("插入Ruby停顿符"); tr("在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值")
         tr("批量变更"); tr("修改所选字符"); tr("插入导唱符"); tr("自动插入导唱符")
         tr("切换导唱待办"); tr("修改选中行")
         tr("注音分析"); tr("按行注音分析"); tr("注音分析所选字符")

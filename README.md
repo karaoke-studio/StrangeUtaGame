@@ -449,6 +449,11 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
   <td>停顿点「●」标记</td>
 </tr>
 <tr>
+  <td>插入 Ruby 停顿符 · Insert Ruby pause</td>
+  <td align="center"><kbd>Shift</kbd>+<kbd>2</kbd></td>
+  <td>在当前节奏点后插入普通节奏点（默认注音 <code>^</code>）。同一字内前后都有时间时取中间值，否则留空</td>
+</tr>
+<tr>
   <td>打到停顿点 · Mark up to line-end</td>
   <td align="center"><kbd>P</kbd></td>
   <td>把剩余字符全部打上时间戳</td>
@@ -601,7 +606,7 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
 </tr>
 </table>
 
-<sub>💡 还有一个独立的 <b>编辑模式（Edit Mode）</b>：其中 <kbd>Space</kbd> / <kbd>Backspace</kbd> / <kbd>.</kbd> 分别用于增加节奏点、删除节奏点和切换停顿点；上表列出的是音乐播放时使用的打轴模式键位。<br/>
+<sub>💡 还有一个独立的 <b>编辑模式（Edit Mode）</b>：其中 <kbd>Space</kbd> / <kbd>Backspace</kbd> / <kbd>.</kbd> 分别用于增加节奏点、删除节奏点和切换停顿点，<kbd>Shift</kbd>+<kbd>.</kbd> 插入 Ruby 停顿符；上表列出的是音乐播放时使用的打轴模式键位。<br/>
 <i>Edit Mode uses <kbd>Space</kbd> / <kbd>Backspace</kbd> / <kbd>.</kbd> to add a checkpoint, remove one, and toggle the line end. The table above lists the Timing Mode bindings used during playback.</i></sub>
 
 </div>

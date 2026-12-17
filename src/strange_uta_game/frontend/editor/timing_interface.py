@@ -1102,6 +1102,7 @@ class EditorInterface(QWidget):
             "add_checkpoint",
             "remove_checkpoint",
             "toggle_line_end",
+            "insert_ruby_pause",
             "toggle_word_join",
             "volume_up",
             "volume_down",
@@ -1181,6 +1182,7 @@ class EditorInterface(QWidget):
             "add_checkpoint": "1:short",
             "remove_checkpoint": "3:short",
             "toggle_line_end": "2:short",
+            "insert_ruby_pause": "Shift+2:short",
             "toggle_word_join": "F3:short",
             "volume_up": "",
             "volume_down": "",
@@ -7387,6 +7389,23 @@ class EditorInterface(QWidget):
         if hasattr(self, "_store") and self._store:
             self._store.notify("rubies")
 
+    def _insert_ruby_pause(self):
+        if not self._project or not self._timing_service:
+            return
+        # 点击节奏点不会移动字符光标，直接使用当前节奏点的位置。
+        pos = self._timing_service.get_current_position()
+        if not 0 <= pos.line_idx < len(self._project.sentences):
+            return
+        char = self._project.sentences[pos.line_idx].get_character(pos.char_idx)
+        if not char or not 0 <= pos.checkpoint_idx < char.check_count:
+            return
+
+        def _mutate():
+            char.insert_ruby_pause(pos.checkpoint_idx)
+            return pos.line_idx, pos.char_idx, pos.checkpoint_idx + 1, "checkpoints"
+
+        self._execute_structural_edit(_tr("插入Ruby停顿符"), _mutate)
+
     def _add_checkpoint(self):
         """F4 增加当前字符节奏点 (+1)。"""
         self._change_checkpoint(delta=1)
@@ -9069,6 +9088,8 @@ class EditorInterface(QWidget):
                 self._toggle_word_join()
         elif action == "toggle_waveform_spectrum":
             self._toggle_waveform_spectrum()
+        elif action == "insert_ruby_pause":
+            self._insert_ruby_pause()
         elif action == "toggle_line_end":
             if self._preview_has_extended_selection():
                 self._toggle_sentence_end_at_current()
@@ -9697,6 +9718,8 @@ class EditorInterface(QWidget):
             # 否则配置里存的 "COMMA" 与按键事件解析结果匹配不上。
             Qt.Key.Key_Comma: "COMMA",
             Qt.Key.Key_Period: ".",
+            Qt.Key.Key_Greater: ".",
+            Qt.Key.Key_At: "2",
             Qt.Key.Key_Slash: "/",
             Qt.Key.Key_Semicolon: ";",
             Qt.Key.Key_Apostrophe: "'",

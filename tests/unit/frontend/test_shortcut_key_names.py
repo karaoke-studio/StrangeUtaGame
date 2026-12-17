@@ -85,3 +85,32 @@ def test_capture_key_name_for_ctrl_shift_3():
         )
         == "CTRL+SHIFT+3"
     )
+
+
+@pytest.mark.parametrize("key,playing,name", [
+    (Qt.Key.Key_At, True, "SHIFT+2"),
+    (Qt.Key.Key_Greater, False, "SHIFT+."),
+])
+def test_insert_ruby_pause_shortcuts(key, playing, name):
+    shift = Qt.KeyboardModifier.ShiftModifier
+    assert _KeyCaptureButton._build_key_name(key, shift) == name
+    assert EditorInterface._qt_key_to_name(None, key, shift) == name
+    editor = EditorInterface.__new__(EditorInterface)
+    assert editor._default_key_action(key, shift, playing=playing) == "insert_ruby_pause"
+
+
+def test_insert_ruby_pause_targets_current_checkpoint():
+    from types import SimpleNamespace
+    from strange_uta_game.backend.domain import Sentence
+
+    sentence = Sentence.from_text("かな", "singer")
+    pos = SimpleNamespace(line_idx=0, char_idx=1, checkpoint_idx=0)
+    editor = EditorInterface.__new__(EditorInterface)
+    editor._project = SimpleNamespace(sentences=[sentence])
+    editor._timing_service = SimpleNamespace(get_current_position=lambda: pos)
+    edits = []
+    editor._execute_structural_edit = lambda label, mutate: edits.append(mutate())
+    editor._execute_action("insert_ruby_pause", Qt.Key.Key_Period)
+    assert edits == [(0, 1, 1, "checkpoints")]
+    assert sentence.characters[0].check_count == 1
+    assert sentence.characters[1].ruby.parts[1].text == "^"

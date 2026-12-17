@@ -296,6 +296,25 @@ class Character:
             else:
                 part.offset_ms = 0
 
+    def insert_ruby_pause(self, checkpoint_idx: int) -> None:
+        """在普通节奏点后插入 Ruby 停顿符，两侧均已打轴时取时间中点。"""
+        if not 0 <= checkpoint_idx < self.check_count:
+            raise ValidationError(ui_text("普通节奏点索引超出范围"))
+        index = checkpoint_idx + 1
+        left = self.get_timestamp(checkpoint_idx)
+        right = self.sentence_end_ts if self.is_sentence_end_tail_cp(index) else self.get_timestamp(index)
+
+        if not self.ruby or not self.ruby.parts:
+            self.ruby = Ruby(parts=[RubyPart(self.char)])
+        # 补齐旧数据中缺少的分段，保留现有读音的切分。
+        self.set_check_count(self.check_count, ruby_split_mode="direct")
+        self.ruby.parts.insert(index, RubyPart(get_ruby_pause_char()))
+        self.check_count += 1
+        if left is not None and right is not None:
+            self.timestamps.insert(index, (left + right) // 2)
+        self._update_offset_timestamps()
+        self.push_to_ruby()
+
     def add_timestamp(self, timestamp_ms: int, checkpoint_idx: int = -1) -> None:
         """添加时间戳
 

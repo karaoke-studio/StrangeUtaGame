@@ -467,3 +467,56 @@ def test_project_metadata_extra_roundtrip(tmp_path):
         encoding="utf-8",
     )
     assert SugProjectParser.load(str(legacy)).metadata.extra == {}
+
+
+def test_insert_ruby_pause_roundtrip(tmp_path):
+    from strange_uta_game.backend.application.commands.domain_commands import AddTimeTagCommand
+
+    project = Project()
+    sentence = Sentence.from_text("赤", project.get_default_singer().id)
+    project.add_sentence(sentence)
+    ch = sentence.characters[0]
+    ch.set_check_count(2)
+    ch.set_ruby(Ruby(parts=[RubyPart("あ"), RubyPart("か")]))
+    ch.add_timestamp(100)
+    ch.add_timestamp(300)
+    ch.is_sentence_end = True
+    ch.set_sentence_end_ts(400)
+    ch.set_offset(50)
+    ch.insert_ruby_pause(0)
+    assert ch.timestamps == [100, 200, 300]
+    assert ch.global_timestamps == [150, 250, 350]
+    assert ch.ruby.timestamps == [100, 200, 300, 400]
+    assert [part.offset_ms for part in ch.ruby.parts] == [0, 100, 200]
+    path = str(tmp_path / "pause.sug")
+    SugProjectParser.save(project, path)
+    project = SugProjectParser.load(path)
+    sentence = project.sentences[0]
+    ch = sentence.characters[0]
+    assert ch.check_count == 3
+    assert [part.text for part in ch.ruby.parts] == ["あ", "^", "か"]
+    assert ch.timestamps == [100, 200, 300]
+    assert ch.sentence_end_ts == 400
+    cmd = AddTimeTagCommand(project, sentence.id, 0, 210, 1)
+    cmd.execute()
+    assert ch.timestamps == [100, 210, 300]
+    cmd.undo()
+    assert ch.timestamps == [100, 200, 300]
+
+
+@pytest.mark.parametrize("end, expected", [(None, [100]), (301, [100, 200])])
+def test_insert_ruby_pause_after_last_normal_checkpoint(end, expected):
+    ch = Character(char="あ", timestamps=[100], is_sentence_end=True, sentence_end_ts=end)
+    ch.insert_ruby_pause(0)
+    assert ch.timestamps == expected
+    assert ch.sentence_end_ts == end
+    assert ch.check_count == 2
+
+
+def test_insert_ruby_pause_without_reading():
+    ch = Character(char="あ")
+    ch.insert_ruby_pause(0)
+    assert ch.check_count == 2
+    assert [part.text for part in ch.ruby.parts] == ["あ", "^"]
+    assert ch.timestamps == []
+    assert not ch.is_sentence_end
