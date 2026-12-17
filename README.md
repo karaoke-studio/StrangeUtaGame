@@ -488,6 +488,11 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
   <td>—</td>
 </tr>
 <tr>
+  <td>跳到首行 / 末行 · First / Last line</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>Home</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>End</kbd></td>
+  <td>跳过空行，落在首行首字 / 末行末字</td>
+</tr>
+<tr>
   <td>上一字 / 下一字 · Prev / Next char</td>
   <td align="center"><kbd>←</kbd> &nbsp; <kbd>→</kbd></td>
   <td>—</td>

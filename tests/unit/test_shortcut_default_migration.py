@@ -256,3 +256,66 @@ def test_standalone_one_time_after_user_reselects_old_default(tmp_path):
         settings.get("shortcuts.timing_mode.analyze_rubies_by_line")
         == "CTRL+SHIFT+A:short"
     )
+
+
+# ── rev 2：跳到首行 / 末行的新默认键不抢用户已占用的按键 ──
+
+
+def test_new_jump_defaults_yield_to_keys_the_user_already_bound():
+    provider = _MemProvider(
+        {
+            "shortcuts": {
+                "timing_mode": {"romanize_all": "CTRL+HOME:short"},
+                "edit_mode": {"singer_manager": "F9:short,CTRL+END"},
+            },
+            "shortcut_defaults_rev": 1,
+        }
+    )
+    settings = AppSettings(provider=provider)
+
+    assert settings.get("shortcuts.timing_mode.nav_first_line") == ""
+    assert settings.get("shortcuts.timing_mode.nav_last_line") == "CTRL+END:short"
+    assert settings.get("shortcuts.edit_mode.nav_first_line") == "CTRL+HOME:short"
+    assert settings.get("shortcuts.edit_mode.nav_last_line") == ""
+    assert provider.main["shortcuts"]["timing_mode"]["nav_first_line"] == ""
+    assert provider.main["shortcuts"]["edit_mode"]["nav_last_line"] == ""
+    assert provider.main["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV == 2
+
+
+def test_new_jump_defaults_keep_long_press_and_saved_choices():
+    provider = _MemProvider(
+        {
+            "shortcuts": {
+                # 长按与短按不冲突；用户已保存过新动作时不再改动
+                "timing_mode": {"romanize_all": "CTRL+HOME:long"},
+                "edit_mode": {
+                    "romanize_all": "CTRL+HOME:short",
+                    "nav_first_line": "CTRL+HOME:short",
+                },
+            },
+            "shortcut_defaults_rev": 1,
+        }
+    )
+    settings = AppSettings(provider=provider)
+
+    assert settings.get("shortcuts.timing_mode.nav_first_line") == "CTRL+HOME:short"
+    assert settings.get("shortcuts.edit_mode.nav_first_line") == "CTRL+HOME:short"
+
+
+def test_rev_one_users_do_not_rerun_the_ctrl_a_migration():
+    """rev 1 已迁移过 Ctrl+A；升到 rev 2 时用户后来绑回的旧键保持原样。"""
+    provider = _MemProvider(
+        {
+            "shortcuts": {
+                "edit_mode": {"analyze_rubies_by_line": "CTRL+SHIFT+A:short"},
+            },
+            "shortcut_defaults_rev": 1,
+        }
+    )
+    settings = AppSettings(provider=provider)
+
+    assert (
+        settings.get("shortcuts.edit_mode.analyze_rubies_by_line")
+        == "CTRL+SHIFT+A:short"
+    )
+    assert provider.main["shortcut_defaults_rev"] == 2

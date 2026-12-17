@@ -58,6 +58,8 @@ class ShortcutSubInterface(SubSettingInterface):
         # ── 导航与跳转 ──
         ("nav_prev_line", FIF.UP, "上一行", "移动到上一歌词行", "UP:short", "UP:short", "both", None, None, False),
         ("nav_next_line", FIF.DOWN, "下一行", "移动到下一歌词行", "DOWN:short", "DOWN:short", "both", None, None, False),
+        ("nav_first_line", FIF.UP, "跳到首行", "跳到第一个有歌词的行的首字符", "CTRL+HOME:short", "CTRL+HOME:short", "both", None, None, False),
+        ("nav_last_line", FIF.DOWN, "跳到末行", "跳到最后一个有歌词的行的末字符", "CTRL+END:short", "CTRL+END:short", "both", None, None, False),
         ("nav_prev_char", FIF.LEFT_ARROW, "上一字符", "在当前行内移动到上一个字符；若已在首字符则跳到上一行末字符", "LEFT:short", "LEFT:short", "both", None, None, False),
         ("nav_next_char", FIF.RIGHT_ARROW, "下一字符", "在当前行内移动到下一个字符；若已在末字符则跳到下一行首字符", "RIGHT:short", "RIGHT:short", "both", None, None, False),
         ("seek_back", FIF.LEFT_ARROW, "后退", "后退跳转【仅打轴模式】", "Z:short", "", "timing_only", None, None, False),
@@ -265,6 +267,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("播放/暂停"); tr("停止"); tr("从头播放"); tr("减速"); tr("加速"); tr("恢复默认速度")
         tr("音量增大"); tr("音量减小"); tr("恢复默认音量"); tr("上一行"); tr("下一行")
         tr("上一字符"); tr("下一字符")
+        tr("跳到首行"); tr("跳到末行")
         tr("切换字内节奏点（反向）"); tr("时间戳+步长"); tr("时间戳-步长")
         tr("切换字内节奏点")
         tr("注音编辑"); tr("连词")
@@ -301,6 +304,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("增大播放音量"); tr("减小播放音量")
         tr("将播放音量恢复为设置中的默认音量；双击音量条也可恢复")
         tr("移动到上一歌词行"); tr("移动到下一歌词行")
+        tr("跳到第一个有歌词的行的首字符"); tr("跳到最后一个有歌词的行的末字符")
         tr("在波形图、声谱图与双谱模式之间循环切换")
         tr("在当前行内移动到上一个字符；若已在首字符则跳到上一行末字符")
         tr("在当前行内移动到下一个字符；若已在末字符则跳到下一行首字符")

@@ -109,9 +109,31 @@ _SHORTCUT_DEFAULT_MIGRATIONS: tuple[tuple[str, str, str], ...] = (
     ("analyze_rubies_by_line", "CTRL+SHIFT+A", ""),
 )
 
+# 新增动作的默认键（rev 2，2026-12：跳到首行 / 末行）：(动作 key, 默认按键名)。
+# 打包默认值经深度合并直接生效；只有老用户已把同一按键（短按）绑给同模式
+# 的其他动作时，才在迁移里把新动作置空，避免新默认抢走用户自己的键位。
+_SHORTCUT_NEW_DEFAULTS: tuple[tuple[str, str], ...] = (
+    ("nav_first_line", "CTRL+HOME"),
+    ("nav_last_line", "CTRL+END"),
+)
+
 # 快捷键默认值迁移版本：只在「用户存储里缺少该标记 / 低于当前版本」时迁移，
 # 迁移后写回标记。这样用户事后主动把动作重新绑回旧默认键,不会被再次改掉。
-SHORTCUT_DEFAULTS_REV = 1
+SHORTCUT_DEFAULTS_REV = 2
+
+
+def _short_binding_keys(value: Any) -> set[str]:
+    """绑定字符串里所有**短按**按键名（大写；无后缀视为短按）。"""
+    if not isinstance(value, str):
+        return set()
+    keys = set()
+    for part in value.split(","):
+        key_part, sep, trigger = part.strip().rpartition(":")
+        if not sep:
+            key_part, trigger = trigger, "short"
+        if key_part.strip() and trigger.strip().lower() in ("", "short"):
+            keys.add(key_part.strip().upper())
+    return keys
 
 
 def _is_legacy_default_binding(value: Any, key_name: str) -> bool:
@@ -409,6 +431,8 @@ class AppSettings:
                 "volume_reset": "",
                 "nav_prev_line": "UP:short",
                 "nav_next_line": "DOWN:short",
+                "nav_first_line": "CTRL+HOME:short",
+                "nav_last_line": "CTRL+END:short",
                 "nav_prev_char": "LEFT:short",
                 "nav_next_char": "RIGHT:short",
                 "seek_back": "Z:short",
@@ -491,6 +515,8 @@ class AppSettings:
                 "volume_reset": "",
                 "nav_prev_line": "UP:short",
                 "nav_next_line": "DOWN:short",
+                "nav_first_line": "CTRL+HOME:short",
+                "nav_last_line": "CTRL+END:short",
                 "nav_prev_char": "LEFT:short",
                 "nav_next_char": "RIGHT:short",
                 "lock_playback_start": "[:short",
@@ -1053,7 +1079,7 @@ class AppSettings:
             # 没有 shortcuts 段也写入标记，避免每次加载重复扫描。
             shortcuts = None
 
-        if shortcuts is not None:
+        if shortcuts is not None and applied_rev < 1:
             for mode_key in ("timing_mode", "edit_mode"):
                 section = shortcuts.get(mode_key)
                 if not isinstance(section, dict):
@@ -1066,10 +1092,36 @@ class AppSettings:
                 if _is_legacy_default_binding(shortcuts.get(action), legacy_key):
                     shortcuts[action] = new_value
                     self._dirty_paths.add(f"shortcuts.{action}")
+        if shortcuts is not None and applied_rev < 2:
+            self._yield_new_shortcut_defaults(shortcuts, raw.get("shortcuts"))
 
         self._settings["shortcut_defaults_rev"] = SHORTCUT_DEFAULTS_REV
         self._dirty_paths.add("shortcut_defaults_rev")
         self.save()
+
+    def _yield_new_shortcut_defaults(self, shortcuts: Dict[str, Any], raw_shortcuts: Any) -> None:
+        """新动作的默认键若已被用户绑给同模式其他动作，新动作置空（rev 2）。
+
+        只处理用户存储里还没有该动作的模式（即第一次见到新动作）。
+        """
+        raw_shortcuts = raw_shortcuts if isinstance(raw_shortcuts, dict) else {}
+        for mode_key in ("timing_mode", "edit_mode"):
+            section = shortcuts.get(mode_key)
+            if not isinstance(section, dict):
+                continue
+            raw_section = raw_shortcuts.get(mode_key)
+            raw_section = raw_section if isinstance(raw_section, dict) else {}
+            for action, key_name in _SHORTCUT_NEW_DEFAULTS:
+                if action in raw_section or not section.get(action):
+                    continue  # 用户已经保存过该动作，或它本来就没绑定
+                taken = any(
+                    key_name in _short_binding_keys(value)
+                    for other, value in section.items()
+                    if other != action
+                )
+                if taken:
+                    section[action] = ""
+                    self._dirty_paths.add(f"shortcuts.{mode_key}.{action}")
 
     def save(self) -> None:
         """持久化当前设置。

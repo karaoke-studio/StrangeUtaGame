@@ -1109,6 +1109,8 @@ class EditorInterface(QWidget):
             "volume_reset",
             "nav_prev_line",
             "nav_next_line",
+            "nav_first_line",
+            "nav_last_line",
             "nav_prev_char",
             "nav_next_char",
             "timestamp_up",
@@ -1189,6 +1191,8 @@ class EditorInterface(QWidget):
             "volume_reset": "",
             "nav_prev_line": "UP:short",
             "nav_next_line": "DOWN:short",
+            "nav_first_line": "CTRL+HOME:short",
+            "nav_last_line": "CTRL+END:short",
             "nav_prev_char": "LEFT:short",
             "nav_next_char": "RIGHT:short",
             "timestamp_up": "ALT+UP:short",
@@ -8251,7 +8255,34 @@ class EditorInterface(QWidget):
             new_char = min(cur_char, len(target_chars) - 1)
         else:
             new_char = 0
-        new_line = cand
+        self._move_focus_to_line(line_idx, cand, new_char)
+
+    def _on_nav_edge(self, delta: int):
+        """跳到首行 (delta=-1) 或末行 (delta=+1)。
+
+        与 :py:meth:`_on_nav_line` 同一套落点逻辑（写 focus 域、驱动 current、
+        居中），只是目标换成项目两端：跳过空行，首行落在首字符，末行落在
+        末字符。
+        """
+        if not self._project or not self._timing_service:
+            return
+        self.preview.clear_extended_selection()
+        sentences = self._project.sentences
+        if self.preview._focus_line_idx >= 0:
+            line_idx = self.preview._focus_line_idx
+        else:
+            line_idx = self._current_line_idx
+        if delta < 0:
+            cand = self._project.find_next_line_with_characters(-1)
+        else:
+            cand = self._project.find_prev_line_with_characters(len(sentences))
+        if cand < 0:
+            return
+        new_char = 0 if delta < 0 else len(sentences[cand].characters) - 1
+        self._move_focus_to_line(line_idx, cand, new_char)
+
+    def _move_focus_to_line(self, line_idx: int, new_line: int, new_char: int):
+        """把光标从 ``line_idx`` 移到 ``(new_line, new_char)``（行导航共用）。"""
         # 行切换前校验当前行的时间戳
         if new_line != line_idx:
             self._validate_line_timestamps(line_idx)
@@ -9052,6 +9083,10 @@ class EditorInterface(QWidget):
             self._on_nav_line(-1)
         elif action == "nav_next_line":
             self._on_nav_line(1)
+        elif action == "nav_first_line":
+            self._on_nav_edge(-1)
+        elif action == "nav_last_line":
+            self._on_nav_edge(1)
         elif action == "nav_prev_char":
             self._on_nav_char(-1)
         elif action == "nav_next_char":
