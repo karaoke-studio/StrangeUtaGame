@@ -2171,6 +2171,27 @@ class KaraokePreview(QWidget):
         self._sync_scrollbar_to_scroll_center()
         self.update()
 
+    def autoscroll_can_scroll(self) -> bool:
+        """中键自动滚动协议（见 frontend/middle_autoscroll.py）：有多行可浏览。"""
+        return bool(self._project and len(self._project.sentences) > 1)
+
+    def autoscroll_scroll_by(self, pixels: float) -> None:
+        """中键自动滚动：按像素纵向浏览歌词，与滚轮一样挂起自动跟随。"""
+        if not self.autoscroll_can_scroll() or self.height() <= 0:
+            return
+        line_height = self.height() / max(1, self._visible_lines)
+        total = len(self._project.sentences)
+        new_center = max(
+            0.0,
+            min(float(total - 1), self._scroll_center_line + pixels / line_height),
+        )
+        if new_center == self._scroll_center_line:
+            return
+        self._suspend_auto_scroll()
+        self._scroll_center_line = new_center
+        self._sync_scrollbar_to_scroll_center()
+        self.update()
+
     def _on_horizontal_scrollbar_changed(self, _value: int):
         self.update()
 
@@ -2355,6 +2376,8 @@ class KaraokePreview(QWidget):
     def mousePressEvent(self, a0: Optional[QMouseEvent]):
         if not a0 or not self._project or not self._project.sentences:
             return
+        if a0.button() == Qt.MouseButton.MiddleButton:
+            return  # 中键归应用级自动滚动，不再当作左键点选
         self._suspend_auto_scroll()
 
         click_x = int(a0.position().x())
@@ -3722,6 +3745,8 @@ class KaraokePreview(QWidget):
     def mouseDoubleClickEvent(self, a0: Optional[QMouseEvent]):
         """双击 → 跳转到时间戳"""
         if not a0 or not self._project or not self._project.sentences:
+            return
+        if a0.button() == Qt.MouseButton.MiddleButton:
             return
 
         click_x = int(a0.position().x())

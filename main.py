@@ -94,6 +94,12 @@ install_crash_guard(app)
 # 也不禁用主窗口或其他弹窗，避免多个模态窗口互相争抢导致无法操作。
 install_non_modal_dialog_policy(app)
 
+# 浏览器式中键自动滚动：所有可纵向滚动的视图与歌词预览共用一个应用级过滤器。
+# embedded 模式由宿主在创建 QApplication 后安装（函数幂等）。
+from strange_uta_game.frontend.middle_autoscroll import install_middle_autoscroll
+
+install_middle_autoscroll(app)
+
 # 确定图标路径（后续多次使用）
 _icon_path = (
     Path(__file__).parent / "src" / "strange_uta_game" / "resource" / "icon.ico"
