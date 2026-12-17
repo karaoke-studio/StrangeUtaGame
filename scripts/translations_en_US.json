@@ -2811,5 +2811,10 @@
   "在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值": "Insert a Ruby pause after the current checkpoint; when both neighbours have times, it takes the midpoint",
   "界面配色": "Accent color",
   "按钮和选中项随明暗模式调整，不影响歌词颜色": "Buttons and selections adapt to light/dark mode; lyric colors are not affected",
-  "自选颜色": "Custom color"
+  "自选颜色": "Custom color",
+  "凛红": "Rin Red",
+  "海蓝": "Ocean Blue",
+  "藤紫": "Wisteria",
+  "薄荷": "Mint",
+  "琥珀": "Amber"
 }

@@ -237,3 +237,47 @@ def test_embedded_appearance_without_provider(qapp):
     assert "ui.theme" not in settings.values and "ui.accent" not in settings.values
     assert settings.save_count == 0
     page.deleteLater()
+
+
+def test_accent_names_follow_language_switch(qapp):
+    """配色预设名与「自选颜色」按钮随语言切换；色块、颜色键与自选项保持不变。"""
+    from importlib.resources import files
+
+    from PyQt6.QtCore import QTranslator
+
+    from strange_uta_game.frontend.appearance import UI_ACCENTS
+    from strange_uta_game.frontend.settings.sub_interfaces.ui_settings import UISubInterface
+
+    settings = _SettingsStub({"ui.theme": "light", "ui.accent": "#11cc88"})
+    page = UISubInterface()
+    page.connect_signals()
+    page.load_settings(settings)
+    combo = page.card_accent.combo
+    assert [combo.itemText(i) for i in range(len(UI_ACCENTS))] == [
+        "默认", "凛红", "海蓝", "藤紫", "薄荷", "琥珀"
+    ]
+    keys = [combo.itemData(i) for i in range(combo.count())]
+    assert keys == [*UI_ACCENTS, "#11cc88"]
+
+    catalog = files("strange_uta_game.frontend.localization") / "translations" / "app.en_US.qm"
+    translator = QTranslator()
+    assert translator.load(str(catalog))
+    qapp.installTranslator(translator)
+    try:
+        qapp.processEvents()
+        assert [combo.itemText(i) for i in range(len(UI_ACCENTS))] == [
+            "Default", "Rin Red", "Ocean Blue", "Wisteria", "Mint", "Amber"
+        ]
+        assert page.custom_accent.text() == "Custom color"
+        assert [combo.itemData(i) for i in range(combo.count())] == keys
+        assert combo.itemText(combo.count() - 1) == "#11CC88"
+        assert all(not combo.itemIcon(i).isNull() for i in range(combo.count()))
+        assert combo.currentData() == "#11cc88"
+        combo.setCurrentIndex(combo.findData("mint"))
+        assert combo.text() == "Mint"
+    finally:
+        qapp.removeTranslator(translator)
+        qapp.processEvents()
+    assert combo.text() == "薄荷"
+    assert page.custom_accent.text() == "自选颜色"
+    page.deleteLater()

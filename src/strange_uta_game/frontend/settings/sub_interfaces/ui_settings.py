@@ -13,6 +13,7 @@ from strange_uta_game.frontend.appearance import (
     accent_color,
     normalize_ui_accent,
 )
+from strange_uta_game.messages import translate_noop
 from strange_uta_game.frontend.font_utils import (
     DEFAULT_FONT_FAMILY,
     resolve_font_family,
@@ -30,6 +31,17 @@ from ..cards import (
 from ..checkpoint_marker_dialog import CheckpointMarkerDialog
 from ..ui_preview import InterfacePreview
 from .base import SubSettingInterface
+
+
+# 配色预设的显示名，与 UI_ACCENTS 一一对应（标记给提取器，显示时按当前语言翻译）。
+_ACCENT_LABELS = (
+    translate_noop("UISubInterface", "默认"),
+    translate_noop("UISubInterface", "凛红"),
+    translate_noop("UISubInterface", "海蓝"),
+    translate_noop("UISubInterface", "藤紫"),
+    translate_noop("UISubInterface", "薄荷"),
+    translate_noop("UISubInterface", "琥珀"),
+)
 
 
 class UISubInterface(SubSettingInterface):
@@ -79,9 +91,10 @@ class UISubInterface(SubSettingInterface):
                 tr("按钮和选中项随明暗模式调整，不影响歌词颜色"), items=[], parent=g),
             title_source="界面配色", content_source="按钮和选中项随明暗模式调整，不影响歌词颜色")
         combo = self.card_accent.combo
-        for key, label in zip(UI_ACCENTS, ("默认", "凛红", "海蓝", "藤紫", "薄荷", "琥珀")):
+        for key, label in zip(UI_ACCENTS, _ACCENT_LABELS, strict=True):
             combo.addItem(tr(label), self._swatch(key), userData=key)
         self.custom_accent = PushButton(tr("自选颜色"), self.card_accent)
+        self._tr_register_text(self.custom_accent, "setText", "自选颜色")
         self.custom_accent.clicked.connect(self._choose_accent)
         self.card_accent.hBoxLayout.addWidget(self.custom_accent)
         self.card_accent.hBoxLayout.addSpacing(16)
@@ -238,6 +251,15 @@ class UISubInterface(SubSettingInterface):
             self._refresh_preview()
             # 通知外层
             self._notify_changed()
+
+    def _rebuild_for_language_change(self) -> None:
+        super()._rebuild_for_language_change()
+        card = getattr(self, "card_accent", None)
+        if card is None:
+            return  # 卡片延迟构建，尚未创建
+        # 逐项改文字：整表重建会丢掉色块图标、颜色键和自选颜色项。
+        for index, label in enumerate(_ACCENT_LABELS):
+            card.combo.setItemText(index, self.tr(label))
 
     def _select_accent(self, key):
         combo = self.card_accent.combo
