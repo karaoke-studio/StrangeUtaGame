@@ -631,6 +631,8 @@
   "按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）。\n字符数与搜索词相同 → 保留时间戳；不同 → 丢失所有匹配处时间戳。": "Edit per character (use half-width comma to separate RubyParts; checkpoints are non-negative integers).\nSame char count as the search → keep timestamps; different → lose all matched timestamps.",
   "按空格键跟拍，可持续任意次数，关闭窗口前都会保持运行": "Press Space to tap along; can run any number of times; keeps running until you close the window",
   "按类型删除注音": "Delete ruby by type",
+  "清除所选字符的全部节奏点、时间戳和停顿标记": "Clear all checkpoints, timestamps and pause markers for the selected characters",
+  "删除所选字符节奏点": "Delete checkpoints for selected characters",
   "按类型删除节奏点": "Delete checkpoints by type",
   "按类型删除注音对话框": "Delete-ruby-by-type dialog",
   "按行 · 仅注音": "Per line · ruby only",

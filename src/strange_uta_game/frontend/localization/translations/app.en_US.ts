@@ -8230,6 +8230,11 @@ Never — disable auto-scroll</translation>
         <source>项目另存为</source>
         <translation>Save project as</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="161" />
+        <source>删除所选字符节奏点</source>
+        <translation>Delete checkpoints for selected characters</translation>
+    </message>
 </context>
 <context>
     <name>EmojiTagDialog</name>
@@ -12897,11 +12902,6 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>Delete character</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="340" />
-        <source>删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）</source>
-        <translation>Delete all checkpoints of current character and clear pause-point (cc=0, is_sentence_end=False)</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="276" />
         <source>删除当前时间戳并回滚</source>
         <translation>Delete current timestamp and roll back</translation>
@@ -13449,11 +13449,6 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>Ruby editor window</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="285" />
-        <source>清除所有节奏点</source>
-        <translation>Clear all checkpoints</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="384" />
         <source>演唱者</source>
         <translation>Singer</translation>
@@ -13657,6 +13652,38 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="296" />
         <source>项目另存为</source>
         <translation>Save project as</translation>
+    </message>
+    <message>
+        <source>删除选中行注音</source>
+        <translation>Delete ruby of selected line</translation>
+    </message>
+    <message>
+        <source>删除所选字符注音</source>
+        <translation>Delete ruby of selected characters</translation>
+    </message>
+    <message>
+        <source>按类型删除节奏点</source>
+        <translation>Delete checkpoints by type</translation>
+    </message>
+    <message>
+        <source>按符号自动识别和声</source>
+        <translation>Auto-detect backing vocals by symbols</translation>
+    </message>
+    <message>
+        <source>AI 打轴</source>
+        <translation>AI Timing</translation>
+    </message>
+    <message>
+        <source>清除最近打开记录</source>
+        <translation>Clear Recent Files</translation>
+    </message>
+    <message>
+        <source>删除所选字符节奏点</source>
+        <translation>Delete checkpoints for selected characters</translation>
+    </message>
+    <message>
+        <source>清除所选字符的全部节奏点、时间戳和停顿标记</source>
+        <translation>Clear all checkpoints, timestamps and pause markers for the selected characters</translation>
     </message>
 </context>
 <context>

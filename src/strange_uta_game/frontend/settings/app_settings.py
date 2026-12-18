@@ -119,7 +119,7 @@ _SHORTCUT_NEW_DEFAULTS: tuple[tuple[str, str], ...] = (
 
 # 快捷键默认值迁移版本：只在「用户存储里缺少该标记 / 低于当前版本」时迁移，
 # 迁移后写回标记。这样用户事后主动把动作重新绑回旧默认键,不会被再次改掉。
-SHORTCUT_DEFAULTS_REV = 2
+SHORTCUT_DEFAULTS_REV = 3
 
 
 def _short_binding_keys(value: Any) -> set[str]:
@@ -134,6 +134,11 @@ def _short_binding_keys(value: Any) -> set[str]:
         if key_part.strip() and trigger.strip().lower() in ("", "short"):
             keys.add(key_part.strip().upper())
     return keys
+
+
+_SHORTCUT_DEFAULT_MIGRATIONS_V3 = (
+    ("clear_all_checkpoints", "CTRL+\\", ""),
+)
 
 
 def _is_legacy_default_binding(value: Any, key_name: str) -> bool:
@@ -449,7 +454,8 @@ class AppSettings:
                 "remove_checkpoint": "3:short",
                 "cycle_checkpoint": "ALT+RIGHT:short",
                 "cycle_checkpoint_prev": "ALT+LEFT:short",
-                "clear_all_checkpoints": "CTRL+\\:short",
+                "clear_all_checkpoints": "",
+                "delete_checkpoints_by_type": "",
                 "toggle_line_end": "2:short",
                 "insert_ruby_pause": "Shift+2:short",
                 "timestamps_to_sentence_end": "P:short",
@@ -472,7 +478,10 @@ class AppSettings:
                 "analyze_pinyin": "",
                 "analyze_pinyin_katakana": "",
                 "delete_rubies_by_type": "CTRL+4:short",
+                "delete_rubies_line": "",
+                "delete_rubies_selected": "",
                 "singer_manager": "",
+                "auto_chorus": "",
                 "apply_singer": "K:short",
                 "set_singer_by_line": "CTRL+5:short",
                 "complete_timestamp": "",
@@ -485,7 +494,9 @@ class AppSettings:
                 "delete_timestamps_selected": "",
                 "auto_generate_interlude_guide": "",
                 "new_project": "CTRL+0:short",
+                "ai_timing": "",
                 "load_project": "",
+                "clear_recent_projects": "",
                 "save_as": "",
                 "load_audio": "",
                 "load_lyrics": "",
@@ -529,7 +540,8 @@ class AppSettings:
                 "remove_checkpoint": "BACKSPACE:short",
                 "cycle_checkpoint": "ALT+RIGHT:short",
                 "cycle_checkpoint_prev": "ALT+LEFT:short",
-                "clear_all_checkpoints": "CTRL+\\:short",
+                "clear_all_checkpoints": "",
+                "delete_checkpoints_by_type": "",
                 "toggle_line_end": ".:short",
                 "insert_ruby_pause": "Shift+.:short",
                 "timestamps_to_sentence_end": "P:short",
@@ -552,7 +564,10 @@ class AppSettings:
                 "analyze_pinyin": "",
                 "analyze_pinyin_katakana": "",
                 "delete_rubies_by_type": "CTRL+4:short",
+                "delete_rubies_line": "",
+                "delete_rubies_selected": "",
                 "singer_manager": "",
+                "auto_chorus": "",
                 "apply_singer": "K:short",
                 "set_singer_by_line": "CTRL+5:short",
                 "complete_timestamp": "",
@@ -565,7 +580,9 @@ class AppSettings:
                 "delete_timestamps_selected": "",
                 "auto_generate_interlude_guide": "",
                 "new_project": "CTRL+0:short",
+                "ai_timing": "",
                 "load_project": "",
+                "clear_recent_projects": "",
                 "save_as": "",
                 "load_audio": "",
                 "load_lyrics": "",
@@ -1074,21 +1091,24 @@ class AppSettings:
         if applied_rev >= SHORTCUT_DEFAULTS_REV:
             return
 
+        migrations = _SHORTCUT_DEFAULT_MIGRATIONS_V3
+        if applied_rev < 1:
+            migrations = _SHORTCUT_DEFAULT_MIGRATIONS + migrations
         shortcuts = self._settings.get("shortcuts")
         if not isinstance(shortcuts, dict):
             # 没有 shortcuts 段也写入标记，避免每次加载重复扫描。
             shortcuts = None
 
-        if shortcuts is not None and applied_rev < 1:
+        if shortcuts is not None:
             for mode_key in ("timing_mode", "edit_mode"):
                 section = shortcuts.get(mode_key)
                 if not isinstance(section, dict):
                     continue
-                for action, legacy_key, new_value in _SHORTCUT_DEFAULT_MIGRATIONS:
+                for action, legacy_key, new_value in migrations:
                     if _is_legacy_default_binding(section.get(action), legacy_key):
                         section[action] = new_value
                         self._dirty_paths.add(f"shortcuts.{mode_key}.{action}")
-            for action, legacy_key, new_value in _SHORTCUT_DEFAULT_MIGRATIONS:
+            for action, legacy_key, new_value in migrations:
                 if _is_legacy_default_binding(shortcuts.get(action), legacy_key):
                     shortcuts[action] = new_value
                     self._dirty_paths.add(f"shortcuts.{action}")

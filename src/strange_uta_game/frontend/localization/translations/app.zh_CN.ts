@@ -8231,6 +8231,11 @@
         <source>项目另存为</source>
         <translation>项目另存为</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="161" />
+        <source>删除所选字符节奏点</source>
+        <translation>删除所选字符节奏点</translation>
+    </message>
 </context>
 <context>
     <name>EmojiTagDialog</name>
@@ -12898,11 +12903,6 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <translation>删除字符</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="340" />
-        <source>删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）</source>
-        <translation>删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="276" />
         <source>删除当前时间戳并回滚</source>
         <translation>删除当前时间戳并回滚</translation>
@@ -13450,11 +13450,6 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <translation>注音编辑窗口</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="285" />
-        <source>清除所有节奏点</source>
-        <translation>清除所有节奏点</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="384" />
         <source>演唱者</source>
         <translation>演唱者</translation>
@@ -13658,6 +13653,38 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="296" />
         <source>项目另存为</source>
         <translation>项目另存为</translation>
+    </message>
+    <message>
+        <source>删除选中行注音</source>
+        <translation>删除选中行注音</translation>
+    </message>
+    <message>
+        <source>删除所选字符注音</source>
+        <translation>删除所选字符注音</translation>
+    </message>
+    <message>
+        <source>按类型删除节奏点</source>
+        <translation>按类型删除节奏点</translation>
+    </message>
+    <message>
+        <source>按符号自动识别和声</source>
+        <translation>按符号自动识别和声</translation>
+    </message>
+    <message>
+        <source>AI 打轴</source>
+        <translation>AI 打轴</translation>
+    </message>
+    <message>
+        <source>清除最近打开记录</source>
+        <translation>清除最近打开记录</translation>
+    </message>
+    <message>
+        <source>删除所选字符节奏点</source>
+        <translation>删除所选字符节奏点</translation>
+    </message>
+    <message>
+        <source>清除所选字符的全部节奏点、时间戳和停顿标记</source>
+        <translation>清除所选字符的全部节奏点、时间戳和停顿标记</translation>
     </message>
 </context>
 <context>

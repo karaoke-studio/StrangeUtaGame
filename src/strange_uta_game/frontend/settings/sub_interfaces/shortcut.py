@@ -85,7 +85,8 @@ class ShortcutSubInterface(SubSettingInterface):
         ("remove_checkpoint", FIF.REMOVE, "删除节奏点", "减少当前字符的节奏点数量", "3:short", "BACKSPACE:short", "split", "减少当前字符的节奏点数量（默认 3）", "减少当前字符的节奏点数量（默认 Backspace）", False),
         ("cycle_checkpoint", FIF.SYNC, "切换字内节奏点", "在当前字符的多个节奏点之间循环切换（Alt+→）", "ALT+RIGHT:short", "ALT+RIGHT:short", "both", None, None, False),
         ("cycle_checkpoint_prev", FIF.SYNC, "切换字内节奏点（反向）", "在当前字符的多个节奏点之间反向循环切换（Alt+←）", "ALT+LEFT:short", "ALT+LEFT:short", "both", None, None, False),
-        ("clear_all_checkpoints", FIF.DELETE, "清除所有节奏点", "删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）", "CTRL+\\:short", "CTRL+\\:short", "both", None, None, False),
+        ("clear_all_checkpoints", FIF.DELETE, "删除所选字符节奏点", "清除所选字符的全部节奏点、时间戳和停顿标记", "", "", "both", None, None, False),
+        ("delete_checkpoints_by_type", FIF.DELETE, "按类型删除节奏点", "", "", "", "both", None, None, False),
         ("toggle_line_end", FIF.TAG, "切换停顿点", "切换当前字符的停顿点标记", "2:short", ".:short", "split", "切换当前字符的停顿点标记（默认 2）", "切换当前字符的停顿点标记（默认句号）", False),
         ("insert_ruby_pause", FIF.TAG, "插入Ruby停顿符", "在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值", "Shift+2:short", "Shift+.:short", "split", None, None, False),
         ("timestamps_to_sentence_end", FIF.TAG, "时间戳转停顿点", "取消所有节奏点、清除时间戳并标记为停顿点", "P:short", "P:short", "both", None, None, False),
@@ -113,9 +114,12 @@ class ShortcutSubInterface(SubSettingInterface):
         ("analyze_pinyin_katakana", FIF.FONT, "中文片假名注音", "为中文歌词自动添加片假名近似音注音", "", "", "both", None, None, False),
         ("analyze_korean", FIF.FONT, "韩文注音", "为韩文歌词按设置风格标注片假名/平假名/罗马音注音", "", "", "both", None, None, False),
         ("delete_rubies_by_type", FIF.DELETE, "按类型删除注音", "按类型删除注音对话框", "CTRL+4:short", "CTRL+4:short", "both", None, None, False),
+        ("delete_rubies_line", FIF.DELETE, "删除选中行注音", "", "", "", "both", None, None, False),
+        ("delete_rubies_selected", FIF.DELETE, "删除所选字符注音", "", "", "", "both", None, None, False),
 
         # ── 演唱者 ──
         ("singer_manager", FIF.PEOPLE, "演唱者管理", "打开演唱者管理窗口", "", "", "both", None, None, False),
+        ("auto_chorus", FIF.PEOPLE, "按符号自动识别和声", "", "", "", "both", None, None, False),
         ("apply_singer", FIF.PEOPLE, "应用演唱者", "为选中字符设置演唱者", "K:short", "K:short", "both", None, None, False),
         ("set_singer_by_line", FIF.PEOPLE, "按行设置演唱者", "按行批量设置演唱者", "CTRL+5:short", "CTRL+5:short", "both", None, None, False),
 
@@ -132,7 +136,9 @@ class ShortcutSubInterface(SubSettingInterface):
 
         # ── 文件与导出 ──
         ("new_project", FIF.ADD, "新建项目", "新建空白项目", "CTRL+0:short", "CTRL+0:short", "both", None, None, False),
+        ("ai_timing", FIF.SYNC, "AI 打轴", "", "", "", "both", None, None, False),
         ("load_project", FIF.FOLDER, "加载项目", "打开已有项目文件", "", "", "both", None, None, False),
+        ("clear_recent_projects", FIF.DELETE, "清除最近打开记录", "", "", "", "both", None, None, False),
         ("save_as", FIF.SAVE_AS, "项目另存为", "将当前项目另存为新文件", "", "", "both", None, None, False),
         ("load_audio", FIF.MUSIC, "加载音频", "加载音频文件", "", "", "both", None, None, False),
         ("load_lyrics", FIF.DOCUMENT, "加载歌词", "加载歌词文本文件", "", "", "both", None, None, False),
@@ -282,7 +288,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("注音分析"); tr("按行注音分析"); tr("注音分析所选字符")
         tr("全文本编辑"); tr("按类型删除注音")
         tr("按行设置演唱者"); tr("应用演唱者")
-        tr("时间戳转停顿点"); tr("清除所有节奏点")
+        tr("时间戳转停顿点"); tr("删除所选字符节奏点")
         tr("快捷导出"); tr("插入空格")
         # 新增：工具栏功能对应的可设置快捷键 title（默认留空）
         tr("注音分析（仅注音）"); tr("按行注音分析（仅注音）")
@@ -337,7 +343,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("打开全文本编辑界面"); tr("按类型删除注音对话框")
         tr("按行批量设置演唱者"); tr("为选中字符设置演唱者")
         tr("取消所有节奏点、清除时间戳并标记为停顿点")
-        tr("删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）")
+        tr("清除所选字符的全部节奏点、时间戳和停顿标记")
         tr("使用默认导出格式快速导出到文件")
         tr("在当前字符后插入空格")
         # 新增：工具栏功能对应的 content
@@ -382,6 +388,12 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("播放控制"); tr("导航与跳转"); tr("时间轴显示"); tr("打轴与时间戳微调")
         tr("节奏点与停顿点"); tr("字符与行编辑"); tr("自动注音")
         tr("演唱者"); tr("时间戳工具"); tr("文件与导出")
+        tr("删除选中行注音")
+        tr("删除所选字符注音")
+        tr("按类型删除节奏点")
+        tr("按符号自动识别和声")
+        tr("AI 打轴")
+        tr("清除最近打开记录")
         tr("固定功能（不可修改）")
 
     @classmethod

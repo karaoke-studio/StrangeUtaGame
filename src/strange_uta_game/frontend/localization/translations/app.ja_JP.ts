@@ -8231,6 +8231,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <source>项目另存为</source>
         <translation>プロジェクトを名前を付けて保存</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="161" />
+        <source>删除所选字符节奏点</source>
+        <translation>選択した文字のリズム点を削除</translation>
+    </message>
 </context>
 <context>
     <name>EmojiTagDialog</name>
@@ -12899,11 +12904,6 @@ KS側の設定が優先されます。</translation>
         <translation>文字を削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="340" />
-        <source>删除当前字符全部节奏点并取消停顿点标记（cc=0，is_sentence_end=False）</source>
-        <translation>現在文字の全リズム点を削除し停止点マークも解除（cc=0、is_sentence_end=False）</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="276" />
         <source>删除当前时间戳并回滚</source>
         <translation>現在のタイムスタンプを削除して戻す</translation>
@@ -13451,11 +13451,6 @@ KS側の設定が優先されます。</translation>
         <translation>ルビ編集ウィンドウ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="285" />
-        <source>清除所有节奏点</source>
-        <translation>すべてのリズム点を削除</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="384" />
         <source>演唱者</source>
         <translation>歌手</translation>
@@ -13659,6 +13654,38 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="296" />
         <source>项目另存为</source>
         <translation>プロジェクトを名前を付けて保存</translation>
+    </message>
+    <message>
+        <source>删除选中行注音</source>
+        <translation>選択行のルビを削除</translation>
+    </message>
+    <message>
+        <source>删除所选字符注音</source>
+        <translation>選択した文字のルビを削除</translation>
+    </message>
+    <message>
+        <source>按类型删除节奏点</source>
+        <translation>種類別にリズム点を削除</translation>
+    </message>
+    <message>
+        <source>按符号自动识别和声</source>
+        <translation>記号でハモリを自動検出</translation>
+    </message>
+    <message>
+        <source>AI 打轴</source>
+        <translation>AI タイミング</translation>
+    </message>
+    <message>
+        <source>清除最近打开记录</source>
+        <translation>最近開いた履歴を消去</translation>
+    </message>
+    <message>
+        <source>删除所选字符节奏点</source>
+        <translation>選択した文字のリズム点を削除</translation>
+    </message>
+    <message>
+        <source>清除所选字符的全部节奏点、时间戳和停顿标记</source>
+        <translation>選択した文字のリズム点、タイムスタンプ、休止マークをすべて削除</translation>
     </message>
 </context>
 <context>

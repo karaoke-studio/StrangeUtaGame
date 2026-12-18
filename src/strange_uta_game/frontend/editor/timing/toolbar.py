@@ -55,6 +55,7 @@ class EditorToolBar(QFrame):
     delete_rubies_line_clicked = pyqtSignal()       # 删除选中行注音
     delete_rubies_selected_clicked = pyqtSignal()   # 删除所选字符注音（支持跨行）
     delete_checkpoints_by_type_clicked = pyqtSignal()  # 按类型删除节奏点
+    delete_checkpoints_selected_clicked = pyqtSignal()
     set_singer_by_line_clicked = pyqtSignal()
     apply_singer_clicked = pyqtSignal()
     singer_manager_clicked = pyqtSignal()
@@ -157,6 +158,7 @@ class EditorToolBar(QFrame):
         ruby_menu.addAction(self._action(FIF.DELETE, lambda: tr("删除选中行注音"), self.delete_rubies_line_clicked))
         ruby_menu.addAction(self._action(FIF.DELETE, lambda: tr("删除所选字符注音"), self.delete_rubies_selected_clicked))
         ruby_menu.addAction(self._action(FIF.DELETE, lambda: tr("按类型删除节奏点"), self.delete_checkpoints_by_type_clicked))
+        ruby_menu.addAction(self._action(FIF.DELETE, lambda: tr("删除所选字符节奏点"), self.delete_checkpoints_selected_clicked))
         ruby_menu.addSeparator()
         ruby_menu.addAction(self._action(FIF.FONT, lambda: tr("中文拼音注音"), self.analyze_pinyin_clicked))
         ruby_menu.addAction(self._action(FIF.FONT, lambda: tr("中文片假名注音"), self.analyze_pinyin_katakana_clicked))

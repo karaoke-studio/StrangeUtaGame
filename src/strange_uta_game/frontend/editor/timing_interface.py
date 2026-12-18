@@ -552,6 +552,7 @@ class EditorInterface(QWidget):
         self.toolbar.delete_rubies_line_clicked.connect(self._on_delete_rubies_line)
         self.toolbar.delete_rubies_selected_clicked.connect(self._on_delete_rubies_selected)
         self.toolbar.delete_checkpoints_by_type_clicked.connect(self._on_delete_checkpoints_by_type)
+        self.toolbar.delete_checkpoints_selected_clicked.connect(self._clear_all_checkpoints)
         self.toolbar.set_singer_by_line_clicked.connect(self._on_set_singer_by_line)
         self.toolbar.apply_singer_clicked.connect(self._on_apply_singer)
         self.toolbar.singer_manager_clicked.connect(self._on_singer_manager_clicked)
@@ -1133,6 +1134,12 @@ class EditorInterface(QWidget):
             "timestamps_to_sentence_end",
             "quick_export",
             "insert_space",
+            "delete_rubies_line",
+            "delete_rubies_selected",
+            "delete_checkpoints_by_type",
+            "auto_chorus",
+            "ai_timing",
+            "clear_recent_projects",
             "merge_line_up",
             "tag_now_editor",
             "tag_now_extra_editor",
@@ -1215,10 +1222,16 @@ class EditorInterface(QWidget):
             "timestamps_to_sentence_end": "P:short",
             "quick_export": "CTRL+E:short",
             "insert_space": "M:short",
+            "delete_rubies_line": "",
+            "delete_rubies_selected": "",
+            "delete_checkpoints_by_type": "",
+            "auto_chorus": "",
+            "ai_timing": "",
+            "clear_recent_projects": "",
             "merge_line_up": "Shift+Enter:short",
             "tag_now_editor": "",
             "tag_now_extra_editor": "",
-            "clear_all_checkpoints": "CTRL+\\:short",
+            "clear_all_checkpoints": "",
             "tag_and_delete_next": "",
             # 工具栏功能默认不绑定按键（留空），由用户在快捷键设置中按需配置
             "analyze_rubies_no_cp": "",
@@ -9177,6 +9190,18 @@ class EditorInterface(QWidget):
             self._on_quick_export()
         elif action == "insert_space":
             self._insert_space_at_current()
+        elif action == "delete_rubies_line":
+            self._on_delete_rubies_line()
+        elif action == "delete_rubies_selected":
+            self._on_delete_rubies_selected()
+        elif action == "delete_checkpoints_by_type":
+            self._on_delete_checkpoints_by_type()
+        elif action == "auto_chorus":
+            self._on_auto_chorus_clicked()
+        elif action == "ai_timing":
+            self._on_ai_timing_clicked()
+        elif action == "clear_recent_projects":
+            self._file_loader.clear_recent_projects()
         elif action == "merge_line_up":
             self._merge_line_up_at_current()
         # ── 工具栏功能（默认无快捷键，可在设置中绑定）──

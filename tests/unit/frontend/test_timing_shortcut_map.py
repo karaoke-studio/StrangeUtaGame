@@ -335,3 +335,52 @@ def test_all_default_sources_agree_for_changed_shortcuts():
             assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == expected
             if action != "select_all":  # select_all 不在编辑器 action_names 中
                 assert fallback[action] == expected
+
+
+def test_optional_shortcuts_are_editable_and_unbound_in_both_modes():
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+    optional = {
+        "clear_all_checkpoints", "delete_rubies_line", "delete_rubies_selected",
+        "delete_checkpoints_by_type", "auto_chorus", "ai_timing", "clear_recent_projects",
+    }
+    rows = {r[0]: r for r in ShortcutSubInterface._SHORTCUT_ACTIONS}
+    assert optional <= set(_editor_action_names())
+    fallback = _fallback_defaults()
+    for mode in ("timing_mode", "edit_mode"):
+        shipped = _shipped_shortcuts()
+        for action in optional:
+            assert rows[action][4:6] == ("", "")
+            assert rows[action][9] is False
+            assert shipped[mode][action] == fallback[action] == ""
+            assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == ""
+        shipped[mode]["delete_rubies_line"] = "ALT+F9:short"
+        shipped[mode]["delete_rubies_selected"] = "ALT+F9:long"
+        short, long, _, _ = _build(_DictSettings({"shortcuts": shipped}), mode)
+        assert short["ALT+F9"] == "delete_rubies_line"
+        assert long["ALT+F9"] == "delete_rubies_selected"
+
+
+def test_selected_checkpoints_menu_and_shortcut_clear_only_selected_chars(qapp):
+    from strange_uta_game.backend.domain import Sentence
+    from strange_uta_game.frontend.editor.timing.toolbar import EditorToolBar
+
+    bar = EditorToolBar()
+    sentence = Sentence.from_text("世界中", "s1")
+    editor = SimpleNamespace(
+        _project=SimpleNamespace(sentences=[sentence]),
+        _preview_has_extended_selection=lambda: True,
+        preview=SimpleNamespace(get_selected_char_ranges=lambda: [(0, 0, 0), (0, 2, 2)]),
+        _execute_structural_edit=lambda desc, mutate: mutate(),
+    )
+    editor._clear_all_checkpoints = EditorInterface._clear_all_checkpoints.__get__(editor)
+    bar.delete_checkpoints_selected_clicked.connect(lambda: editor._clear_all_checkpoints())
+    try:
+        action = next(a for a in bar.btn_ruby.menu().actions() if a.text() == "删除所选字符节奏点")
+        for trigger in (action.trigger, lambda: EditorInterface._execute_action(editor, "clear_all_checkpoints", 0)):
+            for ch in sentence.characters:
+                ch.set_check_count(2, force=True)
+            trigger()
+            assert [ch.check_count for ch in sentence.characters] == [0, 2, 0]
+    finally:
+        bar.deleteLater()

@@ -279,7 +279,7 @@ def test_new_jump_defaults_yield_to_keys_the_user_already_bound():
     assert settings.get("shortcuts.edit_mode.nav_last_line") == ""
     assert provider.main["shortcuts"]["timing_mode"]["nav_first_line"] == ""
     assert provider.main["shortcuts"]["edit_mode"]["nav_last_line"] == ""
-    assert provider.main["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV == 2
+    assert provider.main["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV == 3
 
 
 def test_new_jump_defaults_keep_long_press_and_saved_choices():
@@ -318,4 +318,24 @@ def test_rev_one_users_do_not_rerun_the_ctrl_a_migration():
         settings.get("shortcuts.edit_mode.analyze_rubies_by_line")
         == "CTRL+SHIFT+A:short"
     )
-    assert provider.main["shortcut_defaults_rev"] == 2
+    assert provider.main["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV
+
+
+def test_rev3_clears_old_defaults_without_replaying_rev1():
+    provider = _MemProvider({
+        "shortcut_defaults_rev": 2,
+        "shortcuts": {"edit_mode": {
+            "undo": "CTRL+Z:short",
+            "clear_all_checkpoints": r"CTRL+\:short",
+            "save": "CTRL+S:long",
+            "analyze_rubies_selected": "CTRL+A:short",
+        }},
+    })
+    settings = AppSettings(provider=provider)
+    assert settings.get("shortcuts.edit_mode.undo") == "CTRL+Z:short"
+    assert settings.get("shortcuts.edit_mode.clear_all_checkpoints") == ""
+    assert settings.get("shortcuts.edit_mode.save") == "CTRL+S:long"
+    assert settings.get("shortcuts.edit_mode.analyze_rubies_selected") == "CTRL+A:short"
+    settings.set("shortcuts.edit_mode.clear_all_checkpoints", r"CTRL+\:short")
+    settings.save()
+    assert AppSettings(provider=provider).get("shortcuts.edit_mode.clear_all_checkpoints") == r"CTRL+\:short"
