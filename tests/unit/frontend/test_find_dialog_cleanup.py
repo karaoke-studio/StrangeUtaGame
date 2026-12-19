@@ -83,3 +83,47 @@ def test_reopen_after_close_creates_fresh_dialog(qapp):
     assert second is not None and second is not first
     second.close()
     assert w._find_dialog is None
+
+
+@pytest.mark.parametrize("filtered", [False, True])
+@pytest.mark.parametrize("target", ["ɛ̃", "t͡ʃ", "👩‍🎤", "𝄞", "B"])
+def test_find_and_replace_unicode_selection(qapp, filtered, target):
+    w = _make_page(qapp)
+    prefix = "🎵A\n{"
+    suffix = "Z||ruby}!"
+    w.text_edit.setPlainText(prefix + target + suffix)
+    w._open_find()
+    dlg = w._find_dialog
+    try:
+        dlg._filter_tags = filtered
+        dlg._search_input.setText(target)
+        dlg._on_search()
+        dlg._on_find_next()
+        assert w.text_edit.textCursor().selectedText() == target
+        assert [s.cursor.selectedText() for s in w._find_highlights] == [target]
+        dlg._replace_input.setText("X")
+        dlg._on_replace()
+        assert w.text_edit.toPlainText() == prefix + "X" + suffix
+    finally:
+        dlg.close()
+        w.close()
+
+
+def test_find_unicode_next_and_previous(qapp):
+    w = _make_page(qapp)
+    w.text_edit.setPlainText("🎵ɛ̃👩‍🎤ɛ̃")
+    w._open_find()
+    dlg = w._find_dialog
+    try:
+        dlg._filter_tags = True
+        dlg._search_input.setText("ɛ̃")
+        dlg._on_search()
+        dlg._on_find_next()
+        assert w.text_edit.textCursor().selectionStart() == 2
+        dlg._on_find_next()
+        assert w.text_edit.textCursor().selectionStart() == 9
+        dlg._on_find_prev()
+        assert w.text_edit.textCursor().selectionStart() == 2
+    finally:
+        dlg.close()
+        w.close()

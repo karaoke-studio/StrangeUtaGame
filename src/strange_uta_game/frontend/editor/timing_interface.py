@@ -3013,36 +3013,30 @@ class EditorInterface(QWidget):
         if self._project:
             line_idx = self.preview._current_line_idx
             char_idx = self.preview._current_char_idx
+            sel_line = self.preview._focus_line_idx
+            sel_start = self.preview._focus_char_idx
+            sel_end = self.preview._focus_char_range_end
+            has_selection = sel_line >= 0 and min(sel_start, sel_end) >= 0
+            if has_selection and sel_start != sel_end:
+                line_idx = sel_line
+
             if 0 <= line_idx < len(self._project.sentences):
                 sentence = self._project.sentences[line_idx]
-                text = sentence.text
                 chars = sentence.characters
-
-                # 优先使用划选区域（多字符选择）
-                sel_line = self.preview._focus_line_idx
-                sel_start = self.preview._focus_char_idx
-                sel_end = self.preview._focus_char_range_end
-                if sel_line >= 0 and sel_start >= 0 and sel_line == line_idx:
-                    lo = min(sel_start, sel_end)
-                    hi = max(sel_start, sel_end)
-                    if lo < len(chars) and hi < len(chars) and hi >= lo:
-                        initial_word = text[lo : hi + 1]
-                        readings: list[str] = []
-                        for ci in range(lo, hi + 1):
-                            r = chars[ci].ruby
-                            readings.append(r.text if r else "")
-                        if any(readings):
-                            initial_reading = ",".join(readings)
+                selected = []
+                if has_selection and sel_line == line_idx:
+                    lo, hi = sorted((sel_start, sel_end))
+                    if hi < len(chars):
+                        selected = chars[lo : hi + 1]
                 elif 0 <= char_idx < len(chars):
-                    # 回退到连词逻辑（由领域方法 Sentence.get_word_char_range 计算）
                     start, end = sentence.get_word_char_range(char_idx)
-                    initial_word = text[start:end]
-                    readings = []
-                    for ci in range(start, end):
-                        r = chars[ci].ruby
-                        readings.append(r.text if r else "")
-                    if any(readings):
-                        initial_reading = ",".join(readings)
+                    selected = chars[start:end]
+
+                # 选区下标对应 Character，一个字符可能包含多个 Unicode 码点。
+                initial_word = "".join(c.char for c in selected)
+                readings = [c.ruby.text if c.ruby else "" for c in selected]
+                if any(readings):
+                    initial_reading = ",".join(readings)
 
         self._open_bulk_change_dialog(
             initial_word=initial_word,
@@ -3775,9 +3769,11 @@ class EditorInterface(QWidget):
                         all_char_texts.append(ch.char)
                         if ch.singer_id:
                             singer_ids.add(ch.singer_id)
-            char_text = "".join(all_char_texts)
-            if len(char_text) > 20:
-                char_text = char_text[:17] + "..."
+            char_text = (
+                "".join(all_char_texts[:17]) + "..."
+                if len(all_char_texts) > 20
+                else "".join(all_char_texts)
+            )
             singer_map = {s.id: s for s in self._project.singers}
             current_singers = [singer_map[sid] for sid in singer_ids if sid in singer_map]
             from .timing.dialogs import ApplySingerDialog
@@ -3822,9 +3818,11 @@ class EditorInterface(QWidget):
                     all_char_texts.append(ch.char)
                     if ch.singer_id:
                         singer_ids.add(ch.singer_id)
-            char_text = "".join(all_char_texts)
-            if len(char_text) > 20:
-                char_text = char_text[:17] + "..."
+            char_text = (
+                "".join(all_char_texts[:17]) + "..."
+                if len(all_char_texts) > 20
+                else "".join(all_char_texts)
+            )
             singer_map = {s.id: s for s in self._project.singers}
             current_singers = [singer_map[sid] for sid in singer_ids if sid in singer_map]
             from .timing.dialogs import ApplySingerDialog
@@ -10295,12 +10293,13 @@ class EditorInterface(QWidget):
         if self._project and self._project.sentences:
             total = len(self._project.sentences)
             idx = min(self._current_line_idx, total - 1)
-            text = self._project.sentences[idx].text
-            preview = text[:30] + "..." if len(text) > 30 else text
+            sentence = self._project.sentences[idx]
+            preview = "".join(c.char for c in sentence.characters[:30])
+            if len(sentence.characters) > 30:
+                preview += "..."
             # 显示选中字符的时间戳信息
             char_info = ""
             char_idx = self.preview._current_char_idx
-            sentence = self._project.sentences[idx]
             if 0 <= char_idx < len(sentence.characters):
                 ch = sentence.characters[char_idx]
                 total_chars = len(sentence.characters)

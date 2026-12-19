@@ -1491,11 +1491,12 @@ class CharEditDialog(QDialog):
             self.accept()
             return
 
+        new_units = split_graphemes(new_text)
         # 收集每行值：ruby / check_count / linked_to_next
         per_char_ruby = []
         per_char_check = []
         per_char_linked_req = []
-        for i in range(len(new_text)):
+        for i in range(len(new_units)):
             if i >= len(self._char_rows):
                 per_char_ruby.append(None)
                 per_char_check.append(1)
@@ -1523,9 +1524,9 @@ class CharEditDialog(QDialog):
 
         self._linked_failures = []
 
-        if len(new_text) == len(old_chars):
+        if len(new_units) == len(old_chars):
             # 字符数不变 → 原地修改
-            for i, ch_str in enumerate(new_text):
+            for i, ch_str in enumerate(new_units):
                 tgt = old_chars[i]
                 tgt.char = ch_str
                 tgt.set_ruby(per_char_ruby[i])
@@ -1540,7 +1541,7 @@ class CharEditDialog(QDialog):
             # 字符数变化 → 替换 slice
             singer_id = old_chars[0].singer_id if old_chars else ""
             new_chars = []
-            for i, ch_str in enumerate(new_text):
+            for i, ch_str in enumerate(new_units):
                 new_ch = Character(
                     char=ch_str,
                     ruby=per_char_ruby[i],

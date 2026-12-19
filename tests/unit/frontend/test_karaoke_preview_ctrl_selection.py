@@ -1097,3 +1097,42 @@ def test_select_all_lyrics_skips_leading_trailing_and_inner_empty_lines(qapp):
         assert preview.get_selected_text() == LINE1 + LINE2
     finally:
         preview.close()
+
+
+@pytest.mark.parametrize("mode", ["reverse", "scattered", "multiline"])
+def test_unicode_selection_actions(qapp, mode):
+    project = _project()
+    sid = project.singers[0].id
+    project.sentences = [
+        Sentence.from_text("ɛ̃At͡ʃB", sid),
+        Sentence.from_text("👩‍🎤Z", sid),
+    ]
+    chars = [ch for line in project.sentences for ch in line.characters]
+    for i, ch in enumerate(chars):
+        ch.set_check_count(1, force=True)
+        ch.add_timestamp(1000 + i)
+    preview = _preview(qapp, project)
+    try:
+        if mode == "reverse":
+            _plain_drag(preview, 0, 2, 0, 1)
+            expected, selected = "At͡ʃ", {1, 2}
+        elif mode == "scattered":
+            _select_char0_and_2(preview)
+            expected, selected = "ɛ̃t͡ʃ", {0, 2}
+        else:
+            _plain_drag(preview, 0, 2, 1, 0)
+            expected, selected = "t͡ʃB👩‍🎤", {2, 3, 4}
+        assert preview.get_selected_text() == expected
+        assert preview.get_selected_char_count() == len(selected)
+        editor = _fake_editor(project, preview)
+        _patch_structural_edit(editor)
+        ranges = EditorInterface._collect_selected_char_ranges(editor)
+        assert ranges == preview.get_selected_char_ranges()
+        if mode != "scattered":
+            assert EditorInterface._resolve_copy_ranges(editor) == ranges
+        EditorInterface._clear_all_checkpoints(editor)
+        for i, ch in enumerate(chars):
+            assert ch.check_count == (0 if i in selected else 1)
+            assert ch.timestamps == ([] if i in selected else [1000 + i])
+    finally:
+        preview.close()

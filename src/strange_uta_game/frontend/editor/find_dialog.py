@@ -4,6 +4,7 @@
 """
 
 import re
+from bisect import bisect_left
 
 from PyQt6.QtWidgets import (
     QDialog,
@@ -29,6 +30,17 @@ from strange_uta_game.frontend.fluent_widgets import ThemedMenuLineEdit
 # 剥离行内结构化标签的正则（与 fulltext_interface 保持一致）
 _STRIP_SINGER_RE = re.compile(r"【[^】]*】")
 _STRIP_TIMESTAMP_RE = re.compile(r"\[>?(?:T|\d+:\d{2}\.\d{2})\]")
+
+
+def _qt_ranges(text: str, matches: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Python 码点区间转为 QTextCursor 的 UTF-16 区间，每个非 BMP 字符多占一位。"""
+    astral = [m.start() for m in re.finditer(r"[\U00010000-\U0010ffff]", text)]
+    if not astral:
+        return matches
+    return [
+        (start + bisect_left(astral, start), end + bisect_left(astral, end))
+        for start, end in matches
+    ]
 
 
 def _build_stripped_mapping(text: str):
@@ -223,8 +235,8 @@ class FindDialog(QDialog):
         self._ruby_interface._refresh_highlight()
 
     def _find_all_matches(self, full_text: str, query: str):
-        """返回 (matches, body_positions)。matches 为 [(start, end), ...] 用于导航/高亮；
-        body_positions 为过滤标签模式下的逐字符原文位置列表，普通模式为空列表。
+        """返回 (matches, body_positions)。matches 为导航/高亮使用的 Qt UTF-16 区间；
+        body_positions 保留过滤标签模式下各字素的 Python 码点位置，普通模式为空列表。
 
         mapping 是**按字素簇**的（一个视觉字符一条），而 ``visual_text.find``
         返回**码点**偏移——多码点簇（ɛ̃/emoji+VS16）之后两者错位，须先换算
@@ -233,6 +245,7 @@ class FindDialog(QDialog):
         if self._filter_tags:
             from strange_uta_game.backend.domain.graphemes import (
                 chars_to_offsets,
+                next_grapheme_end,
                 offset_to_index,
                 split_graphemes,
             )
@@ -252,10 +265,10 @@ class FindDialog(QDialog):
                 positions = sorted(set(mapping[c0 : c1 + 1]))
                 body_positions.append(positions)
                 start = positions[0]
-                end = positions[-1] + 1
+                end = next_grapheme_end(full_text, positions[-1])
                 matches.append((start, end))
                 pos = idx + 1
-            return matches, body_positions
+            return _qt_ranges(full_text, matches), body_positions
         else:
             matches: list[tuple[int, int]] = []
             pos = 0
@@ -265,7 +278,7 @@ class FindDialog(QDialog):
                     break
                 matches.append((idx, idx + len(query)))
                 pos = idx + 1
-            return matches, []
+            return _qt_ranges(full_text, matches), []
 
     def _on_filter_changed(self, checked: bool):
         self._filter_tags = checked
@@ -277,6 +290,13 @@ class FindDialog(QDialog):
         if not self._matches:
             return
         current_pos = self._cursor_pos()
+        cursor = self._text_edit.textCursor()
+        if (
+            0 <= self._current_match_idx < len(self._matches)
+            and self._matches[self._current_match_idx] == (current_pos, cursor.selectionEnd())
+        ):
+            # 跳过已选中的命中，仍允许下一个命中与它重叠。
+            current_pos += 1
         next_idx = self._next_match_idx_from(current_pos)
         if next_idx == -1:
             return
@@ -348,20 +368,12 @@ class FindDialog(QDialog):
         cursor = QTextCursor(doc)
         cursor.beginEditBlock()
         threshold = min(n, m) - 1
+        ranges = _qt_ranges(text, [(p, next_grapheme_end(text, p)) for p in positions])
         for i in range(n - 1, -1, -1):
-            pos = positions[i]
-            # 该匹配位是一个字素簇：选中其完整 UTF-16 长度
-            cluster_end = next_grapheme_end(text, pos) if pos < len(text) else pos
-            sel_len = len(text[pos:cluster_end].encode("utf-16-le")) // 2 or 1
-            # 锚点：码点偏移 → UTF-16 单元偏移（倒序处理，右侧改动不影响左侧）
-            utf16_pos = len(text[:pos].encode("utf-16-le")) // 2
+            start, end = ranges[i]
             c = QTextCursor(doc)
-            c.setPosition(utf16_pos)
-            c.movePosition(
-                QTextCursor.MoveOperation.Right,
-                QTextCursor.MoveMode.KeepAnchor,
-                max(1, sel_len),
-            )
+            c.setPosition(start)
+            c.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
             if i >= m:
                 c.removeSelectedText()
             elif i == threshold:

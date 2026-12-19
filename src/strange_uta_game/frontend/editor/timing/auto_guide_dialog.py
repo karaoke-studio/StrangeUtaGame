@@ -643,8 +643,9 @@ def _candidate_location_text(project, candidate: AutoGuideCandidate) -> str:
     """沿用打轴界面底部信息栏的“行预览 + 字位置”描述口径。"""
     line_total = len(project.sentences)
     sentence = project.sentences[candidate.sentence_idx]
-    line_text = sentence.text.replace("\n", " ")
-    preview = line_text[:30] + "..." if len(line_text) > 30 else line_text
+    preview = "".join(c.char for c in sentence.characters[:30]).replace("\n", " ")
+    if len(sentence.characters) > 30:
+        preview += "..."
     target_text = candidate.target.char.replace("\n", " ")
     template = QCoreApplication.translate(
         "AutoGuideShared",

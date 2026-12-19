@@ -212,3 +212,29 @@ class TestSetSingerByLineDialogResultMap:
 
         assert dialog.result_map() == {0: singer.id, 1: singer.id}
         dialog.close()
+
+
+@pytest.mark.parametrize("classic", [True, False])
+@pytest.mark.parametrize("replacement", ["t͡ʃ", "👩‍🎤", "ɛ̃Z"])
+def test_edit_preserves_whole_characters_and_same_length_timing(
+    qapp, monkeypatch, classic, replacement
+):
+    from strange_uta_game.frontend.editor.timing import dialogs
+
+    monkeypatch.setattr(dialogs, "_save_ruby_split_mode", lambda *args: None)
+    line = _sentence("ɛ̃A尾")
+    line.characters[1].add_timestamp(1234)
+    dialog = CharEditDialog(line, 1) if classic else ModifyCharacterDialog(line, 1, 1)
+    try:
+        dialog.chk_register.setChecked(False)
+        dialog.edit_new_chars.setText(replacement)
+        if classic:
+            dialog._on_accept()
+        else:
+            dialog._on_execute()
+        expected = ["ɛ̃", "Z"] if replacement == "ɛ̃Z" else [replacement]
+        assert [c.char for c in line.characters] == ["ɛ̃", *expected, "尾"]
+        if len(expected) == 1:
+            assert line.characters[1].timestamps == [1234]
+    finally:
+        dialog.close()

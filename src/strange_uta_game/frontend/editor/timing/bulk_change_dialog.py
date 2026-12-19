@@ -379,24 +379,24 @@ class BulkChangeDialog(QDialog):
     def _iter_matches(self, word: str):
         """生成 ``(sentence, char_idx, n_chars)`` 非重叠匹配；空词返回空。
 
-        文本按码点扫描（``sentence.text`` 的偏移），再映射到**字素簇字符**下标
-        与簇数——``Character.char`` 不再保证单码点，调用方按下标/簇数切片。
+        仅匹配完整的 Character，避免搜索基字时改到带附加符的字符。
         """
         if not self._project or not word:
             return
-        w_len = len(word)
         for sentence in self._project.sentences:
             text = sentence.text
             offsets = chars_to_offsets([c.char for c in sentence.characters])
-            pos = 0
-            while pos <= len(text) - w_len:
-                if text[pos : pos + w_len] == word:
-                    idx = offset_to_index(offsets, pos)
-                    end_idx = offset_to_index(offsets, pos + w_len - 1)
-                    yield sentence, idx, end_idx - idx + 1
-                    pos += w_len
-                else:
-                    pos += 1
+            idx = 0
+            while idx < len(sentence.characters):
+                start = offsets[idx]
+                end = start + len(word)
+                if text.startswith(word, start):
+                    stop = offset_to_index(offsets, end)
+                    if offsets[stop] == end:
+                        yield sentence, idx, stop - idx
+                        idx = stop
+                        continue
+                idx += 1
 
     def _refresh_match_count(self):
         word = self.edit_word.text().strip()
