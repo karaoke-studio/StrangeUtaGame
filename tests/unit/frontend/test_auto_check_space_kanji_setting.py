@@ -57,3 +57,22 @@ def test_load_and_collect_round_trip(qapp):
 
     page.deleteLater()
     qapp.processEvents()
+
+
+def test_foreign_syllable_settings(qapp):
+    page = AutoCheckSubInterface()
+    settings = _SettingsStub({"auto_check.syllable_language": "invalid"})
+    page.load_settings(settings)
+    assert page.card_language.currentIndex() == 0
+    values = page.card_check_rules.values()
+    assert values["foreign_syllable_check"] is True
+    values["foreign_syllable_check"] = False
+    page.card_check_rules.setValues(values)
+    page.card_language.setCurrentIndex(2)
+    page.collect_settings(settings)
+    assert settings.values["auto_check.syllable_language"] == "fr"
+    page.load_settings(settings)
+    assert page.card_language.currentIndex() == 2
+    assert page.card_check_rules.values()["foreign_syllable_check"] is False
+    page.deleteLater()
+    qapp.processEvents()

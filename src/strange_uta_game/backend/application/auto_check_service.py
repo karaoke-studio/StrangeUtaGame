@@ -45,10 +45,11 @@ from strange_uta_game.backend.infrastructure.parsers.inline_format import (
 from strange_uta_game.backend.infrastructure.parsers.kanji_reading_split import (
     even_distribute_kana,
 )
+from strange_uta_game.backend.infrastructure.parsers.foreign_syllables import checkpoint_word_counts
 from strange_uta_game.backend.infrastructure.parsers.english_ruby import (
     EnglishRubyLookup,
+    find_checkpoint_words,
     find_english_words,
-    get_syllable_start_offsets,
     _TRAILING_COMMA_CHARS,
 )
 from strange_uta_game.backend.infrastructure.parsers.e2k_engine import (
@@ -1366,14 +1367,6 @@ class AutoCheckService:
                 elif depth > 0 and i < len(check_counts):
                     check_counts[i] = 0
 
-    def _english_word_check_counts(self, word: str) -> List[int]:
-        """自动发音音节；用户词典分段仅在 Phase 5 实际命中时应用。"""
-        starts = (
-            get_syllable_start_offsets(word)
-            if self._flags.get("english_syllable_check", True) else {0}
-        )
-        return [int(i in starts) for i in range(len(word))]
-
     def _space_end_allowed_before(self, char: str) -> bool:
         """字符后紧跟空格时，是否允许把它标为停顿点（句尾标记）。
 
@@ -1455,9 +1448,8 @@ class AutoCheckService:
         english_word_end_idx: set[int] = set()
         english_word_trailing_comma_idx: set[int] = set()
         check_english_word_end = self._flags.get("check_english_word_end", True)
-        for start, end, word in find_english_words(text):
+        for start, end, word_counts in checkpoint_word_counts(text, self._flags):
             _is_single = end - start <= 1
-            word_counts = self._english_word_check_counts(text[start:end])
             for idx in range(start, end):
                 if idx < len(check_counts):
                     check_counts[idx] = ruby_counts.get(idx, word_counts[idx - start])
@@ -1741,7 +1733,7 @@ class AutoCheckService:
 
         split_config = split_config or SplitConfig()
 
-        # 拆分文本（码点视图：分析器偏移 / find_english_words / check_counts
+        # 拆分文本（码点视图：分析器偏移 / find_checkpoint_words / check_counts
         # 均按码点索引，与 explode_graphemes 后的 Character 一一对应）
         chars, check_counts = split_text(text, split_config, by_codepoint=True)
 
@@ -2184,9 +2176,8 @@ class AutoCheckService:
         # 批 18 #9：英文词组节奏点规则（按音节首字=1，其余=0；关闭时整词首字=1）
         # 必须放在 e2k mora 分配之后，覆盖 e2k 命中分支的 per-char mora 计数。
         # english_fallback 分支已在前面手动应用过同样规则；此处再次覆盖是幂等的。
-        # find_english_words 基于 text 的字符索引，与 chars/check_counts 一一对应。
-        for _start, _end, _word in find_english_words(text):
-            word_counts = self._english_word_check_counts(text[_start:_end])
+        # find_checkpoint_words 基于 text 的字符索引，与 chars/check_counts 一一对应。
+        for _start, _end, word_counts in checkpoint_word_counts(text, self._flags):
             for _idx in range(_start, _end):
                 if _idx < len(check_counts):
                     check_counts[_idx] = word_counts[_idx - _start]
@@ -2457,13 +2448,13 @@ class AutoCheckService:
         )
 
         # 批 18 #9：英文词组末字母自动标停顿点。
-        # find_english_words 基于 sentence.text 的字符索引，与 results 一一对应
+        # find_checkpoint_words 基于 sentence.text 的字符索引，与 results 一一对应
         # （analyze_sentence 内 chars 由 split_text(text) 产出，逐字符英文路径保持索引对齐）。
         english_sentence_end_idx: set = set()
         english_word_end_idx: set = set()  # 所有英文单词结尾索引（不受开关控制）
         english_word_trailing_comma_idx: set = set()  # 英文单词后紧跟的逗号索引
         check_english_word_end = self._flags.get("check_english_word_end", True)
-        for _start, _end, _word in find_english_words(sentence.text):
+        for _start, _end, _word in find_checkpoint_words(sentence.text):
             _is_single = _end - _start <= 1
             if _end - 1 < len(results):
                 english_word_end_idx.add(_end - 1)  # 含单字母词，确保空格豁免生效

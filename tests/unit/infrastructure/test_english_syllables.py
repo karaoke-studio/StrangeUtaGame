@@ -4,6 +4,8 @@ import pytest
 
 from strange_uta_game.backend.infrastructure.parsers import english_syllables as en
 from strange_uta_game.backend.infrastructure.parsers.english_ruby import (
+    find_checkpoint_words,
+    find_english_words,
     get_syllable_start_offsets,
 )
 
@@ -261,3 +263,12 @@ def test_user_dictionary_and_only_missing_annotations_are_preserved():
     normal.apply_to_sentence(sentence, only_noruby=True)
     assert [c.check_count for c in sentence.characters] == [3, 0, 0, 0]
     assert sentence.characters[0].timestamps == [100, 200, 300]
+
+
+def test_mixed_script_word_offsets():
+    text = "cafe\u0301, ёлка κόσμος Hello"
+    words = find_checkpoint_words(text)
+    assert [text[a:b] for a, b, _ in words] == ["cafe\u0301", "ёлка", "κόσμος", "Hello"]
+    assert find_english_words(text) == [words[-1]]
+    for _, _, word in words[:-1]:
+        assert get_syllable_start_offsets(word) == {0}

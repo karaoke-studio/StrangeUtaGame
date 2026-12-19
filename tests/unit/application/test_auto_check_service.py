@@ -1237,6 +1237,26 @@ class TestEnglishWordEndSpaceConflict:
         service.update_checkpoints_from_rubies(sentence)
         return sentence.characters
 
+    @pytest.mark.parametrize("method", ["_apply_with_flags", "_update_with_flags"])
+    @pytest.mark.parametrize("syllables", [True, False])
+    def test_mixed_words(self, method, syllables):
+        text = "歌l’étéПривет, déjà мир歌"
+        chars = getattr(self, method)(text, {"english_syllable_check": syllables, "foreign_syllable_check": False})
+        assert [i for i, c in enumerate(chars[1:-1], 1) if c.check_count and c.char.isalpha()] == [
+            1, 6, 14, 19
+        ]
+        assert all(chars[i].is_sentence_end for i in (5, 11, 17, 21))
+        assert not any(c.is_sentence_end for c in chars[1:5])
+
+    @pytest.mark.parametrize("method", ["_apply_with_flags", "_update_with_flags"])
+    def test_mixed_syllables(self, method):
+        text = "歌l’étéПривет, déjà мир歌"
+        chars = getattr(self, method)(text, {})
+        assert [i for i, c in enumerate(chars[1:-1], 1) if c.check_count and c.char.isalpha()] == [
+            1, 4, 6, 9, 14, 16, 19
+        ]
+        assert all(chars[i].is_sentence_end for i in (5, 11, 17, 21))
+
     def test_apply_english_word_end_disabled_not_marked_by_space(self):
         """apply_to_sentence: check_english_word_end=False + check_space_as_line_end=True
         → 英文单词末字母不应 is_sentence_end"""

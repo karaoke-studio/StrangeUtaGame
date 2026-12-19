@@ -99,8 +99,17 @@ class EnglishRubyLookup:
         return bool(self._dict)
 
 
-# 英文单词匹配（连续英文字母，允许内部 ' 和 .）
-_ENGLISH_WORD_RE = re.compile(r"[A-Za-z]+(?:['.][A-Za-z]+)*")
+# 按文字系统分开匹配，避免相邻的拉丁词和西里尔词合并。
+# 保留组合重音的原始码点，保证下标与歌词一致。
+_LATIN = r"[A-Za-zÀ-ÖØ-öø-\u024f\u1e00-\u1eff]"
+_CYRILLIC = r"[\u0400-\u0481\u048a-\u052f]"
+_GREEK = r"[ΆΈ-ΊΌΎ-ΡΣ-ώ]"
+_WORD_RE = re.compile(
+    "|".join(
+        rf"{letter}[\u0300-\u036f]*(?:{joiner}?{letter}[\u0300-\u036f]*)*"
+        for letter, joiner in ((_LATIN, "['.]"), (_CYRILLIC, "'"), (_GREEK, "'"))
+    )
+)
 
 # #11：常见 Unicode 弯引号/全角撇号 → ASCII 撇号映射
 # 用户从富文本/网页粘贴歌词时常携带这些字符，正则和词典都只识别 ASCII。
@@ -136,6 +145,8 @@ def get_syllable_start_offsets(word: str) -> Set[int]:
 
         if is_ipa_word(word):
             return ipa_syllable_onset_offsets(word)
+        if not normalize_apostrophes(word).isascii():
+            return {0}
     except Exception:
         pass
     try:
@@ -174,9 +185,20 @@ def find_english_words(text: str) -> List[Tuple[int, int, str]]:
         (start_idx, end_idx, word) 元组列表（end 为 exclusive）。
         需要区分英文词 / IPA 词时用 ``ipa.is_ipa_word(word)`` 判断。
     """
+    from .ipa import is_ipa_word
+
+    return [
+        (start, end, word)
+        for start, end, word in find_checkpoint_words(text)
+        if word.isascii() or is_ipa_word(word)
+    ]
+
+
+def find_checkpoint_words(text: str) -> List[Tuple[int, int, str]]:
+    """定位按词打点的歌词，英文注音另行过滤，避免把重音两侧当作英文片段。"""
     normalized = normalize_apostrophes(text)
     results = []
-    for m in _ENGLISH_WORD_RE.finditer(normalized):
+    for m in _WORD_RE.finditer(normalized):
         results.append((m.start(), m.end(), m.group()))
 
     try:

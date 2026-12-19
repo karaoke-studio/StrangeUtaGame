@@ -66,6 +66,7 @@ class RomajiStyleSettingCard(ExpandSettingCard):
 class AutoCheckSubInterface(SubSettingInterface):
     _ROMAJI_EXCLUSIVE_DELETE_TYPES = {"hiragana", "katakana_hiragana_ruby", "katakana_english_ruby", "kanji"}
     # 韩文注音风格下拉的取值序（config 持久化值，非显示文本）
+    _LANGUAGES = ["auto", "en", "fr", "es", "it", "de", "pt"]
     _KOREAN_STYLE_VALUES = ["katakana", "hiragana", "romaji"]
 
     def __init__(self, parent=None):
@@ -109,9 +110,18 @@ class AutoCheckSubInterface(SubSettingInterface):
                     ("check_space_as_line_end_after_kanji", tr("  ↳汉字后空格视为停顿点")),
                     ("check_english_word_end", tr("英文单词结尾停顿点")),
                     ("english_syllable_check", tr("按音节Check英文单词")),
+                    ("foreign_syllable_check", tr("按音节Check其他外语单词")),
                 ], parent=g),
             title_source="额外check规则",
             content_source="选择启用哪些自动节奏点规则")
+        languages = ["自动识别", "英语", "法语", "西班牙语", "意大利语", "德语", "葡萄牙语"]
+        self.card_language = self._tr_register(
+            ComboSettingCard(FIF.LANGUAGE, tr("拉丁字母歌词语言"),
+                tr("用于估算音节。俄语和希腊语按文字自动识别，重新打点后生效"),
+                items=[tr(label) for label in languages], parent=g),
+            title_source="拉丁字母歌词语言",
+            content_source="用于估算音节。俄语和希腊语按文字自动识别，重新打点后生效")
+        self.card_language.set_item_sources(languages)
         self.card_auto_on_load = self._tr_register(
             SwitchSettingCard(FIF.ACCEPT, tr("读取时自动check"),
                 tr("导入文本后自动执行check分析"), parent=g),
@@ -182,7 +192,7 @@ class AutoCheckSubInterface(SubSettingInterface):
                 ], parent=g),
             title_source="自动删除注音",
             content_source="自动注音完成后，自动删除指定类型的注音")
-        for c in [self.card_checkpoint_chars, self.card_check_rules,
+        for c in [self.card_checkpoint_chars, self.card_check_rules, self.card_language,
                   self.card_auto_on_load, self.card_chinese_lyrics_detection,
                   self.card_chinese_pinyin_annotation,
                   self.card_korean_lyrics_detection,
@@ -195,6 +205,7 @@ class AutoCheckSubInterface(SubSettingInterface):
     def connect_signals(self):
         self.card_checkpoint_chars.selection_changed.connect(self._notify_changed)
         self.card_check_rules.selection_changed.connect(self._notify_changed)
+        self.card_language.index_changed.connect(self._notify_changed)
         self.card_auto_on_load.checked_changed.connect(self._notify_changed)
         self.card_chinese_lyrics_detection.checked_changed.connect(self._notify_changed)
         self.card_chinese_pinyin_annotation.checked_changed.connect(self._notify_changed)
@@ -329,7 +340,12 @@ class AutoCheckSubInterface(SubSettingInterface):
                 ),
                 "check_english_word_end": s.get("auto_check.check_english_word_end", True),
                 "english_syllable_check": s.get("auto_check.english_syllable_check", True),
+                "foreign_syllable_check": s.get("auto_check.foreign_syllable_check", True),
             })
+            language = s.get("auto_check.syllable_language", "auto")
+            self.card_language.setCurrentIndex(
+                self._LANGUAGES.index(language) if language in self._LANGUAGES else 0
+            )
             self.card_auto_on_load.setChecked(s.get("auto_check.auto_on_load", True))
             self.card_chinese_lyrics_detection.setChecked(s.get("auto_check.chinese_lyrics_detection", True))
             self.card_chinese_pinyin_annotation.setChecked(s.get("auto_check.chinese_pinyin_annotation", False))
@@ -382,6 +398,7 @@ class AutoCheckSubInterface(SubSettingInterface):
             s.set(f"auto_check.{key}", val)
         for key, val in self.card_check_rules.values().items():
             s.set(f"auto_check.{key}", val)
+        s.set("auto_check.syllable_language", self._LANGUAGES[max(0, self.card_language.currentIndex())])
         s.set("auto_check.auto_on_load", self.card_auto_on_load.isChecked())
         s.set("auto_check.chinese_lyrics_detection", self.card_chinese_lyrics_detection.isChecked())
         s.set("auto_check.chinese_pinyin_annotation", self.card_chinese_pinyin_annotation.isChecked())
