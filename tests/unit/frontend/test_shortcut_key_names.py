@@ -8,7 +8,8 @@ Windows 上 Qt 会把 ``Ctrl+Shift+3`` 解析成 Shift 后的符号键
 import sys
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 from strange_uta_game.frontend.key_names import shifted_digit_key_name
@@ -114,3 +115,27 @@ def test_insert_ruby_pause_targets_current_checkpoint():
     assert edits == [(0, 1, 1, "checkpoints")]
     assert sentence.characters[0].check_count == 1
     assert sentence.characters[1].ruby.parts[1].text == "^"
+
+
+def _check_mac_binding(monkeypatch, qtbot, key, modifiers, vk, expected):
+    button = _KeyCaptureButton("")
+    qtbot.addWidget(button)
+    button.click()
+    monkeypatch.setattr(sys, "platform", "darwin")
+    button.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, key, modifiers, 0, vk, 0))
+    button.keyReleaseEvent(QKeyEvent(QEvent.Type.KeyRelease, key, modifiers, 0, vk, 0))
+    assert button.get_key_with_trigger() == f"{expected}:short"
+    assert EditorInterface._qt_key_to_name(None, key, modifiers, vk, 0) == expected
+
+
+@pytest.mark.parametrize(("vk", "expected"), [(0x33, "BACKSPACE"), (0x75, "DELETE")])
+def test_mac_delete_keys_without_qt_key(monkeypatch, qtbot, vk, expected):
+    """Qt 未给出键名时，退格和向前删除仍应触发不同的编辑操作。"""
+    _check_mac_binding(
+        monkeypatch,
+        qtbot,
+        Qt.Key.Key_unknown,
+        Qt.KeyboardModifier.NoModifier,
+        vk,
+        expected,
+    )

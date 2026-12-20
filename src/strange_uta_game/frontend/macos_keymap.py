@@ -93,7 +93,7 @@ _MACOS_VK_TO_KEY: dict[int, str] = {
     0x24: "ENTER",       # kVK_Return
     0x30: "TAB",         # kVK_Tab
     0x31: "SPACE",       # kVK_Space
-    0x33: "DELETE",      # kVK_Delete（macOS 上等效 Backspace）
+    0x33: "BACKSPACE",   # kVK_Delete
     0x35: "ESCAPE",      # kVK_Escape
     0x73: "HOME",        # kVK_Home
     0x77: "END",         # kVK_End
