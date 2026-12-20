@@ -1364,7 +1364,7 @@ class EditorInterface(QWidget):
                 if first_key:
                     # 用 [key] action 包裹键名，避免 "DPlay" 这类挤在一起难辨
                     parts.append(f"[{format_key_for_display(first_key)}] {label}")
-        parts.append(self.tr("Alt+→ 切换字内节奏点"))
+        parts.append(self.tr("{right} 切换字内节奏点").format(right=format_key_for_display("Alt+→")))
         if hasattr(self, "lbl_shortcut_hint"):
             self.lbl_shortcut_hint.setText("  ".join(parts))
         # 缓存以便模式切换时再次调用（无需重读设置）

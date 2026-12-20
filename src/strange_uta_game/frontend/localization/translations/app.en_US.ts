@@ -606,9 +606,9 @@ Install log: {p}</translation>
         <translation>Install the AI runtime (PyTorch and dependencies included).</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2202" />
-        <source>完成：时间轴已写入工程，可直接关闭本窗口（Ctrl+S 保存落盘）</source>
-        <translation>Done: timestamps written to the project. You can close this window now (Ctrl+S to save)</translation>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2204" />
+        <source>完成：时间轴已写入工程，可直接关闭本窗口（{save} 保存落盘）</source>
+        <translation>Done: timestamps written to the project. You can close this window now ({save} to save)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="505" />
@@ -811,9 +811,9 @@ Install log: {p}</translation>
         <translation>Logs</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2211" />
-        <source>时间轴已全部生成并写入当前工程，可直接关闭本窗口继续编辑。Ctrl+S 保存后落盘；如需恢复原时间轴，可在工具栏撤销一次。结果仅供辅助，请人工校准；和声/重叠人声段落务必人工复查。</source>
-        <translation>All timestamps have been generated and written to the project — you can close this window and keep editing. Press Ctrl+S to save; one undo from the toolbar restores the previous timestamps. Results are for reference only: please proofread manually, and always double-check harmonies and overlapping vocals.</translation>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2213" />
+        <source>时间轴已全部生成并写入当前工程，可直接关闭本窗口继续编辑。{save} 保存后落盘；如需恢复原时间轴，可在工具栏撤销一次。结果仅供辅助，请人工校准；和声/重叠人声段落务必人工复查。</source>
+        <translation>All timestamps have been generated and written to the project — you can close this window and keep editing. Press {save} to save; one undo from the toolbar restores the previous timestamps. Results are for reference only: please proofread manually, and always double-check harmonies and overlapping vocals.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="553" />
@@ -6120,9 +6120,9 @@ Example: {微笑||ほほ,え}ん  /  {大冒険||だ|い,ぼ|う,け|ん}</trans
         <translation>AI timing failed to initialize</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1443" />
-        <source>Alt+→ 切换字内节奏点</source>
-        <translation>Alt+→ Cycle checkpoints within character</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1361" />
+        <source>{right} 切换字内节奏点</source>
+        <translation>{right} Cycle checkpoints within character</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6222" />
@@ -9660,9 +9660,9 @@ Reverse tail marker: {t:.3f}s</translation>
         <translation>Set singer</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3903" />
-        <source>请拖入sug项目或者歌词文件或ctrl+v粘贴剪贴板上的歌词文件</source>
-        <translation>Drag a sug project or lyrics file, or press Ctrl+V to paste lyrics from clipboard</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3904" />
+        <source>请拖入sug项目或者歌词文件或{paste}粘贴剪贴板上的歌词文件</source>
+        <translation>Drag a sug project or lyrics file, or press {paste} to paste lyrics from clipboard</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="2956" />
@@ -11904,9 +11904,9 @@ Click "Detail" beside a group to select specific symbols within it.</translation
         <translation>Choose</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1640" />
-        <source>选择要设置演唱者的行：点击切换选择，Shift+点击范围选择，然后从下方选择演唱者，点击「应用」执行：</source>
-        <translation>Choose lines to set singer for: click to toggle, Shift+click for range; then pick a singer below and click 'Apply':</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1641" />
+        <source>选择要设置演唱者的行：点击切换选择，{shift}+点击范围选择，然后从下方选择演唱者，点击「应用」执行：</source>
+        <translation>Choose lines to set singer for: click to toggle, {shift}+click for range; then pick a singer below and click 'Apply':</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1719" />
@@ -12602,14 +12602,14 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>Insert space after current character</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="317" />
-        <source>在当前字符的多个节奏点之间反向循环切换（Alt+←）</source>
-        <translation>Cycle backward through the current character's checkpoints (Alt+←)</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="337" />
+        <source>在当前字符的多个节奏点之间反向循环切换（{left}）</source>
+        <translation>Cycle backward through the current character's checkpoints ({left})</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="319" />
-        <source>在当前字符的多个节奏点之间循环切换（Alt+→）</source>
-        <translation>Cycle through the current character's checkpoints (Alt+→)</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="339" />
+        <source>在当前字符的多个节奏点之间循环切换（{right}）</source>
+        <translation>Cycle through the current character's checkpoints ({right})</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="377" />
@@ -13833,9 +13833,9 @@ Their lyrics will be transferred to the singer you pick next.</translation>
         <translation>The characters inside the symbols are already assigned to “{name}”.</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1266" />
-        <source>管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。</source>
-        <translation>Manage singers: double-click to edit; Ctrl/Shift for multi-select; drag to reorder.</translation>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1267" />
+        <source>管理演唱者：双击编辑；{ctrl}/{shift} 多选可批量操作；拖动可调整顺序。</source>
+        <translation>Manage singers: double-click to edit; {ctrl}/{shift} for multi-select; drag to reorder.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1993" />
@@ -14314,9 +14314,9 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
 <context>
     <name>TimingSubInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="100" />
-        <source>Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长</source>
-        <translation>Step size for Alt+↑/Alt+↓ fine-tuning of selected checkpoint timestamps</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="40" />
+        <source>{up}/{down} 微调选中节奏点时间戳的步长</source>
+        <translation>Step size for {up}/{down} fine-tuning of selected checkpoint timestamps</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="48" />
@@ -14359,9 +14359,9 @@ Drag cards to reorder; edit offset/length/interval to generate a new SUG project
         <translation>Backing-vocal detection</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="127" />
-        <source>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式</source>
-        <translation>Treat time tags on the waveform as draggable objects: click a handle to select and seek, drag a handle to change its time, Ctrl-click to multi-select and shift together; turn off to restore the old display-only mode</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="45" />
+        <source>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、{ctrl} 多选批量平移；关闭则恢复为旧的纯显示模式</source>
+        <translation>Treat time tags on the waveform as draggable objects: click a handle to select and seek, drag a handle to change its time, {ctrl}-click to multi-select and shift together; turn off to restore the old display-only mode</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="137" />

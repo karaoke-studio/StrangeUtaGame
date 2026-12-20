@@ -98,7 +98,7 @@ class SubSettingInterface(ScrollArea):
         self,
         widget,
         title_source: Optional[str] = None,
-        content_source: Optional[str] = None,
+        content_source: str | Callable[[], str] | None = None,
         suffix_source: Optional[str] = None,
     ):
         """登记一个 SettingCard/SettingCardGroup，便于语言切换时刷新文本。
@@ -106,6 +106,7 @@ class SubSettingInterface(ScrollArea):
         ``title_source``/``content_source`` 是**未翻译**的源字符串——切语言时
         基类自动 ``self.tr(...)`` 重新翻译并 ``setText``；构造控件时仍需
         显式传入 ``self.tr(...)`` 后的值（保证首次渲染就正确）。
+        需要填入快捷键等参数时，``content_source`` 可传入生成译文的函数。
 
         Args:
             widget: 必须暴露 ``titleLabel`` / ``contentLabel`` 之一；带
@@ -143,7 +144,10 @@ class SubSettingInterface(ScrollArea):
                 if title_src is not None and hasattr(widget, "titleLabel"):
                     widget.titleLabel.setText(self.tr(title_src))
                 if content_src is not None and hasattr(widget, "contentLabel"):
-                    widget.contentLabel.setText(self.tr(content_src))
+                    text = (
+                        content_src() if callable(content_src) else self.tr(content_src)
+                    )
+                    widget.contentLabel.setText(text)
                 if suffix_src is not None and hasattr(widget, "spin"):
                     widget.spin.setSuffix(self.tr(suffix_src))
             except Exception:

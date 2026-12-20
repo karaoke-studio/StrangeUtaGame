@@ -606,9 +606,9 @@
         <translation>AI ランタイムをインストールします（PyTorch と依存パッケージを含む）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2202" />
-        <source>完成：时间轴已写入工程，可直接关闭本窗口（Ctrl+S 保存落盘）</source>
-        <translation>完了：タイムスタンプをプロジェクトに書き込みました。このウィンドウは閉じて構いません（Ctrl+S で保存）</translation>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2204" />
+        <source>完成：时间轴已写入工程，可直接关闭本窗口（{save} 保存落盘）</source>
+        <translation>完了：タイムスタンプをプロジェクトに書き込みました。このウィンドウは閉じて構いません（{save} で保存）</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="505" />
@@ -811,9 +811,9 @@
         <translation>ログ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2211" />
-        <source>时间轴已全部生成并写入当前工程，可直接关闭本窗口继续编辑。Ctrl+S 保存后落盘；如需恢复原时间轴，可在工具栏撤销一次。结果仅供辅助，请人工校准；和声/重叠人声段落务必人工复查。</source>
-        <translation>タイムスタンプをすべて生成してプロジェクトに書き込みました。このウィンドウを閉じてそのまま編集を続けられます。Ctrl+S で保存されます。元のタイムスタンプに戻す場合はツールバーから1回だけ元に戻せます。結果は参考程度にお使いください。必ず手動で確認し、コーラス／重なったボーカル部分は必ずチェックしてください。</translation>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="2213" />
+        <source>时间轴已全部生成并写入当前工程，可直接关闭本窗口继续编辑。{save} 保存后落盘；如需恢复原时间轴，可在工具栏撤销一次。结果仅供辅助，请人工校准；和声/重叠人声段落务必人工复查。</source>
+        <translation>タイムスタンプをすべて生成してプロジェクトに書き込みました。このウィンドウを閉じてそのまま編集を続けられます。{save} で保存されます。元のタイムスタンプに戻す場合はツールバーから1回だけ元に戻せます。結果は参考程度にお使いください。必ず手動で確認し、コーラス／重なったボーカル部分は必ずチェックしてください。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="553" />
@@ -6121,9 +6121,9 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>AIタイミングの初期化に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1443" />
-        <source>Alt+→ 切换字内节奏点</source>
-        <translation>Alt+→ 文字内のリズム点を切替</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1361" />
+        <source>{right} 切换字内节奏点</source>
+        <translation>{right} 文字内のリズム点を切替</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6222" />
@@ -9661,9 +9661,9 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>歌手を設定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3903" />
-        <source>请拖入sug项目或者歌词文件或ctrl+v粘贴剪贴板上的歌词文件</source>
-        <translation>sug プロジェクトか歌詞ファイルをドラッグ、または Ctrl+V でクリップボードの歌詞を貼り付けてください</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3904" />
+        <source>请拖入sug项目或者歌词文件或{paste}粘贴剪贴板上的歌词文件</source>
+        <translation>sug プロジェクトか歌詞ファイルをドラッグ、または {paste} でクリップボードの歌詞を貼り付けてください</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="2956" />
@@ -11906,9 +11906,9 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
         <translation>選択</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1640" />
-        <source>选择要设置演唱者的行：点击切换选择，Shift+点击范围选择，然后从下方选择演唱者，点击「应用」执行：</source>
-        <translation>歌手を設定する行を選択：クリックで選択切替、Shift+クリックで範囲選択。下から歌手を選び「適用」で実行：</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1641" />
+        <source>选择要设置演唱者的行：点击切换选择，{shift}+点击范围选择，然后从下方选择演唱者，点击「应用」执行：</source>
+        <translation>歌手を設定する行を選択：クリックで選択切替、{shift}+クリックで範囲選択。下から歌手を選び「適用」で実行：</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1719" />
@@ -12604,14 +12604,14 @@ KS側の設定が優先されます。</translation>
         <translation>現在文字の後に空白を挿入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="317" />
-        <source>在当前字符的多个节奏点之间反向循环切换（Alt+←）</source>
-        <translation>現在文字の複数リズム点を逆方向に循環切替（Alt+←）</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="337" />
+        <source>在当前字符的多个节奏点之间反向循环切换（{left}）</source>
+        <translation>現在文字の複数リズム点を逆方向に循環切替（{left}）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="319" />
-        <source>在当前字符的多个节奏点之间循环切换（Alt+→）</source>
-        <translation>現在文字の複数リズム点を循環切替（Alt+→）</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="339" />
+        <source>在当前字符的多个节奏点之间循环切换（{right}）</source>
+        <translation>現在文字の複数リズム点を循環切替（{right}）</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="377" />
@@ -13835,9 +13835,9 @@ KS側の設定が優先されます。</translation>
         <translation>記号内の文字はすでにすべて「{name}」に割り当てられています。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1266" />
-        <source>管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。</source>
-        <translation>歌手管理：ダブルクリックで編集。Ctrl/Shift 複数選択で一括操作。ドラッグで順序変更。</translation>
+        <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1267" />
+        <source>管理演唱者：双击编辑；{ctrl}/{shift} 多选可批量操作；拖动可调整顺序。</source>
+        <translation>歌手管理：ダブルクリックで編集。{ctrl}/{shift} 複数選択で一括操作。ドラッグで順序変更。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1993" />
@@ -14316,9 +14316,9 @@ KS側の設定が優先されます。</translation>
 <context>
     <name>TimingSubInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="100" />
-        <source>Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长</source>
-        <translation>Alt+↑/Alt+↓ で選択リズム点タイムスタンプを微調整するステップ</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="40" />
+        <source>{up}/{down} 微调选中节奏点时间戳的步长</source>
+        <translation>{up}/{down} で選択リズム点タイムスタンプを微調整するステップ</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="48" />
@@ -14361,9 +14361,9 @@ KS側の設定が優先されます。</translation>
         <translation>ハモリ検出</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="127" />
-        <source>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式</source>
-        <translation>波形上のタイムタグをドラッグ可能なオブジェクトとして扱う：ハンドルをクリックで選択しシーク、ドラッグで時間を変更、Ctrl+クリックで複数選択して一括移動；オフにすると従来の表示のみモードに戻る</translation>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="45" />
+        <source>在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、{ctrl} 多选批量平移；关闭则恢复为旧的纯显示模式</source>
+        <translation>波形上のタイムタグをドラッグ可能なオブジェクトとして扱う：ハンドルをクリックで選択しシーク、ドラッグで時間を変更、{ctrl}+クリックで複数選択して一括移動；オフにすると従来の表示のみモードに戻る</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/timing.py" line="137" />

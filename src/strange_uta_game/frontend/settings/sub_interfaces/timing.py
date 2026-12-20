@@ -14,6 +14,7 @@ from strange_uta_game.backend.application.chorus_detection import (
 )
 from strange_uta_game.frontend.dpi_policy import HIGH_DPI_SCALING_KEY
 from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.key_names import format_key_for_display
 
 from ..calibration_dialog import CalibrationDialog
 from ..app_settings import AppSettings
@@ -34,6 +35,16 @@ class TimingSubInterface(SubSettingInterface):
         if not defer_cards:
             for _ in self.build_cards():
                 pass
+
+    def _timing_step_hint(self) -> str:
+        return self.tr("{up}/{down} 微调选中节奏点时间戳的步长").format(
+            up=format_key_for_display("Alt+↑"), down=format_key_for_display("Alt+↓")
+        )
+
+    def _tag_edit_hint(self) -> str:
+        return self.tr(
+            "在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、{ctrl} 多选批量平移；关闭则恢复为旧的纯显示模式"
+        ).format(ctrl=format_key_for_display("Ctrl"))
 
     def build_cards(self):
         tr = self.tr
@@ -97,10 +108,10 @@ class TimingSubInterface(SubSettingInterface):
             content_source="全局偏移，用于控制本软件内整体轴时间偏移（毫秒），（负值=提前，正值=延后）")
         self.card_timing_step = self._tr_register(
             SpinSettingCard(FIF.UP, tr("微调时间戳步长"),
-                tr("Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长"),
+                self._timing_step_hint(),
                 min_val=1, max_val=500, step=1, suffix=" ms", parent=g_correct),
             title_source="微调时间戳步长",
-            content_source="Alt+↑/Alt+↓ 微调选中节奏点时间戳的步长")
+            content_source=self._timing_step_hint)
         # 节拍器校准并入「时间补正」组（与「按键补偿」呼应：用下方 offset 校正来矫正）
         cal_card = self._tr_register(
             SettingCard(FIF.SPEED_HIGH, tr("节拍器校准"),
@@ -124,9 +135,9 @@ class TimingSubInterface(SubSettingInterface):
         self._tr_register(g_wave, title_source="波形时间标签")
         self.card_waveform_tag_edit = self._tr_register(
             SwitchSettingCard(FIF.EDIT, tr("波形时间标签拖拽"),
-                tr("在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式"), parent=g_wave),
+                self._tag_edit_hint(), parent=g_wave),
             title_source="波形时间标签拖拽",
-            content_source="在波形区把时间标签作为可拖动对象：单击把手选中并跳转、拖动把手改时间、Ctrl 多选批量平移；关闭则恢复为旧的纯显示模式")
+            content_source=self._tag_edit_hint)
         self.card_waveform_center_playhead = self._tr_register(
             SwitchSettingCard(FIF.PIN, tr("播放头居中模式"),
                 tr("播放时将播放头锁定在时间轴中央，由波形和时间标签随播放向左滚动"), parent=g_wave),
