@@ -1990,7 +1990,10 @@ def parse_to_sentences(
                     continue
                 mapped = name_to_id.get(singer_name)
                 if mapped:
-                    sentence.characters[ch_idx].singer_id = mapped
+                    char = sentence.characters[ch_idx]
+                    char.singer_id = mapped
+                    if char.ruby:
+                        char.ruby.singer_id = mapped
 
         # 行尾释放点：
         # - line_end_bind_last（SRT/无 \k 的 ASS 等行级格式）：绑到行末字符，

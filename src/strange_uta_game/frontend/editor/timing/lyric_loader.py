@@ -298,13 +298,10 @@ def _align_utaten_sentences_with_auto_check(
             sentence.characters[end].linked_to_next = False
 
 
-def _is_json_content(content: str) -> bool:
-    """检测内容是否为 JSON 格式（可能是 SUG 项目文件）。"""
+def is_sug_content(content: str) -> bool:
+    """只检测 SUG 项目字典，避免在粘贴入口同步识别全部歌词格式。"""
     stripped = content.strip()
-    if not stripped:
-        return False
-    # 快速检查：JSON 必须以 { 或 [ 开头
-    if not (stripped.startswith("{") or stripped.startswith("[")):
+    if not stripped.startswith("{"):
         return False
     # 尝试解析 JSON
     try:
@@ -403,7 +400,7 @@ def detect_lyric_format(content: str) -> str:
         "ass", "srt", "lrc", "text"
     """
     # SUG/JSON 格式检测（最高优先级，避免误解析）
-    if _is_json_content(content):
+    if is_sug_content(content):
         return "sug"
     # TTML / AMLL TTML：根元素 <tt>；必须早于纯文本与内联格式检测。
     if is_ttml_content(content):
@@ -444,6 +441,7 @@ def parse_lyric_content(
     user_dict: Optional[list] = None,
     annotate_katakana_with_english: bool = False,
     skip_settings_sync: bool = False,
+    reuse_ttml_placeholder: bool = False,
     progress_cb=None,
 ) -> Tuple[List[Sentence], bool, List[Singer], dict]:
     """解析歌词内容，返回解析后的句子列表。
@@ -451,16 +449,16 @@ def parse_lyric_content(
     Args:
         content: 歌词文本内容
         default_singer_id: 默认演唱者 ID
-        project_singers: 当前项目的演唱者列表（用于 Nicokara/ASS 格式的演唱者匹配）
+        project_singers: 当前项目的演唱者快照，只用于匹配，不修改其中的对象
+        reuse_ttml_placeholder: 项目为空时，允许 TTML 首位主唱使用默认占位 ID
         software_compensation_ms: 软件导出补偿（毫秒），导入时减去此值
 
     Returns:
         (sentences, is_nicokara, new_singers, metadata):
         - sentences: 解析后的句子列表
         - is_nicokara: 是否为 Nicokara 格式
-        - new_singers: Nicokara/ASS 格式中需要新增的演唱者列表
-        - metadata: 格式元数据字典（如 ASS 的 {"title": ..., "generator": ...}）；
-                    其他格式为空字典
+        - new_singers: 需要新增的演唱者列表
+        - metadata: 格式元数据及延迟到主线程写入的导入信息
 
     Raises:
         ValueError: 当内容是 SUG 项目文件格式时（由调用方处理为项目加载）
@@ -577,40 +575,45 @@ def parse_lyric_content(
             if agent.name and agent.name not in seen_agent_names:
                 seen_agent_names.add(agent.name)
                 ordered_agents.append(agent)
+        # 保留主唱和同名辅助角色各自的身份。已有歌手只传回待补全的
+        # 来源信息，不能在解析线程中修改当前项目。
+        existing_by_role = {}
+        for singer in project_singers or ():
+            existing_by_role.setdefault((singer.name, singer.ttml_role), singer)
+        updates = {}
         for idx, agent in enumerate(ordered_agents):
             name = agent.name
-            existing_id = None
-            if project_singers:
-                for singer in project_singers:
-                    if singer.name == name:
-                        existing_id = singer.id
-                        break
-            if existing_id:
-                singer_name_to_id[name] = existing_id
+            existing = existing_by_role.get((name, ""))
+            if (
+                idx == 0 and reuse_ttml_placeholder
+                and project_singers and len(project_singers) == 1
+                and project_singers[0].is_placeholder
+                and project_singers[0].name not in seen_agent_names
+            ):
+                existing = project_singers[0]
+            imported = Singer(
+                name=name,
+                color=singer_colors[idx % len(singer_colors)],
+                ttml_agent_id=agent.id,
+                ttml_agent_type=agent.type,
+                ttml_agent_named=agent.named,
+                ttml_agent_display_name=name,
+                ttml_agent_source_name=agent.source_name,
+            )
+            if existing is not None:
+                singer_name_to_id[name] = existing.id
+                if not existing.ttml_agent_id:
+                    updates[existing.id] = imported
             else:
-                color = singer_colors[idx % len(singer_colors)]
-                new_singer = Singer(
-                    name=name,
-                    color=color,
-                    is_default=False,
-                    ttml_agent_id=agent.id,
-                    ttml_agent_type=agent.type,
-                    ttml_agent_named=agent.named,
-                    ttml_agent_display_name=name,
-                    ttml_agent_source_name=agent.source_name,
-                )
-                singer_name_to_id[name] = new_singer.id
-                new_singers.append(new_singer)
+                singer_name_to_id[name] = imported.id
+                new_singers.append(imported)
 
         # 辅助角色（翻译/音译/和声）也建 Singer，成为可分组/分轴的副轴。
         aux_specs, aux_name_by_key = build_aux_singer_specs(document)
         for offset, (name, role) in enumerate(aux_specs):
-            if name in singer_name_to_id:
-                existing_id = singer_name_to_id[name]
-                if project_singers:
-                    for existing in project_singers:
-                        if existing.id == existing_id and not existing.ttml_role:
-                            existing.ttml_role = role
+            existing = existing_by_role.get((name, role))
+            if existing is not None:
+                singer_name_to_id[name] = existing.id
                 continue
             color = singer_colors[
                 (len(ordered_agents) + offset) % len(singer_colors)
@@ -632,6 +635,8 @@ def parse_lyric_content(
         )
         meta = parser.parse_metadata()
         meta["format"] = "ttml"
+        if updates:
+            meta["_ttml_singer_updates"] = updates
         if document.warnings:
             meta["warnings"] = list(document.warnings)
         return _apply_compensation(sentences), False, new_singers, meta

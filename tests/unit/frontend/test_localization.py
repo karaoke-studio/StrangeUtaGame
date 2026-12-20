@@ -157,7 +157,7 @@ class TestJapaneseEditorPaths:
     def test_line_pause_marker_round_trip(self):
         """日语表格里的「はい」和从中文表格粘贴的「是」都应保存为同一布尔标志。"""
         from strange_uta_game.backend.domain import Character, Sentence
-        from strange_uta_game.frontend.editor.line_interface import LineDetailDialog
+        from strange_uta_game.frontend.editor.line_detail_dialog import LineDetailDialog
 
         char = Character(char="歌", check_count=1, is_sentence_end=True)
         dialog = LineDetailDialog(Sentence(singer_id="lead", characters=[char]))

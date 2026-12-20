@@ -4,12 +4,22 @@
 - A6：load_lyrics 在途守卫 + 迟到歌词结果按提交时项目身份丢弃
 - A13：视频临时音轨在换音频/载入完成时 best-effort 清理
 
-使用与 test_recent_projects.py 相同的假 Editor 范式，不实例化 Qt 控件。
+媒体测试使用真实的 Qt 后台线程与可控的引擎桩。
 """
 
 from __future__ import annotations
 
+from threading import Event
+from unittest.mock import Mock
+
+import pytest
+from PyQt6.QtCore import QObject, Qt
+
 import strange_uta_game.frontend.editor.timing.file_loader as file_loader
+from strange_uta_game.backend.domain import Project
+from strange_uta_game.backend.infrastructure.audio import video_converter
+from strange_uta_game.frontend.editor import EditorInterface
+from strange_uta_game.frontend.editor.timing import task_runner
 from strange_uta_game.frontend.editor.timing.file_loader import FileLoader
 
 
@@ -77,39 +87,153 @@ def _make_loader(monkeypatch):
 
 
 def test_video_load_reentry_guard_short_circuits(monkeypatch):
-    """提取进行中（_video_thread 非空）的新请求必须直接返回，不再创建线程。"""
+    """媒体加载进行中的重复请求不创建新线程。"""
     loader, editor, _ = _make_loader(monkeypatch)
     monkeypatch.setattr(file_loader, "is_ffmpeg_available", lambda: True)
-    loader._video_thread = object()  # 模拟提取在途
+    loader._media_worker = Mock(cancelled=False)
 
     loader._load_video_as_audio("some.mp4")
 
     # 未进入 FFmpeg 检查后的任何创建逻辑（状态提示未创建）
-    assert loader._state_tooltip is None
+    assert loader._media_tooltip is None
     assert editor._audio_file_path is None
 
 
-def test_stale_video_worker_callback_is_dropped(monkeypatch):
-    """完成回调携带过期 worker 身份 → 直接丢弃，不触碰编辑器状态。"""
-    loader, editor, _ = _make_loader(monkeypatch)
-    loader._video_worker = object()  # 当前身份
-    stale = object()
+class _MediaEditor(QObject):
+    load_audio = EditorInterface.load_audio
+    release_resources = EditorInterface.release_resources
+    _clear_audio_state = EditorInterface._clear_audio_state
 
-    loader._on_video_loaded("/tmp/new.m4a", "some.mp4", worker=stale)
+    def __init__(self):
+        super().__init__()
+        self._file_loader = FileLoader(self)
+        self._project = Project()
+        self._store = Mock(audio_path=None, original_media_path=None)
+        self._timing_service = Mock()
+        self._keysound_player = self._metronome = self._metronome_player = None
+        self._position_poll_timer = Mock()
+        self._reset_playback_range = Mock()
+        self.transport, self.timeline, self.preview = Mock(), Mock(), Mock()
+        self._on_audio_loaded, self._on_audio_load_error = Mock(), Mock()
+        self._file_loader._on_video_loaded = Mock()
+        self._file_loader._on_video_error = Mock()
 
-    assert editor._audio_file_path is None
-    assert loader._temp_audio_path is None
-    assert editor.keysound_reloads == 0
+
+@pytest.fixture
+def media_editor(qtbot, monkeypatch):
+    monkeypatch.setattr(file_loader, "StateToolTip", Mock())
+    monkeypatch.setattr(file_loader, "is_ffmpeg_available", lambda: True)
+    monkeypatch.setattr(video_converter, "clear_extracted_cache", lambda: None)
+    editor = _MediaEditor()
+    baseline = task_runner.running_tasks()
+    yield editor
+    qtbot.waitUntil(lambda: task_runner.running_tasks() <= baseline)
 
 
-def test_stale_video_error_callback_is_dropped(monkeypatch):
-    loader, editor, spy = _make_loader(monkeypatch)
-    loader._video_worker = object()
-    stale = object()
+@pytest.mark.parametrize("old_file", ["old.mp3", "old.mp4"])
+@pytest.mark.parametrize("fail", [False, True])
+def test_superseded_media_cannot_overwrite_new_project(
+    qtbot, monkeypatch, media_editor, old_file, fail
+):
+    """旧项目加载未完成时切换，旧结果和错误均不回写，新任务待引擎释放后执行。"""
+    editor = media_editor
+    loader = editor._file_loader
+    engine = editor._timing_service._audio_engine
+    entered, resume = Event(), Event()
 
-    loader._on_video_error("boom", worker=stale)
+    def load(path, progress_cb):
+        progress_cb("loading", 0.5)
+        if path == old_file:
+            entered.set()
+            assert resume.wait(3)
+            if fail:
+                raise RuntimeError("obsolete")
+        return path
 
-    assert spy.calls == []  # 未弹错误提示（过期信号静默丢弃）
+    monkeypatch.setattr(video_converter, "extract_audio", load)
+    engine.load.side_effect = load
+    try:
+        loader.load_media(old_file)
+        qtbot.waitUntil(entered.is_set)
+        editor._project = Project()
+        editor._clear_audio_state()
+        assert editor.load_audio("new.mp3")
+        assert loader.loading_media_path == "new.mp3"
+        assert engine.load.call_count == int(old_file.endswith(".mp3"))
+        editor._timing_service.release.assert_not_called()
+    finally:
+        resume.set()
+    qtbot.waitUntil(lambda: loader._media_worker is None)
+    engine.release.assert_called_once()
+    assert engine.load.call_args.args[0] == "new.mp3"
+    assert engine.load.call_count == 1 + int(old_file.endswith(".mp3"))
+    editor._on_audio_loaded.assert_called_once_with("new.mp3")
+    editor._on_audio_load_error.assert_not_called()
+    loader._on_video_loaded.assert_not_called()
+    loader._on_video_error.assert_not_called()
+
+
+@pytest.mark.parametrize("media", ["song.mp3", "song.mp4"])
+def test_inflight_media_survives_lyrics_on_empty_project(
+    qtbot, monkeypatch, media_editor, media
+):
+    editor = media_editor
+    loader = editor._file_loader
+    monkeypatch.setattr(video_converter, "extract_audio", lambda *a, **k: "temp.m4a")
+    loader.load_media(media)
+    assert loader._plan_audio_keep_for_open({"media_path": media})[0]
+    assert not loader._plan_audio_keep_for_open({"media_path": "other.mp3"})[0]
+    assert loader._prepare_fresh_project_for_lyrics()
+    assert editor._preserve_audio_on_project_load
+    qtbot.waitUntil(lambda: loader._media_worker is None)
+    if media.endswith(".mp4"):
+        loader._on_video_loaded.assert_called_once_with("temp.m4a", media)
+    else:
+        editor._on_audio_loaded.assert_called_once_with(media)
+
+
+def test_destroying_editor_cancels_load_and_releases_engine(qtbot, media_editor):
+    """宿主直接销毁编辑器时，后台任务自行收尾，不再调用 UI。"""
+    entered, resume = Event(), Event()
+    engine = media_editor._timing_service._audio_engine
+
+    def load(*args, **kwargs):
+        entered.set()
+        assert resume.wait(3)
+
+    engine.load.side_effect = load
+    try:
+        assert media_editor.load_audio("old.mp3")
+        worker = media_editor._file_loader._media_worker
+        qtbot.waitUntil(entered.is_set)
+        media_editor.deleteLater()
+        qtbot.waitUntil(lambda: worker.cancelled)
+    finally:
+        resume.set()
+    qtbot.waitUntil(lambda: engine.release.called)
+    media_editor._on_audio_loaded.assert_not_called()
+
+
+def test_close_discards_pending_result_and_queued_media(qtbot, media_editor, monkeypatch):
+    """完成已入队但 UI 尚未消费时切换项目，随后直接关闭，不得启动后续请求。"""
+    result_ready = Event()
+    start = task_runner.start_task
+
+    def watch_result(owner, worker, **kwargs):
+        worker.finished.connect(result_ready.set, Qt.ConnectionType.DirectConnection)
+        return start(owner, worker, **kwargs)
+
+    monkeypatch.setattr(task_runner, "start_task", watch_result)
+    assert media_editor.load_audio("old.mp3")
+    # 暂不处理 UI 排队信号，精确制造解码已完成但尚未回写的窗口。
+    assert result_ready.wait(3)
+    media_editor._clear_audio_state()
+    media_editor._timing_service.release.assert_called_once()
+    assert media_editor.load_audio("next.mp3")
+    media_editor.release_resources()
+    qtbot.waitUntil(lambda: not media_editor._audio_loading)
+    media_editor._timing_service._audio_engine.load.assert_called_once()
+    media_editor._on_audio_loaded.assert_not_called()
 
 
 # ── A6：load_lyrics 在途守卫 + 身份校验 ──
@@ -206,12 +330,11 @@ def test_new_video_load_removes_previous_temp(tmp_path, monkeypatch):
     old_temp = tmp_path / "old.m4a"
     old_temp.write_bytes(b"\x00" * 16)
     loader._temp_audio_path = str(old_temp)
-    loader._video_worker = worker = object()
     editor.timeline = _Timeline()
     new_temp = tmp_path / "new.m4a"
     new_temp.write_bytes(b"\x00" * 16)
 
-    loader._on_video_loaded(str(new_temp), "some.mp4", worker=worker)
+    loader._on_video_loaded(str(new_temp), "some.mp4")
 
     assert not old_temp.exists()
     assert loader._temp_audio_path == str(new_temp)

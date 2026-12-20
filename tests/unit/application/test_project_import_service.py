@@ -18,6 +18,7 @@ from strange_uta_game.backend.application import (
     ProjectImportError,
     ProjectImportService,
 )
+from strange_uta_game.backend.domain import Project, Sentence, Singer
 
 
 SINGER_ID = "singer-default"
@@ -27,6 +28,23 @@ def _write(tmp_path: Path, name: str, content: str) -> str:
     p = tmp_path / name
     p.write_text(content, encoding="utf-8")
     return str(p)
+
+
+def test_empty_import_leaves_project_unchanged():
+    project = Project()
+    default = project.get_default_singer()
+    original = Sentence.from_text("原有歌词", default.id)
+    project.add_sentence(original)
+    project.metadata.title = ""
+
+    applied = ProjectImportService.apply_parsed_lyrics(
+        project, [], [Singer(name="新歌手")], {"format": "ttml", "title": "新标题"}
+    )
+
+    assert not applied
+    assert project.sentences == [original]
+    assert project.singers == [default]
+    assert project.metadata.title == ""
 
 
 class TestLoadLyricsFromFile:

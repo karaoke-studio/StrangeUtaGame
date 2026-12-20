@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from threading import Lock
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
@@ -170,72 +171,66 @@ class AudioLoadWorker(QObject):
     def __init__(self, engine: IAudioEngine, file_path: str):
         super().__init__()
         self._engine = engine
-        self._file_path = file_path
+        self.file_path = file_path
+        self.cancelled = False
+        self._done = False
+        self._state_lock = Lock()
+
+    def request_cancel(self) -> bool:
+        """返回 True 表示由 worker 释放引擎，False 表示任务已结束，调用方可立即释放。"""
+        with self._state_lock:
+            if self.cancelled:
+                return True
+            self.cancelled = True
+            return not self._done
+
+    def _prepare_audio(self) -> str:
+        from strange_uta_game.backend.infrastructure.audio.video_converter import (
+            clear_extracted_cache,
+        )
+        clear_extracted_cache()
+        return self.file_path
+
+    def _emit_finished(self, path: str) -> None:
+        self.finished.emit()
 
     def run(self) -> None:
         try:
-            self._engine.stop()
-            from strange_uta_game.backend.infrastructure.audio.video_converter import (
-                clear_extracted_cache,
-            )
-            clear_extracted_cache()
-            self._engine.load(self._file_path, progress_cb=self.progress.emit)
-            self.finished.emit()
+            try:
+                path = ""
+                if not self.cancelled:
+                    self._engine.stop()
+                    path = self._prepare_audio()
+                if not self.cancelled:
+                    self._engine.load(path, progress_cb=self.progress.emit)
+            finally:
+                # load 可能持有引擎锁数秒。切换项目时由本线程在解码后释放，
+                # 即使窗口已销毁、UI 不再接收完成信号，也不能留下旧音轨。
+                with self._state_lock:
+                    self._done = True
+                    cancelled = self.cancelled
+                if cancelled:
+                    self._engine.release()
+            self._emit_finished(path)
         except Exception as e:
             self.error.emit(str(e))
 
 
-class VideoExtractWorker(QObject):
+class VideoExtractWorker(AudioLoadWorker):
     """从视频提取音频并加载到引擎（编辑器用）。"""
 
-    progress = pyqtSignal(str, float)
-    finished = pyqtSignal(str)  # temp_path，供调用方清理
-    error = pyqtSignal(str)
+    finished = pyqtSignal(str)
 
-    def __init__(self, engine: IAudioEngine, file_path: str):
-        super().__init__()
-        self._engine = engine
-        self._file_path = file_path
+    def _prepare_audio(self) -> str:
+        from strange_uta_game.backend.infrastructure.audio.video_converter import (
+            extract_audio,
+        )
 
-    def run(self) -> None:
-        temp_path = None
-        try:
-            from strange_uta_game.backend.infrastructure.audio.video_converter import (
-                extract_audio,
-            )
+        self.progress.emit(self.tr("正在提取音频..."), 0.0)
+        return extract_audio(self.file_path, progress_cb=self.progress.emit)
 
-            self.progress.emit(self.tr("正在提取音频..."), 0.0)
-            temp_path = extract_audio(self._file_path, progress_cb=self.progress.emit)
-
-            self._engine.stop()
-            self._engine.load(temp_path, progress_cb=self.progress.emit)
-            self.finished.emit(temp_path or "")
-        except Exception as e:
-            self.error.emit(str(e))
-
-
-class VideoExtractOnlyWorker(QObject):
-    """仅从视频提取音频（不加载到引擎），用于首页。"""
-
-    progress = pyqtSignal(str, float)
-    finished = pyqtSignal(str)  # extracted audio path
-    error = pyqtSignal(str)
-
-    def __init__(self, file_path: str):
-        super().__init__()
-        self._file_path = file_path
-
-    def run(self) -> None:
-        try:
-            from strange_uta_game.backend.infrastructure.audio.video_converter import (
-                extract_audio,
-            )
-
-            self.progress.emit(self.tr("正在提取音频..."), 0.0)
-            temp_path = extract_audio(self._file_path, progress_cb=self.progress.emit)
-            self.finished.emit(temp_path)
-        except Exception as e:
-            self.error.emit(str(e))
+    def _emit_finished(self, path: str) -> None:
+        self.finished.emit(path or "")
 
 
 # ──────────────────────────────────────────────
@@ -677,12 +672,16 @@ class LyricParseWorker(QObject):
         annotate_katakana_with_english: bool,
         *,
         content: str | None = None,
+        reuse_ttml_placeholder: bool = False,
     ):
         super().__init__()
         self._file_path = file_path
         self._content = content  # 非 None 时直接用此内容，跳过文件读取
         self._default_singer_id = default_singer_id
-        self._project_singers = project_singers
+        # 解析期间用户仍可编辑项目，后台只读取提交时的演唱者快照。
+        from copy import deepcopy
+        self._project_singers = deepcopy(project_singers)
+        self._reuse_ttml_placeholder = reuse_ttml_placeholder
         self._software_compensation_ms = software_compensation_ms
         self._auto_check_flags = auto_check_flags
         self._user_dict = user_dict
@@ -723,6 +722,7 @@ class LyricParseWorker(QObject):
                 user_dict=self._user_dict,
                 annotate_katakana_with_english=self._annotate_katakana_with_english,
                 skip_settings_sync=True,
+                reuse_ttml_placeholder=self._reuse_ttml_placeholder,
                 progress_cb=self.progress.emit,
             )
             self.finished.emit({

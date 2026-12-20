@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
-from strange_uta_game.backend.domain import Project
+from strange_uta_game.backend.application import ProjectImportService
 from strange_uta_game.backend.application.export_service import ExportService
+from strange_uta_game.backend.domain import Project, Sentence, Singer
 from strange_uta_game.frontend.editor.timing.file_loader import (
+    FileLoader,
     LYRIC_EXTENSIONS,
     classify_supported_file,
 )
@@ -45,6 +48,7 @@ def test_parse_custom_ttml_maps_singers_ruby_and_metadata():
     aux_lines = [s for s in sentences if s.aux_role]
     assert len(main_lines) == 5
     assert len(aux_lines) == 1
+    assert {char.singer_id for char in main_lines[2].characters} == {new_singers[1].id}
     assert [singer.name for singer in new_singers] == [
         "初音ミク",
         "鏡音リン",
@@ -65,26 +69,20 @@ def test_parse_custom_ttml_maps_singers_ruby_and_metadata():
 
 def test_ttml_import_without_agents_keeps_default_singer():
     """无 ttm:agent、只有翻译角色的 TTML 不能把占位歌手改成翻译角色。"""
-    from strange_uta_game.backend.domain import Sentence, Singer
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
-
     project = Project()
     default = project.singers[0]
-    main = Sentence.from_text("主歌词", default.id)
-    role = Singer(name="翻译 (zh-CN)", color="#4ECDC4", ttml_role="x-translation")
-    aux = Sentence.from_text("译文", role.id)
-    aux.aux_role = "x-translation"
-
-    HomeInterface._apply_imported_singers(
-        project,
-        [main, aux],
-        [role],
-        default,
-        reuse_placeholder=True,
+    content = (
+        '<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttm="http://www.w3.org/ns/ttml#metadata">'
+        '<body><div><p begin="00:01.000" end="00:02.000">主歌词'
+        '<span ttm:role="x-translation" xml:lang="zh-CN">译文</span>'
+        '</p></div></body></tt>'
     )
+    lines, _, singers, meta = parse_lyric_content(content, default.id, project.singers)
+    assert ProjectImportService.apply_parsed_lyrics(project, lines, singers, meta)
 
+    main, aux = project.sentences
     assert default.ttml_role == ""
-    assert default.name != role.name
+    assert default.is_placeholder
     assert main.singer_id == default.id
     assert aux.singer_id != default.id
     mapped = next(s for s in project.singers if s.id == aux.singer_id)
@@ -181,97 +179,59 @@ def test_ttml_beta_marker_in_export_settings():
     assert _IDX_TO_FMT[13] == "TTML"
 
 
-def test_home_interface_detects_ttml():
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
+def test_file_loader_applies_ttml_singers_and_metadata(monkeypatch):
+    from strange_uta_game.frontend.editor.timing import file_loader as module
 
-    page = HomeInterface.__new__(HomeInterface)
-    assert page._detect_format(_read("sug_roundtrip.ttml")) == "ttml"
-
-
-def _new_home_for_parse():
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
-
-    page = HomeInterface.__new__(HomeInterface)
-    page._lyric_lines = []
-    page._nicokara_singers = []
-    page._nicokara_singer_key_to_id = {}
-    page._ttml_singers = []
-    page._ttml_meta = {}
-    return page
-
-
-def test_home_parse_preserves_ttml_singers_and_metadata():
-    page = _new_home_for_parse()
-    page._parse_text_content(_read("sug_roundtrip.ttml"))
-
-    assert len(page._lyric_lines) == 6
-    main_lines = [s for s in page._lyric_lines if not s.aux_role]
-    aux_lines = [s for s in page._lyric_lines if s.aux_role]
-    assert len(main_lines) == 5 and len(aux_lines) == 1
-    assert [singer.name for singer in page._ttml_singers] == [
-        "初音ミク",
-        "鏡音リン",
-        "翻译 (zh-CN)",
-    ]
-    assert page._ttml_meta["title"] == "SUG TTML Roundtrip"
-    # 第 3 行是 v2（鏡音リン），不能被重置成默认临时演唱者。
-    line3_singers = {
-        char.singer_id for char in main_lines[2].characters
-    }
-    assert line3_singers == {page._ttml_singers[1].id}
-    assert aux_lines[0].aux_role == "x-translation"
-    assert aux_lines[0].aux_parent_id == main_lines[1].id
-
-
-def test_home_imported_singers_map_to_project_and_metadata():
-    from strange_uta_game.backend.domain import Project
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
-
-    page = _new_home_for_parse()
-    page._parse_text_content(_read("sug_roundtrip.ttml"))
     project = Project()
     default = project.get_default_singer()
-
-    HomeInterface._apply_imported_singers(
-        project,
-        page._lyric_lines,
-        page._ttml_singers,
-        default,
-        reuse_placeholder=True,
+    notifications = []
+    editor = SimpleNamespace(
+        _project=project,
+        _store=SimpleNamespace(notify=notifications.append),
+        _timing_service=None,
+        _reapply_global_offset=lambda: None,
+        refresh_lyric_display=lambda: None,
     )
-    HomeInterface._apply_ttml_metadata(
-        project, page._ttml_meta, set_language=True, set_extra=True
-    )
+    loader = FileLoader(editor)
+    monkeypatch.setattr(module.InfoBar, "success", lambda **kwargs: None)
+    monkeypatch.setattr(loader, "_post_import_ruby_handling", lambda *args: None)
 
+    lines, is_nicokara, singers, meta = parse_lyric_content(
+        _read("sug_roundtrip.ttml"), default.id, project.singers,
+        reuse_ttml_placeholder=True,
+    )
+    loader._apply_lyrics_result(lines, is_nicokara, singers, meta)
+
+    assert notifications == ["singers", "lyrics"]
     assert [singer.name for singer in project.singers] == [
         "初音ミク",
         "鏡音リン",
         "翻译 (zh-CN)",
     ]
-    mapped = {
-        project.get_singer(char.singer_id).name
-        for char in page._lyric_lines[0].characters
-        if project.get_singer(char.singer_id) is not None
-    }
-    assert mapped == {"初音ミク"}
+    assert default is project.get_default_singer()
+    assert not default.is_placeholder
+    assert default.ttml_agent_id == "v1"
+    assert default.ttml_agent_type == "person"
+    assert project.singers[1].ttml_agent_id == "v2"
+    main = [s for s in project.sentences if not s.aux_role]
+    assert len(main) == 5
+    assert main[0].singer_id == default.id
+    assert {c.singer_id for c in main[0].characters} == {default.id}
+    assert main[1].characters[0].ruby.singer_id == default.id
+    assert {c.singer_id for c in main[2].characters} == {project.singers[1].id}
+    (aux,) = [s for s in project.sentences if s.aux_role]
+    assert aux.singer_id == project.singers[2].id
+    assert aux.aux_parent_id == main[1].id
+    assert aux.text == "向着光"
+    assert aux.aux_lang == "zh-CN"
     assert project.metadata.title == "SUG TTML Roundtrip"
     assert project.metadata.artist == "初音ミク / 鏡音リン"
     assert project.metadata.album == "SUG TTML Fixtures"
     assert project.metadata.language == "ja"
-    # TTML agent 来源与辅助角色行随导入落到项目对象上（供之后导出回环）。
-    by_name = {singer.name: singer for singer in project.singers}
-    assert by_name["初音ミク"].ttml_agent_id == "v1"
-    assert by_name["鏡音リン"].ttml_agent_id == "v2"
-    assert by_name["初音ミク"].ttml_agent_type == "person"
-    aux = [s for s in page._lyric_lines if s.aux_role]
-    assert aux and aux[0].text == "向着光"
-    assert aux[0].aux_lang == "zh-CN"
-    # 自定义样本没有平台 ID；真实 AMLL 样本的 ID 由另一个测试覆盖。
+    assert project.metadata.extra == meta["extra"]
 
 
 def test_file_loader_rejects_bad_ttml_before_replacing(monkeypatch, tmp_path):
-    from types import SimpleNamespace
-
     from strange_uta_game.frontend.editor.timing import file_loader as module
 
     errors: list[dict] = []
@@ -280,8 +240,7 @@ def test_file_loader_rejects_bad_ttml_before_replacing(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(module.InfoBar, "warning", lambda **_kwargs: None)
 
-    loader = module.FileLoader.__new__(module.FileLoader)
-    loader._editor = SimpleNamespace(tr=lambda text: text)
+    loader = FileLoader(SimpleNamespace())
 
     bad = tmp_path / "bad.ttml"
     bad.write_text("<tt><body>", encoding="utf-8")
@@ -293,40 +252,61 @@ def test_file_loader_rejects_bad_ttml_before_replacing(monkeypatch, tmp_path):
     assert loader._validate_ttml_before_replace(str(good)) is True
 
 
-def test_ttml_metadata_does_not_overwrite_existing_language():
-    from strange_uta_game.backend.domain import Project
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
-
+def test_ttml_import_reuses_existing_singer_and_preserves_project_metadata():
     project = Project()
+    default = project.get_default_singer()
+    existing = Singer(name="鏡音リン", color="#112233")
+    project.add_singer(existing)
+    project.sentences.append(Sentence.from_text("旧歌词", default.id))
     project.metadata.language = "zh-Hans"
-    HomeInterface._apply_ttml_metadata(
-        project,
-        {"title": "T", "artist": "A", "album": "B", "language": "ja"},
+    project.metadata.artist = "原演唱者"
+    project.metadata.extra = {"ncmMusicId": "123"}
+    lines, _, singers, meta = parse_lyric_content(
+        _read("sug_roundtrip.ttml"), default.id, project.singers
     )
+    assert ProjectImportService.apply_parsed_lyrics(project, lines, singers, meta)
+
     assert project.metadata.language == "zh-Hans"
-    assert project.metadata.title == "T"
+    assert project.metadata.artist == "原演唱者"
+    assert project.metadata.extra == {"ncmMusicId": "123"}
+    assert project.metadata.title == "SUG TTML Roundtrip"
+    assert default.is_placeholder
+    assert [s for s in project.singers if s.name == existing.name] == [existing]
+    assert existing.color == "#112233"
+    second_voice = next(s for s in project.sentences if s.text == "ララ")
+    assert second_voice.singer_id == existing.id
+    assert all(c.singer_id == existing.id for c in second_voice.characters)
+
+
+def test_ttml_agent_named_like_placeholder_stays_separate():
+    project = Project()
+    default = project.get_default_singer()
+    content = _read("sug_roundtrip.ttml").replace("初音ミク", default.name)
+    lines, _, singers, meta = parse_lyric_content(
+        content, default.id, project.singers, reuse_ttml_placeholder=True
+    )
+    assert ProjectImportService.apply_parsed_lyrics(project, lines, singers, meta)
+
+    main = [s for s in project.sentences if not s.aux_role]
+    assert main[0].singer_id == default.id
+    assert default.name == "未命名"
+    assert project.get_singer(main[2].singer_id).name == "鏡音リン"
 
 
 def test_nicokara_import_keeps_default_placeholder_behavior():
-    """存量 Nicokara 主页导入不得因 TTML 的占位复用而改变。"""
-    from strange_uta_game.backend.domain import Project
-    from strange_uta_game.frontend.home.home_interface import HomeInterface
-
-    page = _new_home_for_parse()
-    page._parse_text_content(_read("sug_roundtrip.ttml"))
     project = Project()
     default = project.get_default_singer()
-
-    HomeInterface._apply_imported_singers(
-        project, page._lyric_lines, page._ttml_singers, default
+    lines, is_nicokara, singers, meta = parse_lyric_content(
+        "[00:00:10]【sv1】あ[00:00:20]\n@Offset=-250\n",
+        default.id,
+        project.singers,
+        skip_settings_sync=True,
     )
-
-    assert [singer.name for singer in project.singers] == [
-        "未命名",
-        "初音ミク",
-        "鏡音リン",
-        "翻译 (zh-CN)",
-    ]
+    assert is_nicokara
+    assert ProjectImportService.apply_parsed_lyrics(project, lines, singers, meta)
+    assert [singer.name for singer in project.singers] == ["未命名", "sv1"]
+    assert default.is_placeholder
+    assert project.sentences[0].singer_id == project.singers[1].id
 
 
 def test_export_service_lists_ttml_last():

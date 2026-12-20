@@ -1,12 +1,10 @@
-"""项目导入服务 — 将外部歌词文件转换为 :class:`Sentence` 列表。
-
-该服务封装 "检测内联格式 / 选择解析器 / 调用 parser 工厂 / 组装 Sentence" 的完整流水线，
-使前端无需直接触及 infrastructure.parsers 下的多个模块。
+"""项目导入服务 — 解析歌词文件，或将已解析的歌词写入项目。
 
 Public API
 ----------
 - :class:`ProjectImportError` — 统一异常类型
-- :class:`ProjectImportService.load_lyrics_from_file` — 从文件路径加载歌词为 Sentence 列表
+- :meth:`ProjectImportService.load_lyrics_from_file` — 从文件路径加载歌词为 Sentence 列表
+- :meth:`ProjectImportService.apply_parsed_lyrics` — 将歌词、演唱者和元数据写入项目
 """
 
 from __future__ import annotations
@@ -15,8 +13,8 @@ import re
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from strange_uta_game.backend.domain import Project, Sentence, Singer
 from strange_uta_game.messages import ui_text
-from strange_uta_game.backend.domain.entities import Sentence
 
 
 class ProjectImportError(Exception):
@@ -30,8 +28,69 @@ _INLINE_PATTERN = re.compile(r"\[\d+\|\d{2,}:\d{2}:\d{2}\]")
 _LRC_PATTERN = re.compile(r"\[\d{1,2}:\d{2}[.:]\d{2,3}\]")
 
 
+def _apply_ttml_singer_updates(project: Project, updates: dict) -> None:
+    """在主线程补齐来源信息，不改写已有歌手的颜色、名称和 TTML 身份。"""
+    for singer in project.singers:
+        imported = updates.get(singer.id)
+        if imported is None or singer.ttml_agent_id or singer.ttml_role:
+            continue
+        if singer.is_placeholder and not project.sentences:
+            singer.rename(imported.name)
+            singer.change_color(imported.color)
+        if singer.name == imported.name:
+            singer.adopt_ttml_agent(imported)
+
+
+def _apply_lyric_metadata(project: Project, metadata: dict) -> None:
+    """ASS 和 TTML 均可提供标题，TTML 还可补全歌手、专辑及平台信息。"""
+    target = project.metadata
+    if target is None:
+        return
+    title = str(metadata.get("title") or "").strip()
+    if title and (target.title or "").strip() in ("", "Untitled", "未命名"):
+        target.title = title
+    if metadata.get("format") != "ttml":
+        return
+    for field in ("artist", "album"):
+        value = str(metadata.get(field) or "").strip()
+        if value and not (getattr(target, field) or "").strip():
+            setattr(target, field, value)
+    # 宿主向已有歌词的项目导入时，保留原语言及平台标识。
+    if not project.sentences:
+        language = str(metadata.get("language") or "").strip()
+        if language:
+            target.language = language
+        extra = metadata.get("extra")
+        if isinstance(extra, dict) and isinstance(target.extra, dict):
+            target.extra.update(extra)
+
+
 class ProjectImportService:
     """歌词文件导入服务。"""
+
+    @staticmethod
+    def apply_parsed_lyrics(
+        project: Project,
+        sentences: list[Sentence],
+        new_singers: list[Singer],
+        metadata: dict,
+    ) -> bool:
+        """应用解析结果。空结果返回 False，不改变现有项目。
+
+        解析时已按项目演唱者匹配 ID。只有新项目首次导入 TTML 时，
+        才用第一个主唱替换默认占位，保留项目对默认演唱者的引用。
+        """
+        if not sentences:
+            return False
+
+        if updates := metadata.get("_ttml_singer_updates"):
+            _apply_ttml_singer_updates(project, updates)
+        for singer in new_singers:
+            project.add_singer(singer)
+        _apply_lyric_metadata(project, metadata)
+        # 与撤销/重做一致，整批替换时保留新列表的身份，便于识别旧的异步分析结果。
+        project.sentences = sentences
+        return True
 
     @staticmethod
     def load_lyrics_from_file(path: str, default_singer_id: str) -> List[Sentence]:

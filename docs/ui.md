@@ -1,6 +1,6 @@
 # UI 层设计
 
-StrangeUtaGame 提供了三套主要的编辑界面，分别针对打轴、行编辑和全文本编辑任务。
+程序启动后默认进入打轴界面。用户可以直接加载文件，也可以从工具栏打开行详情或全文本编辑工具。
 
 ## 核心界面
 
@@ -8,6 +8,8 @@ StrangeUtaGame 提供了三套主要的编辑界面，分别针对打轴、行�
 这是主要的时间标签编辑界面。
 
 - **职责**：
+    - **文件管理**通过 `FileLoader` 处理新建项目、打开项目、加载音频和加载歌词。拖放文件也使用同一套加载逻辑。
+    - **歌词导入**由 `LyricParseWorker` 在后台调用 `parse_lyric_content`，识别并解析 LRC、ASS、SRT、Nicokara、KRL、TTML、内联格式和纯文本等。解析完成后，`FileLoader` 在主线程调用 `ProjectImportService.apply_parsed_lyrics` 写入项目，再通知各界面刷新。
     - 类似节奏游戏的打轴体验，全键盘驱动；实时预览卡拉OK走字 (KaraokePreview)。
     - **工具栏**：「修改所选字符」(ModifyCharacterDialog) 修改文本/注音/节奏点数量，可注册到用户字典，保持停顿点标记与演唱者继承；「插入导唱符」(InsertGuideSymbolDialog) 在选中字符前批量插入导唱字符（如 `>`），自动计算时间戳并设置 `linked_to_next`。撤销/重做保留 Ctrl+Z/Y 快捷键。
     - **查询候补字典**（`dict_candidate_dialog`）：批量变更 / 修改所选字符 / 编辑字符(F2) 三个对话框在执行(确定)与取消之间新增「查询候补字典」按钮。点击弹出 `DictCandidateDialog`，列出词典（本地 + 启用网络源，经 `load_effective_dictionary`）中与原文**完全匹配**的条目；双击或选中点「应用」后，按所选条目的 annotated reading 完整解析（RubyPart 按 `|` 拆 mora、check_count = RubyPart 数、同 block 相邻字符连词），强制「直接应用」分段模式填充字符行，随即执行原对话框的应用逻辑并关闭两个窗口。复用后端 `_parse_dict_reading`。
@@ -20,17 +22,14 @@ StrangeUtaGame 提供了三套主要的编辑界面，分别针对打轴、行�
     - **Delete 删除**：在编辑模式下按 Delete 键，删除选中字符（支持划词多选）。
     - **右键菜单**：右键点击字符弹出上下文菜单，提供删除字符、删除时间戳、插入空格、合并行、删除行、插入空行、增减节奏点、切换停顿点、设置演唱者等快捷操作。
 
-### 2. EditInterface (行编辑界面)
-提供基于表格的项目全局视图。
+### 2. LineDetailDialog (行详情对话框)
+在打轴界面选择「编辑管理 → 修改选中行」后，`EditorInterface._on_modify_line()` 为当前歌词行打开对话框。
 
 - **职责**：
-    - 展示所有歌词行及其元数据（行号、演唱者、连词标记等）。
-    - **行级操作**：添加行、删除行、复制行、插入行，支持多行选择。
-    - **键盘快捷键**：Ctrl+C 复制行、Ctrl+V 粘贴行、Delete 删除行。
-    - **LineDetailDialog**：双击行打开详细编辑对话框，可逐个 Character 编辑注音、节奏点、停顿点标记（is_sentence_end）和演唱者。
-    - **批量变更对话框**：支持多字符划选自动填充注音；移除"将匹配词设为连词"复选框，变更为继承原字符的连词属性。
+    - 双击单元格可修改字符、注音、节奏点数、停顿点、时间标签和演唱者。连词组在表格中合并为一行。
     - **字符级操作**：在行详情中支持添加、删除、复制、插入字符，Ctrl+C/V/Delete 快捷键。
-    - 操作后自动维护领域不变量（is_line_end、is_sentence_end、check_count、linked_to_next）。停顿点字符允许 check_count=0（无普通节奏点时以前一个字符的 checkpoint 为开始）。
+    - 编辑后仅末字保留行尾标记，且末字不能向后连词。停顿点字符允许 `check_count=0`。
+    - 打轴界面通过 `SentenceSnapshotCommand` 记录修改，支持撤销与重做，并重建全局节奏点。
 
 ### 3. RubyInterface (全文本编辑（已废弃不建议使用）界面)
 专注于注音编辑和文本调整。
@@ -69,13 +68,14 @@ StrangeUtaGame 提供了三套主要的编辑界面，分别针对打轴、行�
 | `frontend/main_window.py` | `MainWindow` 主窗口框架 + 侧边栏导航 |
 | `frontend/editor/timing_interface.py` | `EditorInterface` 主类（打轴主控） |
 | `frontend/editor/timing/` | 从 `timing_interface` 拆出的子组件：`TransportBar` / `EditorToolBar` / `KaraokePreview` / `TimelineWidget` / `ModifyCharacterDialog` / `InsertGuideSymbolDialog` / `CharEditDialog` / `BulkChangeDialog` / `_SentenceSnapshotCommand` |
-| `frontend/editor/line_interface.py` | `EditInterface` 行表格编辑 |
+| `frontend/editor/timing/file_loader.py` | `FileLoader` 管理项目、音频和歌词文件加载 |
+| `frontend/editor/timing/lyric_loader.py` | 歌词格式检测与解析 |
+| `frontend/editor/line_detail_dialog.py` | `LineDetailDialog` 行详情对话框 |
 | `frontend/editor/fulltext_interface.py` | `RubyInterface` 全文本/注音编辑 |
 | `frontend/editor/timing/bulk_change_dialog.py` | 批量字符替换对话框（通过 `_SentenceSnapshotCommand` 支持撤销） |
 | `frontend/settings/settings_interface.py` | `SettingsInterface` 主界面 |
 | `frontend/settings/{app_settings,cards,dictionary_dialog,nicokara_dialog,calibration_dialog}.py` | 设置界面的配置模型、卡片控件、字典/导出/校准对话框 |
 | `frontend/singer/singer_interface.py` | `SingerInterface` 演唱者管理 |
-| `frontend/home/home_interface.py` | `HomeInterface` 项目创建入口 |
 | `frontend/export/export_interface.py` | `ExportInterface` 导出配置界面 |
 | `frontend/online/online_interface.py` | `OnlineQueryInterface` 在线查询界面（占位） |
 | `frontend/theme.py` | 主题管理器（深色/浅色/跟随系统） |
@@ -86,8 +86,4 @@ StrangeUtaGame 提供了三套主要的编辑界面，分别针对打轴、行�
 
 ## 辅助界面
 - **MainWindow**：FluentWindow 主框架 + 侧边栏导航。图标 `resource/icon.ico`（开发/PyInstaller 双兼容）；全局 Ctrl+S 保存（无路径弹另存为）；切换标签页时自动应用全文本编辑修改；启动时询问闪退恢复；未保存关闭弹中文按钮（保存/放弃/取消）。
-- **HomeInterface**：项目创建入口（侧边栏导航中的「主页」）。启动后默认进入打轴界面，用户可直接拖入歌词/音频/项目文件开始工作，也可导航到主页手动创建项目。
-    - **导入流程**：拖入/选择文件时仅读原始内容到文本框；格式解析延迟到「创建项目」时执行。
-    - **格式检测**：自动识别 ASS / SRT / LRC（逐行/逐字/增强型）/ Nicokara / 内联 / 纯文本；支持 .lrc/.txt/.kra/.ass/.srt 歌词与 .mp3/.wav/.flac/.ogg 音频拖拽。
-    - **演唱者传播**：创建项目时默认演唱者 ID 传播到 sentence / character / ruby 三层，避免 singer_id 留空；Nicokara 通过 singer_key 映射达到同效果。
 - **ExportInterface**：导出配置界面。演唱者过滤自动仅列当前实际使用者（QScrollArea 可滚动）；「插入【演唱者名】标签」作为独立设置项，与过滤无关。

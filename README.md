@@ -100,7 +100,7 @@
 <table>
 <tr>
 <td align="center" width="50%">
-  <a href="assets/shot-home.png"><img src="assets/shot-home.png" width="100%" alt="Home / 打轴主界面" /></a><br/>
+  <a href="assets/shot-home.png"><img src="assets/shot-home.png" width="100%" alt="Main timing view / 打轴主界面" /></a><br/>
   <sub><b>打轴主界面 · Main timing view</b><br/>音频拖入即用，全局偏移、变速、音量随手可调</sub>
 </td>
 <td align="center" width="50%">
@@ -295,8 +295,8 @@
 | Karaoke 预览横向滚动 / Horizontal preview scrolling | **Karaoke 预览区域** | 内容超宽时自动显示横向滚动条；也可按住 <kbd>Alt</kbd> 滚动鼠标滚轮。 |
 | 最近打开的项目 / Recent projects | **打轴界面 → 文件管理 → 最近打开的文件** | 最多显示 10 条记录，可在同一菜单中清空。 |
 | F2 注音快捷编辑 / Quick ruby editor | **设置 → 快捷键 → 字符与行编辑 → 注音编辑窗口** | 默认 <kbd>F2</kbd>；可选择迷你浮窗或经典大窗口。 |
-| Kirakara 导入与导出 / Kirakara import & export | 导入：**首页 → 导入歌词文件**或**打轴界面 → 文件管理 → 加载歌词**；导出：**导出 → 导出格式 → Kirakara** | 支持带 `config` 配置块的 KRL；默认导出格式可在 **设置 → 导出 → 默认导出格式** 中修改。 |
-| TTML / AMLL TTML（Beta）导入与导出 / TTML import & export | 导入：**首页 → 导入歌词文件**或**打轴界面 → 文件管理 → 加载歌词**；导出：**导出 → 导出格式 → TTML** | 支持逐词轴、ruby、`ttm:agent`、`itunes:song-part`（段落标记，按连续行分组，不是演唱者）；翻译/音译/和声会变成独立歌词行 + 角色 Singer，导出 TTML 时按轴分组决定是否合并回主行 `x-*` span。导入时会提示 SUG 无法修改、导出将丢弃的内容（可勾选“不再提示”）。 |
+| Kirakara 导入与导出 / Kirakara import & export | 导入用 **打轴界面 → 文件管理 → 加载歌词**，导出用 **导出 → 导出格式 → Kirakara** | 支持带 `config` 配置块的 KRL；默认导出格式可在 **设置 → 导出 → 默认导出格式** 中修改。 |
+| TTML / AMLL TTML（Beta）导入与导出 / TTML import & export | 导入用 **打轴界面 → 文件管理 → 加载歌词**，导出用 **导出 → 导出格式 → TTML** | 支持逐词轴、ruby、`ttm:agent`、`itunes:song-part`（段落标记，按连续行分组，不是演唱者）；翻译/音译/和声会变成独立歌词行 + 角色 Singer，导出 TTML 时按轴分组决定是否合并回主行 `x-*` span。导入时会提示 SUG 无法修改、导出将丢弃的内容（可勾选“不再提示”）。 |
 
 <!-- ───────────────────────────── 安装 ───────────────────────────── -->
 
@@ -704,8 +704,8 @@ StrangeUtaGame/
 │   │   ├── editor/               #   编辑器 / Editors
 │   │   │   ├── timing_interface.py + timing/   #     打轴主界面 + 子组件
 │   │   │   ├── fulltext_interface.py           #     全文本编辑（已废弃）
-│   │   │   └── line_interface.py               #     行编辑
-│   │   ├── home/ · export/ · singer/ · online/ #   起始 / 导出 / 演唱者 / 联网词典
+│   │   │   └── line_detail_dialog.py           #     行详情对话框
+│   │   ├── export/ · singer/ · online/         #   导出 / 演唱者 / 联网词典
 │   │   ├── settings/             #   设置页 + cards + dialogs
 │   │   ├── localization/         #   多语言 i18n (zh / en / ja)
 │   │   └── startup/ · log/

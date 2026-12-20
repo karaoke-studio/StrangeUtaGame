@@ -27,12 +27,16 @@
     5. 无约束分区（最短优先穷举）
     失败则连词（首字承载全部读音，其余 check_count=0）。
 - **auto_check_flags**：按字符类型控制节奏点（hiragana / katakana / kanji / hangul / alphabet / digit / symbol / space / small_kana / check_n / check_sokuon / check_space_as_line_end / check_space_as_line_end_after_kanji / check_parentheses / check_line_start 等）。
-- **only_noruby 模式**：`apply_to_project(only_noruby=True)` 跳过已注音字符，用于启动/主页自动注音避免覆盖用户导入。
+- **only_noruby 模式**下，`apply_to_project(only_noruby=True)` 跳过已注音字符，导入歌词后仅补全缺失的注音。
 - 停顿点字符允许 check_count=0（无普通 cp，仅靠 sentence_end_ts 结束句子）。
 
 ### ProjectService（项目服务）
 
 项目生命周期：create / load / save / validate / statistics。
+
+### ProjectImportService（歌词导入服务）
+
+`apply_parsed_lyrics` 将解析后的歌词、演唱者和元数据写入项目，解析结果为空时保留原数据。新项目导入 TTML 时，首位主唱可复用尚未分配歌词的默认占位演唱者。句子、字符和注音会同步使用该演唱者的 ID。翻译、和声等辅助轨保留各自的演唱者。
 
 ### ExportService（导出服务）
 

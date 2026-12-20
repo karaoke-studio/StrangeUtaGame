@@ -364,12 +364,11 @@ def test_extended_selection_is_painted_with_hidden_highlights(qapp):
         image = preview.grab().toImage()
         selected = _rect(preview, 0, 2)
         unselected = _rect(preview, 0, 1)
-        assert image.pixelColor(
-            selected.left() + 2, selected.top() + 2
-        ) == theme.karaoke_selection_bg
-        assert image.pixelColor(
-            unselected.left() + 2, unselected.top() + 2
-        ) != theme.karaoke_selection_bg
+        # Hitboxes use logical coordinates, while QImage samples physical pixels.
+        scale = image.devicePixelRatio()
+        inset = QPoint(2, 2)
+        assert image.pixelColor((selected.topLeft() + inset) * scale) == theme.karaoke_selection_bg
+        assert image.pixelColor((unselected.topLeft() + inset) * scale) != theme.karaoke_selection_bg
     finally:
         preview.close()
 

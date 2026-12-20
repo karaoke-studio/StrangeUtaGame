@@ -38,6 +38,33 @@ from strange_uta_game.frontend.window_sizing import (
 )
 
 
+def _bind_embedded_lifetime(window) -> None:
+    """在 Qt 退出前释放仍挂在宿主上的编辑器，不关闭宿主窗口。"""
+    import atexit
+    import weakref
+
+    from PyQt6 import sip
+    from PyQt6.QtCore import QThread
+
+    QApplication.instance().aboutToQuit.connect(window.deleteLater)
+
+    # 只用 processEvents 的脚本宿主可能直接结束 Python，不触发 aboutToQuit。
+    # 等到解释器陆续析构 Qt 对象再销毁整棵控件树，Windows 上可能访问已释放的对象。
+    reference = weakref.ref(window)
+
+    def dispose() -> None:
+        editor = reference()
+        if editor is None or sip.isdeleted(editor) or QCoreApplication.closingDown():
+            return
+        if editor.thread() != QThread.currentThread():
+            return
+        editor.deleteLater()
+        QCoreApplication.sendPostedEvents(editor, QEvent.Type.DeferredDelete)
+
+    atexit.register(dispose)
+    window.destroyed.connect(lambda: atexit.unregister(dispose))
+
+
 def _build_axis_plan(project: object) -> "dict[str, object]":
     """从 ``project.axis_groups`` 派生宿主侧 ``axis_plan`` 快照。
 
@@ -362,6 +389,7 @@ class MainWindow(MSFluentWindow):
             # 避免两个模态弹窗同时弹出导致无法操作。
             QTimer.singleShot(500, self._startup_checks)
         else:
+            _bind_embedded_lifetime(self)
             QTimer.singleShot(500, self._schedule_network_dict_auto_update)
 
         # 由 updater 流程主动设置；closeEvent 检测到此标志即 bypass dirty 弹窗，
@@ -742,23 +770,12 @@ class MainWindow(MSFluentWindow):
 
     def _init_interfaces(self):
         """在界面之间交还事件循环，未完成前不公开窗口。"""
-        from .home.home_interface import HomeInterface
         from .editor.timing_interface import EditorInterface
         from .export.export_interface import ExportInterface
         from .singer.singer_interface import SingerManagerInterface
         from .editor.fulltext_interface import RubyInterface
         from .settings.settings_interface import SettingsInterface
-        from .editor.line_interface import EditInterface
         from .online.online_interface import OnlineQueryInterface
-
-        yield
-        self._report_progress(48, self.tr("正在加载主页..."))
-        self.homeInterface = HomeInterface(self)
-        self.homeInterface.setObjectName("homeInterface")
-        self.homeInterface.project_created.connect(self._on_project_created)
-        self.homeInterface.project_opened.connect(self._on_project_opened)
-        self.homeInterface.project_save_requested.connect(self._on_save_project)
-        self.homeInterface.hide()  # 已废弃，仅保留信号连接
 
         yield
         self._report_progress(55, self.tr("正在加载编辑器..."))
@@ -796,11 +813,6 @@ class MainWindow(MSFluentWindow):
         self.settingInterface.setObjectName("settingInterface")
 
         yield
-        self._report_progress(82, self.tr("正在加载编辑视图..."))
-        self.editViewInterface = EditInterface(self)
-        self.editViewInterface.setObjectName("editViewInterface")
-        self.editViewInterface.hide()  # 已废弃，仅保留与 Timing 共用的功能
-
         self.onlineInterface = OnlineQueryInterface(self)
         self.onlineInterface.setObjectName("onlineInterface")
         self.onlineInterface.hide()  # 已废弃，占位界面
@@ -808,9 +820,7 @@ class MainWindow(MSFluentWindow):
         yield
         self._report_progress(85, self.tr("正在连接数据存储..."))
         # 将 store 传递给所有子界面
-        self.homeInterface.set_store(self._store)
         self.editorInterface.set_store(self._store)
-        self.editViewInterface.set_store(self._store)
         self.exportInterface.set_store(self._store)
         self.singerInterface.set_store(self._store)
         self.rubyInterface.set_store(self._store)
@@ -822,7 +832,6 @@ class MainWindow(MSFluentWindow):
 
     def _init_navigation(self):
         """初始化侧边栏导航"""
-        # 以下 interface 已废弃，仅保留初始化（部分功能被 Timing 界面复用），不注册到侧边栏
         self.addSubInterface(self.editorInterface, FIF.PLAY, self.tr("打轴"))
         self.addSubInterface(self.exportInterface, FIF.SHARE, self.tr("导出"))
         self.addSubInterface(self.singerInterface, FIF.PEOPLE, self.tr("演唱者"))
@@ -887,46 +896,6 @@ class MainWindow(MSFluentWindow):
             return False
 
     # ==================== 项目操作 ====================
-
-    def _on_project_created(self, project: Project, audio_path: str = ""):
-        """项目创建完成"""
-        self._store.load_project(project, audio_path=audio_path if audio_path else None)
-
-        # 自动加载主页选择的音频
-        if audio_path:
-            self.editorInterface.load_audio(audio_path)
-
-        self.switchTo(self.editorInterface)
-
-        InfoBar.success(
-            title=self.tr("项目创建成功"),
-            content=self.tr("共 {n} 行歌词").format(n=len(project.sentences)),
-            orient=Qt.Orientation.Horizontal,
-            isClosable=True,
-            position=InfoBarPosition.TOP,
-            duration=3000,
-            parent=self,
-        )
-
-    def _on_project_opened(self, project: Project, file_path: str = "", extras: dict = None):
-        """项目打开完成"""
-        self._store.load_project(project, save_path=file_path if file_path else None)
-        self.switchTo(self.editorInterface)
-
-        if file_path:
-            self._apply_project_extras(extras or {})
-
-        InfoBar.success(
-            title=self.tr("项目打开成功"),
-            content=self.tr("共 {n} 行歌词").format(n=len(project.sentences)),
-            orient=Qt.Orientation.Horizontal,
-            isClosable=True,
-            position=InfoBarPosition.TOP,
-            duration=3000,
-            parent=self,
-        )
-
-        self._refresh_frameless()
 
     def _apply_project_extras(self, extras: dict) -> None:
         """应用 .sug 的附加字段（nicokara_tags、media_path）。
@@ -1357,6 +1326,7 @@ class MainWindow(MSFluentWindow):
         return bool(
             self._store.audio_path
             or getattr(editor, "_audio_loading", False)
+            or getattr(loader, "_media_worker", None) is not None
             or (loader is not None and loader._loading_thread is not None)
         )
 
@@ -2200,7 +2170,9 @@ class MainWindow(MSFluentWindow):
             self.switchTo(self.editorInterface)
         self._pending_ttml_import = True
         try:
-            file_loader.load_lyrics_from_text(str(content))
+            if file_loader.load_lyrics_from_text(str(content)) is False:
+                self._pending_ttml_import = False
+                return False
         except Exception as exc:
             self._pending_ttml_import = False
             self._show_ttml_import_error(str(exc))
@@ -2291,8 +2263,7 @@ class MainWindow(MSFluentWindow):
             return False
 
         self.switchTo(self.editorInterface)
-        file_loader.load_lyrics_from_text(content)
-        return True
+        return file_loader.load_lyrics_from_text(content)
 
     def has_unsaved_changes(self) -> bool:
         """报告当前是否有未保存的脏数据（公开 API）。

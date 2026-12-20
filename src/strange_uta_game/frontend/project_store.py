@@ -22,6 +22,7 @@ from strange_uta_game.backend.infrastructure.audio.video_converter import (
 from strange_uta_game.backend.infrastructure.persistence.sug_io import (
     SugProjectParser,
 )
+from strange_uta_game.frontend import task_runner
 from strange_uta_game.frontend.perf_log import log_elapsed, log_perf_event, perf_enabled
 from strange_uta_game.frontend.workers import ProjectSaveWorker
 
@@ -285,8 +286,7 @@ class ProjectStore(QObject):
           5. ""（让 Qt 用系统默认）
 
         注：用户在设置中显式指定的「默认导出目录 / SUG默认保存目录」**不在**此链中，
-        分别由 :pyattr:`export_dir` / :pyattr:`save_dir` 叠加在最前面。文件加载、
-        主页等通用场景使用本属性。
+        分别由 :pyattr:`export_dir` / :pyattr:`save_dir` 叠加在最前面。加载文件时使用本属性。
         """
         if self._save_path and not self.is_temp_save_path(self._save_path):
             parent = str(Path(self._save_path).parent)
@@ -457,6 +457,8 @@ class ProjectStore(QObject):
         self._auto_save_timer.stop()
         self._periodic_save_timer.stop()
         self.cleanup_temp_files()
+        # 写盘结束后，排队中的完成回调仍可能晚于关闭，不能恢复旧保存路径。
+        self._load_count += 1
         self._project = None
         self._save_path = None
         self._dirty = False
@@ -571,30 +573,27 @@ class ProjectStore(QObject):
             media_path=self.get_saveable_media_path(),
         )
 
-        thread = QThread(self)
         worker = ProjectSaveWorker(data, file_path)
-        worker.moveToThread(thread)
-
-        thread.started.connect(worker.run)
-        worker.finished.connect(on_finished)
-        worker.error.connect(on_error)
-
-        # 手动保存：转发进度信号供 UI 显示进度提示
-        if not is_background:
-            worker.progress.connect(self.save_progress.emit)
 
         def cleanup():
-            thread.quit()
-            thread.wait()
-            if is_background:
+            # 切换项目后，旧保存的排队回调可能晚于新一次保存的提交。
+            if is_background and self._bg_save_worker is worker:
                 self._bg_save_thread = None
                 self._bg_save_worker = None
-            else:
+            elif not is_background and self._save_worker is worker:
                 self._save_thread = None
                 self._save_worker = None
 
-        worker.finished.connect(cleanup)
-        worker.error.connect(cleanup)
+        # 宿主销毁编辑器时，已提交的快照仍应写完。线程由任务运行器持有，
+        # 仅进度、结果和清理回调随 store 销毁而断开。
+        thread = task_runner.start_task(
+            self,
+            worker,
+            on_progress=None if is_background else self.save_progress.emit,
+            on_finished=on_finished,
+            on_error=on_error,
+            on_done=cleanup,
+        ).worker_thread
 
         if is_background:
             self._bg_save_thread = thread
@@ -603,11 +602,9 @@ class ProjectStore(QObject):
             self._save_thread = thread
             self._save_worker = worker
 
-        # 手动保存：线程启动前同步广播"已开始"，UI 可在此时显示进度提示
+        # 手动保存同步广播已开始，排队的进度与完成通知随后在主线程处理。
         if not is_background:
             self.save_started.emit(file_path)
-
-        thread.start()
         return True
 
     def _on_manual_save_finished(

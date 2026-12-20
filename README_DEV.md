@@ -87,8 +87,7 @@ StrangeUtaGame/
 │       │       └── network_dictionary.py   # 联网读音词典
 │       ├── frontend/               # 前端 UI 层（PyQt6 + Fluent）
 │       │   ├── main_window.py / theme.py / workers.py / window_sizing.py / splash_screen.py / winrt_japanese_guide.py
-│       │   ├── home/               # 主页（项目创建入口）
-│       │   ├── editor/             # 编辑器界面（timing_interface + timing/ 子包, fulltext_interface, line_interface）
+│       │   ├── editor/             # 编辑器界面（timing_interface + timing/ 子包, fulltext_interface, line_detail_dialog）
 │       │   ├── export/             # 导出界面
 │       │   ├── singer/             # 演唱者管理界面
 │       │   ├── online/             # 联网词典查询界面
@@ -243,11 +242,11 @@ pytest tests/ --cov=src --cov-report=html
 
 启动后默认进入打轴界面，直接拖入文件即可开始：
 
-- **拖入歌词文件**（LRC / ASS / SRT / TXT / KRA / Nicokara）→ 加载歌词
+- **拖入歌词文件**（LRC / ASS / SRT / TXT / KRA / Nicokara / KRL / TTML）→ 加载歌词
 - **拖入音频文件**（MP3 / WAV / FLAC / OGG）→ 加载音频
 - **拖入项目文件**（.sug）→ 打开已有项目
 
-也可以通过侧边栏导航到「主页」手动创建项目。
+也可以在打轴界面的「文件管理」菜单中选择「新建项目」「加载项目」「加载歌词」或「加载音频」。项目中还没有歌词时，可直接按 Ctrl+V 粘贴歌词文本。
 
 ### 2. 打轴操作
 
@@ -334,17 +333,13 @@ pytest tests/ --cov=src --cov-report=html
 - 切换标签页时自动将修改应用到项目数据，无需手动点击按钮
 - 连词编辑格式：`{大冒険||だ|い,ぼ|う,け|ん}` 表示各字各节奏点注音，`{One|ワン,,}` 标注英文注音位置。向后兼容旧版格式。
 
-### 6. 行编辑界面
+### 6. 修改选中行
 
-- 点击侧边栏「行编辑」标签
-- 歌词表格概览：行号、歌词（连词以 `[chars]` 合并显示）、演唱者（per-char 汇总）、时间标签
-- **行级操作**：添加行、删除行、复制行、插入行按钮，支持多行选择
-- **键盘快捷键**：Ctrl+C 复制行、Ctrl+V 粘贴行、Delete 删除行
-- 双击行打开行详情对话框
-- 行详情支持 per-char 编辑：注音、节奏点、演唱者逐字独立修改
+- 在打轴界面选中目标行中的字符，点击「编辑管理 → 修改选中行」打开行详情对话框
+- 双击表格单元格，逐字修改字符、注音、节奏点数、停顿点、时间标签和演唱者
 - **字符级操作**：行详情中支持添加、删除、复制、插入字符
 - **字符快捷键**：Ctrl+C/V/Delete 操作字符
-- 连词组合并为一行编辑，各字段用逗号分隔
+- 连词组合并为一行编辑，除「字符」外各列用英文逗号分隔。点击「保存修改」后可在打轴界面撤销或重做
 
 ### 7. Offset 校准
 
@@ -359,10 +354,8 @@ pytest tests/ --cov=src --cov-report=html
 
 ### 8. 拖拽加载
 
-- 在主页或打轴界面，直接将文件拖入窗口即可加载
-- 支持音频文件（.mp3/.wav/.flac/.ogg）、歌词文件（.lrc/.txt/.kra/.ass/.srt）、项目文件（.sug）
-- 打轴界面中：音频替换当前音频，歌词重新加载歌词，项目文件切换到对应项目
-- 打轴界面工具栏的「加载歌词」按钮也可单独加载新歌词文件
+- 将音频、歌词或项目文件拖到打轴界面即可加载
+- 拖入歌词或选择「文件管理 → 加载歌词」会用新项目导入歌词。若当前项目没有歌词，已加载的音频会保留
 
 ### 9. Karaoke 渲染偏移及导出偏移
 
@@ -381,7 +374,7 @@ pytest tests/ --cov=src --cov-report=html
 ### 11. Nicokara 格式支持
 
 #### 导入
-- 在主页导入歌词时选择 Nicokara LRC 文件
+- 在打轴界面点击「文件管理 → 加载歌词」，选择 Nicokara LRC 文件
 - 自动解析【svN】演唱者标签，为每个演唱者创建对应的演唱者配置
 - 自动解析 @Ruby 注音并应用到歌词
 - 自动解析 @Emoji 中的演唱者定义（如有）

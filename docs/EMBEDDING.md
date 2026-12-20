@@ -201,7 +201,9 @@ if ttml:
   artists/album/musicName 源值在用户未改字段时按原顺序回写。
 - `import_ttml_from_text()` / `import_ttml_from_file()` 的 `True` 只表示
   **已受理**；异步结果以 `ttml_import_finished(success, message)` 为准。
-  同步校验失败直接返回 `False`，不发信号。
+  同步校验失败直接返回 `False`，不发信号。解析期间再次提交歌词会返回
+  `False`，原请求仍会独立发出完成信号。整批替换歌词成功后会清空旧歌词的
+  撤销和重做记录，避免恢复旧行覆盖新歌词。
 - `ttml` 键是**加法**，旧宿主即使不读取也不影响既有流程；新宿主必须容忍
   它是 `None`（空项目/序列化失败）。
 - 接口稳定性的破坏性变更仍按 §9 处理：先改本文档，再跑
@@ -300,7 +302,7 @@ class SettingsProvider(Protocol):
 
 | 派生目录 | 优先级 | 使用处 |
 |---|---|---|
-| `working_dir` | 已保存项目 > 宿主 `open` > 音频 > 歌词 > `export.last_export_dir` | 打开歌词 / 音频 / 项目、主页 |
+| `working_dir` | 已保存项目 > 宿主 `open` > 音频 > 歌词 > `export.last_export_dir` | 在打轴界面打开歌词 / 音频 / 项目 |
 | `save_dir` | 宿主 `save` > `auto_save.default_save_dir` > `working_dir` | 未命名项目保存、另存为 |
 | `export_dir` | 宿主 `export` > `export.default_export_dir` > `working_dir` | 导出页预填路径、快捷导出 |
 

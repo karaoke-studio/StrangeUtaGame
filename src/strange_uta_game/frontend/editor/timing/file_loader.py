@@ -10,11 +10,13 @@ import os
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QCoreApplication, Qt, QThread
+from PyQt6 import sip
+from PyQt6.QtCore import QCoreApplication, QObject, Qt, QThread
 from PyQt6.QtWidgets import QFileDialog
 from strange_uta_game.frontend.fluent_widgets import message_choice
 from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
 
+from strange_uta_game.backend.application import ProjectImportService
 from strange_uta_game.backend.infrastructure.audio.video_converter import (
     VIDEO_EXTENSIONS,
     is_embedded,
@@ -24,7 +26,7 @@ from strange_uta_game.backend.infrastructure.audio.video_converter import (
 )
 from strange_uta_game.frontend.settings.app_settings import AppSettings
 
-from .lyric_loader import parse_lyric_content
+from . import task_runner
 
 if TYPE_CHECKING:
     from ..timing_interface import EditorInterface
@@ -87,19 +89,19 @@ class FileLoader:
 
     def __init__(self, editor: EditorInterface):
         self._editor = editor
-        # 异步加载相关（项目/视频）
+        # 异步加载项目
         self._loading_thread: QThread | None = None
-        self._loading_worker = None
+        self._loading_target_project = None
         self._state_tooltip = None
         self._project_on_success = None  # 可选的加载成功额外回调 (project, file_path)
-        # 视频提取线程（独立于项目加载线程，防重入 + 身份校验）
-        self._video_thread: QThread | None = None
-        self._video_worker = None
+        # 音频与视频共用引擎。切换项目取消在途加载，待旧任务释放引擎后再加载新媒体。
+        self._media_worker = None
+        self._media_tooltip = None
+        self._queued_media_path: str | None = None
         # 视频提取的临时音轨（换音频/换项目时 best-effort 清理）
         self._temp_audio_path: str | None = None
         # 异步歌词解析相关
         self._lyric_thread: QThread | None = None
-        self._lyric_worker = None
         self._lyric_tooltip = None
         # 打开 .sug 时已保留当前音频的一次性标记（_apply_project_extras 消费）
         self._audio_kept_for_open = False
@@ -155,8 +157,10 @@ class FileLoader:
         """
         from strange_uta_game.backend.application import ProjectService
 
-        audio_path = self._store.audio_path if inherit_audio else None
-        media_path = self._store.original_media_path if inherit_audio else None
+        # 继承在途请求时，store 的旧路径并非当前请求。成功回调会写入实际路径。
+        keep_paths = inherit_audio and not self.loading_media_path
+        audio_path = self._store.audio_path if keep_paths else None
+        media_path = self._store.original_media_path if keep_paths else None
         project = ProjectService().create_project()
         self._store.load_project(project, audio_path=audio_path)
         if media_path:
@@ -171,10 +175,17 @@ class FileLoader:
         return bool(self._project and self._project.sentences)
 
     def _has_loaded_audio(self) -> bool:
-        """编辑器/store 中是否已有可继承的已加载音频。"""
-        if getattr(self._editor, "_audio_file_path", None):
+        """先拖媒体再拖歌词时，保留正在解码或提取的音轨。"""
+        if self.loading_media_path or getattr(self._editor, "_audio_file_path", None):
             return True
         return bool(self._store and self._store.audio_path)
+
+    @property
+    def loading_media_path(self) -> str | None:
+        worker = self._media_worker
+        if worker is not None and not worker.cancelled:
+            return worker.file_path
+        return self._queued_media_path
 
     def load_media(self, file_path: str) -> None:
         """加载音频或视频文件（视频先经 FFmpeg 提取音轨，异步）。"""
@@ -351,15 +362,37 @@ class FileLoader:
 
     def _load_video_as_audio(self, file_path: str):
         """加载视频文件，提取音频并加载（异步）"""
-        from strange_uta_game.frontend.theme import theme
+        self.start_media_load(file_path, video=True)
 
-        # 防重入：视频提取进行中忽略新请求，避免与 load_audio 并发操作
-        # 音频引擎导致句柄互相覆盖（与 _audio_loading 守卫同型）。
-        if self._video_thread is not None:
-            return
+    def cancel_media_load(self) -> bool:
+        """切换项目或关闭窗口时作废在途请求，由后台线程释放引擎。"""
+        self._queued_media_path = None
+        if self._media_worker is None:
+            return False
+        release_in_worker = self._media_worker.request_cancel()
+        if self._media_tooltip:
+            self._media_tooltip.close()
+            self._media_tooltip = None
+        return release_in_worker
+
+    def start_media_load(self, file_path: str, *, video: bool = False) -> bool:
+        """音频解码和视频提取串行使用同一个引擎，避免跨项目并发写入。"""
+        from strange_uta_game.frontend.theme import theme
+        from strange_uta_game.frontend.workers import (
+            AudioLoadWorker,
+            VideoExtractWorker,
+        )
+
+        if self._media_worker is not None:
+            if not self._media_worker.cancelled:
+                return False
+            self._queued_media_path = file_path
+            return True
+        if not self._timing_service:
+            return False
 
         # 检查 FFmpeg 是否可用
-        if not is_ffmpeg_available():
+        if video and not is_ffmpeg_available():
             # embedded 下「工具配置」入口被隐藏（EMBEDDING §5），指引工作台
             if is_embedded():
                 content = self.tr("未检测到 FFmpeg。嵌入式运行的 FFmpeg 由工作台统一管理，请检查工作台设置中的 FFmpeg 配置。")
@@ -372,12 +405,22 @@ class FileLoader:
                 position=InfoBarPosition.TOP, duration=7000,
                 parent=self._editor,
             )
-            return
+            return False
 
-        # 创建状态提示
-        self._state_tooltip = StateToolTip(self.tr("正在处理视频"), self.tr("正在检查 FFmpeg 环境..."), self._editor)
+        engine = self._timing_service._audio_engine
+        if video:
+            worker = VideoExtractWorker(engine, file_path)
+            title, hint = self.tr("正在处理视频"), self.tr("正在检查 FFmpeg 环境...")
+        else:
+            worker = AudioLoadWorker(engine, file_path)
+            title = QCoreApplication.translate("EditorInterface", "正在加载音频")
+            hint = QCoreApplication.translate("EditorInterface", "正在读取音频文件...")
+            self._editor._audio_file_path = file_path
+        self._media_worker = worker
+        self._editor._audio_loading = True
+        self._media_tooltip = tooltip = StateToolTip(title, hint, self._editor)
         green = theme.status_complete.name()
-        self._state_tooltip.setStyleSheet(f"""
+        tooltip.setStyleSheet(f"""
             StateToolTip {{
                 background-color: {green};
                 border: 1px solid {green};
@@ -387,55 +430,53 @@ class FileLoader:
                 color: white;
             }}
         """)
-        self._state_tooltip.move(self._state_tooltip.getSuitablePos())
-        self._state_tooltip.show()
+        tooltip.move(tooltip.getSuitablePos())
+        tooltip.show()
+        task_runner.start_task(
+            self._editor,
+            worker,
+            on_progress=self._on_media_progress,
+            on_finished=self._finish_media_load,
+            on_error=lambda message: self._finish_media_load("", error=message),
+            is_current=lambda w: w is self._media_worker,
+        )
+        return True
 
-        # 创建后台线程
+    def _on_media_progress(self, stage: str, value: float) -> None:
+        if self._media_tooltip:
+            self._media_tooltip.setContent(stage)
+
+    def _finish_media_load(self, path: str = "", *, error: str | None = None) -> None:
         from strange_uta_game.frontend.workers import VideoExtractWorker
 
-        engine = self._timing_service._audio_engine if self._timing_service else None
-        thread = QThread(self._editor)
-        worker = VideoExtractWorker(engine, file_path)
-        worker.moveToThread(thread)
-
-        # 记录当前身份：完成/失败回调先比对身份，迟到的过期信号直接丢弃
-        self._video_thread = thread
-        self._video_worker = worker
-
-        # 连接信号（线程/worker 引用随信号局部捕获，按身份清理）
-        thread.started.connect(worker.run)
-        worker.progress.connect(self._on_video_progress)
-        worker.finished.connect(
-            lambda temp, w=worker, p=file_path: self._on_video_loaded(temp, p, w)
-        )
-        worker.error.connect(lambda msg, w=worker: self._on_video_error(msg, w))
-        # 信号携带的 str payload（temp 路径/错误消息）由首位参数 _ 接住，
-        # 避免覆盖默认参数 t=thread（否则 str 会被当线程调用 quit）。
-        worker.finished.connect(
-            lambda _, t=thread, w=worker: self._cleanup_video_thread(t, w)
-        )
-        worker.error.connect(
-            lambda _, t=thread, w=worker: self._cleanup_video_thread(t, w)
-        )
-
-        # 启动线程
-        thread.start()
-
-    def _on_video_progress(self, stage: str, value: float) -> None:
-        """更新视频处理进度"""
-        if self._state_tooltip:
-            self._state_tooltip.setContent(stage)
-
-    def _on_video_loaded(self, temp_path: str, original_path: str, worker=None) -> None:
-        """视频提取+加载完成的回调"""
-        # 身份校验：过期 worker 的迟到信号不生效
-        if worker is not None and worker is not self._video_worker:
+        worker = self._media_worker
+        self._media_worker = None
+        self._editor._audio_loading = False
+        if worker.cancelled:
+            queued = self._queued_media_path
+            self._queued_media_path = None
+            if queued:
+                self.load_media(queued)
             return
-        if self._state_tooltip:
-            self._state_tooltip.setState(True)
-            self._state_tooltip.setContent(self.tr("加载完成"))
-            self._state_tooltip.close()
-            self._state_tooltip = None
+        if self._media_tooltip:
+            if error is None:
+                self._media_tooltip.setState(True)
+                self._media_tooltip.setContent(self.tr("加载完成"))
+            self._media_tooltip.close()
+            self._media_tooltip = None
+
+        if isinstance(worker, VideoExtractWorker):
+            if error is None:
+                self._on_video_loaded(path, worker.file_path)
+            else:
+                self._on_video_error(error)
+        elif error is None:
+            self._editor._on_audio_loaded(worker.file_path)
+        else:
+            self._editor._on_audio_load_error(error)
+
+    def _on_video_loaded(self, temp_path: str, original_path: str) -> None:
+        """视频提取+加载完成的回调"""
 
         # 设置音频文件路径（用于波形显示等）
         self._editor._audio_file_path = temp_path
@@ -536,15 +577,8 @@ class FileLoader:
         except OSError:
             self._temp_audio_path = path
 
-    def _on_video_error(self, error_msg: str, worker=None) -> None:
+    def _on_video_error(self, error_msg: str) -> None:
         """视频处理失败的回调"""
-        # 身份校验：过期 worker 的迟到信号不生效
-        if worker is not None and worker is not self._video_worker:
-            return
-        if self._state_tooltip:
-            self._state_tooltip.close()
-            self._state_tooltip = None
-
         InfoBar.error(
             title=self.tr("视频处理失败"),
             content=error_msg,
@@ -553,22 +587,6 @@ class FileLoader:
             position=InfoBarPosition.TOP, duration=5000,
             parent=self._editor,
         )
-
-    def _cleanup_video_thread(self, thread=None, worker=None) -> None:
-        """清理视频处理线程（按身份清理，不误伤其他线程）"""
-        if thread is None:
-            thread = self._video_thread
-        if worker is None:
-            worker = self._video_worker
-        if thread is not None:
-            thread.quit()
-            thread.wait()
-        if worker is not None:
-            worker.deleteLater()
-        if self._video_thread is thread:
-            self._video_thread = None
-        if self._video_worker is worker:
-            self._video_worker = None
 
     # ── 实际加载逻辑 ──
 
@@ -638,19 +656,14 @@ class FileLoader:
         # 创建后台线程
         from strange_uta_game.frontend.workers import ProjectLoadWorker
 
-        self._loading_thread = QThread(self._editor)
-        self._loading_worker = ProjectLoadWorker(file_path)
-        self._loading_worker.moveToThread(self._loading_thread)
-
-        # 连接信号
-        self._loading_thread.started.connect(self._loading_worker.run)
-        self._loading_worker.finished.connect(self._on_project_loaded)
-        self._loading_worker.error.connect(self._on_project_load_error)
-        self._loading_worker.finished.connect(self._cleanup_loading_thread)
-        self._loading_worker.error.connect(self._cleanup_loading_thread)
-
-        # 启动线程
-        self._loading_thread.start()
+        self._loading_target_project = self._project
+        self._loading_thread = task_runner.start_task(
+            self._editor,
+            ProjectLoadWorker(file_path),
+            on_finished=self._on_project_loaded,
+            on_error=self._on_project_load_error,
+            on_done=self._cleanup_loading_thread,
+        ).worker_thread
 
     def _plan_audio_keep_for_open(self, extras: dict):
         """打开 .sug 前规划音频处理：判断是否保留当前已加载的音频。
@@ -670,6 +683,12 @@ class FileLoader:
             - media_path：需在项目替换后恢复的原始媒体路径（None 跳过）。
         """
         media = (extras.get("media_path") or "").strip()
+        pending = self.loading_media_path
+        if pending:
+            # 加载期间 store 中仍可能是上一首歌。只继承当前请求，完成后再写实际路径。
+            if not media or _same_file(pending, media):
+                return True, None, media or None
+            return False, None, None
         engine_audio = getattr(self._editor, "_audio_file_path", None)
         store_audio = self._store.audio_path if self._store else None
         store_media = (
@@ -689,6 +708,8 @@ class FileLoader:
 
     def _on_project_loaded(self, project, file_path: str, extras: dict = None) -> None:
         """项目加载完成的回调"""
+        if self._loading_thread is not None and self._project is not self._loading_target_project:
+            return
         if self._state_tooltip:
             self._state_tooltip.setState(True)
             self._state_tooltip.setContent(self.tr("加载完成"))
@@ -705,6 +726,10 @@ class FileLoader:
                 self._editor._preserve_audio_on_project_load = True
                 self._audio_kept_for_open = True
             else:
+                # 首次开项目时 set_project 默认保留音频。若 .sug 指向另一首歌，
+                # 需要显式取消此前直接拖入、仍在加载的媒体。
+                if self._project is None and self.loading_media_path:
+                    self._editor._clear_audio_state()
                 # 不保留音频：上一项目的视频临时音轨作废，best-effort 清理。
                 # 上游评审：保留音频时绝不清理——保留的可能正是引擎正在
                 # 播放的视频提取临时轨（若新项目媒体是同一视频，产物路径
@@ -836,9 +861,8 @@ class FileLoader:
 
     def _on_project_load_error(self, error_msg: str) -> None:
         """项目加载失败的回调"""
-        if self._state_tooltip:
-            self._state_tooltip.close()
-            self._state_tooltip = None
+        if self._project is not self._loading_target_project:
+            return
 
         InfoBar.error(
             title=self.tr("打开失败"), content=error_msg,
@@ -848,14 +872,13 @@ class FileLoader:
         )
 
     def _cleanup_loading_thread(self) -> None:
-        """清理加载线程"""
-        if self._loading_thread:
-            self._loading_thread.quit()
-            self._loading_thread.wait()
-            self._loading_thread = None
-        if self._loading_worker:
-            self._loading_worker.deleteLater()
-            self._loading_worker = None
+        """只清理本次请求，线程由 task_runner 自行回收。"""
+        if self._state_tooltip:
+            self._state_tooltip.close()
+            self._state_tooltip = None
+        self._loading_target_project = None
+        self._project_on_success = None
+        self._loading_thread = None
 
     def _notify_main_window_frameless_refresh(self) -> None:
         """通知主窗口刷新无边框状态。
@@ -897,7 +920,7 @@ class FileLoader:
 
         # Nicokara 元数据延迟到主线程同步，确保写入共享 settings 实例
         nicokara_raw_meta = parse_meta.pop("_nicokara_raw_meta", None)
-        if nicokara_raw_meta is not None:
+        if nicokara_raw_meta is not None and sentences:
             from .lyric_loader import _sync_nicokara_metadata_to_settings
             _sync_nicokara_metadata_to_settings(
                 nicokara_raw_meta,
@@ -933,6 +956,9 @@ class FileLoader:
         if self._lyric_tooltip:
             self._lyric_tooltip.close()
             self._lyric_tooltip = None
+        if self._project is not self._lyric_target_project:
+            self._notify_ttml_import_finished(False, self.tr("项目已切换，本次歌词导入已取消"))
+            return
 
         InfoBar.error(
             title=self.tr("加载失败"), content=error_msg,
@@ -943,15 +969,17 @@ class FileLoader:
         self._notify_ttml_import_finished(False, error_msg)
 
     def _cleanup_lyric_thread(self) -> None:
-        """清理歌词解析线程。"""
-        if self._lyric_thread:
-            self._lyric_thread.quit()
-            self._lyric_thread.wait()
-            self._lyric_thread = None
-        if self._lyric_worker:
-            self._lyric_worker.deleteLater()
-            self._lyric_worker = None
+        """释放在途标记，不在主线程等待解析线程退出。"""
+        self._lyric_thread = None
         self._lyric_target_project = None
+
+    def _lyrics_still_current(self, project, sentences) -> bool:
+        """宿主回调或模态框返回后，原编辑器、项目和歌词都必须仍然有效。"""
+        return (
+            not (isinstance(self._editor, QObject) and sip.isdeleted(self._editor))
+            and self._project is project
+            and project.sentences is sentences
+        )
 
     def _apply_lyrics_result(
         self,
@@ -961,43 +989,10 @@ class FileLoader:
         parse_meta: dict,
     ) -> None:
         """将解析结果应用到项目并刷新 UI（同步、主线程执行）。"""
-        # 添加新演唱者
-        for singer in new_singers:
-            self._project.add_singer(singer)
-
-        # 文件元数据 → project.metadata。ASS 只带 Title；TTML/AMLL 额外带
-        # artist / album / language。空项目才覆盖，避免导入歌词冲掉用户已填信息。
-        if parse_meta and self._project.metadata is not None:
-            fmt = str(parse_meta.get("format") or "")
-            title = str(parse_meta.get("title") or "").strip()
-            if title:
-                cur = (self._project.metadata.title or "").strip()
-                if not cur or cur in ("Untitled", "未命名"):
-                    self._project.metadata.title = title
-            if fmt == "ttml":
-                for field_name in ("artist", "album"):
-                    value = str(parse_meta.get(field_name) or "").strip()
-                    if value and not str(
-                        getattr(self._project.metadata, field_name, "") or ""
-                    ).strip():
-                        setattr(self._project.metadata, field_name, value)
-                language = str(parse_meta.get("language") or "").strip()
-                # 只给全新/空项目写语言；已有歌词的项目保留用户语言设置，
-                # 避免宿主 import_ttml_from_text 覆盖当前项目偏好。
-                if language and not self._project.sentences:
-                    self._project.metadata.language = language
-                extra = parse_meta.get("extra")
-                if (
-                    isinstance(extra, dict)
-                    and not self._project.sentences
-                    and isinstance(self._project.metadata.extra, dict)
-                ):
-                    self._project.metadata.extra.update(extra)
-
-        if new_singers and self._store:
-            self._store.notify("singers")
-
-        if not sentences:
+        target = self._project
+        if not ProjectImportService.apply_parsed_lyrics(
+            target, sentences, new_singers, parse_meta
+        ):
             InfoBar.warning(
                 title=self.tr("解析结果为空"), content=self.tr("歌词文件未解析出有效内容"),
                 orient=Qt.Orientation.Horizontal, isClosable=True,
@@ -1007,9 +1002,14 @@ class FileLoader:
             self._notify_ttml_import_finished(False, self.tr("歌词文件未解析出有效内容"))
             return
 
-        self._project.sentences.clear()
-        for s in sentences:
-            self._project.sentences.append(s)
+        # 宿主可在同一个 Project 上整批替换歌词，不会触发切换项目时的清栈。
+        # 旧命令仍引用原有行和字符，执行撤销或重做会把新歌词覆盖掉。
+        history = getattr(self._timing_service, "command_manager", None)
+        if history is not None:
+            history.clear()
+
+        if self._store and (new_singers or parse_meta.get("_ttml_singer_updates")):
+            self._store.notify("singers")
 
         self._editor._reapply_global_offset()
 
@@ -1033,6 +1033,9 @@ class FileLoader:
         self._notify_ttml_import_finished(
             True, self.tr("已加载 {n} 行歌词").format(n=len(sentences))
         )
+        # 宿主信号可同步打开另一项目，模态提示期间也可收到其他异步结果。
+        if not self._lyrics_still_current(target, sentences):
+            return
 
         warnings = (parse_meta or {}).get("warnings")
         if warnings:
@@ -1056,7 +1059,8 @@ class FileLoader:
             )
 
             show_ttml_dropped_features(self._editor, dropped_features)
-        self._post_import_ruby_handling(is_nicokara, parse_meta)
+        if self._lyrics_still_current(target, sentences):
+            self._post_import_ruby_handling(is_nicokara, parse_meta)
 
     def can_load_from_clipboard(self) -> bool:
         """判断是否可以从剪贴板加载歌词。
@@ -1067,11 +1071,22 @@ class FileLoader:
             return True
         return len(self._project.sentences) == 0
 
-    def load_lyrics_from_text(self, content: str):
+    def load_lyrics_from_text(self, content: str) -> bool:
         """从文本内容加载歌词（用于剪贴板粘贴），大文件异步解析避免 UI 阻塞。
 
-        SUG 项目格式（JSON）解析极快，保持同步；其余格式走后台线程。
+        返回是否已受理。SUG 项目格式（JSON）保持同步，其余格式走后台线程。
         """
+        if self._lyric_thread is not None:
+            # 宿主可能在 TTML 解析期间又发起普通文本导入。后一次请求没有
+            # 入队，不能用它的拒绝消息提前消费前一次的 ttml_import_finished。
+            InfoBar.warning(
+                title=self.tr("无法加载"), content=self.tr("已有歌词解析正在进行"),
+                orient=Qt.Orientation.Horizontal, isClosable=True,
+                position=InfoBarPosition.TOP, duration=3000,
+                parent=self._editor,
+            )
+            return False
+
         if not content or not content.strip():
             InfoBar.warning(
                 title=self.tr("剪贴板为空"), content=self.tr("剪贴板中没有文本内容"),
@@ -1080,21 +1095,12 @@ class FileLoader:
                 parent=self._editor,
             )
             self._notify_ttml_import_finished(False, self.tr("歌词内容为空"))
-            return
+            return False
 
         # SUG 项目格式：JSON 解析毫秒级，且需要走 load_project 流程，保持同步
-        from .lyric_loader import detect_lyric_format
-        if detect_lyric_format(content) == "sug":
-            self._load_sug_from_text(content)
-            return
-
-        # 若已有解析正在进行，忽略本次请求
-        if self._lyric_thread is not None:
-            self._notify_ttml_import_finished(False, self.tr("已有歌词解析正在进行"))
-            return
-
-        from strange_uta_game.frontend.theme import theme
-        from strange_uta_game.frontend.workers import LyricParseWorker
+        from .lyric_loader import is_sug_content
+        if is_sug_content(content):
+            return self._load_sug_from_text(content)
 
         # 若没有项目先创建
         if not self._project:
@@ -1112,7 +1118,7 @@ class FileLoader:
                     parent=self._editor,
                 )
                 self._notify_ttml_import_finished(False, self.tr("请先创建或打开一个项目"))
-                return
+                return False
 
         # 在主线程预读 settings
         from strange_uta_game.frontend.settings.app_settings import AppSettings
@@ -1136,6 +1142,7 @@ class FileLoader:
             user_dict=user_dict,
             annotate_katakana_with_english=annotate_katakana_with_english,
         )
+        return True
 
     def _prepare_fresh_project_for_lyrics(self, check_unsaved: bool = True) -> bool:
         """为加载歌词准备一个全新空项目（等同「新建项目」）。
@@ -1311,131 +1318,25 @@ class FileLoader:
         self._lyric_tooltip.move(self._lyric_tooltip.getSuitablePos())
         self._lyric_tooltip.show()
 
-        self._lyric_thread = QThread(self._editor)
-        self._lyric_worker = LyricParseWorker(
+        worker = LyricParseWorker(
             file_path, default_singer_id, project_singers,
             software_compensation_ms, auto_check_flags,
             user_dict, annotate_katakana_with_english,
             content=content,
+            reuse_ttml_placeholder=not self._project.sentences,
         )
         # 记录提交时的项目身份：迟到结果在 _on_lyrics_parsed 按此校验
         self._lyric_target_project = self._project
-        self._lyric_worker.moveToThread(self._lyric_thread)
-        self._lyric_thread.started.connect(self._lyric_worker.run)
-        self._lyric_worker.progress.connect(self._on_lyric_progress)
-        self._lyric_worker.finished.connect(self._on_lyrics_parsed)
-        self._lyric_worker.error.connect(self._on_lyrics_parse_error)
-        self._lyric_worker.finished.connect(self._cleanup_lyric_thread)
-        self._lyric_worker.error.connect(self._cleanup_lyric_thread)
-        self._lyric_thread.start()
+        self._lyric_thread = task_runner.start_task(
+            self._editor,
+            worker,
+            on_progress=self._on_lyric_progress,
+            on_finished=self._on_lyrics_parsed,
+            on_error=self._on_lyrics_parse_error,
+            on_done=self._cleanup_lyric_thread,
+        ).worker_thread
 
-    def _do_load_lyrics(self, content: str):
-        """歌词加载的核心逻辑（文件和剪贴板共用）"""
-        try:
-            from strange_uta_game.backend.application import ProjectService
-
-            # 如果没有项目，自动创建
-            if not self._project:
-                if self._store:
-                    project_service = ProjectService()
-                    project = project_service.create_project()
-                    self._store._project = project
-                    self._store.notify("project")
-                    self._reset_nicokara_tags_to_defaults()
-                else:
-                    InfoBar.warning(
-                        title=self.tr("无法加载"), content=self.tr("请先创建或打开一个项目"),
-                        orient=Qt.Orientation.Horizontal, isClosable=True,
-                        position=InfoBarPosition.TOP, duration=3000,
-                        parent=self._editor,
-                    )
-                    return
-
-            default_singer = self._project.get_default_singer()
-
-            # 读取软件导出补偿配置
-            from strange_uta_game.frontend.settings.app_settings import AppSettings
-            settings = AppSettings()
-            software_compensation_ms = settings.get("export.software_compensation_ms", 0)
-
-            # 解析歌词
-            sentences, is_nicokara, new_singers, parse_meta = parse_lyric_content(
-                content, default_singer.id, self._project.singers,
-                software_compensation_ms=software_compensation_ms,
-                setting_iface=self._editor._get_setting_interface(),
-            )
-
-            # 添加新演唱者
-            for singer in new_singers:
-                self._project.add_singer(singer)
-
-            # ASS Title → project.metadata.title（仅当项目无标题或为默认时覆盖）
-            ass_title = parse_meta.get("title") if parse_meta else None
-            if ass_title and self._project.metadata is not None:
-                cur = (self._project.metadata.title or "").strip()
-                if not cur or cur in ("Untitled", "未命名"):
-                    self._project.metadata.title = ass_title
-            # 通知演唱者面板刷新（即使没有新增也要刷新一次，避免遗漏复用场景）
-            if new_singers and self._store:
-                self._store.notify("singers")
-
-            if not sentences:
-                InfoBar.warning(
-                    title=self.tr("解析结果为空"),
-                    content=self.tr("歌词文件未解析出有效内容"),
-                    orient=Qt.Orientation.Horizontal, isClosable=True,
-                    position=InfoBarPosition.TOP, duration=3000,
-                    parent=self._editor,
-                )
-                return
-
-            # 替换项目歌词
-            self._project.sentences.clear()
-            for s in sentences:
-                self._project.sentences.append(s)
-
-            # 应用全局偏移到新添加的字符
-            self._editor._reapply_global_offset()
-
-            # 重建引擎状态
-            if self._timing_service:
-                self._timing_service.set_project(self._project)
-            if self._store:
-                self._store.notify("lyrics")
-
-            self._editor.refresh_lyric_display()
-
-            InfoBar.success(
-                title=self.tr("歌词已加载"),
-            content=self.tr("已加载 {n} 行歌词").format(n=len(sentences)),
-                orient=Qt.Orientation.Horizontal, isClosable=True,
-                position=InfoBarPosition.TOP, duration=3000,
-                parent=self._editor,
-            )
-
-            # 自带注音格式弹窗；其余格式自动跑一轮保持原有注音的注音分析
-            self._post_import_ruby_handling(is_nicokara, parse_meta)
-
-        except ValueError as e:
-            # SUG 项目文件：直接加载为项目
-            if str(e) == "__SUG_PROJECT__":
-                self._load_sug_from_text(content)
-            else:
-                InfoBar.error(
-                    title=self.tr("加载失败"), content=str(e),
-                    orient=Qt.Orientation.Horizontal, isClosable=True,
-                    position=InfoBarPosition.TOP, duration=5000,
-                    parent=self._editor,
-                )
-        except Exception as e:
-            InfoBar.error(
-                title=self.tr("加载失败"), content=str(e),
-                orient=Qt.Orientation.Horizontal, isClosable=True,
-                position=InfoBarPosition.TOP, duration=5000,
-                parent=self._editor,
-            )
-
-    def _load_sug_from_text(self, content: str):
+    def _load_sug_from_text(self, content: str) -> bool:
         """从文本内容加载 SUG 项目（用于剪贴板粘贴）。
 
         检查未保存更改后，解析 SUG JSON 内容并加载为新项目。
@@ -1443,7 +1344,7 @@ class FileLoader:
         """
         # 检查未保存更改
         if not self.check_unsaved_changes():
-            return
+            return False
 
         try:
             import json
@@ -1481,6 +1382,7 @@ class FileLoader:
             )
 
             self._notify_main_window_frameless_refresh()
+            return True
         except Exception as e:
             InfoBar.error(
                 title=self.tr("加载失败"),
@@ -1489,6 +1391,7 @@ class FileLoader:
                 position=InfoBarPosition.TOP, duration=5000,
                 parent=self._editor,
             )
+            return False
 
     def _post_import_ruby_handling(self, is_nicokara: bool, parse_meta: dict) -> None:
         """歌词装入后的注音处理路由（按格式决定弹窗/自动分析）。
@@ -1530,6 +1433,8 @@ class FileLoader:
         复用，无法对齐到节奏点的时间戳被忽略（待测节奏点留给用户测量）。
         「仅分析未注音字符」保留已有注音与已带时间戳的节奏点，只补充缺失。
         """
+        target = self._project
+        sentences = target.sentences
         choice = message_choice(
             self._editor,
             self.tr("{format} 格式检测").format(format=format_label),
@@ -1547,6 +1452,8 @@ class FileLoader:
             ],
             default=0,
         )
+        if not self._lyrics_still_current(target, sentences):
+            return
         if choice == 1:  # 全部重新分析
             self._editor._auto_analyze_rubies(only_noruby=False, auto_detect_chinese=True)
         elif choice == 2:  # 仅分析未注音字符

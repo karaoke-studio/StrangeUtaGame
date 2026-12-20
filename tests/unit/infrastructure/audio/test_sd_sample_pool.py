@@ -7,11 +7,11 @@ sd.play 是全局单例播放器，后一次调用会掐掉前一次。修复：
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 import pytest
 
-import strange_uta_game.backend.infrastructure.audio.keysound_player as ks_mod
-import strange_uta_game.backend.infrastructure.audio.metronome_player as metro_mod
 from strange_uta_game.backend.infrastructure.audio.keysound_player import (
     SdSampleStreamPool,
     SoundDeviceKeySoundPlayer,
@@ -62,8 +62,8 @@ def fake_sd(monkeypatch):
         def play(data, sr):
             global_plays.append((data, sr))
 
-    monkeypatch.setattr(ks_mod, "_sd", _SdShim)
-    monkeypatch.setattr(metro_mod, "_sd", _SdShim)
+    # 两个播放器共用的流池在 play() 中延迟导入 sounddevice。
+    monkeypatch.setitem(sys.modules, "sounddevice", _SdShim)
     return global_plays
 
 

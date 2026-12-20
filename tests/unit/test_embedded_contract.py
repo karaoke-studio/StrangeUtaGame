@@ -325,6 +325,33 @@ class TestCacheRedirectContract:
             assert cache.name == ".cache"
 
 
+@pytest.mark.parametrize("host_destroys_first", [False, True])
+def test_embedded_exit_cleanup_only_disposes_the_editor(qapp, monkeypatch, host_destroys_first):
+    """脚本宿主直接结束 Python 时也能释放编辑器，无需关闭整个应用。"""
+    import atexit
+
+    from PyQt6 import sip
+    from PyQt6.QtWidgets import QWidget
+
+    from strange_uta_game.frontend.main_window import _bind_embedded_lifetime
+
+    parent = QWidget()
+    editor = QWidget(parent)
+    hooks = []
+    monkeypatch.setattr(atexit, "register", hooks.append)
+    monkeypatch.setattr(atexit, "unregister", hooks.remove)
+    _bind_embedded_lifetime(editor)
+    [dispose] = hooks
+    if host_destroys_first:
+        sip.delete(editor)
+        assert not hooks
+    dispose()
+    assert sip.isdeleted(editor) and not sip.isdeleted(parent)
+    assert not sip.isdeleted(qapp)
+    assert not hooks
+    parent.deleteLater()
+
+
 class TestEmbeddedUIContract:
     """about 页在 embedded 隐藏 standalone-only 入口，standalone 正常显示。"""
 
@@ -924,7 +951,7 @@ class TestVideoLoadFfmpegHintContract:
     embedded 下 SUG 自身的「设置 → 关于/语言 → 工具配置」入口被隐藏
     （about.py tools_group），提示必须引导到工作台设置，否则用户按
     提示找不到任何可操作入口；standalone 下保持原有设置页指引。
-    前端 InfoBar（home/file_loader）与异步路径透传的 extract_audio
+    前端 InfoBar（FileLoader）与异步路径透传的 extract_audio
     报错共用 video_converter.is_embedded 判定源与同款文案。
     """
 

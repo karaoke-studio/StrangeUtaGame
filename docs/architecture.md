@@ -10,12 +10,13 @@ StrangeUtaGame 采用分层架构设计，确保核心业务逻辑与用户界�
 - **核心组件**：
     - `MainWindow`：主窗口框架 + 侧边栏导航
     - `EditorInterface`：打轴主界面（timing_interface.py，配 timing/ 子组件包）
-    - `EditInterface`：行编辑界面（line_interface.py）
+    - `FileLoader` 处理打轴界面的项目、音频和歌词导入（editor/timing/file_loader.py）
+    - `LineDetailDialog` 在打轴界面编辑选中行（editor/line_detail_dialog.py）
+    - `task_runner` 管理项目读写、歌词解析、注音和媒体加载的后台线程。界面销毁后停止回调，已提交的保存可继续写盘（frontend/task_runner.py）
     - `RubyInterface`：全文本编辑（已废弃不建议使用）界面（fulltext_interface.py）
     - `ExportInterface`：导出界面
     - `SingerInterface`：演唱者管理界面
     - `SettingsInterface`：设置界面
-    - `HomeInterface`：主页界面
     - `resource/`：应用资源文件（图标等）
     - `config/`：内嵌默认配置文件（config.json、dictionary.json、singers.json）
 

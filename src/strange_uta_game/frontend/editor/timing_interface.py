@@ -91,7 +91,7 @@ from strange_uta_game.frontend.fluent_widgets import (
     message_question,
 )
 
-from .line_interface import LineDetailDialog
+from .line_detail_dialog import LineDetailDialog
 from .timing import (
     CharEditDialog,
     CharacterSnapshotCommand,
@@ -163,8 +163,10 @@ class EditorInterface(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project: Optional[Project] = None
+        self._pending_import_ruby = None
         self._timing_service: Optional[TimingService] = None
         self._audio_file_path: Optional[str] = None
+        self._audio_loading = False
         # 一次性标记：下一次 set_project（项目替换）保留音频引擎/波形状态。
         # 由 FileLoader 在「加载歌词替换无歌词项目」前置位（音频继承），
         # set_project 内消费后立即复位。
@@ -1291,7 +1293,7 @@ class EditorInterface(QWidget):
             settings.get("audio.speed_slider_max", 1.0),
             emit_signal=False,
         )
-        if self._timing_service and new_speed_pct != old_speed_pct:
+        if self._timing_service and new_speed_pct != old_speed_pct and not self._audio_loading:
             self._timing_service.set_speed(new_speed_pct / 100.0)
         # 应用渲染偏移（与导出偏移联动）
         render_offset = settings.get("export.offset_ms", 0)
@@ -1500,7 +1502,7 @@ class EditorInterface(QWidget):
             or getattr(self, "_preserve_audio_on_project_load", False)
         )
         self._preserve_audio_on_project_load = False
-        if preserve_audio and self._timing_service:
+        if preserve_audio and self._timing_service and not getattr(self, "_audio_loading", False):
             self._sync_project_audio_duration(
                 self._timing_service.get_duration_ms(),
                 mark_dirty=False,
@@ -1575,8 +1577,13 @@ class EditorInterface(QWidget):
 
     def release_resources(self):
         """释放音频资源"""
-        if self._timing_service:
+        # 在途加载可能一直持有引擎锁，不能在 UI 线程同步等待。
+        if not self._file_loader.cancel_media_load() and self._timing_service:
             self._timing_service.release()
+        bpm_worker = getattr(self, "_bpm_detect_worker", None)
+        if bpm_worker is not None:
+            bpm_worker.request_cancel()
+            self._bpm_detect_worker = None
         # timing_service.release() 会调用 BASS_Free，使 keysound sample handle 失效。
         # 在此归零 handle（避免野指针），并重置风格标记，确保下次 _apply_settings 强制重新加载。
         if self._keysound_player is not None:
@@ -1594,6 +1601,7 @@ class EditorInterface(QWidget):
         避免旧项目的波形/时长/缓存残留造成用户误解。
         """
         self.release_resources()
+        self._position_poll_timer.stop()
         self._reset_playback_range()
 
         self.transport.set_duration(0)
@@ -1602,13 +1610,14 @@ class EditorInterface(QWidget):
 
         self.timeline.set_duration(0)
         self.timeline.set_position(0)
+        self.timeline.set_playing(False)
         self.timeline.clear_audio_data()
 
         self.preview.set_duration(0)
+        self.preview.set_playing(False)
         self._last_polled_duration_ms = 0
 
         self._audio_file_path = None
-        self._audio_loading = False
 
     # ==================== 拖拽加载 ====================
 
@@ -3182,8 +3191,8 @@ class EditorInterface(QWidget):
                 )
 
     def _on_modify_line(self):
-        """打开修改选中行对话框（复用行编辑界面的 LineDetailDialog）"""
-        if not self._project:
+        """打开选中行的详情对话框。"""
+        if not self._project or self._reject_during_ruby_analysis():
             return
         # 行详情可增删字符，离开前先清掉跨字符选区，避免索引失效
         self.preview.clear_extended_selection()
@@ -3192,20 +3201,33 @@ class EditorInterface(QWidget):
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return
 
-        sentence = self._project.sentences[line_idx]
-        before_sentences = deepcopy(self._project.sentences)
-
-        dialog = LineDetailDialog(sentence, project=self._project, parent=self)
+        project = self._project
+        sentence = project.sentences[line_idx]
+        before_line = deepcopy(sentence)
+        dialog = LineDetailDialog(sentence, project=project, parent=self)
         dialog.exec()
+        modified = dialog.was_modified()
+        dialog.deleteLater()
 
-        if dialog.was_modified():
+        # 对话框打开期间可能切换项目、重新导入歌词，甚至撤销替换了整行。
+        # 旧行不得进入另一份歌词的撤销栈。
+        if (
+            self._project is not project
+            or line_idx >= len(project.sentences)
+            or project.sentences[line_idx] is not sentence
+        ):
+            return
+        if modified:
             command_manager = None
             if self._timing_service:
                 command_manager = self._timing_service.command_manager
             if command_manager is not None:
-                after_sentences = deepcopy(self._project.sentences)
+                # 只撤销目标行，保留对话框打开期间对其他行的编辑。
+                before_sentences = deepcopy(project.sentences)
+                before_sentences[line_idx] = before_line
+                after_sentences = deepcopy(project.sentences)
                 cmd = SentenceSnapshotCommand(
-                    self._project,
+                    project,
                     before_sentences,
                     after_sentences,
                     _tr("修改选中行（第 {line} 句）").format(line=line_idx + 1),
@@ -3308,19 +3330,8 @@ class EditorInterface(QWidget):
         self._ruby_analyzing = True
 
         worker = ProjectTaskWorker(project_copy, _task)
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        # 保存强引用，防止 PyQt6 弱引用机制在函数返回后回收 worker/thread
-        self._ruby_delete_worker = worker
-        self._ruby_delete_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._ruby_delete_worker = None
-            self._ruby_delete_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project) -> None:
@@ -3390,16 +3401,9 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+        )
 
     def _on_delete_checkpoints_by_type(self):
         """工具栏「按类型删除节奏点」入口（同步）。
@@ -6006,59 +6010,8 @@ class EditorInterface(QWidget):
             )
 
     def load_audio(self, file_path: str) -> bool:
-        """异步加载音频到引擎。
-
-        引擎 load() 现在包含整轨解码 + TSM 源 MP3 编码 + 预渲染派发等重操作，
-        必须放到后台线程，否则会卡死 UI。UI 更新在 finished 回调里完成。
-        """
-        if not self._timing_service:
-            return False
-
-        # 防重入：正在加载时忽略新请求
-        if getattr(self, "_audio_loading", False):
-            return False
-        self._audio_loading = True
-        # 提前置位，配合 MainWindow._on_data_changed 的幂等守卫，避免
-        # store.set_audio_path → emit("audio") → load_audio 的重入回环。
-        self._audio_file_path = file_path
-
-        # 状态提示
-        self._audio_state_tooltip = StateToolTip(self.tr("正在加载音频"), self.tr("正在读取音频文件..."), self)
-        green = theme.status_complete.name()
-        self._audio_state_tooltip.setStyleSheet(f"""
-            StateToolTip {{
-                background-color: {green};
-                border: 1px solid {green};
-                border-radius: 8px;
-            }}
-            StateToolTip QLabel {{
-                color: white;
-            }}
-        """)
-        self._audio_state_tooltip.move(self._audio_state_tooltip.getSuitablePos())
-        self._audio_state_tooltip.show()
-
-        # 后台线程加载
-        from strange_uta_game.frontend.workers import AudioLoadWorker
-
-        engine = self._timing_service._audio_engine
-        self._audio_load_thread = QThread(self)
-        self._audio_load_worker = AudioLoadWorker(engine, file_path)
-        self._audio_load_worker.moveToThread(self._audio_load_thread)
-
-        self._audio_load_thread.started.connect(self._audio_load_worker.run)
-        self._audio_load_worker.progress.connect(self._on_audio_load_progress)
-        self._audio_load_worker.finished.connect(lambda: self._on_audio_loaded(file_path))
-        self._audio_load_worker.error.connect(self._on_audio_load_error)
-        self._audio_load_worker.finished.connect(self._cleanup_audio_load_thread)
-        self._audio_load_worker.error.connect(self._cleanup_audio_load_thread)
-
-        self._audio_load_thread.start()
-        return True
-
-    def _on_audio_load_progress(self, stage: str, value: float) -> None:
-        if getattr(self, "_audio_state_tooltip", None):
-            self._audio_state_tooltip.setContent(stage)
+        """异步加载音频，与视频提取共用 FileLoader 的媒体任务。"""
+        return self._file_loader.start_media_load(file_path)
 
     def _sync_project_audio_duration(
         self,
@@ -6083,12 +6036,6 @@ class EditorInterface(QWidget):
 
     def _on_audio_loaded(self, file_path: str) -> None:
         """音频后台加载完成（UI 线程）：刷新时长/波形/默认音量速度。"""
-        if getattr(self, "_audio_state_tooltip", None):
-            self._audio_state_tooltip.setState(True)
-            self._audio_state_tooltip.setContent(self.tr("加载完成"))
-            self._audio_state_tooltip.close()
-            self._audio_state_tooltip = None
-
         info = self._timing_service.get_audio_info() if self._timing_service else None
         if info:
             self._sync_project_audio_duration(info.duration_ms)
@@ -6110,7 +6057,7 @@ class EditorInterface(QWidget):
                 )
 
         self._audio_file_path = file_path
-        # 主页选视频时这里拿到的是提取缓存产物，展示名去掉指纹后缀
+        # 从视频提取的音频缓存文件带有指纹后缀，显示时去掉。
         audio_name = audio_display_name(file_path)
         self.timeline.set_audio_name(audio_name)
 
@@ -6142,7 +6089,7 @@ class EditorInterface(QWidget):
                     speed_max=speed_max,
                 )
 
-        # 与 Home 页加载音频的动作对称：广播 audio 变更，使导出页等订阅者同步
+        # 广播 audio 变更，使导出页等订阅者同步。
         # 先设 original_media_path（可能标 dirty），再 emit "audio"，
         # 确保 _update_title() 读到正确的 dirty 状态。
         if hasattr(self, "_store") and self._store:
@@ -6163,7 +6110,6 @@ class EditorInterface(QWidget):
         self._reload_keysound_after_audio()
         # 节拍音样本同理（同一 BASS 会话重建）
         self._reload_metronome_after_audio()
-        self._audio_loading = False
         # 加载完成后自动识别 BPM（后台线程，结果写回 BPM 网格/节拍器）
         self._auto_detect_bpm()
 
@@ -6283,12 +6229,8 @@ class EditorInterface(QWidget):
         )
 
     def _on_audio_load_error(self, error_msg: str) -> None:
-        if getattr(self, "_audio_state_tooltip", None):
-            self._audio_state_tooltip.close()
-            self._audio_state_tooltip = None
         # 加载失败，复位以允许重试
         self._audio_file_path = None
-        self._audio_loading = False
         InfoBar.error(
             title=self.tr("加载失败"),
             content=error_msg,
@@ -6298,17 +6240,6 @@ class EditorInterface(QWidget):
             duration=5000,
             parent=self,
         )
-
-    def _cleanup_audio_load_thread(self) -> None:
-        thread = getattr(self, "_audio_load_thread", None)
-        if thread is not None:
-            thread.quit()
-            thread.wait()
-            self._audio_load_thread = None
-        worker = getattr(self, "_audio_load_worker", None)
-        if worker is not None:
-            worker.deleteLater()
-            self._audio_load_worker = None
 
     def _update_mode_indicator(self, playing: Optional[bool] = None):
         """#8：根据播放状态更新左下角模式指示器与激活的 key_map。
@@ -6461,7 +6392,8 @@ class EditorInterface(QWidget):
         )
 
     def _on_play(self):
-        if self._timing_service:
+        # 解码线程持有引擎锁，加载期间不在 UI 线程等待该锁。
+        if self._timing_service and not getattr(self, "_audio_loading", False):
             try:
                 # 播放完毕或当前位置在锁定区间之外时，从有效区间起点播放。
                 # 此时 _last_reported_ms == _duration_ms，get_position_ms 也返回 duration。
@@ -6510,7 +6442,7 @@ class EditorInterface(QWidget):
                 self._show_runtime_error(str(e))
 
     def _on_pause(self):
-        if self._timing_service:
+        if self._timing_service and not getattr(self, "_audio_loading", False):
             self._timing_service.pause()
             self.transport.set_playing(False)
             self.preview.set_playing(False)
@@ -6534,7 +6466,7 @@ class EditorInterface(QWidget):
             self._validate_all_timestamps()
 
     def _on_stop(self):
-        if self._timing_service:
+        if self._timing_service and not getattr(self, "_audio_loading", False):
             self._timing_service.stop()
             self.transport.set_playing(False)
             self.preview.set_playing(False)
@@ -6574,6 +6506,8 @@ class EditorInterface(QWidget):
 
     @log_slow_method("editor.seek", 20, lambda self, args, kwargs: {"target_ms": args[0] if args else kwargs.get("ms")})
     def _on_seek(self, ms: int):
+        if getattr(self, "_audio_loading", False):
+            return
         log_perf_event("editor.seek.start", target_ms=ms, line=getattr(self, "_current_line_idx", -1))
         self._suspend_auto_scroll()
         if self._timing_service:
@@ -6589,7 +6523,7 @@ class EditorInterface(QWidget):
         log_perf_event("editor.seek.end", target_ms=ms, line=getattr(self, "_current_line_idx", -1))
 
     def _on_speed_changed(self, speed: float):
-        if self._timing_service:
+        if self._timing_service and not getattr(self, "_audio_loading", False):
             self._timing_service.set_speed(speed)
 
     def _on_volume_changed(self, vol: int):
@@ -7576,6 +7510,56 @@ class EditorInterface(QWidget):
         self._update_line_info()
         if hasattr(self, "_store") and self._store:
             self._store.notify(change_type)
+
+    def _start_ruby_task(
+        self, worker, tooltip, cleanup, on_finished, on_error, *, waiting_message="",
+    ):
+        """仅对提交时的歌词应用分析结果，切换项目或重新导入后只做收尾。"""
+        from .timing import task_runner
+
+        project = self._project
+        sentences = project.sentences
+
+        if waiting_message:
+            from PyQt6 import sip
+
+            def show_waiting():
+                if not sip.isdeleted(tooltip):
+                    tooltip.setContent(waiting_message)
+
+            worker.llm_waiting.connect(show_waiting)
+            worker.llm_progress.connect(tooltip.setContent)
+
+        def progress(phase: str, current: int, total: int):
+            tooltip.setContent(f"{phase} {current}/{total}")
+
+        def deliver(callback, *args):
+            if self._project is project and project.sentences is sentences:
+                callback(*args)
+            else:
+                tooltip.setState(True)
+                # 旧选区的行号对新歌词已无意义，不能再由 cleanup 逐个启动。
+                if hasattr(self, "_ruby_analysis_queue"):
+                    self._ruby_analysis_queue.clear()
+                cleanup()
+
+            # 保留单任务互斥。旧任务结束后，只补跑最近一次导入的自动注音。
+            if self._pending_import_ruby and not self._ruby_analysis_in_progress():
+                target, lines, only_noruby, update_checkpoints = self._pending_import_ruby
+                self._pending_import_ruby = None
+                if self._project is target and target.sentences is lines:
+                    self._auto_analyze_rubies(
+                        only_noruby=only_noruby,
+                        auto_detect_chinese=True,
+                        update_checkpoints=update_checkpoints,
+                    )
+
+        task_runner.start_task(
+            self, worker,
+            on_progress=progress,
+            on_finished=lambda *args: deliver(on_finished, *args),
+            on_error=lambda message: deliver(on_error, message),
+        )
 
     def _ruby_analysis_in_progress(self) -> bool:
         """注音分析（含按类型删除注音等异步任务）是否进行中。
@@ -10504,7 +10488,11 @@ class EditorInterface(QWidget):
         """
         if not self._project:
             return
-        if getattr(self, "_ruby_analyzing", False):
+        if self._ruby_analysis_in_progress():
+            if auto_detect_chinese:
+                self._pending_import_ruby = (
+                    self._project, self._project.sentences, only_noruby, update_checkpoints,
+                )
             return
 
         from strange_uta_game.backend.application import (
@@ -10635,19 +10623,8 @@ class EditorInterface(QWidget):
             llm_apply_user_dict=llm_apply_user_dict,
             update_checkpoints=update_checkpoints,
         )
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        # 保存强引用，防止 PyQt6 弱引用机制在函数返回后回收 worker/thread
-        self._ruby_analyze_worker = worker
-        self._ruby_analyze_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._ruby_analyze_worker = None
-            self._ruby_analyze_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project, deleted_count: int) -> None:
@@ -10725,24 +10702,10 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        def _on_llm_waiting() -> None:
-            state_tooltip.setContent(self.tr("正在等待 LLM 返回…（整首歌词一次性发送，请稍候）"))
-
-        def _on_llm_progress(msg: str) -> None:
-            state_tooltip.setContent(msg)
-
-        thread.started.connect(worker.run)
-        worker.llm_waiting.connect(_on_llm_waiting)
-        worker.llm_progress.connect(_on_llm_progress)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+            waiting_message=self.tr("正在等待 LLM 返回…（整首歌词一次性发送，请稍候）"),
+        )
 
     def _on_analyze_rubies(self, update_checkpoints: bool = True):
         """工具栏「注音分析」— 弹三选项对话框
@@ -10804,7 +10767,7 @@ class EditorInterface(QWidget):
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
         from strange_uta_game.frontend.workers import RubyAnalyzeWorker
         from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
-        from PyQt6.QtCore import Qt, QThread
+        from PyQt6.QtCore import Qt
         from copy import deepcopy
 
         app_settings = AppSettings()
@@ -10857,18 +10820,8 @@ class EditorInterface(QWidget):
             project_copy, auto_check, only_noruby=False, delete_types=[],
             llm_apply_user_dict=True, update_checkpoints=False,
         )
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        self._ruby_analyze_worker = worker
-        self._ruby_analyze_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._ruby_analyze_worker = None
-            self._ruby_analyze_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project, deleted_count: int) -> None:
@@ -10913,17 +10866,9 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        worker.llm_progress.connect(lambda _: None)  # pinyin 无 LLM，忽略
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+        )
 
     def _on_analyze_pinyin_katakana(self):
         """工具栏「中文片假名注音」— 为全项目汉字按拼音标注片假名近似音。"""
@@ -10950,7 +10895,7 @@ class EditorInterface(QWidget):
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
         from strange_uta_game.frontend.workers import RubyAnalyzeWorker
         from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
-        from PyQt6.QtCore import Qt, QThread
+        from PyQt6.QtCore import Qt
         from copy import deepcopy
 
         app_settings = AppSettings()
@@ -11003,18 +10948,8 @@ class EditorInterface(QWidget):
             project_copy, auto_check, only_noruby=False, delete_types=[],
             llm_apply_user_dict=True, update_checkpoints=False,
         )
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        self._ruby_analyze_worker = worker
-        self._ruby_analyze_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._ruby_analyze_worker = None
-            self._ruby_analyze_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project, deleted_count: int) -> None:
@@ -11059,17 +10994,9 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        worker.llm_progress.connect(lambda _: None)  # 拼音转写无 LLM，忽略
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+        )
 
     def _on_analyze_korean(self):
         """工具栏「韩文注音」— 为全项目韩文字/汉字按设置风格标注读音。"""
@@ -11094,7 +11021,7 @@ class EditorInterface(QWidget):
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
         from strange_uta_game.frontend.workers import RubyAnalyzeWorker
         from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
-        from PyQt6.QtCore import Qt, QThread
+        from PyQt6.QtCore import Qt
         from copy import deepcopy
 
         app_settings = AppSettings()
@@ -11134,18 +11061,8 @@ class EditorInterface(QWidget):
             project_copy, auto_check, only_noruby=False, delete_types=[],
             llm_apply_user_dict=True, update_checkpoints=False,
         )
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        self._ruby_analyze_worker = worker
-        self._ruby_analyze_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._ruby_analyze_worker = None
-            self._ruby_analyze_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project, deleted_count: int) -> None:
@@ -11190,17 +11107,9 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        worker.llm_progress.connect(lambda _: None)  # 韩文注音无 LLM，忽略
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+        )
 
     def _auto_analyze_all_rubies(self):
         """自动分析全部注音（用于歌词导入后重新注音，覆盖已有）"""
@@ -11359,15 +11268,8 @@ class EditorInterface(QWidget):
             only_noruby=only_noruby,
             update_checkpoints=update_checkpoints,
         )
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        self._ruby_subset_analyze_worker = worker
-        self._ruby_subset_analyze_thread = thread
 
         def _cleanup() -> None:
-            self._ruby_subset_analyze_worker = None
-            self._ruby_subset_analyze_thread = None
             self._ruby_subset_analyzing = False
             if hasattr(self, "_ruby_analysis_queue") and self._ruby_analysis_queue:
                 ns, nl, nswd, nuc, noruby = self._ruby_analysis_queue.pop(0)
@@ -11438,23 +11340,10 @@ class EditorInterface(QWidget):
             )
             _cleanup()
 
-        def _on_llm_waiting() -> None:
-            subset_tooltip.setContent(self.tr("正在等待 LLM 返回…（本批内容一次性发送，请稍候）"))
-
-        def _on_llm_progress(msg: str) -> None:
-            subset_tooltip.setContent(msg)
-
-        thread.started.connect(worker.run)
-        worker.progress.connect(lambda phase, cur, tot: subset_tooltip.setContent(f"{phase} {cur}/{tot}"))
-        worker.llm_waiting.connect(_on_llm_waiting)
-        worker.llm_progress.connect(_on_llm_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-        thread.start()
+        self._start_ruby_task(
+            worker, subset_tooltip, _cleanup, _on_finished, _on_error,
+            waiting_message=self.tr("正在等待 LLM 返回…（本批内容一次性发送，请稍候）"),
+        )
 
     def _on_analyze_rubies_by_line(self, update_checkpoints: bool = True):
         """工具栏「按行注音分析」— 仅分析当前行。
@@ -11653,18 +11542,8 @@ class EditorInterface(QWidget):
         self._ruby_analyzing = True
 
         worker = ProjectTaskWorker(project_copy, _task)
-        thread = QThread(self)
-        worker.moveToThread(thread)
-
-        self._romanize_worker = worker
-        self._romanize_thread = thread
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
 
         def _cleanup() -> None:
-            self._romanize_worker = None
-            self._romanize_thread = None
             self._ruby_analyzing = False
 
         def _on_finished(analyzed_project) -> None:
@@ -11728,16 +11607,9 @@ class EditorInterface(QWidget):
                 parent=self,
             )
 
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        thread.start()
+        self._start_ruby_task(
+            worker, state_tooltip, _cleanup, _on_finished, _on_error,
+        )
 
     def _on_open_fulltext(self):
         """工具栏「全文本编辑」— 以对话框打开全文本注音编辑界面。"""

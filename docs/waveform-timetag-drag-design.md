@@ -135,7 +135,7 @@
 
 **必须显式补调**（`_on_data_changed("timetags")` 不刷 preview）：
 - `_update_time_tags_display()`
-- `refresh_lyric_display()` —— KaraokePreview 经 `line_interface.py:78` 直接渲染
+- `refresh_lyric_display()` —— `timing/karaoke_preview.py` 中的 KaraokePreview 直接渲染
   `global_timestamps`，不刷会滞后
 - `_update_line_info()`
 - `_store.notify("timetags")`

@@ -10,20 +10,16 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QEvent
 
-import strange_uta_game.frontend.editor.line_interface as li_mod
-from strange_uta_game.backend.domain import Character, Project, Sentence, Singer
-from strange_uta_game.frontend.editor.line_interface import LineDetailDialog
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    return QApplication.instance() or QApplication([])
+from strange_uta_game.backend.domain import Character, Project, Ruby, Sentence, Singer
+from strange_uta_game.backend.domain.models import RubyPart
+from strange_uta_game.frontend.editor import line_detail_dialog
+from strange_uta_game.frontend.editor.line_detail_dialog import LineDetailDialog
 
 
 class _InfoBarRecorder:
-    """记录 line_interface 模块内 InfoBar 调用（避免 offscreen 弹气泡）。"""
+    """记录行详情对话框内 InfoBar 调用（避免 offscreen 弹气泡）。"""
 
     calls: list = []
 
@@ -42,6 +38,15 @@ class _InfoBarRecorder:
     @classmethod
     def info(cls, **kw):
         cls.calls.append(("info", kw))
+
+
+@pytest.fixture(autouse=True)
+def _dialog_environment(qapp, monkeypatch):
+    _InfoBarRecorder.calls.clear()
+    monkeypatch.setattr(line_detail_dialog, "InfoBar", _InfoBarRecorder)
+    yield
+    # 在后续语言切换测试刷新全局样式前，处理 Qt 排队的控件销毁事件。
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def _make_project() -> tuple[Project, Singer, Singer]:
@@ -68,13 +73,11 @@ def _linked_chars(a: Singer, b: Singer) -> list[Character]:
     return [c0, c1, c2]
 
 
-def test_flags_restored_when_structure_unchanged(qapp, monkeypatch):
+def test_flags_restored_when_structure_unchanged():
     """结构未变：保存重建后三个字符级标志按原位置保留。"""
     project, a, b = _make_project()
     sentence = Sentence(singer_id=a.id, characters=_linked_chars(a, b))
     dialog = LineDetailDialog(sentence, project=project)
-    monkeypatch.setattr(li_mod, "InfoBar", _InfoBarRecorder)
-    _InfoBarRecorder.calls.clear()
 
     dialog._on_save()
 
@@ -87,13 +90,11 @@ def test_flags_restored_when_structure_unchanged(qapp, monkeypatch):
     assert "warning" not in kinds and "error" not in kinds
 
 
-def test_flags_dropped_and_warned_when_structure_changed(qapp, monkeypatch):
+def test_flags_dropped_and_warned_when_structure_changed():
     """增删字符无法按位对齐：标志丢弃并给出提示。"""
     project, a, b = _make_project()
     sentence = Sentence(singer_id=a.id, characters=_linked_chars(a, b))
     dialog = LineDetailDialog(sentence, project=project)
-    monkeypatch.setattr(li_mod, "InfoBar", _InfoBarRecorder)
-    _InfoBarRecorder.calls.clear()
 
     # 单行 3 字 → 4 字：字符列加一字，节奏点列加一项
     dialog.table.item(0, 0).setText("あいうえ")
@@ -108,7 +109,7 @@ def test_flags_dropped_and_warned_when_structure_changed(qapp, monkeypatch):
     assert warnings and "标志" in warnings[0]["title"]
 
 
-def test_no_flag_warning_when_no_flags_present(qapp, monkeypatch):
+def test_no_flag_warning_when_no_flags_present():
     """原字符不带任何标志时，结构变化不应误报「标志已丢弃」。"""
     project, a, b = _make_project()
     plain = [
@@ -120,8 +121,6 @@ def test_no_flag_warning_when_no_flags_present(qapp, monkeypatch):
     ]
     sentence = Sentence(singer_id=a.id, characters=plain)
     dialog = LineDetailDialog(sentence, project=project)
-    monkeypatch.setattr(li_mod, "InfoBar", _InfoBarRecorder)
-    _InfoBarRecorder.calls.clear()
 
     dialog.table.item(0, 0).setText("あいうえ")
     dialog.table.item(0, 2).setText("1,1,1,1")
@@ -132,7 +131,7 @@ def test_no_flag_warning_when_no_flags_present(qapp, monkeypatch):
     assert warnings == []
 
 
-def test_comma_singer_name_aborts_save(qapp, monkeypatch):
+def test_comma_singer_name_aborts_save():
     """演唱者名含逗号：保存中止并提示改名，字符不被重建。"""
     project = Project(singers=[Singer(name="A,B", color="#FF0000", is_default=True)])
     s = project.singers[0]
@@ -143,8 +142,6 @@ def test_comma_singer_name_aborts_save(qapp, monkeypatch):
         ],
     )
     dialog = LineDetailDialog(sentence, project=project)
-    monkeypatch.setattr(li_mod, "InfoBar", _InfoBarRecorder)
-    _InfoBarRecorder.calls.clear()
 
     original_chars = sentence.characters
     dialog.edit_song_part.setText("Chorus")
@@ -158,7 +155,7 @@ def test_comma_singer_name_aborts_save(qapp, monkeypatch):
     assert dialog.was_modified() is False
 
 
-def test_song_part_edits_sentence(qapp):
+def test_song_part_edits_sentence():
     project, singer, _other = _make_project()
     sentence = Sentence.from_text("あ", singer.id)
     dialog = LineDetailDialog(sentence, project=project)
@@ -166,3 +163,157 @@ def test_song_part_edits_sentence(qapp):
     dialog._on_save()
     assert sentence.song_part == "Chorus"
     dialog.deleteLater()
+
+
+@pytest.mark.parametrize("invalid", [False, True])
+def test_cancel_or_invalid_input_does_not_commit_draft(invalid):
+    project, a, b = _make_project()
+    sentence = Sentence(singer_id=a.id, characters=_linked_chars(a, b))
+    saved = sentence.characters
+    dialog = LineDetailDialog(sentence, project=project)
+    dialog._on_save()
+    assert not dialog.was_modified()
+
+    dialog.table.item(0, 0).setText("かきく")
+    dialog.edit_song_part.setText("Bridge")
+    dialog._add_character()
+    assert dialog.table.item(0, 0).text() == "かきく"
+    assert dialog.table.rowCount() == 2
+    if invalid:
+        dialog.table.item(1, 2).setText("bad")
+        dialog._on_save()
+        dialog._add_character()
+        assert dialog.table.rowCount() == 2
+        assert dialog.table.item(1, 2).text() == "bad"
+    dialog.reject()
+    assert sentence.characters is saved
+    assert sentence.text == "あいう"
+    assert sentence.song_part == ""
+    assert not dialog.was_modified()
+
+
+def test_copy_paste_and_delete_keep_pending_edits_and_last_save():
+    project, a, b = _make_project()
+    sentence = Sentence(singer_id=a.id, characters=_linked_chars(a, b))
+    for ch in sentence.characters:
+        ch.set_offset(57)
+    dialog = LineDetailDialog(sentence, project=project)
+    dialog.table.selectRow(0)
+    dialog.table.item(0, 0).setText("かきく")
+    dialog._copy_characters()
+    dialog.table.item(0, 0).setText("さしす")
+    dialog._insert_characters()
+    assert dialog.table.item(0, 0).text() == "さしす"
+    assert dialog.table.item(1, 0).text() == "かきく"
+    dialog.table.selectRow(0)
+    dialog.table.item(1, 0).setText("なにぬ")
+    dialog._delete_characters()
+    assert sentence.text == "あいう"
+    assert not dialog.was_modified()
+    dialog._on_save()
+    assert dialog.was_modified()
+    assert sentence.text == "なにぬ"
+    assert sentence.characters[0].needs_guide
+    assert sentence.characters[1].force_singer_tag
+    assert sentence.characters[2].is_guide
+    assert sentence.characters[0].global_timestamps == [1057]
+    dialog._add_character()
+    dialog.table.item(0, 4).setText("bad")
+    dialog._on_save()
+    dialog.reject()
+    assert sentence.text == "なにぬ"
+    assert dialog.was_modified()
+
+
+def test_edit_preserves_raw_ms_clipped_offset_and_non_table_fields():
+    project, a, b = _make_project()
+    first = Character(
+        char="歌", check_count=2, timestamps=[12, 1234], singer_id=a.id,
+        linked_to_next=True, is_rest=True, is_guide=True,
+    )
+    first.set_ruby(Ruby(parts=[RubyPart("う"), RubyPart("た")]))
+    last = Character(
+        char="。", check_count=0, is_sentence_end=True, sentence_end_ts=1567,
+        is_line_end=True, singer_id=a.id, needs_guide=True,
+    )
+    for ch in (first, last):
+        ch.set_offset(-33)
+    sentence = Sentence(singer_id=a.id, characters=[first, last])
+    dialog = LineDetailDialog(sentence, project=project)
+    assert dialog.table.item(0, 4).text() == "00:00.00,00:01.201,00:01.534"
+    dialog.table.item(0, 5).setText("B,A")
+    dialog._on_save()
+    saved, end = sentence.characters
+    assert saved.singer_id == b.id
+    assert saved.timestamps == [12, 1234]
+    assert saved.global_timestamps == [0, 1201]
+    assert saved.check_count == 2 and end.check_count == 0
+    assert saved.is_rest and saved.is_guide and saved.linked_to_next
+    assert end.needs_guide and end.sentence_end_ts == 1567
+    assert saved.ruby.text == "うた" and saved.ruby.singer_id == b.id
+    dialog.table.item(0, 4).setText("00:00.00,00:01.29,00:01.678")
+    dialog._on_save()
+    saved, end = sentence.characters
+    assert saved.timestamps == [12, 1323]
+    assert end.sentence_end_ts == 1711
+    assert saved.ruby.timestamps == saved.timestamps
+    dialog.table.item(0, 3).setText("")
+    dialog._on_save()
+    assert sentence.characters[-1].sentence_end_ts is None
+    assert sentence.characters[0].timestamps == [12, 1323]
+
+
+def test_changing_checkpoint_count_keeps_release_separate():
+    ch = Character(
+        char="歌", singer_id="a", timestamps=[2739], check_count=1,
+        is_sentence_end=True, sentence_end_ts=10064, is_line_end=True,
+    )
+    sentence = Sentence(singer_id="a", characters=[ch])
+    dialog = LineDetailDialog(sentence)
+    dialog.table.item(0, 2).setText("2")
+    dialog._on_save()
+    saved = sentence.characters[0]
+    assert saved.singer_id == "a"
+    assert saved.check_count == 2 and saved.timestamps == [2739]
+    assert saved.sentence_end_ts == 10064
+    assert dialog.table.item(0, 4).text() == "00:02.739,,00:10.064"
+
+
+@pytest.mark.parametrize("target", ["same", "new_project", "new_lyrics"])
+def test_timing_editor_saves_line_without_other_pages(qtbot, monkeypatch, target):
+    """单独创建打轴界面即可打开行详情、保存修改并通知项目。"""
+    from strange_uta_game.frontend.editor import EditorInterface
+    from strange_uta_game.frontend.project_store import ProjectStore
+
+    def edit_line(dialog):
+        dialog.edit_song_part.setText("Verse")
+        if target == "new_project":
+            store.load_project(Project())
+        elif target == "new_lyrics":
+            project.sentences = [Sentence.from_text("新歌词", singer.id)]
+        dialog._on_save()
+        return 0
+
+    monkeypatch.setattr(LineDetailDialog, "exec", edit_line)
+    monkeypatch.setattr(EditorInterface, "_init_keysound", lambda self: None)
+    editor = EditorInterface()
+    qtbot.addWidget(editor)
+    store = ProjectStore(editor)
+    editor.set_store(store)
+    project, singer, _other = _make_project()
+    project.add_sentence(Sentence.from_text("歌", singer.id))
+    store.load_project(project)
+    assert not store.dirty
+
+    editor._on_modify_line()
+
+    if target == "same":
+        assert project.sentences[0].song_part == "Verse"
+        assert store.dirty
+    else:
+        assert not store.dirty
+        if target == "new_project":
+            assert not store.project.sentences
+        else:
+            assert project.sentences[0].text == "新歌词"
+            assert not project.sentences[0].song_part

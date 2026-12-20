@@ -61,7 +61,8 @@ class _Store:
 class _FileLoaderStub:
     def __init__(self, ready=True):
         self._timing_service = object() if ready else None
-        self._loading_thread = None  # 视频提取线程（None = 不在途）
+        self._loading_thread = None  # 项目解析线程
+        self._media_worker = None
         self.calls = []
 
     def load_lyrics(self, path, check_unsaved=True):
@@ -318,6 +319,15 @@ def test_update_check_done_skips_clear_when_audio_loading(monkeypatch):
 
 
 def test_update_check_done_skips_clear_when_video_extracting(monkeypatch):
+    loader = _FileLoaderStub()
+    stub = _WindowStub(loader)
+    loader._media_worker = object()
+    _run_update_check_done(stub, monkeypatch)
+
+    assert stub.calls == [("crash_recovery",)]
+
+
+def test_update_check_done_skips_clear_when_project_loading(monkeypatch):
     loader = _FileLoaderStub()
     stub = _WindowStub(loader)
     loader._loading_thread = object()

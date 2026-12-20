@@ -1,6 +1,6 @@
 """编辑器界面模块。
 
-包含打轴、行编辑、全文本编辑（已废弃不建议使用）三个主界面。
+包含打轴界面、行详情对话框和已废弃的全文本编辑界面。
 """
 
 from .timing_interface import (
@@ -10,12 +10,12 @@ from .timing_interface import (
     TimelineWidget,
     EditorToolBar,
 )
-from .line_interface import EditInterface
+from .line_detail_dialog import LineDetailDialog
 from .fulltext_interface import RubyInterface
 
 __all__ = (
     "EditorInterface",
-    "EditInterface",
+    "LineDetailDialog",
     "RubyInterface",
     "TransportBar",
     "KaraokePreview",

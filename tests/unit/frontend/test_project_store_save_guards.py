@@ -15,9 +15,13 @@ import os
 import threading
 
 import pytest
+from PyQt6 import sip
 from PyQt6.QtCore import QThread
 
+from strange_uta_game.backend.domain import Project, Sentence
+from strange_uta_game.backend.infrastructure.persistence.sug_io import SugProjectParser
 from strange_uta_game.frontend import project_store as project_store_module
+from strange_uta_game.frontend import task_runner
 from strange_uta_game.frontend.project_store import ProjectStore
 
 
@@ -87,6 +91,142 @@ class TestSaveSlotGuards:
         finally:
             release.set()
             store._stop_save_threads()
+
+
+@pytest.mark.parametrize("background", [False, True])
+def test_destroying_store_during_write_keeps_snapshot(
+    qtbot, tmp_path, monkeypatch, background,
+):
+    """宿主关闭后写完已受理的手动或自动保存，不回调已经销毁的界面。"""
+    project = Project()
+    project.add_sentence(Sentence.from_text("保存内容", project.get_default_singer().id))
+    store = ProjectStore()
+    store.load_project(project)
+    path = str(tmp_path / "pending.sug")
+    started, release = threading.Event(), threading.Event()
+    write = SugProjectParser.write
+    completed = []
+    baseline = task_runner.running_tasks()
+
+    def delayed(*args, **kwargs):
+        started.set()
+        assert release.wait(5)
+        return write(*args, **kwargs)
+
+    monkeypatch.setattr(SugProjectParser, "write", staticmethod(delayed))
+    store.save_finished.connect(completed.append)
+    try:
+        if background:
+            assert store._launch_save(
+                path, on_finished=completed.append, on_error=completed.append, is_background=True,
+            )
+        else:
+            assert store.save(path)
+        qtbot.waitUntil(started.is_set)
+        sip.delete(store)
+    finally:
+        release.set()
+        qtbot.waitUntil(lambda: task_runner.running_tasks() <= baseline)
+    saved, _ = SugProjectParser.load_with_extras(path)
+    assert saved.sentences[0].text == "保存内容"
+    assert not completed
+
+
+def test_script_exit_waits_for_accepted_save(tmp_path):
+    """脚本宿主不调用 app.exec() 时，退出也要写完已受理的项目。"""
+    import subprocess
+    import sys
+    import textwrap
+    from pathlib import Path
+
+    path = tmp_path / "pending.sug"
+    script = textwrap.dedent("""
+        import atexit
+        import sys
+        import threading
+        from PyQt6.QtCore import QCoreApplication
+        from strange_uta_game.backend.domain import Project, Sentence
+        from strange_uta_game.frontend.project_store import ProjectStore, ProjectSaveWorker
+
+        app = QCoreApplication([])
+        store = ProjectStore()
+        project = Project()
+        project.add_sentence(Sentence.from_text("pending", project.get_default_singer().id))
+        store.load_project(project)
+        started, release = threading.Event(), threading.Event()
+        run = ProjectSaveWorker.run
+
+        def gated(self):
+            started.set()
+            if release.wait(5):
+                run(self)
+
+        ProjectSaveWorker.run = gated
+        assert store.save(sys.argv[1])
+        assert started.wait(5)
+        # atexit 后注册的函数先执行，让写入只在解释器退出时才开始。
+        atexit.register(release.set)
+    """)
+    subprocess.run(
+        [sys.executable, "-c", script, str(path)],
+        cwd=tmp_path,
+        env={
+            **os.environ,
+            "PYTHONPATH": str(Path(project_store_module.__file__).resolve().parents[2]),
+            "QT_QPA_PLATFORM": "offscreen",
+            "SUG_CONFIG_DIR": str(tmp_path / "config"),
+        },
+        timeout=20,
+        check=True,
+    )
+    saved, _ = SugProjectParser.load_with_extras(str(path))
+    assert saved.sentences[0].text == "pending"
+
+
+def test_save_completion_after_close_does_not_restore_path(qtbot, tmp_path):
+    """关闭前受理的保存仍然通知成功，但不能恢复已关闭项目的路径。"""
+    store = ProjectStore()
+    store.load_project(Project())
+    target = str(tmp_path / "closed.sug")
+    saved = []
+    store.save_finished.connect(saved.append)
+    assert store.save(target)
+    store.close_project()
+    qtbot.waitUntil(lambda: saved == [target])
+    assert store.project is None
+    assert store.save_path is None
+    store.deleteLater()
+
+
+def test_previous_save_cleanup_cannot_clear_next_save_slot(qapp, qtbot, tmp_path, monkeypatch):
+    """旧线程已停止但完成信号尚在队列中时，新项目可以安全开始保存。"""
+    store = ProjectStore()
+    store.load_project(Project())
+    assert store.save(str(tmp_path / "first.sug"))
+    store.load_project(Project())
+
+    started, release = threading.Event(), threading.Event()
+    write = SugProjectParser.write
+
+    def delayed(*args, **kwargs):
+        started.set()
+        assert release.wait(5)
+        return write(*args, **kwargs)
+
+    monkeypatch.setattr(SugProjectParser, "write", staticmethod(delayed))
+    target = str(tmp_path / "second.sug")
+    try:
+        assert store.save(target)
+        qtbot.waitUntil(started.is_set)
+        # 处理旧项目排队中的 finished 和清理回调。
+        qapp.processEvents()
+        assert store._save_thread is not None and store._save_thread.isRunning()
+        assert not store.save(target)
+    finally:
+        release.set()
+        qtbot.waitUntil(lambda: store._save_thread is None)
+    assert store.save_path == target
+    store.deleteLater()
 
 
 class TestManualSaveEpoch:
