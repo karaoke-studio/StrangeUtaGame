@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +14,7 @@ from strange_uta_game.frontend.settings.sub_interfaces.shortcut import (
     ShortcutSubInterface,
 )
 
-from .test_timing_shortcut_map import _DictSettings, _build, _shipped_shortcuts
+from .test_timing_shortcut_map import _build, _shipped_shortcuts
 
 _APP_HOLDER = []
 
@@ -127,7 +126,7 @@ def test_line_navigation_still_keeps_the_char_column(qapp):
     assert _focus(editor) == (2, 1)  # blank line skipped, column clamped
 
 
-def test_default_keys_agree_everywhere_and_map_in_both_modes():
+def test_default_keys_agree_everywhere_and_map_in_both_modes(tmp_path):
     rows = {row[0]: row for row in ShortcutSubInterface._SHORTCUT_ACTIONS}
     shipped = _shipped_shortcuts()
     expected = {"nav_first_line": "CTRL+HOME:short", "nav_last_line": "CTRL+END:short"}
@@ -137,8 +136,9 @@ def test_default_keys_agree_everywhere_and_map_in_both_modes():
         for mode in ("timing_mode", "edit_mode"):
             assert shipped[mode][action] == value
             assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == value
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
     for mode in ("timing_mode", "edit_mode"):
-        short, _, _, _ = _build(_DictSettings(json.loads(json.dumps(shipped))), mode)
+        short, _, _, _ = _build(settings, mode)
         assert short["CTRL+HOME"] == "nav_first_line"
         assert short["CTRL+END"] == "nav_last_line"
     groups = [action for _title, action in ShortcutSubInterface._SHORTCUT_GROUPS]

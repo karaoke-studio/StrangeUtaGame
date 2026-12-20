@@ -15,6 +15,7 @@ from types import SimpleNamespace
 from PyQt6.QtCore import Qt
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.frontend.settings.sub_interfaces.shortcut import (
     ShortcutSubInterface,
 )
@@ -67,15 +68,17 @@ def _build(settings, mode_key):
     )
 
 
-def test_shipped_config_edit_mode_backspace_removes_checkpoint():
+def test_shipped_config_edit_mode_backspace_removes_checkpoint(tmp_path):
     """内嵌默认配置：编辑模式 BACKSPACE 必须绑定减节奏点，而非删除时间戳。"""
-    short, _, _, _ = _build(_DictSettings(_shipped_shortcuts()), "edit_mode")
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
+    short, _, _, _ = _build(settings, "edit_mode")
     assert short.get("BACKSPACE") == "remove_checkpoint"
 
 
-def test_shipped_config_timing_mode_backspace_deletes_timestamp():
+def test_shipped_config_timing_mode_backspace_deletes_timestamp(tmp_path):
     """打轴模式 BACKSPACE 保持原有「删除时间戳并回滚」绑定。"""
-    short, _, _, _ = _build(_DictSettings(_shipped_shortcuts()), "timing_mode")
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
+    short, _, _, _ = _build(settings, "timing_mode")
     assert short.get("BACKSPACE") == "delete_timestamp"
 
 
@@ -86,7 +89,7 @@ def test_edit_mode_survives_config_gap_on_delete_timestamp():
     这些键不存在。）回退默认必须按模式取值，且回退不得覆盖显式绑定，
     BACKSPACE 仍应指向减节奏点。
     """
-    shipped = json.loads(json.dumps(_shipped_shortcuts()))  # deep copy
+    shipped = _shipped_shortcuts()
     for key in (
         "delete_timestamp",
         "tag_now",
@@ -97,7 +100,7 @@ def test_edit_mode_survives_config_gap_on_delete_timestamp():
     ):
         shipped["edit_mode"].pop(key, None)
 
-    short, _, _, _ = _build(_DictSettings(shipped), "edit_mode")
+    short, _, _, _ = _build(_DictSettings({"shortcuts": shipped}), "edit_mode")
     assert short.get("BACKSPACE") == "remove_checkpoint"
     # 打轴专属动作在编辑模式的回退默认是空绑定
     assert "D" not in short  # tag_now 回退为空
@@ -199,15 +202,16 @@ def test_shipped_config_covers_every_editable_action():
         assert not missing, f"内嵌 config.json {mode} 段缺键: {missing}"
 
 
-def test_shipped_config_matches_ui_table_defaults():
+def test_shipped_config_matches_ui_table_defaults(tmp_path):
     """内嵌配置与设置页 _SHORTCUT_ACTIONS 表的默认键位逐项一致。
 
     undo/redo/save 等固定功能（readonly）不在编辑器 action_names 中，
     编辑器在 keyPressEvent 里硬编码处理，不参与映射构建，跳过。
     """
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
     editor_actions = set(_editor_action_names())
     for mode, col in (("timing_mode", 4), ("edit_mode", 5)):
-        _, _, actions, _ = _build(_DictSettings(_shipped_shortcuts()), mode)
+        _, _, actions, _ = _build(settings, mode)
         for row in ShortcutSubInterface._SHORTCUT_ACTIONS:
             action, default = row[0], row[col]
             if action not in editor_actions:
@@ -274,7 +278,7 @@ def test_restart_playback_default_is_shift_s_in_both_modes():
         # 旧用户配置不含新动作时，也应从设置页默认值回退补全。
         old_config = json.loads(json.dumps(shipped))
         old_config[mode].pop("restart_playback")
-        short, _, actions, _ = _build(_DictSettings(old_config), mode)
+        short, _, actions, _ = _build(_DictSettings({"shortcuts": old_config}), mode)
         assert short["SHIFT+S"] == "restart_playback"
         assert actions["restart_playback"] == "SHIFT+S:short"
 
@@ -309,8 +313,6 @@ def test_analyze_shortcut_defaults_after_ctrl_a_takeover():
 
 def test_all_default_sources_agree_for_changed_shortcuts():
     """设置页和 DEFAULT_SETTINGS 使用相同的默认键。"""
-    from strange_uta_game.frontend.settings.app_settings import AppSettings
-
     actions = (
         "analyze_rubies_selected",
         "analyze_rubies_by_line",
@@ -326,8 +328,6 @@ def test_all_default_sources_agree_for_changed_shortcuts():
 
 
 def test_optional_shortcuts_are_editable_and_unbound_in_both_modes():
-    from strange_uta_game.frontend.settings.app_settings import AppSettings
-
     optional = {
         "clear_all_checkpoints", "delete_rubies_line", "delete_rubies_selected",
         "delete_checkpoints_by_type", "auto_chorus", "ai_timing", "clear_recent_projects",
