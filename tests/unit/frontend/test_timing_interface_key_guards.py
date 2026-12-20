@@ -588,6 +588,28 @@ class _ModifierKeyEvent:
         pass
 
 
+def test_fixed_undo_and_redo_shortcuts_take_priority_over_saved_bindings():
+    calls = []
+    editor = SimpleNamespace(
+        _timing_service=None,
+        _key_map_short={"CTRL+SHIFT+Z": "modify_char"},
+        _key_map_long={"CTRL+SHIFT+Z": "play_pause"},
+        _on_undo=lambda: calls.append("undo"),
+        _on_redo=lambda: calls.append("redo"),
+    )
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    for key, modifiers in (
+        (Qt.Key.Key_Z, ctrl),
+        (Qt.Key.Key_Z, ctrl | Qt.KeyboardModifier.ShiftModifier),
+        (Qt.Key.Key_Y, ctrl),
+    ):
+        event = _ModifierKeyEvent(key, modifiers)
+        EditorInterface._keyPressEvent_impl(editor, event)
+        assert event.accepted
+
+    assert calls == ["undo", "redo", "redo"]
+
+
 def test_ctrl_a_triggers_select_all():
     calls = []
     editor = SimpleNamespace(

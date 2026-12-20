@@ -256,6 +256,45 @@ def test_tag_now_conflicts_with_short_press(monkeypatch):
     assert ns._schedule_auto_save_calls == 0
 
 
+def test_fixed_redo_keys_with_legacy_settings(qtbot, tmp_path, monkeypatch):
+    from PyQt6.QtCore import Qt
+
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
+    keys = "CTRL+Y:short,CTRL+SHIFT+Z:short"
+    for mode in ("timing_mode", "edit_mode"):
+        assert settings.get(f"shortcuts.{mode}.redo") == keys
+        assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode]["redo"] == keys
+        settings.set(f"shortcuts.{mode}.redo", "CTRL+Y:short")
+
+    page = ShortcutSubInterface()
+    qtbot.addWidget(page)
+    page.load_settings(settings)
+    cards = page._shortcut_cards["edit_mode"]
+    redo = cards["redo"]
+    assert redo.value() == keys
+    assert not redo.btn_key1.isEnabled()
+    assert not redo.btn_key2.isEnabled()
+
+    warnings = []
+    monkeypatch.setattr(InfoBar, "warning", lambda **kwargs: warnings.append(kwargs))
+    button = cards["play_pause"].btn_key1
+    ctrl_shift = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+    button.click()
+    qtbot.keyClick(button, Qt.Key.Key_Z, modifier=ctrl_shift)
+    assert len(warnings) == 1
+    assert cards["play_pause"].value() == "A:short"
+
+    button.click()
+    qtbot.keyPress(button, Qt.Key.Key_Z, modifier=ctrl_shift)
+    qtbot.waitUntil(lambda: len(warnings) == 2)
+    qtbot.keyRelease(button, Qt.Key.Key_Z, modifier=ctrl_shift)
+    assert cards["play_pause"].value() == "A:short"
+    page.collect_settings(settings)
+    assert settings.get("shortcuts.edit_mode.redo") == "CTRL+Y:short"
+
+
 def test_select_all_reserves_ctrl_a_short_and_long(monkeypatch):
     """固定 Ctrl+A 全选：其它动作占用 Ctrl+A 的短按或长按都要报冲突。"""
     for candidate in ("CTRL+A:short", "CTRL+A:long"):

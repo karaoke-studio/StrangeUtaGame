@@ -9395,7 +9395,10 @@ class EditorInterface(QWidget):
                     a0.accept()
                     return
             if key == Qt.Key.Key_Z:
-                self._on_undo()
+                if modifiers & Qt.KeyboardModifier.ShiftModifier:
+                    self._on_redo()
+                else:
+                    self._on_undo()
                 a0.accept()
                 return
             elif key == Qt.Key.Key_Y:

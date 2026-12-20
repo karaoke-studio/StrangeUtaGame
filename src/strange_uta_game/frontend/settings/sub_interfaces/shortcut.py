@@ -148,7 +148,7 @@ class ShortcutSubInterface(SubSettingInterface):
 
         # ══════════ 以下为固定功能（不可修改快捷键），始终置于列表最底部 ══════════
         ("undo", FIF.CANCEL, "撤销", "撤销操作", "CTRL+Z:short", "CTRL+Z:short", "both", None, None, True),
-        ("redo", FIF.SYNC, "重做", "重做操作", "CTRL+Y:short", "CTRL+Y:short", "both", None, None, True),
+        ("redo", FIF.SYNC, "重做", "重做操作", "CTRL+Y:short,CTRL+SHIFT+Z:short", "CTRL+Y:short,CTRL+SHIFT+Z:short", "both", None, None, True),
         ("select_all", FIF.CHECKBOX, "全选", "选择全部歌词", "CTRL+A:short", "CTRL+A:short", "both", None, None, True),
         ("save", FIF.SAVE, "保存", "保存项目", "CTRL+S:short", "CTRL+S:short", "both", None, None, True),
         ("copy_chars", FIF.COPY, "复制字符", "复制选中字符的完整信息", "CTRL+C:short", "CTRL+C:short", "both", None, None, True),
@@ -586,7 +586,8 @@ class ShortcutSubInterface(SubSettingInterface):
                     # Ctrl+A 为固定「全选」：短按与长按都保留给全选，
                     # 不允许其它动作占用（运行时 Ctrl+A 优先于映射表）。
                     other_pairs = [("CTRL+A", "short"), ("CTRL+A", "long")]
-                elif action_key == "tag_now":
+                elif action_key in ("tag_now", "redo"):
+                    # 按下即执行，短按和长按都不能再分配给其他操作。
                     expanded = []
                     for k, _ in other_pairs:
                         expanded.extend([(k, "short"), (k, "long")])
@@ -628,7 +629,11 @@ class ShortcutSubInterface(SubSettingInterface):
                         mode == "timing_mode" and scope == "edit_only"
                     ):
                         continue
-                    value = s.get(f"shortcuts.{mode}.{key}", default)
+                    # 重做是固定功能。旧配置只列出 Ctrl+Y，不能用它隐藏第二个键。
+                    if key == "redo":
+                        value = default
+                    else:
+                        value = s.get(f"shortcuts.{mode}.{key}", default)
                     self._bindings[mode][key] = value
                     card = self._shortcut_cards[mode].get(key)
                     if card is not None:
