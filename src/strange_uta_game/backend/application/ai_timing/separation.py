@@ -763,6 +763,13 @@ class StandaloneVocalSeparator:
             last_output_at = _time.monotonic()
             if cancel():
                 _raise_cancelled()
+            # 脚本在所有输出落盘、改名后才发最后一条 done。先解析完整
+            # 路径，避免被下方诊断行的 160 字截断；不再等管道 EOF。
+            if raw_line.startswith("done:"):
+                result_path = Path(raw_line[5:].rstrip("\r\n"))
+                if result_path.is_file():
+                    progress("separation", 100, ui_text("分离完成"))
+                    break
             m = None
             for m2 in _tqdm_re.finditer(raw_line):
                 m = m2  # 取最后一段（\r 覆盖写时同行会有多个状态）
@@ -844,10 +851,16 @@ class StandaloneVocalSeparator:
                     tracks=line.removeprefix("未找到人声输出轨: ")
                 )
             tail.append(line)
-            if line.startswith("done:"):
-                result_path = Path(line.split(":", 1)[1])
-                progress("separation", 100, ui_text("分离完成"))
-        returncode = proc.wait()
+        # 原生推理库退出时可能长时间不释放资源。只回收本次启动的
+        # 一次性进程，避免对齐模型与分离模型同时占用显存。
+        try:
+            returncode = proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            ailog("separation", "分离脚本已结束输出，子进程退出超时，正在回收")
+            proc.kill()
+            returncode = proc.wait(timeout=5)
+        if cancel():
+            raise AiRuntimeCancelled(_tr("已取消"))
         if result_path is not None and result_path.is_file():
             ailog(
                 "separation",

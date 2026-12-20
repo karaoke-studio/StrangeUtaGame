@@ -322,10 +322,13 @@ class AiCache:
         partial = entry / f".vocals.{uuid.uuid4().hex}.part"
         try:
             with vocal_path.open("rb") as src, partial.open("xb") as dst:
-                shutil.copyfileobj(src, dst, _CHUNK_SIZE)
+                hasher = hashlib.sha256()
+                while chunk := src.read(_CHUNK_SIZE):
+                    dst.write(chunk)
+                    hasher.update(chunk)
                 dst.flush()
                 os.fsync(dst.fileno())
-            digest = sha256_of_path(partial)
+            digest = hasher.hexdigest()
             os.replace(partial, target)
             now = int(time.time())
             self._write_json(

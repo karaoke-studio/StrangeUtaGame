@@ -484,6 +484,8 @@ class AiTimingService:
         vocal_choice: Optional[Path] = None,
         log=None,
     ) -> ApplyAiTimingCommand:
+        from time import monotonic
+
         log = log or (lambda msg: None)
         progress = on_progress or (lambda s, p, m: None)
         cancel = is_cancelled or (lambda: False)
@@ -643,6 +645,7 @@ class AiTimingService:
                     )
                 _check_cancel()
                 log(f"人声分离完成：{vocal_path}")
+                cache_started = monotonic()
                 candidate = VocalCandidate(
                     state="separated",
                     path=self._vocal_service.register_separated_vocal(
@@ -656,6 +659,7 @@ class AiTimingService:
                     ),
                     source_detail=ui_text("本次分离的人声"),
                 )
+                log(f"人声缓存写入耗时 {monotonic() - cache_started:.2f}s")
         vocal_path = candidate.path
         if vocal_path is None or not Path(vocal_path).is_file():
             raise AiTimingError(ui_text("人声文件不可用"))
@@ -768,9 +772,17 @@ class AiTimingService:
 
         worker = self._worker_factory(self._worker_python())
         progress("align", 20, ui_text("启动对齐进程"))
+        log(f"启动对齐进程：人声来源={candidate.state}")
+        worker_started = monotonic()
+        logged_percent = -1
         _check_cancel()
 
         def _map_worker_progress(stage: str, percent: int, message: str) -> None:
+            nonlocal logged_percent
+            # 在主进程记录启动和加载节点，避免逐层、逐块推理刷屏。
+            if percent > logged_percent and (percent <= 65 or percent >= 85):
+                logged_percent = percent
+                log(f"对齐进程 +{monotonic() - worker_started:.2f}s：{message}")
             # worker 的 load/align 全程映射到整体 20-95 区间
             mapped = 20 + int(percent * 0.75)
             progress("align", min(95, mapped), message)

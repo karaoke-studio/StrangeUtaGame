@@ -102,6 +102,36 @@ def _separator(
 
 
 class TestStandaloneSeparator:
+    def test_done_does_not_wait_for_pipe_eof(self, tmp_path, monkeypatch):
+        sep, proc, vocal, _ = _separator(tmp_path, monkeypatch, [])
+        pipe = _ManualStdout()
+        proc.stdout = pipe
+        pipe.push(f"done:{vocal}\n")
+        monkeypatch.setattr(sep_mod, "_STALL_KILL_S", 0.1)
+
+        def wait(timeout=None):
+            assert timeout is not None
+            if not proc.killed:
+                raise sep_mod.subprocess.TimeoutExpired("separator", timeout)
+            return -1
+
+        proc.wait = wait
+        try:
+            assert sep.separate(
+                tmp_path / "song.flac", lambda *a: None, lambda: False
+            ) == vocal
+            assert proc.killed
+        finally:
+            pipe.close()
+
+    def test_done_path_is_not_truncated(self, tmp_path, monkeypatch):
+        vocal = tmp_path / ("v" * 155 + ".wav")
+        vocal.write_bytes(b"v")
+        sep, _, _, _ = _separator(tmp_path, monkeypatch, [f"done:{vocal}"])
+        assert sep.separate(
+            tmp_path / "song.flac", lambda *a: None, lambda: False
+        ) == vocal
+
     def test_success_flow_and_normalized_output(self, tmp_path, monkeypatch):
         vocal = tmp_path / "song_人声.wav"
         lines = [
