@@ -118,5 +118,8 @@ def qt_key_to_name(
         parts.append("ALT")
     if modifiers & Qt.KeyboardModifier.ShiftModifier:
         parts.append("SHIFT")
+    # Qt 把 Command 报为 Control，把物理 Control 报为 Meta。
+    if sys.platform == "darwin" and modifiers & Qt.KeyboardModifier.MetaModifier:
+        parts.append("META")
     parts.append(name)
     return "+".join(parts)

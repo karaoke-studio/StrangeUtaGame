@@ -139,3 +139,13 @@ def test_mac_delete_keys_without_qt_key(monkeypatch, qtbot, vk, expected):
         vk,
         expected,
     )
+
+
+def test_mac_control_is_distinct_from_command_and_plain_keys(monkeypatch, qtbot):
+    control = Qt.KeyboardModifier.MetaModifier
+    command = Qt.KeyboardModifier.ControlModifier
+    _check_mac_binding(monkeypatch, qtbot, Qt.Key.Key_A, control, 0, "META+A")
+    _check_mac_binding(monkeypatch, qtbot, Qt.Key.Key_A, command, 0, "CTRL+A")
+    _check_mac_binding(
+        monkeypatch, qtbot, Qt.Key.Key_Z, control | command, 6, "CTRL+META+Z"
+    )
