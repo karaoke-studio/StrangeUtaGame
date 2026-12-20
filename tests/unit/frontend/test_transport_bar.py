@@ -4,7 +4,10 @@ from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QFocusEvent
 from PyQt6.QtWidgets import QWidget
 
+from strange_uta_game.frontend.editor import trackpad
 from strange_uta_game.frontend.editor.timing.transport_bar import TransportBar
+
+from ._wheel import wheel_event
 
 
 def test_position_update_stays_suspended_during_real_drag(qapp, monkeypatch):
@@ -43,6 +46,28 @@ def test_playback_range_is_forwarded_to_progress_slider(qapp):
     assert bar.slider_progress._range_start_value == 2_500
     assert bar.slider_progress._range_end_value == 7_500
 
+
+def test_trackpad_speed_changes_only_on_whole_steps_without_momentum(qapp, monkeypatch):
+    monkeypatch.setattr(trackpad, "IS_MACOS", True)
+    bar = TransportBar()
+    changes = []
+    bar.speed_changed.connect(changes.append)
+    slider = bar.slider_speed
+    slider.wheelEvent(wheel_event(phase=Qt.ScrollPhase.ScrollBegin))
+    for _ in range(9):
+        slider.wheelEvent(
+            wheel_event(pixels=(0, -5), phase=Qt.ScrollPhase.ScrollUpdate)
+        )
+    slider.wheelEvent(
+        wheel_event(pixels=(0, -100), phase=Qt.ScrollPhase.ScrollMomentum)
+    )
+    slider.wheelEvent(wheel_event(phase=Qt.ScrollPhase.ScrollEnd))
+    slider.wheelEvent(wheel_event(pixels=(0, -35), phase=Qt.ScrollPhase.ScrollBegin))
+    slider.wheelEvent(wheel_event(phase=Qt.ScrollPhase.ScrollEnd))
+
+    assert changes == [0.95]
+    slider.wheelEvent(wheel_event(angle=(0, 120), pixels=(0, 2)))
+    assert changes == [0.95, 1.0]
 
 def test_speed_label_commits_multiplier_and_returns_to_display_mode(qapp):
     bar = TransportBar()

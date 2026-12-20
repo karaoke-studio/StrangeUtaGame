@@ -20,6 +20,7 @@ from PyQt6.QtGui import (
     QFontMetrics,
     QImage,
     QMouseEvent,
+    QNativeGestureEvent,
     QWheelEvent,
     QPainter,
     QPaintEvent,
@@ -40,6 +41,7 @@ from PyQt6.QtWidgets import (
 from qfluentwidgets import CaptionLabel, FluentIcon, Slider, SwitchButton, TransparentToolButton
 
 from strange_uta_game.backend.infrastructure.audio import spectrum as spectrum_core
+from strange_uta_game.frontend.editor import trackpad
 from strange_uta_game.frontend.editor.timing.inline_edit_label import (
     InlineEditableCaptionLabel,
 )
@@ -62,7 +64,6 @@ _WAVEFORM_MIN_DISPLAY_HEIGHT = 60
 # 声谱模式左侧频率轴 gutter 宽度（px）：容纳强度色卡和频率刻度；
 # tag/热图/播放头从轴区右侧开始，两者物理分离互不覆盖。
 _SPECTRUM_AXIS_W = 50
-
 
 
 class TimeTag(NamedTuple):
@@ -310,6 +311,9 @@ class WaveformDisplay(QWidget):
         self._lane_press_global_y: Optional[int] = None
 
         # 自动滚动挂起（用户手动操作后 6s 内不跟随播放头）
+        self._trackpad = trackpad.ScrollGesture()
+        self._trackpad_active = False
+        self._trackpad_browsing = False
         self._auto_scroll_suspended: bool = False
         self._suspension_timer = QTimer(self)
         self._suspension_timer.setSingleShot(True)
@@ -371,25 +375,46 @@ class WaveformDisplay(QWidget):
         self._invalidate_static_layer()
         self.update()
 
-    def _suspend_auto_scroll(self) -> None:
+    def _suspend_auto_scroll(self, *, from_trackpad: bool = False) -> None:
         """用户手动操作后挂起自动滚动，重置 6s 倒计时。"""
+        if from_trackpad:
+            # 双指浏览时暂时解除播放头居中，否则下一帧就会把视窗拉回原位。
+            self._trackpad_browsing = True
         self._auto_scroll_suspended = True
-        self._suspension_timer.start()
+        if from_trackpad and self._trackpad_active:
+            self._suspension_timer.stop()
+        else:
+            self._suspension_timer.start()
+
+    def _finish_trackpad_gesture(self) -> None:
+        # 有开始和结束阶段时，从手势结束计时。否则从最后一次位移计时。
+        if self._trackpad_active and self._trackpad_browsing:
+            self._suspension_timer.start()
+        self._trackpad_active = False
+        self._trackpad.reset()
 
     def _resume_auto_scroll(self) -> None:
         """恢复自动跟随播放头。"""
+        self._trackpad_browsing = False
         self._auto_scroll_suspended = False
         self._suspension_timer.stop()
 
+    def _playhead_centered(self) -> bool:
+        return (
+            self._center_playhead_mode
+            and self._is_playing
+            and not self._trackpad_browsing
+        )
+
     def set_playing(self, playing: bool) -> None:
         """播放状态变化：重新开始播放时取消自动滚动挂起。"""
-        was_playing = self._is_playing
+        was_centered = self._playhead_centered()
         self._is_playing = bool(playing)
         if playing:
             self._resume_auto_scroll()
             if self._center_playhead_mode:
                 self._sync_scroll_to_playhead()
-        elif was_playing and self._center_playhead_mode:
+        elif was_centered:
             # 离开居中播放态时把虚拟视窗收回音频有效范围，暂停画面不跳回旧位置。
             self._sync_scroll_to_playhead()
         self.update()
@@ -422,7 +447,7 @@ class WaveformDisplay(QWidget):
             # （否则已框住的把手会被静默取消/改变）
             self.update()
             return
-        if self._center_playhead_mode and self._is_playing:
+        if self._playhead_centered():
             self._sync_scroll_to_playhead()
         # 自动滚动保持播放头可见（用户手动操作后挂起）
         elif self._duration_ms > 0 and self._zoom_factor > 1.0 and not self._auto_scroll_suspended:
@@ -854,9 +879,16 @@ class WaveformDisplay(QWidget):
             self._selected_handles = new_selection
 
     def event(self, e) -> bool:
+        if (
+            e.type() == QEvent.Type.NativeGesture
+            and trackpad.IS_MACOS
+            and self._handle_native_gesture(e)
+        ):
+            return True
         # 窗口失活 / 隐藏（Alt+Tab、最小化等）时统一清场：进行中的把手拖拽/
         # 框选/pan/交界拖拽状态残留会让下次点击复用过期锚点提交错误偏移。
         if e.type() in (QEvent.Type.WindowDeactivate, QEvent.Type.Hide):
+            self._finish_trackpad_gesture()
             self._reset_drag()
             self._reset_marquee()
             self._lane_dragging = False
@@ -874,7 +906,7 @@ class WaveformDisplay(QWidget):
             # 框选期间冻结视窗映射：居中播放头模式下视窗随播放移动，若继续
             # 用实时映射，框住的时间范围会持续漂移。
             return self._marquee_view_start_ms
-        if self._center_playhead_mode and self._is_playing:
+        if self._playhead_centered():
             # 不 clamp：开头/结尾保留半屏空白，播放头才能在整段播放期间严格居中。
             return self._current_ms - self._visible_duration_ms() / 2.0
         return self._scroll_position * self._duration_ms
@@ -2132,7 +2164,7 @@ class WaveformDisplay(QWidget):
             beat_step *= 2
         if beat_step > 1:
             # 粗化时至少按小节，且步长须为小节拍数的倍数——非 2 幂拍号
-            #（3/4、5/4、7/4）下向上取整到小节倍数，否则小节线会被跳过
+            # （3/4、5/4、7/4）下向上取整到小节倍数，否则小节线会被跳过
             beat_step = max(beat_step, bar_beats)
             if beat_step % bar_beats:
                 beat_step += bar_beats - (beat_step % bar_beats)
@@ -3056,61 +3088,107 @@ class WaveformDisplay(QWidget):
             self.update()
         super().leaveEvent(event)
 
+    def _can_navigate(self) -> bool:
+        # 框选和把手拖拽期间，像素到时间的映射必须保持不变。
+        return self._zoom_enabled and not (
+            self._marquee_active or self._is_dragging_tags
+        )
+
+    def _zoom_at(self, x: float, factor: float, *, from_trackpad: bool = False) -> None:
+        if not math.isfinite(factor) or factor <= 0:
+            return
+        zoom = max(1.0, min(self.zoom_cap(), self._zoom_factor * factor))
+        if zoom == self._zoom_factor:
+            return
+
+        ratio = max(
+            0.0, min(1.0, (x - self._spectrum_axis_width()) / self._plot_width())
+        )
+        start = self._scroll_position
+        if from_trackpad and self._playhead_centered():
+            # 居中播放时首尾可见半屏空白，滚动条的位置已被截断。
+            start = self._visible_start_ms() / self._duration_ms
+        anchor = start + ratio / self._zoom_factor
+        self._suspend_auto_scroll(from_trackpad=from_trackpad)
+        self._zoom_factor = zoom
+        self._scroll_position = self._clamp_scroll(anchor - ratio / zoom)
+        self.zoom_changed.emit(zoom)
+        self.scroll_position_changed.emit(self._scroll_position)
+        self.update()
+
+    def _pan_by(self, fraction: float, *, from_trackpad: bool = False) -> None:
+        """按可见窗口宽度的比例平移。"""
+        position = self._clamp_scroll(
+            self._scroll_position - fraction / self._zoom_factor
+        )
+        if position != self._scroll_position:
+            self._suspend_auto_scroll(from_trackpad=from_trackpad)
+            self._scroll_position = position
+            self.scroll_position_changed.emit(position)
+            self.update()
+
+    def _handle_native_gesture(self, event: QNativeGestureEvent) -> bool:
+        if not self._can_navigate() or self._duration_ms <= 0:
+            self._finish_trackpad_gesture()
+            return False
+        kind = event.gestureType()
+        if kind == Qt.NativeGestureType.BeginNativeGesture:
+            self._trackpad_active = True
+        elif kind == Qt.NativeGestureType.ZoomNativeGesture:
+            x = self.mapFromGlobal(event.globalPosition()).x()
+            self._zoom_at(x, 1.0 + event.value(), from_trackpad=True)
+        elif kind == Qt.NativeGestureType.EndNativeGesture:
+            self._finish_trackpad_gesture()
+        else:
+            return False
+        event.accept()
+        return True
+
+    def _trackpad_scroll(self, event: QWheelEvent) -> None:
+        phase = event.phase()
+        dx, dy = self._trackpad.pixels(event)
+        if phase == Qt.ScrollPhase.ScrollBegin:
+            self._trackpad_active = True
+        elif phase in (Qt.ScrollPhase.ScrollEnd, Qt.ScrollPhase.NoScrollPhase):
+            self._finish_trackpad_gesture()
+
+        if dx:
+            self._pan_by(dx / self._plot_width(), from_trackpad=True)
+        elif dy:
+            # macOS 上 Qt 的 ControlModifier 对应 Command，MetaModifier 对应 Control。
+            zoom_keys = (
+                Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier
+            )
+            if not event.modifiers() & zoom_keys:
+                event.ignore()
+                return
+            # 将每格 1.2 倍换算成连续倍率，极大的增量也只算到缩放边界。
+            limit = math.ceil(math.log(self.zoom_cap(), 1.2))
+            steps = max(-limit, min(limit, dy / trackpad.PIXELS_PER_STEP))
+            self._zoom_at(event.position().x(), 1.2**steps, from_trackpad=True)
+        event.accept()
+
     def wheelEvent(self, a0: Optional[QWheelEvent]):
         if a0 is None:
             return
-        # 框选/把手拖拽中冻结缩放与滚动：像素锚点和时间映射不能中途变化，
-        # 否则框住的内容会从框下滑走（与设计文档的既有约束一致）。
-        if self._marquee_active or self._is_dragging_tags:
+        is_trackpad = trackpad.is_trackpad_scroll(a0)
+        if not self._can_navigate() or (is_trackpad and self._duration_ms <= 0):
+            self._finish_trackpad_gesture()
             a0.ignore()
             return
-        if not self._zoom_enabled:
-            a0.ignore()
+        if is_trackpad:
+            self._trackpad_scroll(a0)
             return
 
         delta = a0.angleDelta().y()
         if delta == 0:
             a0.ignore()
             return
-
         if a0.modifiers() & Qt.KeyboardModifier.ControlModifier:
-            new_zoom = self._zoom_factor * (1.2 if delta > 0 else 1 / 1.2)
-            new_zoom = max(1.0, min(self.zoom_cap(), new_zoom))
-
-            if new_zoom != self._zoom_factor:
-                mouse_ratio = max(
-                    0.0,
-                    min(
-                        1.0,
-                        (a0.position().x() - self._spectrum_axis_width())
-                        / max(1, self._plot_width()),
-                    ),
-                )
-                visible_start = self._scroll_position
-                visible_duration = 1.0 / self._zoom_factor
-                audio_position = visible_start + mouse_ratio * visible_duration
-
-                self._suspend_auto_scroll()
-                self._zoom_factor = new_zoom
-                new_visible_duration = 1.0 / self._zoom_factor
-                self._scroll_position = self._clamp_scroll(
-                    audio_position - mouse_ratio * new_visible_duration)
-
-                self.zoom_changed.emit(self._zoom_factor)
-                self.scroll_position_changed.emit(self._scroll_position)
-                self.update()
+            self._zoom_at(a0.position().x(), 1.2 if delta > 0 else 1 / 1.2)
         else:
-            # 一格滚轮平移可见窗口的 10%；向上滚回到更早时间，向下滚到更晚时间。
-            wheel_steps = delta / 120.0
-            new_scroll = self._clamp_scroll(
-                self._scroll_position - wheel_steps / (self._zoom_factor * 10.0)
-            )
-            if new_scroll != self._scroll_position:
-                self._suspend_auto_scroll()
-                self._scroll_position = new_scroll
-                self.scroll_position_changed.emit(self._scroll_position)
-                self.update()
-
+            # 一格滚轮平移可见窗口的 10%。
+            self._pan_by(delta / 1200.0)
         a0.accept()
 
 
@@ -3563,7 +3641,7 @@ class TimelineWidget(QWidget):
         zoom = self._slider_to_zoom(value)
         self.waveform_display.set_zoom(zoom)
         self.zoom_label.setText(f"{zoom:.1f}x")
-        # set_zoom 不发 zoom_changed 信号（仅 Ctrl+滚轮缩放才发），故缩放滑条
+        # set_zoom 不发 zoom_changed 信号（滚轮或捏合缩放才发），故缩放滑条
         # 改变后需在此显式刷新滚动条 pageStep/range，使滑块长度跟随缩放比例。
         self._update_scroll_bar_metrics()
 
