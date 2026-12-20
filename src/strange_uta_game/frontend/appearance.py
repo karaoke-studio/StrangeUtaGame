@@ -22,6 +22,15 @@ def normalize_ui_accent(value: object) -> str:
 _ACCENT_SEEDS = {"blue": "#2463D4", "violet": "#834AD6", "mint": "#008462", "amber": "#B96008"}
 
 
+def relative_luminance(color: QColor) -> float:
+    """Linear sRGB luminance for choosing contrasting text on an accent."""
+    def linear(channel: float) -> float:
+        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+    r, g, b, _ = color.getRgbF()
+    return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+
+
 def _derive_accent(seed: QColor, dark: bool) -> str:
     """Keep the chosen hue and limit brightness so buttons remain legible."""
     hue, saturation, lightness, _ = seed.getHslF()
@@ -32,14 +41,10 @@ def _derive_accent(seed: QColor, dark: bool) -> str:
 
     # Bound even saturated yellows and blues against the actual button text.
     # Do this once per cached scheme, never while painting.
-    def linear(channel: float) -> float:
-        return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
-
     low, high = 0.0, 1.0
     for _ in range(10):
         level = (low + high) / 2
-        r, g, b, _ = QColor(shade(level)).getRgbF()
-        brightness = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        brightness = relative_luminance(QColor(shade(level)))
         if brightness < (0.23 if dark else 0.18):
             low = level
         else:

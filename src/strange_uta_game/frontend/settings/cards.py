@@ -13,13 +13,13 @@ from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.key_names import shifted_digit_key_name
 from PyQt6.QtWidgets import QDialog, QFileDialog, QLabel, QVBoxLayout, QWidget
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row
 from qfluentwidgets import (
     CheckBox,
     ComboBox,
     DoubleSpinBox,
     LineEdit,
-    PushButton,
     SettingCard,
     SpinBox,
     SwitchButton,

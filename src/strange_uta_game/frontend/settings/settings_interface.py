@@ -47,6 +47,7 @@ from qfluentwidgets import (
 
 from strange_uta_game.__version__ import __version__ as _app_version
 from strange_uta_game.frontend.fluent_widgets import message_question
+from strange_uta_game.frontend.ui_motion import sync_indicator, transition
 
 from .app_settings import AppSettings, _parse_rl_dictionary
 from .calibration_dialog import CalibrationCanvas, CalibrationDialog
@@ -131,13 +132,12 @@ class SettingsInterface(ScrollArea):
     ):
         super().__init__(parent)
         self._store = None
-        self._settings_provider = settings_provider
         self._settings = AppSettings(provider=settings_provider)
-        # MainWindow knows whether it is embedded even when the host does not
-        # provide a settings bridge. Keep provider inference as a compatibility
-        # fallback for older/direct SettingsInterface callers.
+        # 宿主也可以只注册进程默认设置桥。直接创建设置页时，按 AppSettings
+        # 实际使用的桥判断归属，与界面设置卡一致，防止重载时抢回全局主题。
+        self._settings_provider = self._settings._provider
         self._embedded = (
-            settings_provider is not None if embedded is None else bool(embedded)
+            self._settings_provider is not None if embedded is None else bool(embedded)
         )
         self._tab_config = [
             item for item in self.TAB_CONFIG
@@ -350,7 +350,13 @@ class SettingsInterface(ScrollArea):
     # ── 选项卡切换 ────────────────────────────────────────────────────
 
     def _on_tab_changed(self, routeKey: str):
-        if routeKey in dict(self._tab_config):
+        # 嵌入时按访问顺序懒加载，页面栈的索引不一定等于导航栏的顺序。
+        keys = [key for key, _ in self._tab_config]
+        if routeKey not in keys:
+            return
+        direction = keys.index(routeKey) - keys.index(self._selected_tab)
+        sync_indicator(self.pivot, self.pivot.slideAni)
+        with transition(self.stackedWidget, direction):
             self._selected_tab = routeKey
             self.stackedWidget.setCurrentWidget(self._ensure_tab(routeKey))
 

@@ -923,14 +923,8 @@ class Theme(QObject):
 def _patch_round_menu() -> None:
     """统一修正所有 RoundMenu（含 ComboBoxMenu 子类）的阴影与动画行为。
 
-    qfluentwidgets 默认：
-    - blurRadius=30、offset=(0,8)、layout margins=(12,8,12,20)
-      → 菜单周围形成明显的 12-20px 透明光晕
-    - exec() 默认 aniType=DROP_DOWN，菜单弹出时带滑入动画
-
-    修正为：
-    - blurRadius=2、offset=(0,1)、margins=(4,4,4,5)  → 紧凑阴影
-    - exec() 统一改用 aniType=NONE                   → 无动画即时弹出
+    缩小默认阴影的透明光晕，保留调用方选择的上下方向。位移和透明度
+    同时到位，系统或调用方关闭动效时直接显示终态。
 
     同时修复 MSFluentWindow 页面切换后点击下拉菜单时 Qt 报警
     "QWidgetWindow(StackedWidgetClassWindow) must be a top level window"。
@@ -943,11 +937,13 @@ def _patch_round_menu() -> None:
     QStackedWidget 持有不应存在的原生窗口句柄。
     """
     try:
-        from qfluentwidgets import RoundMenu, MenuAnimationType
         from PyQt6 import sip
+        from PyQt6.QtCore import QEasingCurve, QPoint
+        from qfluentwidgets import MenuAnimationType, RoundMenu
 
         _orig_init = RoundMenu.__init__
         _orig_exec = RoundMenu.exec
+        _orig_hide = RoundMenu.hideEvent
         _orig_set_style = RoundMenu.setStyle
 
         def _set_style(self, style):
@@ -968,7 +964,9 @@ def _patch_round_menu() -> None:
             self.setShadowEffect(blurRadius=2, offset=(0, 1))
             self.hBoxLayout.setContentsMargins(1, 1, 1, 2)
 
-        def _no_ani_exec(self, pos, ani=True, aniType=MenuAnimationType.DROP_DOWN):
+        def _menu_exec(self, pos, ani=True, aniType=MenuAnimationType.DROP_DOWN):  # noqa: N803
+            from strange_uta_game.frontend.ui_motion import can_animate
+
             # 页面切换后 QStackedWidget 可能持有杂散原生窗口句柄，
             # 导致弹窗 transient parent 检查时 Qt 报警。
             # 提前 pin 顶层窗口的原生句柄，强制理顺窗口父子链。
@@ -980,11 +978,32 @@ def _patch_round_menu() -> None:
                         top.winId()
             except Exception:
                 pass
-            _orig_exec(self, pos, ani=False, aniType=MenuAnimationType.FADE_IN_DROP_DOWN)
+            upward = aniType in (MenuAnimationType.PULL_UP, MenuAnimationType.FADE_IN_PULL_UP)
+            if upward:
+                # Fluent 1.11.2 的上拉落点包含 15 px 的阴影补偿，换成紧凑边距。
+                pos = pos - QPoint(0, 15 - self.hBoxLayout.contentsMargins().bottom())
+            effect = MenuAnimationType.FADE_IN_PULL_UP if upward else MenuAnimationType.FADE_IN_DROP_DOWN
+            _orig_exec(self, pos, ani=ani, aniType=effect)
+            manager = self.aniManager
+            # 此版 Fluent 的 exec 忽略 ani 参数，仅凭 aniType 创建动画。
+            if not ani or aniType == MenuAnimationType.NONE or not can_animate(self):
+                manager.aniGroup.setCurrentTime(manager.aniGroup.duration())
+                return
+            for motion in (manager.ani, manager.opacityAni):
+                motion.setDuration(120)
+                motion.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        def _menu_hide(self, event):
+            # ComboBoxMenu 关闭后会销毁 view，先停掉仍会更新 viewport 的动画。
+            group = getattr(getattr(self, "aniManager", None), "aniGroup", None)
+            if group is not None:
+                group.stop()
+            _orig_hide(self, event)
 
         RoundMenu.setStyle = _set_style
         RoundMenu.__init__ = _slim_init
-        RoundMenu.exec = _no_ani_exec
+        RoundMenu.exec = _menu_exec
+        RoundMenu.hideEvent = _menu_hide
     except Exception:
         pass
 
@@ -1005,6 +1024,8 @@ def _patch_tool_tip() -> None:
     与 _patch_round_menu patch RoundMenu.__init__ 的方式对称。
     """
     try:
+        from PyQt6.QtCore import QEasingCurve
+        from PyQt6.QtWidgets import QStyle
         from qfluentwidgets.components.widgets.tool_tip import ToolTip
         _orig_init = ToolTip.__init__
 
@@ -1013,6 +1034,9 @@ def _patch_tool_tip() -> None:
             self.shadowEffect.setBlurRadius(2)
             self.shadowEffect.setOffset(0, 1)
             self.layout().setContentsMargins(1, 1, 1, 2)
+            animate = self.style().styleHint(QStyle.StyleHint.SH_Widget_Animate, None, self)
+            self.opacityAni.setDuration(100 if animate else 0)
+            self.opacityAni.setEasingCurve(QEasingCurve.Type.InOutSine)
 
         ToolTip.__init__ = _slim_init
     except Exception:

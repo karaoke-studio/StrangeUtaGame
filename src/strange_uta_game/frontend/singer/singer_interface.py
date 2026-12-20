@@ -37,8 +37,6 @@ from qfluentwidgets import (
     CheckBox,
     ComboBox,
     EditableComboBox,
-    PushButton,
-    PrimaryPushButton,
     RadioButton,
     LineEdit,
     ListWidget,
@@ -52,6 +50,11 @@ from qfluentwidgets import (
 )
 
 from typing import Optional, List, Set
+
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    PrimaryActionButton as PrimaryPushButton,
+)
 
 # 分组过滤哨兵：表示「只显示无分组演唱者」，与「全部」("") 区分
 _FILTER_NO_GROUP = "\x00nogroup"

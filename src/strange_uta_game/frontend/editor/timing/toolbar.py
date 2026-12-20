@@ -12,11 +12,14 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel
 from qfluentwidgets import (
     Action,
     CaptionLabel,
-    DropDownPushButton,
     FluentIcon as FIF,
     LineEdit,
-    PushButton,
     RoundMenu,
+)
+
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    DropDownActionButton as DropDownPushButton,
 )
 
 

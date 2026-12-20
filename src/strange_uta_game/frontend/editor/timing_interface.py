@@ -40,8 +40,6 @@ from qfluentwidgets import (
 from qfluentwidgets import (
     InfoBar,
     InfoBarPosition,
-    PrimaryPushButton,
-    PushButton,
     StateToolTip,
     setCustomStyleSheet,
 )
@@ -84,6 +82,11 @@ from strange_uta_game.frontend.background_throttle import (
     ui_visible,
 )
 from strange_uta_game.frontend.theme import theme, ThemeColors
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    DropHighlight,
+    PrimaryActionButton as PrimaryPushButton,
+)
 from strange_uta_game.frontend.key_names import shifted_digit_key_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
@@ -109,6 +112,7 @@ from .timing import (
     TransportBar,
     _SentenceSnapshotCommand,
 )
+from .timing.file_loader import classify_supported_file
 
 __all__ = [
     "EditorInterface",
@@ -656,6 +660,8 @@ class EditorInterface(QWidget):
         )
         self.preview.installEventFilter(self)
         layout.addWidget(self.preview, stretch=1)
+        self._audio_drop = DropHighlight(self.timeline)
+        self._lyrics_drop = DropHighlight(self.preview)
 
         # 5) 底部打轴操作栏
         # 布局：[模式指示器] [打轴按钮] [清除按钮] <stretch> [快捷键提示]
@@ -1621,18 +1627,31 @@ class EditorInterface(QWidget):
 
     # ==================== 拖拽加载 ====================
 
+    def _highlight_drop(self, kinds: frozenset[str] = frozenset()) -> None:
+        self._audio_drop.set_active(not kinds.isdisjoint(("audio", "video", "project")))
+        self._lyrics_drop.set_active(not kinds.isdisjoint(("lyric", "project")))
+
     def dragEnterEvent(self, a0: Optional[QDragEnterEvent]):
         if a0 is None:
             return
         mime = a0.mimeData()
-        if mime is not None and mime.hasUrls():
-            for url in mime.urls():
-                if self._file_loader.can_accept_drop(url.toLocalFile()):
-                    a0.acceptProposedAction()
-                    return
-        a0.ignore()
+        urls = mime.urls() if mime is not None and mime.hasUrls() else ()
+        kinds = frozenset(
+            kind for url in urls
+            if (kind := classify_supported_file(url.toLocalFile())) is not None
+        )
+        self._highlight_drop(kinds)
+        if kinds:
+            a0.acceptProposedAction()
+        else:
+            a0.ignore()
+
+    def dragLeaveEvent(self, event):  # noqa: N802
+        self._highlight_drop()
+        super().dragLeaveEvent(event)
 
     def dropEvent(self, a0: Optional[QDropEvent]):
+        self._highlight_drop()
         if a0 is None:
             return
         mime = a0.mimeData()
@@ -9865,7 +9884,7 @@ class EditorInterface(QWidget):
         self._timing_error_signal.emit(error_type, message)
 
     def pause_poll_for_page_animation(self, duration_ms: int = 350) -> None:
-        """页面切换动画期间暂停位置拉取定时器。
+        """兼容仍需移动编辑器本体的宿主，SUG 自身切页不再暂停轮询。
 
         停止 timer 后，transport/timeline/preview 不会收到新的 setValue/update 调用，
         qfluentwidgets Slider 的内部动画也因此没有新目标追逐，会迅速收敛并停止重绘。
@@ -9967,11 +9986,9 @@ class EditorInterface(QWidget):
             position_ms = self._playback_range_end_ms
             self._timing_service.seek(position_ms)
 
-        # 页面切换动画期间（self.y() != 0）跳过 UI 重绘，避免与动画争抢导致
-        # 控件抖动；窗口隐藏时没人看得见，同样跳过（锁定终点生效时轮询保持
-        # 高频，但 tick 内只做检测不刷新控件）。位置读取和播放结束检测不受
-        # 影响，不影响打轴精度。
-        if self.y() == 0 and not self._position_poll_hidden():
+        # 换页时只移动快照，保持播放位置和锁定终点检测连续。窗口隐藏时
+        # 仍检测播放结束，但跳过控件刷新。
+        if not self._position_poll_hidden():
             if duration_ms != self._last_polled_duration_ms:
                 self.transport.set_duration(duration_ms)
                 self.timeline.set_duration(duration_ms)

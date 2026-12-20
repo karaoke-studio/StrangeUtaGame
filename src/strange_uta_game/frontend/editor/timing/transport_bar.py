@@ -9,9 +9,7 @@ from PyQt6.QtGui import QColor, QMouseEvent, QPainter, QPen, QPolygon, QWheelEve
 from PyQt6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel
 from qfluentwidgets import (
     CaptionLabel,
-    PrimaryToolButton,
     Slider,
-    ToolButton,
 )
 from qfluentwidgets import (
     FluentIcon as FIF,
@@ -23,6 +21,10 @@ from strange_uta_game.frontend.editor.timing.inline_edit_label import (
 )
 from strange_uta_game.frontend.editor.trackpad import WheelSteps
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import (
+    ActionToolButton as ToolButton,
+    PrimaryActionToolButton as PrimaryToolButton,
+)
 
 
 class PlaybackRangeSlider(Slider):

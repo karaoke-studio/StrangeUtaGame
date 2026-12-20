@@ -22,6 +22,7 @@ from PyQt6.QtCore import (
     QAbstractAnimation,
     QCoreApplication,
     QEasingCurve,
+    QEvent,
     QPointF,
     QRectF,
     QSize,
@@ -30,7 +31,7 @@ from PyQt6.QtCore import (
     QVariantAnimation,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -46,8 +47,6 @@ from PyQt6.QtWidgets import (
 from qfluentwidgets import (
     Dialog,
     LineEditMenu,
-    PrimaryPushButton,
-    PushButton,
     SimpleCardWidget,
     StrongBodyLabel,
     FluentIconBase,
@@ -57,7 +56,15 @@ from qfluentwidgets import (
 # TextEditMenu 未在包顶层导出，按库内部用法从子模块导入。
 from qfluentwidgets.components.widgets.menu import TextEditMenu
 
+from strange_uta_game.frontend.appearance import relative_luminance
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    FeedbackMotion,
+    HoverMotion,
+    PrimaryActionButton as PrimaryPushButton,
+    can_animate,
+)
 
 
 class ThemedMenuLineEdit(QLineEdit):
@@ -83,7 +90,7 @@ class ThemedMenuTextEdit(QTextEdit):
         TextEditMenu(self).exec(event.globalPos())
 
 
-class _WorkspaceSwitchItem(QAbstractButton):
+class _WorkspaceSwitchItem(HoverMotion, QAbstractButton):
     """药丸分段切换器中的单个自绘文字项。"""
 
     def __init__(
@@ -95,6 +102,7 @@ class _WorkspaceSwitchItem(QAbstractButton):
         super().__init__(parent)
         self._text = text
         self._icon = icon
+        self._icons: dict[bool, tuple[QColor, QIcon]] = {}
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -115,31 +123,64 @@ class _WorkspaceSwitchItem(QAbstractButton):
         return QSize(max(96, width), 26)
 
     def paintEvent(self, _event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        checked = self.isChecked()
-        foreground = QColor("#FFFFFF") if checked else theme.text_secondary
-        if not checked and self.underMouse():
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, 24 if theme.is_dark else 160))
-            painter.drawRoundedRect(QRectF(self.rect()), self.height() / 2, self.height() / 2)
-            foreground = theme.text_primary
+        owner = self.parentWidget()
+        moving = owner._animation.state() == QAbstractAnimation.State.Running
+        if not self.isEnabled():
+            normal = theme.text_disabled
+        elif self.underMouse():
+            normal = theme.text_primary
+        elif theme.is_dark:
+            normal = theme.text_secondary.lighter(113)
+        else:
+            normal = theme.text_secondary.darker(126)
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if not moving:
+                if not self.isChecked() and self.hover_progress():
+                    alpha = round((24 if theme.is_dark else 160) * self.hover_progress())
+                    painter.setPen(Qt.PenStyle.NoPen)
+                    painter.setBrush(QColor(255, 255, 255, alpha))
+                    radius = self.height() / 2
+                    painter.drawRoundedRect(QRectF(self.rect()), radius, radius)
+                foreground = owner.thumb_text_color() if self.isChecked() else normal
+                self._draw_content(painter, foreground, self.isChecked())
+                return
 
-        text_width = self.fontMetrics().horizontalAdvance(self._text)
+            # 选中状态已同步切换，字色却要跟着药丸边界走，包括滑过的中间项。
+            thumb = owner._current_thumb_rect().translated(-self.x(), -self.y())
+            bounds = QRectF(self.rect())
+            if not thumb.intersects(bounds):
+                self._draw_content(painter, normal, False)
+                return
+            selected = QPainterPath()
+            selected.addRoundedRect(thumb, thumb.height() / 2, thumb.height() / 2)
+            area = QPainterPath()
+            area.addRect(bounds)
+            painter.setClipPath(area.subtracted(selected))
+            self._draw_content(painter, normal, False)
+            painter.setClipPath(selected)
+            self._draw_content(painter, owner.thumb_text_color(), True)
+
+    def _draw_content(self, painter: QPainter, foreground: QColor, highlighted: bool) -> None:
+        font = QFont(self.font())
+        if self.isChecked():
+            font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        text_width = painter.fontMetrics().horizontalAdvance(self._text)
         content_width = text_width + (21 if self._icon is not None else 0)
         x = (self.width() - content_width) / 2
         if self._icon is not None:
             rect = QRectF(x, (self.height() - 15) / 2, 15, 15).toRect()
-            self._icon.icon(color=foreground).paint(
+            # 每项最多缓存两种前景，逐帧裁切时不重复解析和着色 SVG。
+            cached = self._icons.get(highlighted)
+            if cached is None or cached[0] != foreground:
+                cached = self._icons[highlighted] = (foreground, self._icon.icon(color=foreground))
+            cached[1].paint(
                 painter, rect, Qt.AlignmentFlag.AlignCenter,
                 QIcon.Mode.Normal, QIcon.State.On,
             )
             x += 21
 
-        font = QFont(self.font())
-        if checked:
-            font.setWeight(QFont.Weight.DemiBold)
-        painter.setFont(font)
         painter.setPen(foreground)
         painter.drawText(
             QRectF(x, 0, text_width + 2, self.height()),
@@ -161,15 +202,10 @@ class WorkspaceSwitcher(QWidget):
         self._current_key: Optional[str] = None
         self._group = QButtonGroup(self)
         self._group.setExclusive(True)
-        self._thumb_from = QRectF()
-        self._thumb_to = QRectF()
-        self._thumb_progress = 1.0
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(180)
-        self._animation.setStartValue(0.0)
-        self._animation.setEndValue(1.0)
         self._animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._animation.valueChanged.connect(self._on_animation_value)
+        self._animation.valueChanged.connect(self._repaint_items)
         # 所有颜色均从 SUG ThemeManager 实时读取；主题切换后主动重绘，
         # 保证深色/浅色模式无需再次悬停或切换选项就立即更新。
         theme.changed.connect(self._on_theme_changed)
@@ -210,75 +246,68 @@ class WorkspaceSwitcher(QWidget):
     def setCurrentItem(self, routeKey: Optional[str]) -> None:
         if routeKey is None or routeKey not in self._items or routeKey == self._current_key:
             return
-        self._apply_current(routeKey, animate=self.isVisible())
+        self._apply_current(routeKey, animate=can_animate(self))
 
     def currentRouteKey(self) -> Optional[str]:
         return self._current_key
 
     def _apply_current(self, routeKey: str, *, animate: bool) -> None:
-        previous_key = self._current_key
+        start = self._current_thumb_rect()
+        self._animation.stop()
         self._current_key = routeKey
         self._items[routeKey].setChecked(True)
         target = QRectF(self._items[routeKey].geometry())
-        if animate and previous_key is not None:
-            self._thumb_from = self._current_thumb_rect()
-            self._thumb_to = target
-            self._animation.stop()
+        if animate and start.isValid() and start != target:
+            self._animation.setStartValue(start)
+            self._animation.setEndValue(target)
             self._animation.start()
-        else:
-            self._animation.stop()
-            self._thumb_to = target
-            self._thumb_progress = 1.0
-        for item in self._items.values():
-            item.update()
-        self.update()
+        self._repaint_items()
         self.currentItemChanged.emit(routeKey)
 
     def _current_thumb_rect(self) -> QRectF:
-        if self._thumb_progress >= 1.0 or not self._thumb_from.isValid():
-            return QRectF(self._thumb_to)
-        t = self._thumb_progress
-        a, b = self._thumb_from, self._thumb_to
-        return QRectF(
-            a.x() + (b.x() - a.x()) * t,
-            a.y() + (b.y() - a.y()) * t,
-            a.width() + (b.width() - a.width()) * t,
-            a.height() + (b.height() - a.height()) * t,
-        )
+        if self._animation.state() == QAbstractAnimation.State.Running:
+            return self._animation.currentValue()
+        if self._current_key is None:
+            return QRectF()
+        return QRectF(self._items[self._current_key].geometry())
 
-    def _on_animation_value(self, value) -> None:
-        self._thumb_progress = float(value)
-        self.update()
+    def thumb_text_color(self) -> QColor:
+        if not self.isEnabled():
+            return theme.text_secondary
+        # Fluent 会在深色模式下提亮强调色，且独立版允许任意自选色。
+        return QColor("#000000" if relative_luminance(themeColor()) > 0.18 else "#FFFFFF")
 
-    def _on_theme_changed(self) -> None:
+    def _repaint_items(self) -> None:
         for item in self._items.values():
             item.update()
         self.update()
 
-    def _snap_thumb_to_current(self) -> None:
-        if self._animation.state() == QAbstractAnimation.State.Running or self._current_key is None:
-            return
-        target = QRectF(self._items[self._current_key].geometry())
-        if target != self._thumb_to or self._thumb_progress < 1.0:
-            self._thumb_to = target
-            self._thumb_progress = 1.0
-            self.update()
+    def _on_theme_changed(self) -> None:
+        self._animation.stop()
+        self._repaint_items()
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self._animation.stop()
+        super().hideEvent(event)
 
     def resizeEvent(self, event) -> None:
+        self._animation.stop()
         super().resizeEvent(event)
-        self._snap_thumb_to_current()
 
-    def showEvent(self, event) -> None:
-        super().showEvent(event)
-        self._snap_thumb_to_current()
+    def changeEvent(self, event) -> None:  # noqa: N802
+        if event.type() in (QEvent.Type.EnabledChange, QEvent.Type.LanguageChange):
+            self._animation.stop()
+        super().changeEvent(event)
 
     def paintEvent(self, _event) -> None:
-        self._snap_thumb_to_current()
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         track = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        recess = QLinearGradient(track.topLeft(), track.bottomLeft())
+        recess.setColorAt(0, theme.bg_secondary.darker(109 if theme.is_dark else 103))
+        recess.setColorAt(0.5, theme.bg_secondary)
         painter.setPen(theme.border_primary)
-        painter.setBrush(theme.bg_secondary)
+        painter.setBrush(recess)
         painter.drawRoundedRect(track, self.height() / 2, self.height() / 2)
         thumb = self._current_thumb_rect()
         if thumb.isValid() and thumb.width() > 0:
@@ -287,7 +316,11 @@ class WorkspaceSwitcher(QWidget):
             painter.setBrush(QColor(0, 0, 0, 26))
             painter.drawRoundedRect(thumb.adjusted(0, 1, 0, 1.5), radius, radius)
             # 这里跟随 themeColor()，不能误用时间轴专用的青色 accent_primary。
-            painter.setBrush(themeColor())
+            accent = themeColor() if self.isEnabled() else theme.border_primary
+            highlight = QLinearGradient(thumb.topLeft(), thumb.bottomLeft())
+            highlight.setColorAt(0, accent.lighter(115))
+            highlight.setColorAt(0.32, accent)
+            painter.setBrush(highlight)
             painter.drawRoundedRect(thumb, radius, radius)
 
 
@@ -361,9 +394,11 @@ class RangeSlider(QWidget):
         self._low = 0.0
         self._high = 1.0
         self._dragging: Optional[str] = None
+        self._hovered: str | None = None
+        self._handle_motion = {key: FeedbackMotion(self, 100) for key in ("low", "high")}
         self.setFixedHeight(22)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setMouseTracking(False)
+        self.setMouseTracking(True)
         # 自绘控件不随 QSS 自动刷新：主题（明暗）切换与 qfluentwidgets 强调色
         # 变化都要显式重绘，颜色在 paintEvent 里现取现用（与 WaveformDisplay
         # 挂 theme.changed 的模式一致；themeColorChanged 覆盖单独改强调色）
@@ -448,6 +483,36 @@ class RangeSlider(QWidget):
 
     # ── 交互 ──
 
+    def _hover_handle(self, x: float | None) -> None:
+        handle = None
+        if x is not None and self.isEnabled():
+            left = abs(x - self._value_to_x(self._low))
+            right = abs(x - self._value_to_x(self._high))
+            if min(left, right) <= self._PICK_RADIUS:
+                handle = "low" if left <= right else "high"
+        if handle != self._hovered:
+            self._hovered = handle
+            for key, motion in self._handle_motion.items():
+                motion.set_active(key == handle)
+
+    def leaveEvent(self, event) -> None:  # noqa: N802
+        self._hover_handle(None)
+        super().leaveEvent(event)
+
+    def _reset_feedback(self) -> None:
+        self._dragging = self._hovered = None
+        for motion in self._handle_motion.values():
+            motion.set_active(False, animate=False)
+
+    def hideEvent(self, event) -> None:  # noqa: N802
+        self._reset_feedback()
+        super().hideEvent(event)
+
+    def changeEvent(self, event) -> None:  # noqa: N802
+        if event.type() == QEvent.Type.EnabledChange and not self.isEnabled():
+            self._reset_feedback()
+        super().changeEvent(event)
+
     def mousePressEvent(self, event) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
             super().mousePressEvent(event)
@@ -469,6 +534,7 @@ class RangeSlider(QWidget):
 
     def mouseMoveEvent(self, event) -> None:
         if self._dragging is None:
+            self._hover_handle(float(event.position().x()))
             super().mouseMoveEvent(event)
             return
         self._set_handle(self._dragging, self._x_to_value(float(event.position().x())))
@@ -477,6 +543,9 @@ class RangeSlider(QWidget):
     def mouseReleaseEvent(self, event) -> None:
         if self._dragging is not None:
             self._dragging = None
+            inside = self.rect().contains(event.pos())
+            self._hover_handle(event.position().x() if inside else None)
+            self.update()
             self.rangeCommitted.emit(self._low, self._high)
             return
         super().mouseReleaseEvent(event)
@@ -489,7 +558,7 @@ class RangeSlider(QWidget):
         - 轨道底色：深色 rgba(255,255,255,115) / 浅色 rgba(0,0,0,100)；
         - 选中段：themeColor；
         - 手柄外圈：深色 (69,69,69) / 浅色白（描边黑 90/25）；
-          内圈 themeColor 半径 5。
+          内圈 themeColor 半径 5，悬停放大至 6，拖动时缩至 4。
         颜色在 paint 时现取（isDarkTheme/themeColor），主题切换经
         __init__ 挂的 theme.changed / themeColorChanged 触发重绘。
         禁用态整体降透明度（随所在 FluentGroupBox 一起被禁用时与
@@ -521,14 +590,19 @@ class RangeSlider(QWidget):
                             Qt.PenCapStyle.RoundCap))
         painter.drawLine(QPointF(low_x, cy), QPointF(high_x, cy))
 
-        # 手柄：外圈（同 SliderHandle）+ 内圈 themeColor
-        for x in (low_x, high_x):
+        # 两柄接近时把正在操作的一个画在上层。只改变内圈半径，
+        # 命中范围、坐标映射和提交信号仍跟随真实数值。
+        handles = (("low", low_x), ("high", high_x))
+        if (self._dragging or self._hovered) == "low":
+            handles = handles[::-1]
+        for key, x in handles:
             painter.setPen(QPen(outer_pen, 1))
             painter.setBrush(outer)
             painter.drawEllipse(QPointF(x, cy), float(self._HANDLE_R), float(self._HANDLE_R))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(accent)
-            painter.drawEllipse(QPointF(x, cy), 5.0, 5.0)
+            radius = 4.0 if key == self._dragging else 5.0 + self._handle_motion[key].currentValue()
+            painter.drawEllipse(QPointF(x, cy), radius, radius)
 
 
 def make_message_box(

@@ -1002,6 +1002,62 @@ class TestVideoLoadFfmpegHintContract:
         assert "设置 → 关于/语言" in str(ei.value)
 
 
+def test_embedded_sidebar_slides_vertically_and_settings_tabs_horizontally(
+    qtbot, qapp, monkeypatch, reset_default_provider
+):
+    from unittest.mock import MagicMock
+
+    from PyQt6.QtCore import QPoint, Qt
+    from PyQt6.QtTest import QTest
+    from PyQt6.QtWidgets import QVBoxLayout, QWidget
+
+    from strange_uta_game.frontend import main_window
+    from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+    from strange_uta_game.frontend.main_window import MainWindow
+    from strange_uta_game.frontend.ui_motion import _TransitionLayer
+
+    audio = MagicMock()
+    audio.is_playing.return_value = False
+    audio.get_position_ms.return_value = audio.get_duration_ms.return_value = 0
+    monkeypatch.setattr(main_window, "install_crash_guard", lambda app: None)
+    monkeypatch.setattr(main_window, "install_non_modal_dialog_policy", lambda app: None)
+    monkeypatch.setattr(main_window, "set_visibility_override", lambda visible: None)
+    monkeypatch.setattr(MainWindow, "_make_audio_engine", lambda self: audio)
+    monkeypatch.setattr(MainWindow, "_setup_default_output_device_monitor", lambda self: None)
+    monkeypatch.setattr(MainWindow, "_clear_llm_logs", lambda self: None)
+    monkeypatch.setattr(MainWindow, "_schedule_network_dict_auto_update", lambda self: None)
+    monkeypatch.setattr(EditorInterface, "_init_keysound", lambda self: None)
+    host = QWidget()
+    qtbot.addWidget(host)
+    host.resize(1300, 800)
+    window = MainWindow.for_embedding(host, settings_provider=MockProvider())
+    QVBoxLayout(host).addWidget(window)
+    host.show()
+    window.show()
+    qapp.processEvents()
+    settings = window.settingInterface
+    try:
+        for page, sign in ((settings, 1), (window.editorInterface, -1)):
+            button = window.navigationInterface.widget(page.objectName())
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+            qapp.processEvents()
+            view = window.stackedWidget.view
+            layer = view.findChild(
+                _TransitionLayer, options=Qt.FindChildOption.FindDirectChildrenOnly
+            )
+            assert view.currentWidget() is page and page.pos() == QPoint()
+            assert layer.isVisible() and layer._slide.x() == 0 and sign * layer._slide.y() > 0
+            layer.motion.setCurrentTime(layer.motion.duration())
+            if page is settings:
+                QTest.mouseClick(settings.pivot.widget("ui"), Qt.MouseButton.LeftButton)
+                qapp.processEvents()
+                tab = settings.stackedWidget.findChild(_TransitionLayer)
+                assert tab.isVisible() and tab._slide.y() == 0 and tab._slide.x() > 0
+                tab.motion.setCurrentTime(tab.motion.duration())
+    finally:
+        window.close()
+
+
 class TestEmbeddedThemeContract:
     """主题反向写入禁令：embedded 下 SUG 不能改全局 qfluentwidgets Theme，
     也不能掀翻 QApplication palette —— 这两个都归宿主独占。
@@ -1015,6 +1071,57 @@ class TestEmbeddedThemeContract:
         from strange_uta_game.frontend.settings.settings_interface import SettingsInterface
         si = SettingsInterface(settings_provider=provider)
         return si
+
+    @pytest.mark.parametrize("bridge", ["explicit", "default", "none"])
+    def test_host_theme_change_never_starts_a_second_transition(
+        self, qtbot, qapp, monkeypatch, reset_default_provider, bridge
+    ):
+        from PyQt6.QtTest import QSignalSpy
+        from PyQt6.QtWidgets import QVBoxLayout, QWidget
+
+        from strange_uta_game.frontend import appearance, ui_motion
+        from strange_uta_game.frontend.settings.settings_interface import (
+            SettingsInterface,
+        )
+        from strange_uta_game.frontend.theme import ThemeMode, theme
+
+        provider = MockProvider()
+        if bridge == "default":
+            AppSettings.set_default_provider(provider)
+        kwargs = {
+            "explicit": {"settings_provider": provider},
+            "default": {},
+            "none": {"embedded": True},
+        }[bridge]
+        host = QWidget()
+        qtbot.addWidget(host)
+        host.resize(1100, 740)
+        local_applies = []
+        monkeypatch.setattr(appearance, "apply_appearance", local_applies.append)
+        settings = SettingsInterface(host, **kwargs)
+        QVBoxLayout(host).addWidget(settings)
+        settings.switch_to_tab("ui")
+        host.show()
+        qapp.processEvents()
+        page = settings.uiInterface
+        assert page.card_theme.isHidden() and page.card_accent.isHidden()
+
+        original = theme.mode
+        changed = QSignalSpy(theme.changed)
+        try:
+            # 宿主更新共享主题，SUG 重新读取自己的配置、处理控件信号时不能再换肤。
+            theme.mode = ThemeMode.LIGHT if theme.is_dark else ThemeMode.DARK
+            settings.reload_from_disk()
+            page.card_theme.setCurrentIndex(2 if page.card_theme.currentIndex() != 2 else 1)
+            page.card_accent.setCurrentIndex(2)
+            page._save_appearance()
+            qapp.processEvents()
+            assert len(changed) == 1
+            assert not local_applies
+            assert not page._appearance_timer.isActive()
+            assert not host.findChildren(ui_motion._TransitionLayer)
+        finally:
+            theme.mode = original
 
     def test_apply_theme_setting_noop_in_embedded(self, qapp):
         """embedded + 任何 ui.theme 值，调 _apply_theme_setting 不应：

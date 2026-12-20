@@ -6,13 +6,14 @@ from PyQt6.QtCore import QSignalBlocker, Qt, QTimer
 from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtWidgets import QColorDialog
 from qfluentwidgets import FluentIcon as FIF
-from qfluentwidgets import PushButton, SettingCard, SettingCardGroup
+from qfluentwidgets import SettingCard, SettingCardGroup
 
 from strange_uta_game.frontend.appearance import (
     UI_ACCENTS,
     accent_color,
     normalize_ui_accent,
 )
+from strange_uta_game.frontend.ui_motion import ActionButton as PushButton, transition
 from strange_uta_game.messages import translate_noop
 from strange_uta_game.frontend.font_utils import (
     DEFAULT_FONT_FAMILY,
@@ -295,7 +296,9 @@ class UISubInterface(SubSettingInterface):
         from strange_uta_game.frontend.appearance import apply_appearance
         self._collect_appearance(s)
         s.save()
-        apply_appearance(s)
+        # 只为独立版用户主动换肤做过渡，启动、预载和宿主换肤不抓取窗口。
+        with transition(self.window(), origin=self.card_theme.combo):
+            apply_appearance(s)
 
     def _collect_appearance(self, s):
         if self._owns_appearance:

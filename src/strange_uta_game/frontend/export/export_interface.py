@@ -19,8 +19,6 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import QEvent, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from qfluentwidgets import (
-    PushButton,
-    PrimaryPushButton,
     LineEdit,
     InfoBar,
     InfoBarPosition,
@@ -63,6 +61,10 @@ from strange_uta_game.frontend.settings.settings_interface import (
     NicokaraTagsDialog,
 )
 from strange_uta_game.frontend.theme import theme as _theme
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    PrimaryActionButton as PrimaryPushButton,
+)
 from strange_uta_game.frontend.fluent_widgets import (
     FluentGroupBox,
     ThemedMenuTextEdit,
@@ -579,11 +581,12 @@ class ExportInterface(QWidget):
         setting_iface = self._get_setting_interface()
         if setting_iface is None:
             return
+        # 先在隐藏的设置页选好目标，切主页面时只生成一次正确的入场快照。
+        setting_iface.switch_to_tab("auto_check")
         window = setting_iface.window()
         switch = getattr(window, "switchTo", None)
         if callable(switch):
             switch(setting_iface)
-        setting_iface.switch_to_tab("auto_check")
         auto_check_iface = getattr(setting_iface, "autoCheckInterface", None)
         if auto_check_iface is not None and hasattr(
             auto_check_iface, "focus_romaji_style_card"

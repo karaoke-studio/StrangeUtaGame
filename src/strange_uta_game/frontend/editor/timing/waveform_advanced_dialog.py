@@ -47,7 +47,6 @@ from qfluentwidgets import (
     CaptionLabel,
     ComboBox,
     DoubleSpinBox,
-    PushButton,
     RadioButton,
     ScrollArea,
     SegmentedWidget,
@@ -58,6 +57,7 @@ from strange_uta_game.backend.infrastructure.audio.spectrum import (
     SPECTRUM_COLORMAPS,
     first_sound_ms,
 )
+from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
 from strange_uta_game.frontend.fluent_widgets import (
     FluentGroupBox,
     RangeSlider,
@@ -469,6 +469,10 @@ class WaveformAdvancedDialog(QDialog):
         self._common_group.contentLayout.addWidget(self._grid_settings)
         self._common_group.contentLayout.addWidget(self._tag_settings)
 
+        # 隐藏一组参数后，滚动区下一轮布局才会收紧卡片。让多余空间留在
+        # 底部，避免切换过程中标题和导航条先下跳一帧再回到原位。
+        for group in (self._mode_group, self._common_group):
+            group.layout().setAlignment(Qt.AlignmentFlag.AlignTop)
         content_layout.addWidget(self._mode_group)
         content_layout.addWidget(self._common_group)
         content_layout.addStretch(1)

@@ -27,6 +27,7 @@ from strange_uta_game.backend.domain import Project
 from strange_uta_game.frontend.background_throttle import set_visibility_override
 from strange_uta_game.frontend.project_store import ProjectStore
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import sync_indicator, transition
 from strange_uta_game.frontend.dialog_policy import install_non_modal_dialog_policy
 from strange_uta_game.frontend.crash_guard import install_crash_guard
 from strange_uta_game.frontend.fluent_widgets import message_choice, message_question
@@ -832,6 +833,8 @@ class MainWindow(MSFluentWindow):
 
     def _init_navigation(self):
         """初始化侧边栏导航"""
+        # 页面始终留在布局的最终位置，由快照层负责过渡。
+        self.stackedWidget.setAnimationEnabled(False)
         self.addSubInterface(self.editorInterface, FIF.PLAY, self.tr("打轴"))
         self.addSubInterface(self.exportInterface, FIF.SHARE, self.tr("导出"))
         self.addSubInterface(self.singerInterface, FIF.PEOPLE, self.tr("演唱者"))
@@ -852,11 +855,6 @@ class MainWindow(MSFluentWindow):
     def switchTo(self, interface):
         """切换标签页"""
         self._pause_playback_when_leaving(interface)
-        # 重置目标页面的 y 坐标，防止动画被打断时 widget 残留偏移，导致下次动画越来越快
-        interface.move(interface.x(), 0)
-        # 切换到打轴界面时暂停位置拉取，避免 60fps 刷新与切换动画竞争导致控件抖动
-        if hasattr(self, "editorInterface") and interface is self.editorInterface:
-            self.editorInterface.pause_poll_for_page_animation()
         # 切换到设置界面时从磁盘重新加载配置
         if hasattr(self, "settingInterface") and interface is self.settingInterface:
             self.settingInterface.reload_from_disk(refresh_on_show=True)
@@ -865,7 +863,12 @@ class MainWindow(MSFluentWindow):
             self.exportInterface._sync_default_format()
             self.exportInterface._sync_default_output_dir()
         self._current_interface = interface
-        super().switchTo(interface)
+        stack = self.stackedWidget
+        direction = stack.indexOf(interface) - stack.currentIndex()
+        with transition(stack.view, direction, orientation=Qt.Orientation.Vertical):
+            super().switchTo(interface)
+            nav = self.navigationInterface
+            sync_indicator(nav, nav.indicator.scaleSlideAni)
 
     def _pause_playback_when_leaving(self, interface) -> None:
         """按设置在离开打轴页时暂停正在播放的音乐。"""
