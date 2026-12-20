@@ -57,6 +57,7 @@ from strange_uta_game.backend.application import AutoCheckService
 from strange_uta_game.backend.infrastructure.parsers.text_splitter import (
     CharType,
 )
+from strange_uta_game.frontend.editor.trackpad import WheelSteps
 from strange_uta_game.frontend.fluent_widgets import message_choice
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
@@ -130,10 +131,11 @@ class LineNumberPlainTextEdit(QPlainTextEdit):
     行号即文本块编号（每行对应一条 Sentence），从 1 起。
     """
 
-    zoom_requested = pyqtSignal(int)  # Alt+滚轮缩放：+1 放大 / -1 缩小
+    zoom_requested = pyqtSignal(int)  # Alt+滚动调整字号，单位为 pt
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._zoom_wheel = WheelSteps()
         self._show_ch_width = True
         # 字宽（ch）统计专用度量：跟随卡拉OK主文字字体，与编辑器显示字体解耦。
         # None 表示尚未设置，回退到编辑器自身 fontMetrics。
@@ -282,12 +284,9 @@ class LineNumberPlainTextEdit(QPlainTextEdit):
         （angleDelta().x()），故需同时读取 x/y，否则 y 恒为 0、缩放失效。
         """
         if event.modifiers() & Qt.KeyboardModifier.AltModifier:
-            ad = event.angleDelta()
-            delta = ad.y() or ad.x()
-            if delta > 0:
-                self.zoom_requested.emit(1)
-            elif delta < 0:
-                self.zoom_requested.emit(-1)
+            steps = self._zoom_wheel.steps(event)
+            if steps:
+                self.zoom_requested.emit(steps)
             event.accept()
             return
         super().wheelEvent(event)

@@ -21,6 +21,7 @@ from qfluentwidgets.components.widgets.slider import SliderHandle as _SliderHand
 from strange_uta_game.frontend.editor.timing.inline_edit_label import (
     InlineEditableCaptionLabel,
 )
+from strange_uta_game.frontend.editor.trackpad import WheelSteps
 from strange_uta_game.frontend.theme import theme
 
 
@@ -98,6 +99,7 @@ class WheelSpeedSlider(Slider):
     ):
         super().__init__(orientation, parent)
         self._default_value = default_value
+        self._wheel = WheelSteps()
 
     def _postInit(self):
         self.handle = _ResetHandle(self)
@@ -120,13 +122,12 @@ class WheelSpeedSlider(Slider):
     def wheelEvent(self, event: QWheelEvent | None) -> None:
         if event is None:
             return
-        delta = event.angleDelta().y() or event.angleDelta().x()
-        if delta == 0:
+        steps = self._wheel.steps(event)
+        if steps is None:
             event.ignore()
             return
-        step = self.singleStep() or 5
-        value = self.value() + (step if delta > 0 else -step)
-        self.setValue(max(self.minimum(), min(self.maximum(), value)))
+        if steps:
+            self.setValue(self.value() + steps * (self.singleStep() or 5))
         event.accept()
 
 

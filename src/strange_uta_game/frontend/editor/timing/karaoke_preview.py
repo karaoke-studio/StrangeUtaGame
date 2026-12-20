@@ -36,6 +36,7 @@ from strange_uta_game.backend.domain.graphemes import (
     offset_to_index,
     truncate_graphemes,
 )
+from strange_uta_game.frontend.editor.trackpad import ScrollGesture, is_trackpad_scroll
 from strange_uta_game.frontend.perf_log import (
     log_elapsed,
     log_slow_method,
@@ -536,24 +537,16 @@ def _weighted_wipe_windows(
     return windows
 
 
-class _AltWheelScrollBar(QScrollBar):
-    """A horizontal scrollbar that leaves an unmodified wheel to its parent."""
+class _PreviewScrollBar(QScrollBar):
+    """触控板和横向条上的滚轮都交给预览区，避免跨过滚动条时改变滚动方式。"""
 
     def wheelEvent(self, event: QWheelEvent | None) -> None:  # noqa: N802
         if event is None:
             return
-        if event.modifiers() & Qt.KeyboardModifier.AltModifier:
-            angle = event.angleDelta()
-            delta = angle.y() or angle.x()
-            if delta:
-                steps = delta / 120.0
-                self.setValue(
-                    int(round(self.value() - steps * self.singleStep()))
-                )
-            event.accept()
-        else:
+        if self.orientation() == Qt.Orientation.Horizontal or is_trackpad_scroll(event):
             event.ignore()
-
+        else:
+            super().wheelEvent(event)
 
 class KaraokePreview(QWidget):
     """多行歌词预览，带逐字高亮、注音显示和滚动支持。
@@ -748,17 +741,18 @@ class KaraokePreview(QWidget):
         self._current_switch_idx: int = 0  # 当前快照位置
         self._SCROLL_SCALE = 1000  # 滚动条精度缩放因子（1行=1000单位）
 
+        self._trackpad = ScrollGesture()
+
         # 右侧纵向滚动条，用于快速浏览整个歌词预览
-        self._scrollbar = QScrollBar(Qt.Orientation.Vertical, self)
+        self._scrollbar = _PreviewScrollBar(Qt.Orientation.Vertical, self)
         self._scrollbar.setVisible(False)
         self._scrollbar.valueChanged.connect(self._on_scrollbar_changed)
         self._scrollbar.setSingleStep(self._SCROLL_SCALE)      # 点击箭头 = 1行
         self._scrollbar.setPageStep(self._SCROLL_SCALE * 5)     # 点击轨道 = 5行
         self._SCROLLBAR_WIDTH = 14
 
-        # 底部横向滚动条：仅当实际排版超出文本视口时出现。普通滚轮仍归
-        # 纵向歌词浏览使用；Alt+滚轮才改变此滚动条。
-        self._horizontal_scrollbar = _AltWheelScrollBar(
+        # 内容超宽时可用双指横滑或 Alt+滚轮浏览长行。
+        self._horizontal_scrollbar = _PreviewScrollBar(
             Qt.Orientation.Horizontal, self
         )
         self._horizontal_scrollbar.setVisible(False)
@@ -2144,10 +2138,23 @@ class KaraokePreview(QWidget):
     # ---- 滚动 ----
 
     def wheelEvent(self, a0):
-        """普通滚轮纵向浏览歌词；Alt+滚轮横向浏览长行。"""
+        """双指按主轴浏览歌词，鼠标用 Alt+滚轮横向浏览长行。"""
         if not a0 or not self._project or not self._project.sentences:
             return
-        if a0.modifiers() & Qt.KeyboardModifier.AltModifier:
+        alt = a0.modifiers() & Qt.KeyboardModifier.AltModifier
+        if is_trackpad_scroll(a0):
+            dx, dy = self._trackpad.pixels(a0)
+            if dx or alt:
+                bar = self._horizontal_scrollbar
+                delta = round(dx or dy)
+                if bar.isVisible() and delta:
+                    self._suspend_auto_scroll()
+                    bar.setValue(bar.value() - delta)
+            elif dy:
+                self.autoscroll_scroll_by(-dy)
+            a0.accept()
+            return
+        if alt:
             if self._horizontal_scrollbar.isVisible():
                 angle = a0.angleDelta()
                 delta = angle.y() or angle.x()
@@ -2176,7 +2183,7 @@ class KaraokePreview(QWidget):
         return bool(self._project and len(self._project.sentences) > 1)
 
     def autoscroll_scroll_by(self, pixels: float) -> None:
-        """中键自动滚动：按像素纵向浏览歌词，与滚轮一样挂起自动跟随。"""
+        """中键自动滚动和触控板按像素纵向浏览歌词，挂起自动跟随。"""
         if not self.autoscroll_can_scroll() or self.height() <= 0:
             return
         line_height = self.height() / max(1, self._visible_lines)

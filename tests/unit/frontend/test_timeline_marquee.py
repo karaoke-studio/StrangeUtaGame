@@ -8,14 +8,17 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QSize, Qt
+from PyQt6.QtCore import QEvent, QPointF, QSize, Qt
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QResizeEvent
 
+from strange_uta_game.frontend.editor import trackpad
 from strange_uta_game.frontend.editor.timing.timeline_widget import WaveformDisplay
+
+from ._wheel import pinch_event, wheel_event
 
 
 class _MouseEvent:
-    """模拟 QMouseEvent 的最小接口（与 test_timeline_wheel 的 _WheelEvent 同范式）。
+    """模拟 QMouseEvent 的最小接口。
 
     release 事件按真实 Qt 语义传 ``buttons=NoButton``（button 仍是 LeftButton）。
     """
@@ -54,32 +57,6 @@ class _MouseEvent:
 
     def ignore(self) -> None:
         pass
-
-
-class _WheelEvent:
-    def __init__(self, delta: int, *, ctrl: bool = False, x: float = 500.0):
-        self._delta = delta
-        self._ctrl = ctrl
-        self._x = x
-        self.accepted = False
-        self.ignored = False
-
-    def angleDelta(self) -> QPoint:  # noqa: N802 - 模拟 Qt 事件接口
-        return QPoint(0, self._delta)
-
-    def modifiers(self) -> Qt.KeyboardModifier:
-        if self._ctrl:
-            return Qt.KeyboardModifier.ControlModifier
-        return Qt.KeyboardModifier.NoModifier
-
-    def position(self) -> QPointF:
-        return QPointF(self._x, 0.0)
-
-    def accept(self) -> None:
-        self.accepted = True
-
-    def ignore(self) -> None:
-        self.ignored = True
 
 
 def _display(*, width: int = 1000, height: int = 120) -> WaveformDisplay:
@@ -732,15 +709,39 @@ def test_marquee_ignores_wheel(qapp):
     display.mousePressEvent(_MouseEvent(450, 60, ctrl=True))
     display.mouseMoveEvent(_MouseEvent(200, 60, ctrl=True))
 
-    event = _WheelEvent(120, ctrl=True, x=500.0)
+    event = wheel_event(
+        angle=(0, 120), modifiers=Qt.KeyboardModifier.ControlModifier, x=500.0
+    )
     display.wheelEvent(event)
 
-    assert event.ignored is True
+    assert not event.isAccepted()
     assert display._zoom_factor == 4.0
     assert display._scroll_position == 0.5
 
     display.mouseReleaseEvent(_release(200, 60))
 
+
+@pytest.mark.parametrize("marquee", [True, False], ids=["marquee", "tag-drag"])
+def test_trackpad_cannot_move_the_view_during_selection(qapp, monkeypatch, marquee):
+    monkeypatch.setattr(trackpad, "IS_MACOS", True)
+    display = _display()
+    display.set_time_tags(_tags())
+    display.set_zoom(2.0)
+    display.set_scroll_position(0.1)
+    _render(display)
+    # 2000ms 的把手位于 x=200，按 Ctrl 拖动框选，不按则拖动把手。
+    display.mousePressEvent(_MouseEvent(200, 60, ctrl=marquee))
+    display.mouseMoveEvent(_MouseEvent(300, 60, ctrl=marquee))
+    if marquee:
+        assert display._marquee_active
+    else:
+        assert display._is_dragging_tags
+
+    display.wheelEvent(wheel_event(pixels=(-40, 0)))
+    qapp.sendEvent(display, pinch_event(display, 0.25))
+    assert display._zoom_factor == 2.0
+    assert display._scroll_position == 0.1
+    display.mouseReleaseEvent(_release(300, 60, ctrl=marquee))
 
 def test_resize_cancels_marquee(qapp):
     display = _display()

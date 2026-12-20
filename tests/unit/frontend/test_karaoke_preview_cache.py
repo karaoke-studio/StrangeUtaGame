@@ -1,13 +1,15 @@
 from __future__ import annotations
 
 
-
 import pytest
-from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.domain import Character, Project, Ruby, RubyPart, Sentence, Singer
+from strange_uta_game.frontend.editor import trackpad
 from strange_uta_game.frontend.editor.timing import karaoke_preview as preview_module
+
+from ._wheel import wheel_event
 
 
 @pytest.fixture(scope="module")
@@ -719,22 +721,6 @@ def _plain_project(line_count: int, chars_per_line: int) -> Project:
     return Project(singers=[singer], sentences=sentences)
 
 
-class _WheelEvent:
-    def __init__(self, delta: int, modifiers=Qt.KeyboardModifier.NoModifier):
-        self._delta = delta
-        self._modifiers = modifiers
-        self.accepted = False
-
-    def modifiers(self):
-        return self._modifiers
-
-    def angleDelta(self):
-        return QPoint(0, self._delta)
-
-    def accept(self):
-        self.accepted = True
-
-
 def test_horizontal_scrollbar_only_appears_for_overflow(qapp, monkeypatch):
     monkeypatch.setattr(preview_module, "theme", _DummyTheme())
     preview = preview_module.KaraokePreview()
@@ -762,19 +748,52 @@ def test_alt_wheel_scrolls_horizontally_without_using_vertical_scroll(
 
     horizontal_before = preview._horizontal_scrollbar.value()
     vertical_before = preview._scroll_center_line
-    alt_wheel = _WheelEvent(-120, Qt.KeyboardModifier.AltModifier)
+    alt_wheel = wheel_event(angle=(0, -120), modifiers=Qt.KeyboardModifier.AltModifier)
     preview.wheelEvent(alt_wheel)
 
-    assert alt_wheel.accepted
+    assert alt_wheel.isAccepted()
     assert preview._horizontal_scrollbar.value() > horizontal_before
     assert preview._scroll_center_line == vertical_before
 
     horizontal_after_alt = preview._horizontal_scrollbar.value()
-    preview.wheelEvent(_WheelEvent(-120))
+    preview.wheelEvent(wheel_event(angle=(0, -120)))
 
     assert preview._horizontal_scrollbar.value() == horizontal_after_alt
     assert preview._scroll_center_line == vertical_before + 1
 
+
+def test_trackpad_browses_long_lines_and_rows_independently(qapp, monkeypatch):
+    monkeypatch.setattr(trackpad, "IS_MACOS", True)
+    monkeypatch.setattr(preview_module, "theme", _DummyTheme())
+    preview = preview_module.KaraokePreview()
+    preview.resize(320, 400)
+    preview.show()
+    preview.set_project(_plain_project(line_count=8, chars_per_line=40))
+    bar = preview._horizontal_scrollbar
+    start = bar.value()
+    interactions = []
+    preview.user_interaction_during_auto_scroll.connect(
+        lambda: interactions.append(True)
+    )
+
+    preview.wheelEvent(wheel_event(pixels=(-23, -1), phase=Qt.ScrollPhase.ScrollBegin))
+    preview.wheelEvent(
+        wheel_event(pixels=(-2, -6), phase=Qt.ScrollPhase.ScrollMomentum)
+    )
+    preview.wheelEvent(wheel_event(phase=Qt.ScrollPhase.ScrollEnd))
+
+    assert bar.value() == start + 25
+    assert preview._scroll_center_line == 0
+    assert interactions
+
+    interactions.clear()
+    preview.wheelEvent(wheel_event(pixels=(-1, -15), phase=Qt.ScrollPhase.ScrollBegin))
+    assert preview._scroll_center_line == pytest.approx(
+        15 * preview._visible_lines / 400
+    )
+    assert bar.value() == start + 25
+    assert interactions
+    preview.close()
 
 def test_prewarm_targets_current_line_and_visible_window(qapp, monkeypatch):
     """双路预热：打开只预热 current_line 附近一屏；滚动停稳预热新可视窗口；
