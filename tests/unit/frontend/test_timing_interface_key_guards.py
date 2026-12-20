@@ -767,3 +767,33 @@ def test_select_all_syncs_current_for_single_line_selection():
 
     assert editor._current_line_idx == 1
     assert preview._current_char_idx == 0
+
+
+def test_only_unmodified_enter_and_delete_edit_lyrics(qapp):
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtWidgets import QWidget
+
+    editor = EditorInterface.__new__(EditorInterface)
+    QWidget.__init__(editor)
+    editor._settings_loaded = True
+    editor._timing_service = None
+    editor._key_map_short = {}
+    editor._key_map_long = {}
+    edits = []
+    editor._insert_line_break_at_current = lambda: edits.append("break")
+    editor._delete_current_selection_or_char = lambda: edits.append("delete")
+
+    for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Delete):
+        editor._keyPressEvent_impl(
+            QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.ControlModifier)
+        )
+    assert not edits
+
+    for key, modifiers in (
+        (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
+        (Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier),
+    ):
+        editor._keyPressEvent_impl(QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
+    assert edits == ["break", "break", "delete"]

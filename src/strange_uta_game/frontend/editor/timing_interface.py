@@ -9516,8 +9516,12 @@ class EditorInterface(QWidget):
             a0.accept()
             return
 
-        # 无绑定的按键
-        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+        # 未绑定的组合键不能触发换行或删除。小键盘标记只表示按键位置。
+        bare_key = modifiers in (
+            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.KeypadModifier,
+        )
+        if bare_key and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             # 如果焦点在 QLineEdit 上（如偏移输入框），不拦截回车
             focused = QApplication.focusWidget()
             if isinstance(focused, QLineEdit):
@@ -9525,7 +9529,7 @@ class EditorInterface(QWidget):
             self._insert_line_break_at_current()
             a0.accept()
             return
-        elif key == Qt.Key.Key_Delete:
+        elif bare_key and key == Qt.Key.Key_Delete:
             self._delete_current_selection_or_char()
             a0.accept()
             return
