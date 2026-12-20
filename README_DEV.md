@@ -96,7 +96,7 @@ StrangeUtaGame/
 │       │   ├── localization/       # 多语言 i18n（zh / en / ja）
 │       │   └── startup/ · log/     # 启动流程 / 日志
 │       ├── updater/                # 应用内自动更新器（http_client/installer/manifest/proxy/sources/version/worker + ui/）
-│       ├── bass/                   # BASS DLLs（x86 根目录 + x64/ 子目录）
+│       ├── bass/                   # BASS 运行库（Windows x86 根目录 + x64/，macos/，linux_*/）
 │       ├── resource/               # 应用资源（icon.ico / icon.icns / mascot.png / sounds/）
 │       └── config/                 # 内嵌默认配置（config.json, dictionary.json, singers.json, e2k.txt, cmudict-0.7b, kanji_readings.json）
 ├── tests/                          # 测试文件（与应用代码分离）

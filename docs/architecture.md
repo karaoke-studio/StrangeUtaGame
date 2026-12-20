@@ -48,7 +48,7 @@ StrangeUtaGame 采用分层架构设计，确保核心业务逻辑与用户界�
 - **位置**：`src/strange_uta_game/backend/infrastructure/`
 - **职责**：文件解析、导出器、音频处理等外部系统实现。
 - **核心功能**：
-    - **音频引擎**（`audio/`）：`BassEngine` / `BassTsmEngine`（BASS + 离线 TSM 变速，Windows）、`SoundDeviceEngine`（PortAudio，macOS）、`TSMCache`、`SPSC RingBuffer`、`video_converter`
+    - **音频引擎**（`audio/`）：`BassEngine` / `BassTsmEngine`（BASS + 离线 TSM 变速）、`SoundDeviceEngine`（PortAudio，BASS 不可用时回落）、`TSMCache`、`SPSC RingBuffer`、`video_converter`
     - **解析器**（`parsers/`）：`LyricParserFactory`、`lyric_parser`、`ass_parser`、`srt_parser`、`ruby_analyzer`、`english_ruby`、`e2k_engine`、`inline_format`、`annotated_text`、`rl_dictionary`、`kanji_reading_split`、`text_splitter`、`romaji`、`llm_ruby`
     - **导出器**（`exporters/`，共 11 种）：`LRCExporter`/`LRCLineExporter`/`LRCWordExporter`、`KRAExporter`、`TXTExporter`、`SRTExporter`、`Txt2AssExporter`、`ASSDirectExporter`、`NicokaraExporter`/`NicokaraWithRubyExporter`、`InlineExporter`
     - **持久化**（`persistence/`）：`SugProjectParser` / `SugMigrator`（.sug 文件读写与版本迁移）

@@ -81,8 +81,8 @@
 
     <h3>🔇 打开后没有声音 / 某个音频加载报错</h3>
     <ul>
-      <li>发行版自带全套 <b>BASS 解码 DLL</b>（FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM）。
-        从源码运行时，确保 <code>src/strange_uta_game/lib/</code> 下插件完整。</li>
+      <li>发行版自带全套 <b>BASS</b> 运行库和解码插件（FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM 等）。
+        从源码运行时，检查 <code>src/strange_uta_game/bass/</code> 下对应平台的运行库和插件是否齐全。</li>
       <li>视频文件靠内置转换器抽音轨；若失败，检查「设置 → 关于/语言 → FFmpeg 路径」，
         可填路径或「一键安装」。</li>
       <li>检查系统输出设备与软件音量（<kbd>Ctrl</kbd>+<kbd>Q</kbd> 加音量）。</li>

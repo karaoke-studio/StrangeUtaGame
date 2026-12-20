@@ -1080,7 +1080,7 @@ class MainWindow(MSFluentWindow):
     def _make_audio_engine(self):
         """按设置与平台能力创建音频引擎。
 
-        mac（BASS 不可用）始终返回 SoundDeviceEngine；Windows 按 HQ 开关在
+        BASS 不可用时始终返回 SoundDeviceEngine；可用时按 HQ 开关在
         BassTsmEngine / BassEngine 间选择。
         """
         from strange_uta_game.backend.infrastructure.audio import select_audio_engine
@@ -1138,7 +1138,7 @@ class MainWindow(MSFluentWindow):
         """
         from strange_uta_game.backend.infrastructure.audio import bass_available
 
-        # mac（BASS 不可用）：SoundDeviceEngine 始终走离线 TSM，HQ 开关无效，直接返回，
+        # BASS 不可用：SoundDeviceEngine 始终走离线 TSM，HQ 开关无效，直接返回，
         # 否则下方 isinstance(x, None) 会抛 TypeError。
         if not bass_available:
             return

@@ -573,7 +573,7 @@ class SoundDeviceEngine(IAudioEngine):
     def set_default_output_device_provider(
         self, provider: Optional[Callable[[], object]]
     ) -> None:
-        """注入"当前系统默认输出设备"标识提供器（mac 等无 BASS 平台使用）。
+        """注入"当前系统默认输出设备"标识提供器（BASS 不可用时使用）。
 
         provider 返回任意可哈希标识（前端用 Qt ``QMediaDevices.defaultAudioOutput``
         的 ``QAudioDevice.id()``），返回 None 表示暂不可用。标识相对**当前流

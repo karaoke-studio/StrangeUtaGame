@@ -1,6 +1,6 @@
 """BASS 双引擎修复回归测试（D5 / D6 / D10 / D12）。
 
-BASS 仅 Windows 可用。测试不依赖真实设备状态转换：需要 BASS 全局会话
+测试不依赖真实设备状态转换：需要 BASS 全局会话
 的地方一律 monkeypatch（BASS_Free 等绝不能真跑，否则杀掉进程级会话影响
 其它测试）。
 """
@@ -21,7 +21,7 @@ from strange_uta_game.backend.infrastructure.audio.base import (
     PlaybackState,
 )
 
-pytestmark = pytest.mark.skipif(not bass_available, reason="BASS 引擎仅 Windows 可用")
+pytestmark = pytest.mark.skipif(not bass_available, reason="BASS 运行库不可用")
 
 if bass_available:
     from strange_uta_game.backend.infrastructure.audio.bass_engine import (
