@@ -45,23 +45,24 @@
     <h2>🎯 <span class="em">播放与跳转</span></h2>
     <table class="tbl">
       <tr><th>功能</th><th class="center">键</th><th>说明</th></tr>
-      <tr><td>播放 / 暂停</td><td class="center"><kbd>D</kbd></td><td>音频与光标同步</td></tr>
+      <tr><td>播放 / 暂停</td><td class="center"><kbd>A</kbd></td><td>音频与光标同步</td></tr>
       <tr><td>停止</td><td class="center"><kbd>S</kbd></td><td>停止并回到行首</td></tr>
       <tr><td>从头播放</td><td class="center"><kbd>Shift</kbd>+<kbd>S</kbd></td><td>停止、回到开头并立即播放</td></tr>
       <tr><td>后退 / 前进</td><td class="center"><kbd>Z</kbd> &nbsp; <kbd>X</kbd></td><td>默认后退 2000 / 前进 3000 ms</td></tr>
       <tr><td>减速 / 加速</td><td class="center"><kbd>Q</kbd> &nbsp; <kbd>W</kbd></td><td>0.2×–2.0×，变速不变调</td></tr>
-      <tr><td>音量 − / +</td><td class="center"><kbd>Ctrl</kbd>+<kbd>W</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>Q</kbd></td><td>默认步进 ±5%</td></tr>
+      <tr><td>锁定播放起点 / 终点</td><td class="center"><kbd>[</kbd> &nbsp; <kbd>]</kbd></td><td>再按一次取消锁定</td></tr>
+      <tr><td>音量 − / +</td><td class="center">未绑定</td><td>可在快捷键设置中指定</td></tr>
     </table>
 
     <h2>🎯 <span class="em">打轴主操作</span></h2>
     <table class="tbl">
       <tr><th>功能</th><th class="center">键</th><th>说明</th></tr>
-      <tr><td><b>打轴（记录当前）</b></td><td class="center"><kbd>Space</kbd></td><td>在当前字打节奏点时间戳</td></tr>
-      <tr><td>清除当前节奏点</td><td class="center"><kbd>Backspace</kbd></td><td>仅清时间戳，不删字</td></tr>
-      <tr><td>停顿点标记切换</td><td class="center"><kbd>.</kbd></td><td>停顿点「●」标记</td></tr>
-      <tr><td>打到停顿点</td><td class="center"><kbd>P</kbd></td><td>把剩余字符全部打上时间戳</td></tr>
+      <tr><td><b>打轴（记录当前）</b></td><td class="center"><kbd>D</kbd>、<kbd>F</kbd> 或 <kbd>Space</kbd></td><td>在当前字打节奏点时间戳</td></tr>
+      <tr><td>删除当前时间戳并回滚</td><td class="center"><kbd>Backspace</kbd></td><td>仅清时间戳，不删字</td></tr>
+      <tr><td>停顿点标记切换</td><td class="center"><kbd>2</kbd></td><td>停顿点「●」标记</td></tr>
+      <tr><td>时间戳转停顿点</td><td class="center"><kbd>P</kbd></td><td>移除节奏点、清除时间戳并标记为停顿点</td></tr>
       <tr><td>切换字内节奏点</td><td class="center"><kbd>Alt</kbd>+<kbd>←</kbd> &nbsp; <kbd>Alt</kbd>+<kbd>→</kbd></td><td>多重 check 间切换</td></tr>
-      <tr><td>增加 / 减少节奏点</td><td class="center"><kbd>[</kbd> &nbsp; <kbd>]</kbd></td><td>字内多重 check</td></tr>
+      <tr><td>增加 / 减少节奏点</td><td class="center"><kbd>1</kbd> &nbsp; <kbd>3</kbd></td><td>字内多重 check</td></tr>
       <tr><td>插入导唱符</td><td class="center"><kbd>Ctrl</kbd>+<kbd>1</kbd></td><td>默认符号「●」</td></tr>
       <tr><td>时间戳微调 ±</td><td class="center"><kbd>Alt</kbd>+<kbd>↑</kbd> &nbsp; <kbd>Alt</kbd>+<kbd>↓</kbd></td><td>默认步进 10 ms</td></tr>
     </table>
@@ -70,6 +71,7 @@
     <table class="tbl">
       <tr><th>功能</th><th class="center">键</th></tr>
       <tr><td>上一行 / 下一行</td><td class="center"><kbd>↑</kbd> &nbsp; <kbd>↓</kbd></td></tr>
+      <tr><td>跳到首行 / 末行</td><td class="center"><kbd>Ctrl</kbd>+<kbd>Home</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>End</kbd></td></tr>
       <tr><td>上一字 / 下一字</td><td class="center"><kbd>←</kbd> &nbsp; <kbd>→</kbd></td></tr>
       <tr><td>断行</td><td class="center"><kbd>Enter</kbd></td></tr>
       <tr><td>与上一行合并</td><td class="center"><kbd>Shift</kbd>+<kbd>Enter</kbd></td></tr>
@@ -84,7 +86,7 @@
       <tr><td>修改字 / 行</td><td class="center"><kbd>J</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>2</kbd></td></tr>
       <tr><td>插入空格</td><td class="center"><kbd>M</kbd></td></tr>
       <tr><td>删除字</td><td class="center"><kbd>Delete</kbd></td></tr>
-      <tr><td>撤销 / 重做</td><td class="center"><kbd>Ctrl</kbd>+<kbd>Z</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>Y</kbd></td></tr>
+      <tr><td>撤销 / 重做</td><td class="center"><kbd>Ctrl</kbd>+<kbd>Z</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>Y</kbd> 或 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td></tr>
       <tr><td>全选所有歌词</td><td class="center"><kbd>Ctrl</kbd>+<kbd>A</kbd>（固定）</td></tr>
       <tr><td>复制字 / 粘贴歌词</td><td class="center"><kbd>Ctrl</kbd>+<kbd>C</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>V</kbd></td></tr>
     </table>
@@ -115,8 +117,7 @@
 
     <div class="callout note">
       <span class="ttl">🔀 打轴模式 vs 编辑模式</span>
-      <p>两种模式<b>仅 <kbd>Space</kbd> / <kbd>Backspace</kbd> 行为不同</b>：编辑模式下它们用于
-      <b>增减节奏点</b>，而非打时间戳。其余键位一致。详见
+      <p>暂停或停止播放时进入编辑模式。按 <kbd>Space</kbd> 增加节奏点，按 <kbd>Backspace</kbd> 减少节奏点，按 <kbd>.</kbd> 切换停顿点标记。详见
       <a href="interface.html">界面导览 → 两种工作模式</a>。</p>
     </div>
 
