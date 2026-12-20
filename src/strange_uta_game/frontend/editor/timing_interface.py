@@ -87,7 +87,7 @@ from strange_uta_game.frontend.ui_motion import (
     DropHighlight,
     PrimaryActionButton as PrimaryPushButton,
 )
-from strange_uta_game.frontend.key_names import shifted_digit_key_name
+from strange_uta_game.frontend.key_names import qt_key_to_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -9731,92 +9731,7 @@ class EditorInterface(QWidget):
         native_virtual_key: int = 0,
         native_scan_code: int = 0,
     ) -> Optional[str]:
-        """Convert Qt key enum to string name for shortcut mapping.
-
-        支持组合键，如 CTRL+F4、ALT+A、SHIFT+Z 等。
-        macOS 上 ``QKeyEvent.key()`` 对符号按键可能返回 0，
-        此时通过 ``native_virtual_key`` + Carbon kVK 映射做 fallback。
-        """
-        parts = []
-        if modifiers & Qt.KeyboardModifier.ControlModifier:
-            parts.append("CTRL")
-        if modifiers & Qt.KeyboardModifier.AltModifier:
-            parts.append("ALT")
-        if modifiers & Qt.KeyboardModifier.ShiftModifier:
-            parts.append("SHIFT")
-
-        _key_names = {
-            Qt.Key.Key_Space: "SPACE",
-            Qt.Key.Key_Escape: "ESCAPE",
-            Qt.Key.Key_F1: "F1",
-            Qt.Key.Key_F2: "F2",
-            Qt.Key.Key_F3: "F3",
-            Qt.Key.Key_F4: "F4",
-            Qt.Key.Key_F5: "F5",
-            Qt.Key.Key_F6: "F6",
-            Qt.Key.Key_F7: "F7",
-            Qt.Key.Key_F8: "F8",
-            Qt.Key.Key_F9: "F9",
-            Qt.Key.Key_F10: "F10",
-            Qt.Key.Key_F11: "F11",
-            Qt.Key.Key_F12: "F12",
-            Qt.Key.Key_Up: "UP",
-            Qt.Key.Key_Down: "DOWN",
-            Qt.Key.Key_Left: "LEFT",
-            Qt.Key.Key_Right: "RIGHT",
-            Qt.Key.Key_Return: "ENTER",
-            Qt.Key.Key_Enter: "ENTER",
-            Qt.Key.Key_Tab: "TAB",
-            Qt.Key.Key_Backspace: "BACKSPACE",
-            Qt.Key.Key_Delete: "DELETE",
-            Qt.Key.Key_Home: "HOME",
-            Qt.Key.Key_End: "END",
-            Qt.Key.Key_PageUp: "PAGEUP",
-            Qt.Key.Key_PageDown: "PAGEDOWN",
-            Qt.Key.Key_Insert: "INSERT",
-            # 标点键（#11 修复：支持字面量键名，与 _KeyCaptureButton 保持一致）
-            # 逗号用占位名 COMMA，必须与 _KeyCaptureButton._build_key_name 一致，
-            # 否则配置里存的 "COMMA" 与按键事件解析结果匹配不上。
-            Qt.Key.Key_Comma: "COMMA",
-            Qt.Key.Key_Period: ".",
-            Qt.Key.Key_Greater: ".",
-            Qt.Key.Key_At: "2",
-            Qt.Key.Key_Slash: "/",
-            Qt.Key.Key_Semicolon: ";",
-            Qt.Key.Key_Apostrophe: "'",
-            Qt.Key.Key_BracketLeft: "[",
-            Qt.Key.Key_BracketRight: "]",
-            Qt.Key.Key_Backslash: "\\",
-            Qt.Key.Key_Minus: "-",
-            Qt.Key.Key_Equal: "=",
-            Qt.Key.Key_QuoteLeft: "`",
-        }
-        if key in _key_names:
-            parts.append(_key_names[key])
-        elif Qt.Key.Key_A <= key <= Qt.Key.Key_Z:
-            parts.append(chr(key))
-        elif Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
-            parts.append(chr(key))
-        elif (
-            shifted_digit := shifted_digit_key_name(
-                key, modifiers, native_virtual_key
-            )
-        ) is not None:
-            # Ctrl+Shift+数字 在 Windows 上是 Shift 后的符号键（如 Key_NumberSign），
-            # 还原成基础数字，保证默认键位 CTRL+SHIFT+3 可触发。
-            parts.append(shifted_digit)
-        elif native_virtual_key:
-            from strange_uta_game.frontend.macos_keymap import (
-                macos_vk_to_key_name,
-            )
-            vk_name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
-            if vk_name:
-                parts.append(vk_name)
-            else:
-                return None
-        else:
-            return None
-        return "+".join(parts) if parts else None
+        return qt_key_to_name(key, modifiers, native_virtual_key, native_scan_code)
 
     def _default_key_action(
         self,
