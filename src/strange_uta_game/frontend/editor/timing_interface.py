@@ -87,7 +87,7 @@ from strange_uta_game.frontend.ui_motion import (
     DropHighlight,
     PrimaryActionButton as PrimaryPushButton,
 )
-from strange_uta_game.frontend.key_names import qt_key_to_name
+from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -342,10 +342,8 @@ class EditorInterface(QWidget):
         # 打轴按钮文字：保留按键名后缀
         if hasattr(self, "btn_tag") and self._settings_loaded:
             try:
-                actions = getattr(self, "_shortcut_actions_timing", {})
-                tag_key_raw = actions.get("tag_now", "Space") if actions else "Space"
-                tag_first = tag_key_raw.split(",")[0].split(":")[0].strip() if tag_key_raw else "Space"
-                self.btn_tag.setText(self.tr("打轴 ({key})").format(key=tag_first))
+                key = format_key_for_display(self._tag_now_button_key_name())
+                self.btn_tag.setText(self.tr("打轴 ({key})").format(key=key))
             except Exception:
                 pass
 
@@ -1287,10 +1285,9 @@ class EditorInterface(QWidget):
         # 更新快捷键提示（#6：只保留 9 项核心）
         self._update_shortcut_hint(timing_actions, edit_actions)
         # #7：打轴按钮文字联动 shortcuts.timing_mode.tag_now
-        tag_key_raw = timing_actions.get("tag_now", "Space")
-        tag_first = tag_key_raw.split(",")[0].split(":")[0].strip() if tag_key_raw else "Space"
         if hasattr(self, "btn_tag"):
-            self.btn_tag.setText(self.tr("打轴 ({key})").format(key=tag_first))
+            key = format_key_for_display(self._tag_now_button_key_name())
+            self.btn_tag.setText(self.tr("打轴 ({key})").format(key=key))
         # #8：同步模式指示器（首次应用设置时刷新）
         self._update_mode_indicator()
         # 应用禁用单击跳转设置
@@ -1366,7 +1363,7 @@ class EditorInterface(QWidget):
                 first_key = key.split(",")[0].split(":")[0].strip()
                 if first_key:
                     # 用 [key] action 包裹键名，避免 "DPlay" 这类挤在一起难辨
-                    parts.append(f"[{first_key}] {label}")
+                    parts.append(f"[{format_key_for_display(first_key)}] {label}")
         parts.append(self.tr("Alt+→ 切换字内节奏点"))
         if hasattr(self, "lbl_shortcut_hint"):
             self.lbl_shortcut_hint.setText("  ".join(parts))

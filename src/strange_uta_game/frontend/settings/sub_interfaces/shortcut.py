@@ -13,6 +13,8 @@ from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QTimer
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import FluentIcon as FIF, InfoBar, InfoBarPosition, SettingCardGroup
 
+from strange_uta_game.frontend.key_names import format_key_for_display
+
 from ..app_settings import shortcut_overrides
 from ..cards import ComboSettingCard, ShortcutSettingCard
 from .base import SubSettingInterface
@@ -625,7 +627,7 @@ class ShortcutSubInterface(SubSettingInterface):
                                     mode=mode_label,
                                     action=action_titles[action_key],
                                     trigger=trigger_label,
-                                    key=nk,
+                                    key=format_key_for_display(nk),
                                 ),
                                 orient=Qt.Orientation.Horizontal,
                                 isClosable=True,

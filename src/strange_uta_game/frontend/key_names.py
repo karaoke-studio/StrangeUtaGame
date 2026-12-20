@@ -135,3 +135,42 @@ def qt_key_to_name(
         parts.append("META")
     parts.append(name)
     return "+".join(parts)
+
+
+_MAC_MODIFIERS = {"META": "⌃", "ALT": "⌥", "SHIFT": "⇧", "CTRL": "⌘"}
+_MAC_KEYS = {
+    "UP": "↑",
+    "DOWN": "↓",
+    "LEFT": "←",
+    "RIGHT": "→",
+    "BACKSPACE": "⌫",
+    "DELETE": "⌦",
+    "TAB": "⇥",
+    "ENTER": "↩",
+    "ESCAPE": "⎋",
+    "SPACE": "Space",
+    "HOME": "↖",
+    "END": "↘",
+    "PAGEUP": "⇞",
+    "PAGEDOWN": "⇟",
+    "COMMA": ",",
+}
+
+
+def format_key_for_display(key: str, *, platform: str | None = None) -> str:
+    """把单个键名或组合键格式化为界面标签，保留配置中的原始键名。"""
+    if (platform or sys.platform) != "darwin":
+        return key.replace("COMMA", ",")
+
+    modifiers = set()
+    key = key.upper()
+    while key:
+        modifier, _, rest = key.partition("+")
+        if modifier not in _MAC_MODIFIERS:
+            break
+        modifiers.add(modifier)
+        key = rest
+    prefix = "".join(
+        symbol for name, symbol in _MAC_MODIFIERS.items() if name in modifiers
+    )
+    return prefix + _MAC_KEYS.get(key, key)

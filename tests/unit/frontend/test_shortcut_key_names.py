@@ -12,7 +12,10 @@ from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QKeyEvent
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
-from strange_uta_game.frontend.key_names import shifted_digit_key_name
+from strange_uta_game.frontend.key_names import (
+    format_key_for_display,
+    shifted_digit_key_name,
+)
 from strange_uta_game.frontend.settings.cards import _KeyCaptureButton
 
 _CTRL_SHIFT = (
@@ -170,3 +173,28 @@ def test_mac_option_command_digit_uses_the_base_key(monkeypatch, qtbot):
     _check_mac_binding(
         monkeypatch, qtbot, Qt.Key.Key_sterling, modifiers, 0x14, "CTRL+ALT+3"
     )
+
+
+@pytest.mark.parametrize(
+    ("key", "mac", "win"),
+    [
+        ("CTRL+ALT+SHIFT+META+S", "⌃⌥⇧⌘S", "CTRL+ALT+SHIFT+META+S"),
+        ("Ctrl+Up", "⌘↑", "Ctrl+Up"),
+        ("CTRL+COMMA", "⌘,", "CTRL+,"),
+        ("ALT++", "⌥+", "ALT++"),
+        ("Backspace", "⌫", "Backspace"),
+        ("Delete", "⌦", "Delete"),
+    ],
+)
+def test_key_display_by_platform(key, mac, win):
+    assert format_key_for_display(key, platform="darwin") == mac
+    assert format_key_for_display(key, platform="win32") == win
+
+
+def test_shortcut_button_keeps_original_binding(qtbot, monkeypatch):
+    button = _KeyCaptureButton("")
+    qtbot.addWidget(button)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    button.set_key("CTRL+SHIFT+Z:long")
+    assert button.text() == "⇧⌘Z" + button.tr(" (长)")
+    assert button.get_key_with_trigger() == "CTRL+SHIFT+Z:long"
