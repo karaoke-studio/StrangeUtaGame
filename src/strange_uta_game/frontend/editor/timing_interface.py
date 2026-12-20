@@ -10752,14 +10752,21 @@ class EditorInterface(QWidget):
         if not self._project:
             return
 
+        choice = self._choose_ruby_scope(self.tr("自动分析全部注音"), update_checkpoints)
+        if choice in (0, 1):
+            self._auto_analyze_rubies(
+                only_noruby=choice == 1, update_checkpoints=update_checkpoints
+            )
+
+    def _choose_ruby_scope(self, title: str, update_checkpoints: bool) -> int:
         cp_note = (
             self.tr("（分析后会重算节奏点）")
             if update_checkpoints
             else self.tr("（保留现有节奏点不动）")
         )
-        choice = message_choice(
+        return message_choice(
             self,
-            self.tr("自动分析全部注音"),
+            title,
             self.tr("请选择分析范围：")
             + cp_note
             + "\n\n"
@@ -10769,12 +10776,6 @@ class EditorInterface(QWidget):
             ),
             [self.tr("全部重新分析"), self.tr("仅分析未注音字符"), self.tr("取消")],
             default=1,
-        )
-        if choice in (-1, 2):
-            return
-        only_noruby = choice == 1
-        self._auto_analyze_rubies(
-            only_noruby=only_noruby, update_checkpoints=update_checkpoints
         )
 
     def _on_analyze_rubies_no_cp(self):
@@ -11228,6 +11229,7 @@ class EditorInterface(QWidget):
         *,
         show_winrt_dialog: bool = True,
         update_checkpoints: bool = True,
+        only_noruby: bool = False,
     ) -> None:
         """对多个指定行/范围批量执行注音分析（后台 QThread，不阻塞 UI）。
 
@@ -11261,7 +11263,7 @@ class EditorInterface(QWidget):
             if not hasattr(self, "_ruby_analysis_queue"):
                 self._ruby_analysis_queue = []
             self._ruby_analysis_queue.append(
-                (list(specs), label, show_winrt_dialog, update_checkpoints)
+                (list(specs), label, show_winrt_dialog, update_checkpoints, only_noruby)
             )
             return
 
@@ -11354,6 +11356,7 @@ class EditorInterface(QWidget):
 
         worker = RubySubsetAnalyzeWorker(
             project_copy, auto_check, specs, apply_user_dict=llm_apply_user_dict,
+            only_noruby=only_noruby,
             update_checkpoints=update_checkpoints,
         )
         thread = QThread(self)
@@ -11367,9 +11370,9 @@ class EditorInterface(QWidget):
             self._ruby_subset_analyze_thread = None
             self._ruby_subset_analyzing = False
             if hasattr(self, "_ruby_analysis_queue") and self._ruby_analysis_queue:
-                ns, nl, nswd, nuc = self._ruby_analysis_queue.pop(0)
+                ns, nl, nswd, nuc, noruby = self._ruby_analysis_queue.pop(0)
                 self._analyze_rubies_specs_async(
-                    ns, nl, show_winrt_dialog=nswd, update_checkpoints=nuc
+                    ns, nl, show_winrt_dialog=nswd, update_checkpoints=nuc, only_noruby=noruby
                 )
 
         def _close_tooltip() -> None:
@@ -11491,6 +11494,14 @@ class EditorInterface(QWidget):
 
         label = _tr("注音分析所选字符") if update_checkpoints else _tr("注音分析所选字符（仅注音）")
 
+        def submit(specs):
+            choice = self._choose_ruby_scope(label, update_checkpoints)
+            if choice in (0, 1):
+                self._analyze_rubies_specs_async(
+                    specs, label, update_checkpoints=update_checkpoints,
+                    only_noruby=choice == 1,
+                )
+
         # Ctrl 跨字符多选：按逐行分段整批提交（一次快照 / 一条撤销命令）
         if self._preview_has_extended_selection():
             specs = []
@@ -11504,9 +11515,7 @@ class EditorInterface(QWidget):
                     (line_idx, set(range(max(0, start), min(end, len(sentence.characters) - 1) + 1)))
                 )
             if specs:
-                self._analyze_rubies_specs_async(
-                    specs, label, update_checkpoints=update_checkpoints
-                )
+                submit(specs)
             return
 
         # 跨行选中：收集每行的字符范围，整批提交（worker 内部逐行顺序分析）
@@ -11534,9 +11543,7 @@ class EditorInterface(QWidget):
                 # 并通过 progress 信号显示「注音分析 i/total」进度。拆成
                 # 前端逐行排队是 ad30734 时代旧管线的规避手段，句子级管线
                 # （analyze_and_apply_sentence_pipeline）重构后已无必要。
-                self._analyze_rubies_specs_async(
-                    specs, label, update_checkpoints=update_checkpoints
-                )
+                submit(specs)
             return
 
         line_idx = self._current_line_idx
@@ -11569,10 +11576,7 @@ class EditorInterface(QWidget):
             end_idx = max(
                 self.preview._focus_char_idx, self.preview._focus_char_range_end
             )
-        self._analyze_rubies_subset(
-            line_idx, set(range(start_idx, end_idx + 1)), label,
-            update_checkpoints=update_checkpoints,
-        )
+        submit([(line_idx, set(range(start_idx, end_idx + 1)))])
 
     def _on_analyze_rubies_selected_no_cp(self):
         """工具栏「注音分析所选字符（不更新节奏点）」— 只刷注音、保留节奏点。"""
