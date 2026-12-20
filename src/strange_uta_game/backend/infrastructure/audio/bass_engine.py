@@ -36,8 +36,7 @@ from .sample_registry import invalidate_all_bass_samples
 # 运行库目录布局（src/strange_uta_game/bass/）：
 #   bass.dll / bass_fx.dll     Windows 32 位（现状保留）
 #   x64/                       Windows 64 位（现状保留）
-#   macos/                     macOS universal dylib（暂时留空，待处理)
-#   macos引入外部dylib必须签名认证，无签名dylib会导致项目启动失败，直接留空回落。待签名问题解决了，将已签名.dylib放在macos/目录下即可使用bass
+#   macos/                     macOS 官方 universal dylib（arm64 部分带 ad-hoc 签名）
 #   linux_x64/ linux_x86/      Linux x86_64 / i386（官方 x86_64 / x86 包）
 #   linux_arm64/ linux_armhf/  Linux aarch64 / armv7 32 位硬浮点（官方 aarch64 / armhf 包）
 # 解码插件（libbassflac.* 等）与主库放同一子目录。
