@@ -152,6 +152,12 @@ def _tr(source: str) -> str:
     return QCoreApplication.translate("EditorInterface", source)
 
 
+def _key_identity(event: QKeyEvent) -> tuple[int, ...]:
+    """按物理键配对按下和松开事件。合成事件可能只有 Qt 键值。"""
+    scan, vk = event.nativeScanCode(), event.nativeVirtualKey()
+    return (scan, vk) if scan or vk else (event.key(),)
+
+
 class EditorInterface(QWidget):
     """编辑器界面主容器"""
 
@@ -176,6 +182,7 @@ class EditorInterface(QWidget):
         # set_project 内消费后立即复位。
         self._preserve_audio_on_project_load = False
         self._current_line_idx = 0
+        self._held_key_names: dict[tuple[int, ...], str] = {}
         self._pressed_keys: set[str] = set()  # 当前按下的打轴按键集合（支持多键独立）
         self._last_position_update_time = 0.0  # 60fps UI 节流
         self._fast_forward_ms = 5000
@@ -9378,6 +9385,11 @@ class EditorInterface(QWidget):
         modifiers = a0.modifiers()
         playing = bool(self._timing_service and self._timing_service.is_playing())
 
+        # 按住主键时松开修饰键，自动重复事件也不能改触发裸键动作。
+        if a0.isAutoRepeat() and _key_identity(a0) in self._held_key_names:
+            a0.ignore()
+            return
+
         # 固定快捷键只匹配完整组合，额外的修饰键交给用户绑定处理。
         ctrl = Qt.KeyboardModifier.ControlModifier
         ctrl_shift = ctrl | Qt.KeyboardModifier.ShiftModifier
@@ -9453,6 +9465,7 @@ class EditorInterface(QWidget):
                         self._keysound_player.play_press()
                 try:
                     self._pressed_keys.add(key_name)
+                    self._held_key_names[_key_identity(a0)] = key_name
                     # handler 入口到此刻的同步处理耗时（非 Qt 队列等待时间）
                     queue_delay_ms = max(0, int((time.monotonic() - handler_entry_s) * 1000))
                     queue_delay_ms = self._clamp_queue_delay(queue_delay_ms)
@@ -9483,6 +9496,7 @@ class EditorInterface(QWidget):
                         self._keysound_player.play_press()
                 try:
                     self._pressed_keys.add(key_name)
+                    self._held_key_names[_key_identity(a0)] = key_name
                     queue_delay_ms = max(0, int((time.monotonic() - handler_entry_s) * 1000))
                     queue_delay_ms = self._clamp_queue_delay(queue_delay_ms)
                     self._timing_service.on_tag_and_delete_next_pressed(key_name, queue_delay_ms)
@@ -9513,6 +9527,7 @@ class EditorInterface(QWidget):
                 self._long_press_key = key_upper
                 self._long_press_timer.start()
             self._pending_presses[key_upper] = (action_short, action_long)
+            self._held_key_names[_key_identity(a0)] = key_upper
             a0.accept()
             return
 
@@ -9543,8 +9558,16 @@ class EditorInterface(QWidget):
         # 非 Qt 队列等待（详见 _keyPressEvent_impl 处说明）。
         handler_entry_s = time.monotonic()
         key = a0.key()
-        modifiers = a0.modifiers()
-        key_name = self._qt_key_to_name(key, modifiers, a0.nativeVirtualKey(), a0.nativeScanCode())
+        # 松开主键时修饰键可能已经抬起，用原组合键结束长按或打轴。
+        identity = _key_identity(a0)
+        if a0.isAutoRepeat():
+            key_name = self._held_key_names.get(identity)
+        else:
+            key_name = self._held_key_names.pop(identity, None)
+        if key_name is None:
+            key_name = self._qt_key_to_name(
+                key, a0.modifiers(), a0.nativeVirtualKey(), a0.nativeScanCode()
+            )
         if not key_name:
             super().keyReleaseEvent(a0)
             return

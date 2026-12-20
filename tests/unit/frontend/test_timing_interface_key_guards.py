@@ -107,6 +107,7 @@ def _key_editor_double(*, playing=True, pressed_keys=None, analyzing=False):
         _key_map_long={},
         _settings_loaded=True,
         _pressed_keys=pressed_keys if pressed_keys is not None else set(),
+        _held_key_names={},
         _qt_key_to_name=lambda key, modifiers=0, nvk=0, nsc=0: {
             Qt.Key.Key_Space: "SPACE",
             Qt.Key.Key_D: "D",
@@ -729,6 +730,7 @@ def test_ctrl_a_long_binding_is_left_to_long_press_machinery():
         _settings_loaded=True,
         _qt_key_to_name=lambda *args, **kwargs: "CTRL+A",
         _long_press_timer=_FakeLongPressTimer(),
+        _held_key_names={},
         _pending_presses={},
         _long_press_key=None,
     )
@@ -797,3 +799,19 @@ def test_only_unmodified_enter_and_delete_edit_lyrics(qapp):
     ):
         editor._keyPressEvent_impl(QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
     assert edits == ["break", "break", "delete"]
+
+
+def test_timing_key_release_uses_the_modifiers_at_press():
+    editor = _key_editor_double()
+    editor._key_map_short = {"CTRL+D": "tag_now", "D": "tag_and_delete_next"}
+    _bind(editor, "_qt_key_to_name")
+    down = _ModifierKeyEvent(Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier)
+    up = _ModifierKeyEvent(Qt.Key.Key_D, Qt.KeyboardModifier.NoModifier)
+
+    EditorInterface._keyPressEvent_impl(editor, down)
+    EditorInterface.keyReleaseEvent(editor, up)
+
+    assert [call[:2] for call in editor._service_calls] == [
+        ("pressed", "CTRL+D"),
+        ("released", "CTRL+D"),
+    ]
