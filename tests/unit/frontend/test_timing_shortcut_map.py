@@ -53,15 +53,6 @@ def _editor_action_names() -> list:
     return re.findall(r'"([a-z0-9_]+)"', match.group(1))
 
 
-def _fallback_defaults() -> dict:
-    """重建 _apply_settings_inner 中的末级兜底 defaults（键集即可）。"""
-    import strange_uta_game.frontend.editor.timing_interface as ti
-
-    src = Path(ti.__file__).read_text(encoding="utf-8")
-    match = re.search(r"defaults = \{(.*?)\n        \}", src, re.S)
-    return dict(re.findall(r'"([a-z0-9_]+)":\s*"([^"]*)"', match.group(1)))
-
-
 def _shipped_shortcuts() -> dict:
     """读取内嵌（打包随附）config.json 的 shortcuts 段。"""
     import strange_uta_game.frontend.editor.timing_interface as ti
@@ -72,7 +63,7 @@ def _shipped_shortcuts() -> dict:
 
 def _build(settings, mode_key):
     return EditorInterface._collect_shortcut_map(
-        settings, mode_key, _editor_action_names(), _fallback_defaults()
+        settings, mode_key, _editor_action_names()
     )
 
 
@@ -317,10 +308,9 @@ def test_analyze_shortcut_defaults_after_ctrl_a_takeover():
 
 
 def test_all_default_sources_agree_for_changed_shortcuts():
-    """四处默认来源（UI 表 / 打包 config / DEFAULT_SETTINGS / 兜底）一致。"""
+    """设置页和 DEFAULT_SETTINGS 使用相同的默认键。"""
     from strange_uta_game.frontend.settings.app_settings import AppSettings
 
-    fallback = _fallback_defaults()
     actions = (
         "analyze_rubies_selected",
         "analyze_rubies_by_line",
@@ -333,8 +323,6 @@ def test_all_default_sources_agree_for_changed_shortcuts():
                 continue
             expected = row[col]
             assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == expected
-            if action != "select_all":  # select_all 不在编辑器 action_names 中
-                assert fallback[action] == expected
 
 
 def test_optional_shortcuts_are_editable_and_unbound_in_both_modes():
@@ -346,13 +334,12 @@ def test_optional_shortcuts_are_editable_and_unbound_in_both_modes():
     }
     rows = {r[0]: r for r in ShortcutSubInterface._SHORTCUT_ACTIONS}
     assert optional <= set(_editor_action_names())
-    fallback = _fallback_defaults()
     for mode in ("timing_mode", "edit_mode"):
         shipped = _shipped_shortcuts()
         for action in optional:
             assert rows[action][4:6] == ("", "")
             assert rows[action][9] is False
-            assert shipped[mode][action] == fallback[action] == ""
+            assert shipped[mode][action] == ""
             assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == ""
         shipped[mode]["delete_rubies_line"] = "ALT+F9:short"
         shipped[mode]["delete_rubies_selected"] = "ALT+F9:long"

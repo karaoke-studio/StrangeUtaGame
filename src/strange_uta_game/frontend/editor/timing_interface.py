@@ -882,7 +882,6 @@ class EditorInterface(QWidget):
         settings,
         mode_key: str,
         action_names: list,
-        fallback_defaults: dict,
     ) -> tuple[dict, dict, dict, list]:
         """构建单个模式的快捷键映射。
 
@@ -891,7 +890,7 @@ class EditorInterface(QWidget):
 
         取值优先级：``shortcuts.{mode}.{action}`` > 旧扁平 ``shortcuts.{action}``
         （两个模式都回填，上游评审：老用户的编辑模式键位不能回落默认值）
-        > 设置页 _SHORTCUT_ACTIONS 的模式默认值 > fallback_defaults。
+        > 设置页 _SHORTCUT_ACTIONS 的模式默认值。
 
         旧扁平值命中且模式键缺失时，把规范化后的值列入迁移写回
         ``shortcuts.{mode}.{action}``（两个模式各转化一份）——老 schema
@@ -944,7 +943,7 @@ class EditorInterface(QWidget):
             elif flat_raw is not None:
                 raw, explicit = flat_raw, True
             else:
-                raw = mode_defaults.get(action, fallback_defaults[action])
+                raw = mode_defaults[action]
                 explicit = False
             # 旧格式自动更正：无后缀的键名补全为 :short
             normalized = cls._normalize_trigger(raw)
@@ -1179,103 +1178,14 @@ class EditorInterface(QWidget):
             "analyze_korean",
             "auto_generate_interlude_guide",
         ]
-        # 末级兜底（设置页 _SHORTCUT_ACTIONS 表未收录的动作才会用到；
-        # 该表按模式给出默认键位，见 _collect_shortcut_map）
-        defaults = {
-            "tag_now": "D:short,F:short",
-            "tag_now_extra": "SPACE:short",
-            "play_pause": "A:short",
-            "stop": "S:short",
-            "restart_playback": "SHIFT+S:short",
-            "seek_back": "Z:short",
-            "seek_forward": "X:short",
-            "lock_playback_start": "[:short",
-            "lock_playback_end": "]:short",
-            "toggle_waveform_spectrum": "",
-            "speed_down": "Q:short",
-            "speed_up": "W:short",
-            "speed_reset": "E:short",
-            "edit_ruby": "F2:short",
-            "add_checkpoint": "1:short",
-            "remove_checkpoint": "3:short",
-            "toggle_line_end": "2:short",
-            "insert_ruby_pause": "Shift+2:short",
-            "toggle_word_join": "F3:short",
-            "volume_up": "",
-            "volume_down": "",
-            "volume_reset": "",
-            "nav_prev_line": "UP:short",
-            "nav_next_line": "DOWN:short",
-            "nav_first_line": "CTRL+HOME:short",
-            "nav_last_line": "CTRL+END:short",
-            "nav_prev_char": "LEFT:short",
-            "nav_next_char": "RIGHT:short",
-            "timestamp_up": "ALT+UP:short",
-            "timestamp_down": "ALT+DOWN:short",
-            "cycle_checkpoint": "ALT+RIGHT:short",
-            "cycle_checkpoint_prev": "ALT+LEFT:short",
-            "delete_timestamp": "Backspace:short",
-            "bulk_change": "CTRL+H:short",
-            "modify_char": "J:short",
-            "insert_guide": "CTRL+1:short",
-            "toggle_needs_guide": ";:short",
-            "modify_line": "CTRL+2:short",
-            "analyze_rubies": "CTRL+3:short",
-            "analyze_rubies_by_line": "",
-            "analyze_rubies_selected": "CTRL+SHIFT+3:short",
-            "open_fulltext": "CTRL+T:short",
-            "delete_rubies_by_type": "CTRL+4:short",
-            "set_singer_by_line": "CTRL+5:short",
-            "apply_singer": "K:short",
-            "timestamps_to_sentence_end": "P:short",
-            "quick_export": "CTRL+E:short",
-            "insert_space": "M:short",
-            "delete_rubies_line": "",
-            "delete_rubies_selected": "",
-            "delete_checkpoints_by_type": "",
-            "auto_chorus": "",
-            "ai_timing": "",
-            "clear_recent_projects": "",
-            "merge_line_up": "Shift+Enter:short",
-            "tag_now_editor": "",
-            "tag_now_extra_editor": "",
-            "clear_all_checkpoints": "",
-            "tag_and_delete_next": "",
-            # 工具栏功能默认不绑定按键（留空），由用户在快捷键设置中按需配置
-            "analyze_rubies_no_cp": "",
-            "analyze_rubies_by_line_no_cp": "",
-            "analyze_rubies_selected_no_cp": "",
-            "romanize_all": "",
-            "singer_manager": "",
-            "complete_timestamp": "",
-            "separate_symbol_timestamp": "",
-            "adjust_raw_timestamp": "",
-            "adjust_raw_timestamp_line": "",
-            "adjust_raw_timestamp_selected": "",
-            "delete_all_timestamps": "",
-            "delete_all_timestamps_keep_head": "",
-            "delete_timestamps_selected": "",
-            "new_project": "CTRL+0:short",
-            "load_project": "",
-            "save_as": "",
-            "load_audio": "",
-            "load_lyrics": "",
-            "concat_sug": "",
-            "auto_insert_guide": "",
-            "analyze_pinyin": "",
-            "analyze_pinyin_katakana": "",
-            "analyze_korean": "",
-            "auto_generate_interlude_guide": "",
-        }
-
         # 标记是否有旧格式需要持久化
         self._settings_migrated = False
 
         timing_short, timing_long, timing_actions, migrated_timing = (
-            self._collect_shortcut_map(settings, "timing_mode", action_names, defaults)
+            self._collect_shortcut_map(settings, "timing_mode", action_names)
         )
         edit_short, edit_long, edit_actions, migrated_edit = (
-            self._collect_shortcut_map(settings, "edit_mode", action_names, defaults)
+            self._collect_shortcut_map(settings, "edit_mode", action_names)
         )
         for path, value in migrated_timing + migrated_edit:
             settings.set(path, value)

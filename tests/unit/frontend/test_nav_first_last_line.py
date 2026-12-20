@@ -15,7 +15,7 @@ from strange_uta_game.frontend.settings.sub_interfaces.shortcut import (
     ShortcutSubInterface,
 )
 
-from .test_timing_shortcut_map import _DictSettings, _build, _fallback_defaults, _shipped_shortcuts
+from .test_timing_shortcut_map import _DictSettings, _build, _shipped_shortcuts
 
 _APP_HOLDER = []
 
@@ -129,13 +129,11 @@ def test_line_navigation_still_keeps_the_char_column(qapp):
 
 def test_default_keys_agree_everywhere_and_map_in_both_modes():
     rows = {row[0]: row for row in ShortcutSubInterface._SHORTCUT_ACTIONS}
-    fallback = _fallback_defaults()
     shipped = _shipped_shortcuts()
     expected = {"nav_first_line": "CTRL+HOME:short", "nav_last_line": "CTRL+END:short"}
     for action, value in expected.items():
         assert rows[action][4] == rows[action][5] == value
         assert rows[action][6] == "both"
-        assert fallback[action] == value
         for mode in ("timing_mode", "edit_mode"):
             assert shipped[mode][action] == value
             assert AppSettings.DEFAULT_SETTINGS["shortcuts"][mode][action] == value
