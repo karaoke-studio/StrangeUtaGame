@@ -99,15 +99,27 @@ def qt_key_to_name(
     native_scan_code: int = 0,
 ) -> str | None:
     """按配置格式组合修饰键和主键，无法识别主键时返回 None。"""
-    name = _KEY_NAMES.get(key)
     if Qt.Key.Key_A <= key <= Qt.Key.Key_Z or Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
+        # Qt 已还原字母和数字时，保留当前键盘布局。
         name = chr(key)
-    if name is None:
-        name = shifted_digit_key_name(key, modifiers, native_virtual_key)
-    if name is None and native_virtual_key:
-        from strange_uta_game.frontend.macos_keymap import macos_vk_to_key_name
+    else:
+        name = _KEY_NAMES.get(key) or shifted_digit_key_name(
+            key, modifiers, native_virtual_key
+        )
+        if sys.platform == "darwin":
+            from strange_uta_game.frontend.macos_keymap import macos_vk_to_key_name
 
-        name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
+            # Option 可能把数字或字母变成符号，先用原生键码识别实际按键。
+            if modifiers & Qt.KeyboardModifier.AltModifier:
+                if native_virtual_key == 0 and key in (Qt.Key.Key_Aring, ord("å")):
+                    name = "A"
+                else:
+                    name = (
+                        macos_vk_to_key_name(native_virtual_key, native_scan_code)
+                        or name
+                    )
+            elif name is None:
+                name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
     if name is None:
         return None
 

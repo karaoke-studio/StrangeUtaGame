@@ -7126,9 +7126,7 @@ class EditorInterface(QWidget):
             playing = bool(
                 self._timing_service and self._timing_service.is_playing()
             )
-            action_short = self._default_key_action(
-                event.key(), event.modifiers(), playing=playing
-            )
+            action_short = self._default_key_action(key_upper, playing=playing)
 
         return (
             action_short == "toggle_word_join",
@@ -9441,7 +9439,7 @@ class EditorInterface(QWidget):
         action_long = self._key_map_long.get(key_upper)
         # Fallback to default key map only if settings not loaded yet
         if not self._settings_loaded and action_short is None and action_long is None:
-            action_short = self._default_key_action(key, modifiers, playing=playing)
+            action_short = self._default_key_action(key_upper, playing=playing)
 
         # tag_now / tag_now_extra 使用 press/release 语义，立即执行，不走长按检测
         if action_short in ("tag_now", "tag_now_extra") or action_long in ("tag_now", "tag_now_extra"):
@@ -9665,25 +9663,14 @@ class EditorInterface(QWidget):
     ) -> Optional[str]:
         return qt_key_to_name(key, modifiers, native_virtual_key, native_scan_code)
 
+    @classmethod
     def _default_key_action(
-        self,
-        key,
-        modifiers=Qt.KeyboardModifier.NoModifier,
-        *,
-        playing: bool = False,
+        cls, key_name: str, *, playing: bool = False
     ) -> Optional[str]:
-        """Return the current mode's default short-press action.
-
-        This path is used only before settings finish loading.  Build it from
-        the same per-mode defaults as the settings page so startup behavior
-        cannot drift from the shipped shortcut layout.
-        """
-        key_name = self._qt_key_to_name(key, modifiers)
-        if not key_name:
-            return None
+        """设置加载前，直接用已还原的键名查找当前模式的默认短按动作。"""
         mode_key = "timing_mode" if playing else "edit_mode"
         target = key_name.upper()
-        for action, raw in self._mode_shortcut_defaults(mode_key).items():
+        for action, raw in cls._mode_shortcut_defaults(mode_key).items():
             for binding in (raw or "").split(","):
                 binding = binding.strip()
                 if not binding:

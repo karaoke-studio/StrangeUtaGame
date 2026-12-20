@@ -96,8 +96,7 @@ def test_insert_ruby_pause_shortcuts(key, playing, name):
     shift = Qt.KeyboardModifier.ShiftModifier
     assert _KeyCaptureButton._build_key_name(key, shift) == name
     assert EditorInterface._qt_key_to_name(None, key, shift) == name
-    editor = EditorInterface.__new__(EditorInterface)
-    assert editor._default_key_action(key, shift, playing=playing) == "insert_ruby_pause"
+    assert EditorInterface._default_key_action(name, playing=playing) == "insert_ruby_pause"
 
 
 def test_insert_ruby_pause_targets_current_checkpoint():
@@ -148,4 +147,26 @@ def test_mac_control_is_distinct_from_command_and_plain_keys(monkeypatch, qtbot)
     _check_mac_binding(monkeypatch, qtbot, Qt.Key.Key_A, command, 0, "CTRL+A")
     _check_mac_binding(
         monkeypatch, qtbot, Qt.Key.Key_Z, control | command, 6, "CTRL+META+Z"
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "vk", "expected"),
+    [
+        (Qt.Key.Key_A, 0, "ALT+A"),
+        (Qt.Key.Key_Aring, 0, "ALT+A"),
+        (Qt.Key.Key_ssharp, 1, "ALT+S"),
+        (Qt.Key.Key_unknown, 0x2B, "ALT+COMMA"),
+    ],
+)
+def test_mac_option_bindings(monkeypatch, qtbot, key, vk, expected):
+    _check_mac_binding(
+        monkeypatch, qtbot, key, Qt.KeyboardModifier.AltModifier, vk, expected
+    )
+
+
+def test_mac_option_command_digit_uses_the_base_key(monkeypatch, qtbot):
+    modifiers = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
+    _check_mac_binding(
+        monkeypatch, qtbot, Qt.Key.Key_sterling, modifiers, 0x14, "CTRL+ALT+3"
     )

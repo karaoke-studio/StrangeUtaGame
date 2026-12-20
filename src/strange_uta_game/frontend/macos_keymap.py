@@ -141,9 +141,8 @@ def macos_vk_to_key_name(
     if sys.platform != "darwin":
         return None
 
-    # kVK_ANSI_A = 0 与"无键/修饰键"的 sentinel 0 冲突。
-    # macOS 上真实的按键按下时 nativeScanCode() 总是 1，
-    # 而修饰键或合成事件的 nativeScanCode() 为 0。
+    # A 的原生键码为 0，Qt 也可能把扫描码留为 0。
+    # 两者都为 0 时仅凭原生信息无法区分 A 和没有原生键码的合成事件。
     if native_virtual_key == 0:
         if native_scan_code == 1:
             return "A"
