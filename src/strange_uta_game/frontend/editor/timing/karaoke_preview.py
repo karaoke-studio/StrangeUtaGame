@@ -3221,13 +3221,10 @@ class KaraokePreview(QWidget):
 
         linked_leader_groups: dict = {}
         linked_non_leader: set = set()
-        non_leader_to_leader: dict = {}
         for group in char_groups:
             if len(group) > 1:
                 linked_leader_groups[group[0]] = group
-                for _ci in group[1:]:
-                    linked_non_leader.add(_ci)
-                    non_leader_to_leader[_ci] = group[0]
+                linked_non_leader.update(group[1:])
 
         # 连词组：将合并后的 ruby 宽度平均分配到组内每个字符
         for leader_ci, group in linked_leader_groups.items():
@@ -3678,7 +3675,6 @@ class KaraokePreview(QWidget):
             "char_wipe_times": char_wipe_times,
             "linked_leader_groups": linked_leader_groups,
             "linked_non_leader": linked_non_leader,
-            "non_leader_to_leader": non_leader_to_leader,
             "char_part_anchors": char_part_anchors,
             "seg_anchor_groups": seg_anchor_groups,
             "seg_member_to_leader": seg_member_to_leader,
@@ -3951,6 +3947,9 @@ class KaraokePreview(QWidget):
             and (_norm_sel[0] != _norm_sel[2] or _norm_sel[1] != _norm_sel[3])
         )
 
+        # 隐藏高亮时仍保留跨字符选区。
+        show_selection = not self._hide_hitbox_highlights or _draw_focus_selection
+
         for idx in range(first_visible, last_visible + 1):
             # 行中心 y 坐标
             y_center_f = center_y + (idx - self._scroll_center_line) * line_height
@@ -4050,14 +4049,9 @@ class KaraokePreview(QWidget):
             char_wipe_times = _rd["char_wipe_times"]
             _linked_leader_groups = _rd["linked_leader_groups"]
             _linked_non_leader = _rd["linked_non_leader"]
-            _non_leader_to_leader = _rd["non_leader_to_leader"]
             _char_part_anchors = _rd["char_part_anchors"]
             _seg_anchor_groups = _rd["seg_anchor_groups"]
             _seg_member_to_leader = _rd["seg_member_to_leader"]
-            # 连词组 ruby 框几何缓存：leader 那一轮画完框后存 (x, y, w, h, color)，
-            # 后续 non-leader 字符的 fillRect 会盖住框的右半段 outline，需要从这里
-            # 查表重绘以恢复框。
-            _linked_frame_data: dict = {}
             _char_ruby_ink = _rd["char_ruby_ink"]
             _group_ruby_ink = _rd["group_ruby_ink"]
             # 连词框纵向几何（全行统一，见 _get_sentence_render_data）
@@ -4078,8 +4072,6 @@ class KaraokePreview(QWidget):
             )
             start_x += self._horizontal_shift()
 
-            curr_x = start_x
-
             # 本行所有非空白字符的实际墨水上下边界（缓存于 entry：普通文本
             # 用 tightBoundingRect 像素口径，IPA/多码点簇用矢量轮廓含上下
             # 附加符；无字形码点的空矩形哨兵已剔除，零 advance 孤立附加符
@@ -4090,8 +4082,7 @@ class KaraokePreview(QWidget):
 
             # 高亮/选中/hitbox 矩形几何：覆盖从主文字 ink 顶到最大 marker ink 底，
             # per-line 统一。
-            # - 顶端 _line_ink_top - 2px 留呼吸 padding；ruby 框被 non-leader fillRect
-            #   覆盖的问题由下面的 non-leader 框重绘逻辑兜底，不依赖几何缝。
+            # - 顶端在主文字上方留 2px。
             # - 底端用 fm_checkpoint.height() 作为 marker 包络（而非 tightBoundingRect
             #   高度），抗 hinting/AA 边缘像素，避免 rect 切到 ▯/▮ 顶端外缘。
             _LINE_RECT_PAD = 2
@@ -4105,65 +4096,39 @@ class KaraokePreview(QWidget):
                 _rect_height = int(line_height)
                 _rect_top = int(round(y_center_f - _rect_height / 2))
 
-            for char_pos, ch in enumerate(line.chars):
-                char_w = char_widths[char_pos]
+            show_current = is_current and not self._hide_hitbox_highlights
+            selected_range = range(0)
+            if show_selection and _norm_sel is not None:
+                start_line, start_char, end_line, end_char = _norm_sel
+                if start_line <= idx <= end_line:
+                    first = start_char if idx == start_line else 0
+                    stop = end_char + 1 if idx == end_line else len(char_widths)
+                    selected_range = range(first, stop)
 
-                # 当前打轴位置高亮背景
-                if (not self._hide_hitbox_highlights) and is_current and char_pos == self._current_char_idx:
-                    highlight_bg = theme.karaoke_highlight_bg
-                    bg_rect = QRect(
-                        int(curr_x) - 1,
-                        _rect_top,
-                        int(char_w) + 2,
-                        _rect_height,
-                    )
-                    painter.fillRect(bg_rect, highlight_bg)
-
-                # 隐藏模式下仅当存在跨字符多选时绘制 focus 高亮（拖选结束仍保持）
-                _show_sel = (not self._hide_hitbox_highlights) or _draw_focus_selection
-                _char_selected = False
-                if _ext_sel_set is not None:
-                    _char_selected = (idx, char_pos) in _ext_sel_set
-                elif _show_sel and _norm_sel is not None:
-                    _sl, _sc, _el, _ec = _norm_sel
-                    if _sl <= idx <= _el:
-                        _lo = _sc if idx == _sl else 0
-                        _hi = _ec if idx == _el else len(line.chars) - 1
-                        _char_selected = _lo <= char_pos <= _hi
-                if _show_sel and _char_selected:
-                    sel_bg = theme.karaoke_selection_bg
-                    sel_rect = QRect(
-                        int(curr_x) - 1,
-                        _rect_top,
-                        int(char_w) + 2,
-                        _rect_height,
-                    )
-                    painter.fillRect(sel_rect, sel_bg)
-
-                # 连词组 non-leader：fillRect 可能覆盖 leader 那一轮画的 ruby 框的
-                # 右半段 outline，这里查表重绘恢复。leader 自己不需要重绘（它本轮的
-                # 框绘制在 fillRect 之后已经在上方完成）。
-                if char_pos in _linked_non_leader:
-                    _ldr = _non_leader_to_leader.get(char_pos)
-                    _fd = _linked_frame_data.get(_ldr) if _ldr is not None else None
-                    if _fd is not None:
-                        _fx, _fy, _fw, _fh, _fcolor = _fd
-                        painter.save()
-                        _fp = QPen(_fcolor, 1.0)
-                        _fp.setStyle(Qt.PenStyle.SolidLine)
-                        painter.setPen(_fp)
-                        painter.setBrush(Qt.BrushStyle.NoBrush)
-                        painter.drawRoundedRect(_fx, _fy, _fw, _fh, 2, 2)
-                        painter.restore()
-
-                # 存储字符 hitbox 用于点击检测（与高亮矩形对齐）
-                char_rect = QRect(
-                    int(curr_x),
-                    _rect_top,
-                    int(char_w),
-                    _rect_height,
-                )
+            # 先画整行背景，避免相邻字符的背景盖住越界的笔画或跨字的注音框。
+            # 保留取整前的横坐标，让两次绘制共用同一套字距和停顿点间距。
+            char_xs: list[float] = []
+            curr_x = start_x
+            for char_pos, char_w in enumerate(char_widths):
+                char_xs.append(curr_x)
+                char_rect = QRect(int(curr_x), _rect_top, int(char_w), _rect_height)
                 self._char_hitboxes.append((char_rect, idx, char_pos))
+                curr_x += char_w + _end_sentence_w.get(char_pos, 0)
+
+                if show_current and char_pos == self._current_char_idx:
+                    painter.fillRect(char_rect.adjusted(-1, 0, 1, 0), theme.karaoke_highlight_bg)
+
+                selected = (
+                    (idx, char_pos) in _ext_sel_set
+                    if _ext_sel_set is not None
+                    else char_pos in selected_range
+                )
+                if show_selection and selected:
+                    painter.fillRect(char_rect.adjusted(-1, 0, 1, 0), theme.karaoke_selection_bg)
+
+            for char_pos, curr_x in enumerate(char_xs):
+                ch = line.characters[char_pos].char
+                char_w = char_widths[char_pos]
 
                 # Ruby — 连词组合并绘制 / 单字独立绘制
                 if char_pos in _linked_non_leader:
@@ -4317,10 +4282,6 @@ class KaraokePreview(QWidget):
                             _frame_x, _frame_y, _frame_w, _frame_h, 2, 2,
                         )
                         painter.restore()
-                        # 缓存框几何，供同组 non-leader 字符的 fillRect 后重绘
-                        _linked_frame_data[char_pos] = (
-                            _frame_x, _frame_y, _frame_w, _frame_h, _frame_color,
-                        )
                 else:
                     ruby = line.characters[char_pos].ruby
                     if ruby:
@@ -4703,5 +4664,3 @@ class KaraokePreview(QWidget):
                         self._checkpoint_hitboxes.append(
                             (se_rect, idx, char_pos, se_cp_idx)
                         )
-
-                curr_x += char_w + _end_sentence_w.get(char_pos, 0)
