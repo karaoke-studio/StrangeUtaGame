@@ -102,9 +102,9 @@ def prepare_embedded_bass(hq_enabled: bool):
 def select_audio_engine(hq_enabled: bool) -> IAudioEngine:
     """按 BASS 可用性选择音频引擎实例。
 
-    - BASS 不可用（mac 等）：返回 ``SoundDeviceEngine``（其内置 TSMRenderCache
-      承担 HQ 变速，HQ 开关在此平台为 no-op）。
-    - BASS 可用（Windows）：HQ 开 → ``BassTsmEngine``（离线预渲染）；关 → ``BassEngine``。
+    - BASS 不可用：返回 ``SoundDeviceEngine``（其内置 TSMRenderCache
+      承担 HQ 变速，HQ 开关此时为 no-op）。
+    - BASS 可用：HQ 开 → ``BassTsmEngine``（离线预渲染）；关 → ``BassEngine``。
 
     调试开关 ``SUG_FORCE_SD_AUDIO=1``：强制使用回退引擎。用于在 Windows 上
     实测回退引擎的行为（如 #126 默认输出设备切换跟随）——BASS 平台平时

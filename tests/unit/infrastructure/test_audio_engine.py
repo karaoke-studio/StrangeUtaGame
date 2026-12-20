@@ -10,14 +10,14 @@ from strange_uta_game.backend.infrastructure.audio import (
     PlaybackState,
 )
 
-# BASS 不可用（mac 等）时，整个 BASS 引擎测试类跳过。
+# BASS 不可用时，整个 BASS 引擎测试类跳过。
 if bass_available:
     from strange_uta_game.backend.infrastructure.audio import BassEngine
 else:
     BassEngine = None  # type: ignore[assignment,misc]
 
 pytestmark = pytest.mark.skipif(
-    not bass_available, reason="BASS 引擎仅 Windows 可用"
+    not bass_available, reason="BASS 运行库不可用"
 )
 
 

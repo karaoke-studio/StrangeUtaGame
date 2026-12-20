@@ -177,7 +177,7 @@ class KeySoundPlayer:
         self._invalidated = False
 
 
-# ── mac（BASS 不可用）回退实现 ──────────────────────────────────────────────
+# ── BASS 不可用时的回退实现 ──────────────────────────────────────────────
 
 import functools
 import threading
@@ -318,7 +318,7 @@ class SdSampleStreamPool:
 
 
 class SoundDeviceKeySoundPlayer:
-    """基于 sounddevice 的按键音播放器（mac 等无 BASS 平台使用）。
+    """基于 sounddevice 的按键音播放器（BASS 不可用时使用）。
 
     与 :class:`KeySoundPlayer` 同接口：``load`` 预读 WAV 为 numpy 数组，
     ``play_*`` 调 ``sounddevice.play``。节拍器点击音对延迟容忍度高，per-call

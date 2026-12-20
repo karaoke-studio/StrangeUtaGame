@@ -14,7 +14,7 @@ from strange_uta_game.backend.infrastructure.audio.sounddevice_engine import (
 
 
 def test_audio_package_exposes_availability_signal():
-    """包必须暴露 bass_available 布尔信号与 SoundDeviceEngine（跨平台默认引擎）。"""
+    """包必须暴露 bass_available 布尔信号与 SoundDeviceEngine（回退引擎）。"""
     assert isinstance(bass_available, bool)
     assert audio.SoundDeviceEngine is SoundDeviceEngine
 
@@ -30,7 +30,7 @@ def test_select_audio_engine_falls_back_when_bass_unavailable(monkeypatch):
 
 @pytest.mark.skipif(
     not bass_available,
-    reason="仅在 BASS 可用（Windows）平台验证 BASS 引擎选型",
+    reason="仅在 BASS 可用的平台验证 BASS 引擎选型",
 )
 def test_select_audio_engine_uses_bass_when_available(monkeypatch):
     """BASS 可用时按 HQ 开关在 BassTsmEngine / BassEngine 间选择。"""

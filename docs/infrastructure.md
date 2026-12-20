@@ -145,9 +145,9 @@
 统一接口 `IAudioEngine`（`audio/base.py`），多实现按平台 / 设置切换。引擎在 `MainWindow._make_audio_engine()` 中选定。
 
 - **实现与选择策略**：
-    - **BassEngine**（`bass_engine.py`，Windows 默认引擎）：基于 **BASS** 音频库，支持 FLAC/OPUS/MP3/WMA/WV/DSD/ALAC/AAC/AC3/WebM 等格式原生解码与低延迟回放。
+    - **BassEngine**（`bass_engine.py`，默认引擎）：基于 **BASS** 音频库，支持 FLAC/OPUS/MP3/WMA/WV/DSD/ALAC/AAC/AC3/WebM 等格式原生解码与低延迟回放。
     - **BassTsmEngine**（`bass_tsm_engine.py`）：在 BASS 之上做**离线 TSM 预渲染**变速（变速不变调、无爆音）。「设置 → 启用高质量音频变速」开启（默认）时用它，关闭时退回 `BassEngine`（原版 BASS 实时变速，零缓存但可能爆音）。
-    - **SoundDeviceEngine**（`sounddevice_engine.py`）：sounddevice (PortAudio) 输出 + soundfile 解码。**BASS 不可用的 macOS** 始终用它，并固定走离线 TSM（HQ 开关无效）。
+    - **SoundDeviceEngine**（`sounddevice_engine.py`）：sounddevice (PortAudio) 输出 + soundfile 解码。**BASS 不可用时**始终用它，并固定走离线 TSM（HQ 开关无效）。
 - **支撑组件**：
     - **SPSC RingBuffer**（`ring_buffer.py`）：单生产者单消费者环形缓冲，零分配音频回调，立体声相位一致。
     - **TSMCache**（`tsm_cache.py`）+ **pedalboard**：高质量离线变速预渲染缓存。切换速度时播控栏实时显示后台渲染进度；位置追踪始终基于原始音频时间轴。

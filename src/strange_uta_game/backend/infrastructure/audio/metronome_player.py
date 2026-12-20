@@ -184,7 +184,7 @@ class MetronomePlayer:
         self._invalidated = False
 
 
-# ── mac（BASS 不可用）回退实现 ──────────────────────────────────────────────
+# ── BASS 不可用时的回退实现 ──────────────────────────────────────────────
 
 import soundfile as _sf
 import numpy as _np
@@ -193,7 +193,7 @@ from .keysound_player import SdSampleStreamPool
 
 
 class SoundDeviceMetronomePlayer:
-    """基于 sounddevice 的节拍音播放器（mac 等无 BASS 平台使用）。
+    """基于 sounddevice 的节拍音播放器（BASS 不可用时使用）。
 
     与 :class:`MetronomePlayer` 同接口：``load`` 预读 WAV 为 numpy 数组，
     ``play_*`` 经轮换 OutputStream 池播放（连打节拍音可重叠，不再后次

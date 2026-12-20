@@ -715,7 +715,7 @@ StrangeUtaGame/
 │   │   ├── proxy.py · settings.py · sources.py · version.py
 │   │   └── ui/                   #   更新弹窗 / Update dialogs
 │   │
-│   ├── bass/                     # BASS DLLs（x86 + x64）/ BASS DLLs
+│   ├── bass/                     # BASS 运行库（Windows / macOS / Linux）/ BASS libraries
 │   ├── config/                   # 默认配置与词典 / Default config & dicts
 │   │   ├── config.json · dictionary.json · singers.json
 │   │   └── cmudict-0.7b · e2k.txt · kanji_readings.json
@@ -862,8 +862,8 @@ ASS / LRC / TXT and the <b>RL edit-mode</b> text format from RhythmicaLyricscan 
 
 <br/>
 
-发行版自带全套 <b>BASS DLL</b>（含 FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM 插件）位于 <code>lib/</code>；若从源码运行请保证 <code>src/strange_uta_game/lib/</code> 下的插件完整。视频文件由内置 <code>video_converter</code> 抽轨。  
-The release ships the full <b>BASS</b> codec set (FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM) under <code>lib/</code>. From source, keep the DLL set at <code>src/strange_uta_game/lib/</code> intact.
+发行版自带全套 <b>BASS</b> 运行库和解码插件（FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM 等）。从源码运行时，检查 <code>src/strange_uta_game/bass/</code> 下对应平台的运行库和插件是否齐全。视频文件由内置 <code>video_converter</code> 抽轨。  
+The release ships the full <b>BASS</b> libraries and codec plugins (FLAC / OPUS / AAC / AC3 / WMA / DSD / ALAC / WebM, etc.). When running from source, check the libraries and plugins for your platform under <code>src/strange_uta_game/bass/</code>.
 
 </details>
 

@@ -602,7 +602,7 @@ class TestMetronomeSounds:
             assert float(abs(data).max()) > 0.1  # 非静音
 
     def test_sounddevice_fallback_loads(self):
-        """mac 回退实现：load 后 is_loaded，接口齐全（无需真实输出设备）。"""
+        """sounddevice 回退实现：load 后 is_loaded，接口齐全（无需真实输出设备）。"""
         from strange_uta_game.backend.infrastructure.audio.metronome_player import (
             SoundDeviceMetronomePlayer,
             metronome_sound_paths,
@@ -622,7 +622,7 @@ class TestMetronomeSounds:
         from strange_uta_game.backend.infrastructure.audio import bass_available
 
         if not bass_available:
-            pytest.skip("BASS 仅 Windows 可用")
+            pytest.skip("BASS 运行库不可用")
         from strange_uta_game.backend.infrastructure.audio.metronome_player import (
             MetronomePlayer,
             metronome_sound_paths,

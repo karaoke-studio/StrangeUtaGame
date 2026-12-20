@@ -9,7 +9,7 @@ try:
 except ImportError:  # 播放依赖缺失（AI Runtime 等）不阻断导入
     bass_available = False
 
-if bass_available:  # BASS 不可用（mac 等）时不触发 bass_engine 导入
+if bass_available:  # BASS 不可用时不触发 bass_engine 导入
     from .audio.bass_engine import BassEngine
 else:
     BassEngine = None  # type: ignore[assignment,misc]

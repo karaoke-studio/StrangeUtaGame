@@ -39,7 +39,7 @@ jobs:
         include:
           - { variant: main,     os: windows-latest, cache: '.runtime-hash-cache.json' }
           - { variant: noWinIME, os: windows-latest, cache: '.runtime-hash-cache-noWinIME.json' }
-          # mac 变体：已补齐（BASS→SoundDeviceEngine 回落、sudachi 注音、更新器降级为手动下载）。
+          # mac 变体：已补齐（随包 BASS macOS 运行库、sudachi 注音、更新器降级为手动下载）。
           # 首次启用设为 best-effort，待 CI 实跑绿后把本行的 continue-on-error 去掉（恢复硬性 gate）。
           - { variant: mac-arm64, os: macos-latest,   cache: '.runtime-hash-cache-mac-arm64.json', continue-on-error: true }
           # mac-intel 变体：Intel(x86_64) 包，跑在 macos-15-intel(Intel runner)上。代码配置同 mac，
