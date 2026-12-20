@@ -610,6 +610,34 @@ def test_fixed_undo_and_redo_shortcuts_take_priority_over_saved_bindings():
     assert calls == ["undo", "redo", "redo"]
 
 
+def test_additional_modifiers_allow_custom_shortcuts():
+    editor = _key_editor_double()
+    editor._key_map_short = {
+        "CTRL+ALT+Z": "modify_char",
+        "CTRL+ALT+SHIFT+Z": "modify_line",
+        "CTRL+SHIFT+S": "save_as",
+        "CTRL+ALT+SHIFT+C": "clear_all_checkpoints",
+    }
+    _bind(editor, "_qt_key_to_name")
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    alt = Qt.KeyboardModifier.AltModifier
+    for key, modifiers in (
+        (Qt.Key.Key_Z, ctrl | alt),
+        (Qt.Key.Key_Z, ctrl | alt | shift),
+        (Qt.Key.Key_S, ctrl | shift),
+        (Qt.Key.Key_C, ctrl | alt | shift),
+    ):
+        EditorInterface._keyPressEvent_impl(editor, _ModifierKeyEvent(key, modifiers))
+
+    assert editor._service_calls == [
+        ("action", "modify_char"),
+        ("action", "modify_line"),
+        ("action", "save_as"),
+        ("action", "clear_all_checkpoints"),
+    ]
+
+
 def test_ctrl_a_triggers_select_all():
     calls = []
     editor = SimpleNamespace(

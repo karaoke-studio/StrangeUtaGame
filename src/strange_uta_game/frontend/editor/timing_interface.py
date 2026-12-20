@@ -184,6 +184,8 @@ class EditorInterface(QWidget):
         self._playback_range_start_ms: Optional[int] = None
         self._playback_range_end_ms: Optional[int] = None
         self._key_map = {}  # key_string -> action_name, populated by _apply_settings
+        self._key_map_short: dict[str, str] = {}
+        self._key_map_long: dict[str, str] = {}
         self._settings_loaded = False  # 配置是否已加载成功
         self._last_pause_char: str = ""  # 跟踪停顿符变更，用于实时迁移 ruby parts
         # 滚动模式：auto / always / never（由按钮循环切换，持久化到 config）
@@ -9376,29 +9378,18 @@ class EditorInterface(QWidget):
         modifiers = a0.modifiers()
         playing = bool(self._timing_service and self._timing_service.is_playing())
 
-        # Ctrl 快捷键（系统级，优先处理）
-        if modifiers & Qt.KeyboardModifier.ControlModifier:
-            if key == Qt.Key.Key_A and not (
-                modifiers
-                & (
-                    Qt.KeyboardModifier.ShiftModifier
-                    | Qt.KeyboardModifier.AltModifier
-                    | Qt.KeyboardModifier.MetaModifier
-                    | Qt.KeyboardModifier.GroupSwitchModifier
-                )
-            ):
-                # Ctrl+A 固定为全选所有歌词（不可修改，设置页只读）。
-                # 若用户旧配置里还有 CTRL+A 的长按绑定，则交回通用长按机制，
-                # 不把整键吞掉；否则长按绑定会变成永不触发的死键。
+        # 固定快捷键只匹配完整组合，额外的修饰键交给用户绑定处理。
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        ctrl_shift = ctrl | Qt.KeyboardModifier.ShiftModifier
+        if modifiers == ctrl:
+            if key == Qt.Key.Key_A:
+                # 旧配置中的 Ctrl+A 长按仍交给长按逻辑。
                 if "CTRL+A" not in (getattr(self, "_key_map_long", None) or {}):
                     self._on_select_all()
                     a0.accept()
                     return
-            if key == Qt.Key.Key_Z:
-                if modifiers & Qt.KeyboardModifier.ShiftModifier:
-                    self._on_redo()
-                else:
-                    self._on_undo()
+            elif key == Qt.Key.Key_Z:
+                self._on_undo()
                 a0.accept()
                 return
             elif key == Qt.Key.Key_Y:
@@ -9413,18 +9404,19 @@ class EditorInterface(QWidget):
                 self._on_paste_lyrics()
                 a0.accept()
                 return
-            elif key == Qt.Key.Key_C and (
-                modifiers & Qt.KeyboardModifier.ShiftModifier
-            ):
-                # Ctrl+Shift+C 固定复制正文纯文本（不含时间码/注音）
-                self._on_copy_plain_text()
-                a0.accept()
-                return
             elif key == Qt.Key.Key_C:
                 self._on_copy_chars()
                 a0.accept()
                 return
-            # 其他 Ctrl 组合键：不直接 return，继续走 key_map 查找
+        elif modifiers == ctrl_shift:
+            if key == Qt.Key.Key_Z:
+                self._on_redo()
+                a0.accept()
+                return
+            if key == Qt.Key.Key_C:
+                self._on_copy_plain_text()
+                a0.accept()
+                return
 
         # Convert Qt key to string name for mapping lookup
         key_name = self._qt_key_to_name(key, modifiers, a0.nativeVirtualKey(), a0.nativeScanCode())
