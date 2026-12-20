@@ -1,19 +1,29 @@
 """快捷键默认值迁移：Ctrl+A 改为全选后的旧默认键位迁移。
 
 规则：
-- ``analyze_rubies_selected`` 仍是旧默认 ``CTRL+A``（短按）→ ``CTRL+SHIFT+3``；
+- ``analyze_rubies_selected`` 仍是旧默认 ``CTRL+A``（短按）→ 当前平台默认键；
 - ``analyze_rubies_by_line`` 仍是旧默认 ``CTRL+SHIFT+A``（短按）→ 空（不绑定）；
 - 用户改过的值 / 多键绑定 / ``:long`` 长按保持原样；
 - 迁移一次性：写回 ``shortcut_defaults_rev`` 标记后不再重复；
 - 独立版（文件）与 embedded（provider）都要迁移并写回。
 """
 
+import sys
 from copy import deepcopy
 
+import pytest
+
 from strange_uta_game.frontend.settings.app_settings import (
+    SHORTCUT_DEFAULTS_MAC_REV,
     SHORTCUT_DEFAULTS_REV,
     AppSettings,
     _is_legacy_default_binding,
+    platform_shortcut_updates,
+)
+
+_SELECTED = "CTRL+ALT+3:short" if sys.platform == "darwin" else "CTRL+SHIFT+3:short"
+_FIRST, _LAST = (
+    ("CTRL+UP", "CTRL+DOWN") if sys.platform == "darwin" else ("CTRL+HOME", "CTRL+END")
 )
 
 
@@ -75,47 +85,27 @@ def test_provider_migrates_unchanged_defaults_in_both_modes():
     settings = AppSettings(provider=provider)
 
     for mode in ("timing_mode", "edit_mode"):
-        assert (
-            settings.get(f"shortcuts.{mode}.analyze_rubies_selected")
-            == "CTRL+SHIFT+3:short"
-        )
+        assert settings.get(f"shortcuts.{mode}.analyze_rubies_selected") == _SELECTED
         assert settings.get(f"shortcuts.{mode}.analyze_rubies_by_line") == ""
         # 已写回宿主存储
-        assert (
-            provider.main["shortcuts"][mode]["analyze_rubies_selected"]
-            == "CTRL+SHIFT+3:short"
-        )
+        assert provider.main["shortcuts"][mode]["analyze_rubies_selected"] == _SELECTED
         assert provider.main["shortcuts"][mode]["analyze_rubies_by_line"] == ""
     assert provider.main["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV
 
 
 def test_provider_keeps_customized_shortcuts():
-    provider = _MemProvider(
-        {
-            "shortcuts": {
-                "timing_mode": {
-                    "analyze_rubies_selected": "CTRL+SHIFT+X:short",
-                    "analyze_rubies_by_line": "CTRL+SHIFT+A:short,CTRL+B:short",
-                },
-                "edit_mode": {
-                    "analyze_rubies_selected": "",
-                    "analyze_rubies_by_line": "F9:short",
-                },
-            }
-        }
-    )
+    custom = {
+        "analyze_rubies_selected": "CTRL+SHIFT+X:short",
+        "analyze_rubies_by_line": "CTRL+SHIFT+A:short,CTRL+B:short",
+    }
+    provider = _MemProvider({
+        "shortcuts": {"timing_mode": custom.copy(), "edit_mode": custom.copy()}
+    })
     settings = AppSettings(provider=provider)
 
-    assert (
-        settings.get("shortcuts.timing_mode.analyze_rubies_selected")
-        == "CTRL+SHIFT+X:short"
-    )
-    assert (
-        settings.get("shortcuts.timing_mode.analyze_rubies_by_line")
-        == "CTRL+SHIFT+A:short,CTRL+B:short"
-    )
-    assert settings.get("shortcuts.edit_mode.analyze_rubies_selected") == ""
-    assert settings.get("shortcuts.edit_mode.analyze_rubies_by_line") == "F9:short"
+    for mode in ("timing_mode", "edit_mode"):
+        for action, value in custom.items():
+            assert settings.get(f"shortcuts.{mode}.{action}") == value
 
 
 def test_provider_keeps_long_press_bindings():
@@ -156,12 +146,9 @@ def test_provider_migrates_legacy_flat_schema():
     settings = AppSettings(provider=provider)
 
     for mode in ("timing_mode", "edit_mode"):
-        assert (
-            settings.get(f"shortcuts.{mode}.analyze_rubies_selected")
-            == "CTRL+SHIFT+3:short"
-        )
+        assert settings.get(f"shortcuts.{mode}.analyze_rubies_selected") == _SELECTED
         assert settings.get(f"shortcuts.{mode}.analyze_rubies_by_line") == ""
-    # 扁平残留也同步，避免旧 schema 转化路径复活旧键位
+    # 通用迁移仍会同步旧扁平键，平台迁移只处理分模式的键位。
     assert provider.main["shortcuts"]["analyze_rubies_selected"] == "CTRL+SHIFT+3:short"
     assert provider.main["shortcuts"]["analyze_rubies_by_line"] == ""
 
@@ -181,6 +168,7 @@ def test_provider_with_current_rev_does_not_write():
                 },
             },
             "shortcut_defaults_rev": SHORTCUT_DEFAULTS_REV,
+            "shortcut_defaults_mac_rev": SHORTCUT_DEFAULTS_MAC_REV,
             # 跳过词典版本引导写入（既有行为），只观察快捷键迁移
             "applied_dictionary_version": 999,
         }
@@ -217,18 +205,12 @@ def test_standalone_file_migrates_and_persists(tmp_path):
 
     settings = AppSettings(config_path=str(cfg))
 
-    assert (
-        settings.get("shortcuts.timing_mode.analyze_rubies_selected")
-        == "CTRL+SHIFT+3:short"
-    )
+    assert settings.get("shortcuts.timing_mode.analyze_rubies_selected") == _SELECTED
     assert settings.get("shortcuts.edit_mode.analyze_rubies_by_line") == ""
 
     disk = json.loads(cfg.read_text(encoding="utf-8"))
     for mode in ("timing_mode", "edit_mode"):
-        assert (
-            disk["shortcuts"][mode]["analyze_rubies_selected"]
-            == "CTRL+SHIFT+3:short"
-        )
+        assert disk["shortcuts"][mode]["analyze_rubies_selected"] == _SELECTED
         assert disk["shortcuts"][mode]["analyze_rubies_by_line"] == ""
     assert disk["shortcut_defaults_rev"] == SHORTCUT_DEFAULTS_REV
 
@@ -265,8 +247,8 @@ def test_new_jump_defaults_yield_to_keys_the_user_already_bound():
     provider = _MemProvider(
         {
             "shortcuts": {
-                "timing_mode": {"romanize_all": "CTRL+HOME:short"},
-                "edit_mode": {"singer_manager": "F9:short,CTRL+END"},
+                "timing_mode": {"tag_now": f"{_FIRST}:short"},
+                "edit_mode": {"tag_now_editor": f"F9:short,{_LAST}"},
             },
             "shortcut_defaults_rev": 1,
         }
@@ -274,8 +256,12 @@ def test_new_jump_defaults_yield_to_keys_the_user_already_bound():
     settings = AppSettings(provider=provider)
 
     assert settings.get("shortcuts.timing_mode.nav_first_line") == ""
-    assert settings.get("shortcuts.timing_mode.nav_last_line") == "CTRL+END:short"
-    assert settings.get("shortcuts.edit_mode.nav_first_line") == "CTRL+HOME:short"
+    if sys.platform == "darwin":
+        assert settings.get("shortcuts.timing_mode.nav_last_line") == ""
+        assert settings.get("shortcuts.edit_mode.nav_first_line") == ""
+    else:
+        assert settings.get("shortcuts.timing_mode.nav_last_line") == f"{_LAST}:short"
+        assert settings.get("shortcuts.edit_mode.nav_first_line") == f"{_FIRST}:short"
     assert settings.get("shortcuts.edit_mode.nav_last_line") == ""
     assert provider.main["shortcuts"]["timing_mode"]["nav_first_line"] == ""
     assert provider.main["shortcuts"]["edit_mode"]["nav_last_line"] == ""
@@ -287,10 +273,10 @@ def test_new_jump_defaults_keep_long_press_and_saved_choices():
         {
             "shortcuts": {
                 # 长按与短按不冲突；用户已保存过新动作时不再改动
-                "timing_mode": {"romanize_all": "CTRL+HOME:long"},
+                "timing_mode": {"romanize_all": f"{_FIRST}:long"},
                 "edit_mode": {
-                    "romanize_all": "CTRL+HOME:short",
-                    "nav_first_line": "CTRL+HOME:short",
+                    "romanize_all": f"{_FIRST}:short",
+                    "nav_first_line": f"{_FIRST}:short",
                 },
             },
             "shortcut_defaults_rev": 1,
@@ -298,8 +284,8 @@ def test_new_jump_defaults_keep_long_press_and_saved_choices():
     )
     settings = AppSettings(provider=provider)
 
-    assert settings.get("shortcuts.timing_mode.nav_first_line") == "CTRL+HOME:short"
-    assert settings.get("shortcuts.edit_mode.nav_first_line") == "CTRL+HOME:short"
+    assert settings.get("shortcuts.timing_mode.nav_first_line") == f"{_FIRST}:short"
+    assert settings.get("shortcuts.edit_mode.nav_first_line") == f"{_FIRST}:short"
 
 
 def test_rev_one_users_do_not_rerun_the_ctrl_a_migration():
@@ -324,6 +310,7 @@ def test_rev_one_users_do_not_rerun_the_ctrl_a_migration():
 def test_rev3_clears_old_defaults_without_replaying_rev1():
     provider = _MemProvider({
         "shortcut_defaults_rev": 2,
+        "shortcut_defaults_mac_rev": SHORTCUT_DEFAULTS_MAC_REV,
         "shortcuts": {"edit_mode": {
             "undo": "CTRL+Z:short",
             "clear_all_checkpoints": r"CTRL+\:short",
@@ -339,3 +326,87 @@ def test_rev3_clears_old_defaults_without_replaying_rev1():
     settings.set("shortcuts.edit_mode.clear_all_checkpoints", r"CTRL+\:short")
     settings.save()
     assert AppSettings(provider=provider).get("shortcuts.edit_mode.clear_all_checkpoints") == r"CTRL+\:short"
+
+
+@pytest.mark.parametrize("platform", ["win32", "darwin"])
+def test_platform_migration_respects_custom_shortcuts_and_global_version(platform):
+    current = {
+        "timing_mode": {
+            "bulk_change": "CTRL+H:short",
+            "nav_first_line": "CTRL+HOME",
+            "nav_last_line": "CTRL+END:short",
+            "analyze_rubies_selected": "F7:short",
+            "redo": "CTRL+Y:short",
+        },
+        "edit_mode": {
+            "bulk_change": "CTRL+H:long",
+            "nav_first_line": "",
+            "nav_last_line": "CTRL+END:short,F9:short",
+            "analyze_rubies_selected": "CTRL+SHIFT+3:short",
+            "redo": "CTRL+Y:short",
+        },
+    }
+    raw = {
+        "shortcut_defaults_rev": 3,
+        "shortcuts": {**current, "play_pause": "P:short", "bulk_change": "F8:short"},
+    }
+    changes = platform_shortcut_updates(platform, raw, current)
+    if platform == "win32":
+        assert changes == {}
+        return
+
+    assert changes == {
+        "shortcut_defaults_mac_rev": SHORTCUT_DEFAULTS_MAC_REV,
+        "shortcuts.timing_mode.bulk_change": "CTRL+H:long",
+        "shortcuts.timing_mode.nav_first_line": "",
+        "shortcuts.timing_mode.nav_last_line": "CTRL+END:short,F9:short",
+        "shortcuts.timing_mode.analyze_rubies_selected": "CTRL+ALT+3:short",
+        "shortcuts.edit_mode.analyze_rubies_selected": "CTRL+ALT+3:short",
+    }
+    raw["shortcut_defaults_mac_rev"] = SHORTCUT_DEFAULTS_MAC_REV
+    assert platform_shortcut_updates(platform, raw, current) == {}
+
+
+def test_mac_shared_shortcut_conflicts_cover_timing_and_edit_bindings():
+    """通用快捷键的冲突检查覆盖打轴和编辑模式的绑定。"""
+    defaults = {
+        "bulk_change": "CTRL+H:short",
+        "analyze_rubies_selected": "CTRL+SHIFT+3:short",
+        "nav_first_line": "CTRL+HOME",
+        "nav_last_line": "CTRL+END:short",
+    }
+    shortcuts = {
+        "timing_mode": {**defaults, "tag_now": "D:short,CTRL+SHIFT+H:short"},
+        "edit_mode": {**defaults, "tag_now_editor": "CTRL+UP:short,CTRL+DOWN:long"},
+    }
+    provider = _MemProvider({"shortcut_defaults_rev": 3, "shortcuts": shortcuts})
+    provider.save_partial(platform_shortcut_updates("darwin", provider.load(), shortcuts))
+
+    expected = {
+        "bulk_change": "",
+        "analyze_rubies_selected": "CTRL+ALT+3:short",
+        "nav_first_line": "",
+        "nav_last_line": "CTRL+DOWN:short",
+    }
+    for mode, action in (("timing_mode", "tag_now"), ("edit_mode", "tag_now_editor")):
+        saved = provider.main["shortcuts"][mode]
+        assert {key: saved[key] for key in defaults} == expected
+        assert saved[action] == shortcuts[mode][action]
+
+
+def test_first_launch_preserves_global_revision_and_saves_platform_defaults(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(AppSettings, "get_config_dir", staticmethod(lambda: tmp_path))
+    settings = AppSettings()
+    assert settings.get("shortcut_defaults_rev") == SHORTCUT_DEFAULTS_REV
+    assert settings.get("shortcuts.timing_mode.analyze_rubies_selected") == _SELECTED
+    if sys.platform == "darwin":
+        assert settings.get("shortcut_defaults_mac_rev") == SHORTCUT_DEFAULTS_MAC_REV
+    else:
+        assert settings.get("shortcut_defaults_mac_rev") is None
+
+    settings.set("shortcuts.edit_mode.bulk_change", "CTRL+H:short")
+    settings.save()
+    settings.reload()
+    assert settings.get("shortcuts.edit_mode.bulk_change") == "CTRL+H:short"

@@ -9,8 +9,11 @@ BACKSPACE 绑定 —— 编辑模式退格实际执行「删除时间戳」而�
 
 import json
 import re
+import sys
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 from strange_uta_game.frontend.settings.app_settings import AppSettings
@@ -210,7 +213,7 @@ def test_shipped_config_matches_ui_table_defaults(tmp_path):
     editor_actions = set(_editor_action_names())
     for mode, col in (("timing_mode", 4), ("edit_mode", 5)):
         _, _, actions, _ = _build(settings, mode)
-        for row in ShortcutSubInterface._SHORTCUT_ACTIONS:
+        for row in ShortcutSubInterface.actions_for_platform(sys.platform):
             action, default = row[0], row[col]
             if action not in editor_actions:
                 continue
@@ -345,3 +348,32 @@ def test_selected_checkpoints_menu_and_shortcut_clear_only_selected_chars(qapp):
             assert [ch.check_count for ch in sentence.characters] == [0, 2, 0]
     finally:
         bar.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("win32", ("CTRL+H", "CTRL+SHIFT+3", "CTRL+HOME", "CTRL+END")),
+        ("darwin", ("CTRL+SHIFT+H", "CTRL+ALT+3", "CTRL+UP", "CTRL+DOWN")),
+    ],
+)
+def test_platform_defaults_match_both_modes_and_do_not_collide(platform, expected):
+    actions = (
+        "bulk_change",
+        "analyze_rubies_selected",
+        "nav_first_line",
+        "nav_last_line",
+    )
+    rows = ShortcutSubInterface.actions_for_platform(platform)
+    for col in (4, 5):
+        defaults = {row[0]: row[col] for row in rows}
+        for action, key in zip(actions, expected):
+            assert defaults[action] == f"{key}:short"
+        assert defaults["redo"] == "CTRL+Y:short,CTRL+SHIFT+Z:short"
+        all_keys = [
+            key.upper()
+            for value in defaults.values()
+            for key in value.split(",")
+            if key
+        ]
+        assert len(all_keys) == len(set(all_keys))

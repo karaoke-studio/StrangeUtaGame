@@ -852,11 +852,13 @@ class EditorInterface(QWidget):
 
     @staticmethod
     def _mode_shortcut_defaults(mode_key: str) -> dict:
-        """按模式取默认键位，来源为快捷键设置页 _SHORTCUT_ACTIONS 表。
+        """按平台和模式取设置页默认键位。
 
         表中 default_timing / default_edit 两列是双模式默认键位的唯一真相源；
         打轴专属动作（delete_timestamp / tag_now 等）在编辑模式默认为空。
         """
+        import sys
+
         from strange_uta_game.frontend.settings.sub_interfaces.shortcut import (
             ShortcutSubInterface,
         )
@@ -864,7 +866,7 @@ class EditorInterface(QWidget):
         col = 4 if mode_key == "timing_mode" else 5
         return {
             row[0]: row[col]
-            for row in ShortcutSubInterface._SHORTCUT_ACTIONS
+            for row in ShortcutSubInterface.actions_for_platform(sys.platform)
             if len(row) > col
         }
 

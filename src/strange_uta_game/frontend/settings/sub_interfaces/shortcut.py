@@ -7,10 +7,13 @@ _on_shortcut_changed 与原始 SettingsInterface 逻辑完全一致：
 
 from __future__ import annotations
 
+import sys
+
 from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QTimer
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import FluentIcon as FIF, InfoBar, InfoBarPosition, SettingCardGroup
 
+from ..app_settings import shortcut_overrides
 from ..cards import ComboSettingCard, ShortcutSettingCard
 from .base import SubSettingInterface
 
@@ -183,8 +186,23 @@ class ShortcutSubInterface(SubSettingInterface):
         ("固定功能（不可修改）", "undo"),
     ]
 
+    @classmethod
+    def actions_for_platform(cls, platform: str) -> list:
+        """仅替换当前平台有差异的两列默认值，保留通用表供其他平台使用。"""
+        overrides = shortcut_overrides(platform)
+        if not overrides:
+            return cls._SHORTCUT_ACTIONS
+        rows = []
+        for row in cls._SHORTCUT_ACTIONS:
+            binding = overrides.get(row[0])
+            if binding is not None:
+                row = (*row[:4], binding, binding, *row[6:])
+            rows.append(row)
+        return rows
+
     def __init__(self, parent=None, *, defer_rows=False):
         super().__init__(parent)
+        self._actions = self.actions_for_platform(sys.platform)
         self._shortcut_cards: dict[str, dict[str, ShortcutSettingCard]] = {
             mode_key: {} for mode_key, _ in self._SHORTCUT_MODES
         }
@@ -414,7 +432,7 @@ class ShortcutSubInterface(SubSettingInterface):
     def _init_ui(self, defer_rows):
         self._validate_group_boundaries()
         boundaries = {first: title for title, first in self._SHORTCUT_GROUPS}
-        for index, row in enumerate(self._SHORTCUT_ACTIONS):
+        for index, row in enumerate(self._actions):
             key, scope = row[0], row[6]
             if key in boundaries:
                 group_title = boundaries[key]
@@ -623,7 +641,7 @@ class ShortcutSubInterface(SubSettingInterface):
         self._loading = True
         try:
             self._bindings = {"timing_mode": {}, "edit_mode": {}}
-            for key, _, _, _, dt, de, scope, *_ in self._SHORTCUT_ACTIONS:
+            for key, _, _, _, dt, de, scope, *_ in self._actions:
                 for mode, default in (("timing_mode", dt), ("edit_mode", de)):
                     if (mode == "edit_mode" and scope == "timing_only") or (
                         mode == "timing_mode" and scope == "edit_only"

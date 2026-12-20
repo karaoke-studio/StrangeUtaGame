@@ -122,6 +122,23 @@ _SHORTCUT_NEW_DEFAULTS: tuple[tuple[str, str], ...] = (
 SHORTCUT_DEFAULTS_REV = 3
 
 
+# 只记录 macOS 与通用布局不同的动作。每项为旧默认短按键名和新绑定。
+_MAC_SHORTCUT_DEFAULTS = {
+    "bulk_change": ("CTRL+H", "CTRL+SHIFT+H:short"),
+    "analyze_rubies_selected": ("CTRL+SHIFT+3", "CTRL+ALT+3:short"),
+    "nav_first_line": ("CTRL+HOME", "CTRL+UP:short"),
+    "nav_last_line": ("CTRL+END", "CTRL+DOWN:short"),
+}
+SHORTCUT_DEFAULTS_MAC_REV = 1
+
+
+def shortcut_overrides(platform: str) -> dict[str, str]:
+    """按平台返回两种模式共用的默认键位差异。"""
+    if platform != "darwin":
+        return {}
+    return {action: binding for action, (_, binding) in _MAC_SHORTCUT_DEFAULTS.items()}
+
+
 def _short_binding_keys(value: Any) -> set[str]:
     """绑定字符串里所有**短按**按键名（大写；无后缀视为短按）。"""
     if not isinstance(value, str):
@@ -157,6 +174,51 @@ def _is_legacy_default_binding(value: Any, key_name: str) -> bool:
     if key_part.strip().upper() != key_name:
         return False
     return not sep or trigger.strip().lower() == "short"
+
+
+def platform_shortcut_updates(
+    platform: str, raw: dict, shortcuts: dict
+) -> dict[str, Any]:
+    """根据用户原始配置和已完成通用迁移的键位，计算需要写回的路径。"""
+    if platform != "darwin":
+        return {}
+    try:
+        applied = int(raw.get("shortcut_defaults_mac_rev", 0))
+    except (TypeError, ValueError):
+        applied = 0
+    if applied >= SHORTCUT_DEFAULTS_MAC_REV:
+        return {}
+
+    updates: dict[str, Any] = {"shortcut_defaults_mac_rev": SHORTCUT_DEFAULTS_MAC_REV}
+    modes = ("timing_mode", "edit_mode")
+    if not all(isinstance(shortcuts.get(mode), dict) for mode in modes):
+        return updates
+
+    saved = raw.get("shortcuts")
+    saved_edit = saved.get("edit_mode") if isinstance(saved, dict) else None
+    saved_edit = saved_edit if isinstance(saved_edit, dict) else {}
+
+    # 通用动作以设置页显示的编辑模式绑定为准。
+    for action, (old, binding) in _MAC_SHORTCUT_DEFAULTS.items():
+        current = shortcuts["edit_mode"].get(action, binding)
+        inherited = action not in saved_edit and current == binding
+        target = current
+        if inherited or _is_legacy_default_binding(current, old):
+            # 检查新默认键是否与打轴或编辑模式的其他短按绑定冲突。
+            key_name = binding.partition(":")[0]
+            occupied = any(
+                key_name in _short_binding_keys(value)
+                for mode in modes
+                for other, value in shortcuts[mode].items()
+                if other != action
+            )
+            target = "" if occupied else binding
+
+        for mode in modes:
+            if shortcuts[mode].get(action, binding) != target:
+                updates[f"shortcuts.{mode}.{action}"] = target
+
+    return updates
 
 
 class AppSettings:
@@ -423,8 +485,8 @@ class AppSettings:
         # 快捷键默认值迁移版本：见 _migrate_shortcut_default_changes。
         "shortcut_defaults_rev": SHORTCUT_DEFAULTS_REV,
         "shortcuts": {
-            # 以 _SHORTCUT_ACTIONS 为唯一真源，此处需保持一致；
-            # 新装用户实际读到的是 config/config.json，两边一起改。
+            # 通用默认值与设置页、config/config.json 保持一致。
+            # 平台差异由 shortcut_overrides 统一提供。
             # 格式: "key:trigger" trigger 为 short 或 long；空字符串表示未绑定
             # 打轴模式：音乐播放时生效（以实时打轴操作为主）
             "timing_mode": {
@@ -1002,16 +1064,6 @@ class AppSettings:
                 self._archive_corrupt_config()
             except Exception as e:
                 print(f"加载设置失败: {e}")
-        else:
-            # 用户配置不存在，使用内嵌默认配置
-            packaged = self._get_packaged_config_path("config.json")
-            if packaged:
-                try:
-                    with open(packaged, "r", encoding="utf-8") as f:
-                        loaded = json.load(f)
-                        self._deep_merge(defaults, loaded)
-                except Exception:
-                    pass
 
         return defaults
 
@@ -1037,13 +1089,21 @@ class AppSettings:
     def _load_packaged_defaults(self) -> Dict[str, Any]:
         """从内嵌 config.json 加载默认配置"""
         packaged = self._get_packaged_config_path("config.json")
+        defaults = None
         if packaged:
             try:
                 with open(packaged, "r", encoding="utf-8") as f:
-                    return json.load(f)
+                    defaults = json.load(f)
             except Exception:
                 pass
-        return self._deep_copy_defaults()
+        if defaults is None:
+            defaults = self._deep_copy_defaults()
+        overrides = shortcut_overrides(sys.platform)
+        if overrides:
+            for mode in ("timing_mode", "edit_mode"):
+                defaults["shortcuts"][mode].update(overrides)
+            defaults["shortcut_defaults_mac_rev"] = SHORTCUT_DEFAULTS_MAC_REV
+        return defaults
 
     def _deep_copy_defaults(self) -> Dict[str, Any]:
         """递归深拷贝默认设置"""
@@ -1077,10 +1137,8 @@ class AppSettings:
         被迁移后它们只是惰性残留，但同步改掉可避免旧 schema 转化路径把
         旧键位复活。
 
-        **一次性语义**：用户存储里写回 ``shortcut_defaults_rev`` 标记后，
-        后续构造 / reload 直接跳过；否则用户事后主动把动作重新绑回旧默认
-        键，会在下次加载时被再次改掉。标记只写入用户存储（standalone 的
-        config.json / embedded 的宿主存储），打包默认值不参与判断。
+        通用迁移和 Mac 迁移分别记录版本。只检查用户存储里的标记，
+        避免重新加载时覆盖用户后来主动恢复的旧键位。
 
         standalone 与 embedded（provider）共用：embedded 下经
         ``save_partial`` 只写迁移路径与标记；宿主未实现 ``save_partial``
@@ -1091,9 +1149,21 @@ class AppSettings:
             applied_rev = int(raw.get("shortcut_defaults_rev", 0))
         except (TypeError, ValueError):
             applied_rev = 0
-        if applied_rev >= SHORTCUT_DEFAULTS_REV:
-            return
+        common_pending = applied_rev < SHORTCUT_DEFAULTS_REV
+        if common_pending:
+            self._apply_common_shortcut_updates(applied_rev, raw)
 
+        # 平台迁移与通用版本独立，不能让已迁移的 Mac 跳过下一次通用升级。
+        shortcuts = self._settings.get("shortcuts")
+        updates = platform_shortcut_updates(
+            sys.platform, raw, shortcuts if isinstance(shortcuts, dict) else {}
+        )
+        for path, value in updates.items():
+            self.set(path, value)
+        if common_pending or updates:
+            self.save()
+
+    def _apply_common_shortcut_updates(self, applied_rev: int, raw: dict) -> None:
         migrations = _SHORTCUT_DEFAULT_MIGRATIONS_V3
         if applied_rev < 1:
             migrations = _SHORTCUT_DEFAULT_MIGRATIONS + migrations
@@ -1120,7 +1190,6 @@ class AppSettings:
 
         self._settings["shortcut_defaults_rev"] = SHORTCUT_DEFAULTS_REV
         self._dirty_paths.add("shortcut_defaults_rev")
-        self.save()
 
     def _yield_new_shortcut_defaults(self, shortcuts: Dict[str, Any], raw_shortcuts: Any) -> None:
         """新动作的默认键若已被用户绑给同模式其他动作，新动作置空（rev 2）。
@@ -1135,8 +1204,10 @@ class AppSettings:
             raw_section = raw_shortcuts.get(mode_key)
             raw_section = raw_section if isinstance(raw_section, dict) else {}
             for action, key_name in _SHORTCUT_NEW_DEFAULTS:
-                if action in raw_section or not section.get(action):
-                    continue  # 用户已经保存过该动作，或它本来就没绑定
+                if action in raw_section or key_name not in _short_binding_keys(
+                    section.get(action)
+                ):
+                    continue  # 用户已保存该动作，或当前平台不使用这个默认键
                 taken = any(
                     key_name in _short_binding_keys(value)
                     for other, value in section.items()

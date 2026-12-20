@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -139,8 +140,9 @@ def test_default_keys_agree_everywhere_and_map_in_both_modes(tmp_path):
     settings = AppSettings(config_path=str(tmp_path / "config.json"))
     for mode in ("timing_mode", "edit_mode"):
         short, _, _, _ = _build(settings, mode)
-        assert short["CTRL+HOME"] == "nav_first_line"
-        assert short["CTRL+END"] == "nav_last_line"
+        first, last = ("UP", "DOWN") if sys.platform == "darwin" else ("HOME", "END")
+        assert short[f"CTRL+{first}"] == "nav_first_line"
+        assert short[f"CTRL+{last}"] == "nav_last_line"
     groups = [action for _title, action in ShortcutSubInterface._SHORTCUT_GROUPS]
     order = [row[0] for row in ShortcutSubInterface._SHORTCUT_ACTIONS if len(row) == 10]
     nav = order.index("nav_prev_line")
