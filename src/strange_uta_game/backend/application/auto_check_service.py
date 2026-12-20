@@ -3204,6 +3204,33 @@ class AutoCheckService:
                 [c.is_line_end for c in s.characters] for s in project.sentences
             ]
 
+        # 补注时整组保护已有读音（含无独立 ruby 的后字）。中文、韩文
+        # 分支会重建整句，用户词典也可能覆盖已注音字符。
+        protected = {}
+        links = {}
+        if only_noruby:
+            from copy import deepcopy
+
+            for si, sentence in enumerate(project.sentences):
+                if getattr(sentence, "aux_role", ""):
+                    continue
+                chars = sentence.characters
+                links[si] = {i for i, ch in enumerate(chars) if ch.linked_to_next}
+                protected[si] = {
+                    i: deepcopy(ch) for i, ch in enumerate(chars)
+                    if self._is_char_already_rubied(sentence, i)
+                }
+
+        def restore_readings():
+            for si, saved in protected.items():
+                chars = project.sentences[si].characters
+                for i, ch in saved.items():
+                    chars[i] = ch
+                    if i and i - 1 not in saved:
+                        chars[i - 1].linked_to_next = False
+                for i in links[si]:
+                    chars[i].linked_to_next = True
+
         # Step 1: 注音分析（延迟 romaji，delete 之后再转）
         self.apply_to_project(
             project,
@@ -3213,17 +3240,28 @@ class AutoCheckService:
             skip_romanize=True,
         )
 
+        # 先恢复，再按原读音重算节奏点。
+        restore_readings()
+
         # Step 2: 根据已有注音更新节奏点（统一 check 规则应用）
         if update_checkpoints:
             self.update_checkpoints_for_project(
                 project, progress_callback=progress_callback
             )
 
+        # 后续词典补回和罗马音转换会原地修改字符，保留重算后的版本。
+        copy_after_check = self._romanize_ruby or (delete_types and apply_user_dict and self._dict)
+        for si, saved in protected.items():
+            # 码点视图合并字素簇后，字符对象可能已更换。
+            chars = project.sentences[si].characters
+            for i in saved:
+                saved[i] = deepcopy(chars[i]) if copy_after_check else chars[i]
+
         # Step 3: 按类型删除注音
         deleted_count = 0
         if delete_types:
             deleted_count = delete_rubies_by_type_names(
-                project, delete_types, progress_callback=progress_callback
+                project, delete_types, progress_callback=progress_callback, protected=protected
             )
             if apply_user_dict:
                 self.apply_user_dict_to_project(
@@ -3232,6 +3270,8 @@ class AutoCheckService:
 
         # Step 4: 罗马音转换（在 delete 之后，只转换剩余的假名注音）
         self.romanize_project_rubies(project, progress_callback=progress_callback)
+
+        restore_readings()
 
         # Step 5: 还原节奏点（不更新节奏点模式）。在所有改动之后兜底还原，
         # 权威 setter 会把新注音的 ruby.parts 重新对齐回原节奏点数。
@@ -3281,6 +3321,22 @@ class AutoCheckService:
             self._apply_chinese_to_sentence(sentence)
             return
 
+        # 选区分析仍需整句上下文。词典覆盖和节奏点重算会写整句，
+        # 因此只把允许更新的字符写回，并保留原有连词（包括跨选区边界）。
+        original = sentence
+        if restrict_indices is not None:
+            from copy import deepcopy
+
+            targets = {
+                i for i in restrict_indices
+                if 0 <= i < len(sentence.characters)
+                and not (only_noruby and self._is_char_already_rubied(sentence, i))
+            }
+            if not targets:
+                return
+            sentence = deepcopy(original)
+            restrict_indices = targets
+
         # 不更新节奏点：apply_to_sentence 内部会按新注音重写 check_count，
         # 故先快照整句节奏点数，分析后还原（覆盖全句，确保节奏点完全不动）。
         # 同时也快照 is_sentence_end / is_line_end。
@@ -3298,6 +3354,10 @@ class AutoCheckService:
             restrict_indices=restrict_indices,
             apply_user_dict=apply_user_dict,
         )
+        if restrict_indices is not None:
+            for i, ch in enumerate(sentence.characters):
+                if original.characters[i].linked_to_next or i + 1 not in restrict_indices:
+                    ch.linked_to_next = original.characters[i].linked_to_next
         if update_checkpoints:
             self.update_checkpoints_from_rubies(sentence)
         elif saved_cc is not None:
@@ -3307,6 +3367,10 @@ class AutoCheckService:
                     ch.is_sentence_end = saved_se[i]
                 if i < len(saved_le):
                     ch.is_line_end = saved_le[i]
+
+        if restrict_indices is not None:
+            for i in restrict_indices:
+                original.characters[i] = sentence.characters[i]
 
     @staticmethod
     def _restore_sentence_check_counts(sentence: Sentence, saved: List[int]) -> None:
@@ -3428,7 +3492,7 @@ def _ruby_is_all_hiragana(ruby_text: str) -> bool:
 
 
 def delete_rubies_by_type_names(
-    project: "Project", type_names: List[str], progress_callback=None
+    project: "Project", type_names: List[str], progress_callback=None, *, protected=None
 ) -> int:
     """按字符类型名称列表删除注音。
 
@@ -3467,8 +3531,9 @@ def delete_rubies_by_type_names(
         if getattr(sentence, "aux_role", ""):
             continue
         kanji_linked = get_kanji_linked_indices(sentence.characters)
+        saved = protected.get(si, {}) if protected else {}
         for idx, ch in enumerate(sentence.characters):
-            if not ch.ruby:
+            if idx in saved or not ch.ruby:
                 continue
             # 含汉字的连词块应整体按汉字类型匹配。此前这里无条件跳过，导致即使
             # 用户明确选择“汉字”，连词块上的注音也始终无法删除。

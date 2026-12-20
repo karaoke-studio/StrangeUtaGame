@@ -1728,3 +1728,74 @@ def test_aux_sentence_skips_ruby_analysis():
 
     assert all(char.ruby is None for char in sentence.characters)
     assert sentence.characters[0].check_count == 3
+
+@pytest.mark.parametrize("update_checkpoints", [True, False])
+@pytest.mark.parametrize("indices", [{0}, {0, 1}])
+def test_selected_ruby_keeps_links_and_unselected_beats(indices, update_checkpoints):
+    service = AutoCheckService(_FixedReadingAnalyzer({"桜": "さくら", "花": "はな"}))
+    sentence = Sentence.from_text("桜花月", "s1")
+    sentence.characters[0].linked_to_next = True
+    sentence.characters[0].set_check_count(1, force=True)
+    sentence.characters[2].set_check_count(5, force=True)
+
+    service.analyze_and_apply_sentence_pipeline(
+        sentence, restrict_indices=indices, update_checkpoints=update_checkpoints
+    )
+
+    assert sentence.characters[0].linked_to_next
+    assert sentence.characters[0].ruby is not None
+    assert sentence.characters[0].check_count == (3 if update_checkpoints else 1)
+    assert sentence.characters[2].check_count == 5
+
+
+def test_selected_ruby_only_missing_preserves_entire_linked_word():
+    service = AutoCheckService(_FixedReadingAnalyzer({"桜": "さくら", "花": "はな"}))
+    sentence = Sentence.from_text("桜花桜", "s1")
+    service.analyze_and_apply_sentence_pipeline(sentence, restrict_indices={0})
+    first = sentence.characters[0]
+    first.linked_to_next = True
+    first.set_check_count(1, force=True)
+
+    service.analyze_and_apply_sentence_pipeline(
+        sentence, restrict_indices={0, 1, 2}, only_noruby=True
+    )
+
+    assert sentence.characters[0].check_count == 1
+    assert sentence.characters[0].linked_to_next
+    assert sentence.characters[1].ruby is None
+    assert sentence.characters[2].ruby is not None
+
+
+@pytest.mark.parametrize("mode", ["normal", "delete", "dictionary", "late_dict", "chinese", "romaji"])
+def test_project_fill_missing_preserves_linked_reading(mode):
+    from strange_uta_game.backend.domain.models import Ruby, RubyPart
+
+    sentence = Sentence.from_text("桜花月", "s1")
+    head = sentence.characters[0]
+    head.set_check_count(1, force=True)
+    head.set_ruby(Ruby(parts=[RubyPart(text="さくら")]))
+    head.linked_to_next = True
+    dictionary = [{"enabled": True, "word": "桜花", "reading": "{桜||お|う}{花||か}"}]
+    service = AutoCheckService(
+        _FixedReadingAnalyzer({"月": "つき"}),
+        user_dictionary=dictionary if mode in ("dictionary", "late_dict") else [],
+        auto_check_flags={"romanize_ruby": mode == "romaji"},
+        chinese_mode=mode == "chinese",
+    )
+    removed = service.analyze_and_apply_pipeline(
+        Project(sentences=[sentence]), only_noruby=True,
+        delete_types={"delete": ["kanji"], "late_dict": ["hiragana"]}.get(mode, []),
+    )
+
+    head, tail, last = sentence.characters
+    assert head.linked_to_next
+    assert head.ruby.text == "さくら"
+    assert tail.ruby is None
+    if mode != "chinese":
+        # 罗马字模式按已有注音分段计拍。
+        assert head.check_count == (1 if mode == "romaji" else 3)
+        if mode == "delete":
+            assert removed == 1
+            assert last.ruby is None
+        else:
+            assert last.ruby.text == ("tsuki" if mode == "romaji" else "つき")

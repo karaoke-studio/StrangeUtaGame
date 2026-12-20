@@ -421,11 +421,13 @@ class RubySubsetAnalyzeWorker(QObject):
         specs: list,
         apply_user_dict: bool = True,
         update_checkpoints: bool = True,
+        only_noruby: bool = False,
     ):
         super().__init__()
         self._project = project_copy
         self._auto_check = auto_check
         self._specs = specs
+        self._only_noruby = only_noruby
         self._apply_user_dict = apply_user_dict
         # False=只刷注音、保留现有节奏点不动
         self._update_checkpoints = update_checkpoints
@@ -453,7 +455,7 @@ class RubySubsetAnalyzeWorker(QObject):
                 sentence = self._project.sentences[line_idx]
                 self._auto_check.analyze_and_apply_sentence_pipeline(
                     sentence,
-                    only_noruby=False,
+                    only_noruby=self._only_noruby,
                     restrict_indices=restrict_indices,
                     apply_user_dict=self._apply_user_dict,
                     update_checkpoints=self._update_checkpoints,
