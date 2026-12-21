@@ -666,6 +666,16 @@ class TestSpectrumFreqRangeDialog:
         assert dialog._collect()["spectrum_freq_max_hz"] == 0
         assert dialog.freq_range_caption.text() == "全谱"
 
+    def test_caption_reserves_width_while_dragging(self, qapp):
+        dialog = self._make_dialog({})
+        caption = dialog.freq_range_caption
+        width = caption.minimumWidth()
+        for lo, hi in [(0, 990), (0, 12100), (12100, 21900), (0, 0)]:
+            dialog._set_freq_range_values(lo, hi)
+            dialog._update_freq_caption()
+            assert caption.minimumWidth() == caption.maximumWidth() == width
+            assert caption.sizeHint().width() <= width
+
     def test_roundtrip_and_caption(self, qapp):
         dialog = self._make_dialog(
             {"spectrum_freq_min_hz": 300, "spectrum_freq_max_hz": 4000}

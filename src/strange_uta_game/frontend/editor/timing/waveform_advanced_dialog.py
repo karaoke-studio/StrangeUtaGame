@@ -350,7 +350,7 @@ class WaveformAdvancedDialog(QDialog):
             math.log(_FREQ_RANGE_MIN_HZ), math.log(_FREQ_RANGE_MAX_HZ)
         )
         self.freq_range_caption = CaptionLabel("", self._spectrum_settings)
-        self.freq_range_caption.setMinimumWidth(72)
+        self._size_freq_caption()
 
         self.spectrum_height_slider = Slider(
             Qt.Orientation.Horizontal, self._spectrum_settings
@@ -698,6 +698,16 @@ class WaveformAdvancedDialog(QDialog):
         )
         self.freq_range_slider.set_values(math.log(lo_hz), math.log(hi_hz))
 
+    def _size_freq_caption(self) -> None:
+        # 预留两端都显示一位小数的宽度，避免拖动时文字挤压滑轨，改变鼠标到频率的映射。
+        metrics = self.freq_range_caption.fontMetrics()
+        endpoint = max(("22.1 kHz", "990 Hz", self.tr("自动")), key=metrics.horizontalAdvance)
+        width = max(
+            metrics.horizontalAdvance(self.tr("全谱")),
+            metrics.horizontalAdvance(f"{endpoint} ~ {endpoint}"),
+        )
+        self.freq_range_caption.setFixedWidth(width + 4)
+
     def _freq_caption_text(self) -> str:
         f_min, f_max = self._freq_range_values()
         if f_min <= 0 and f_max <= 0:
@@ -791,6 +801,7 @@ class WaveformAdvancedDialog(QDialog):
         self._lbl_colormap.setText(self.tr("强度配色"))
         self._lbl_dyn.setText(self.tr("动态范围"))
         self._lbl_freq_range.setText(self.tr("频率范围"))
+        self._size_freq_caption()
         self._update_freq_caption()
         self._update_height_labels()
         self.scale_combo.setItemText(0, self.tr("对数"))
