@@ -107,6 +107,7 @@ def _key_editor_double(*, playing=True, pressed_keys=None, analyzing=False):
         _key_map_long={},
         _settings_loaded=True,
         _pressed_keys=pressed_keys if pressed_keys is not None else set(),
+        _held_key_names={},
         _qt_key_to_name=lambda key, modifiers=0, nvk=0, nsc=0: {
             Qt.Key.Key_Space: "SPACE",
             Qt.Key.Key_D: "D",
@@ -588,6 +589,56 @@ class _ModifierKeyEvent:
         pass
 
 
+def test_fixed_undo_and_redo_shortcuts_take_priority_over_saved_bindings():
+    calls = []
+    editor = SimpleNamespace(
+        _timing_service=None,
+        _key_map_short={"CTRL+SHIFT+Z": "modify_char"},
+        _key_map_long={"CTRL+SHIFT+Z": "play_pause"},
+        _on_undo=lambda: calls.append("undo"),
+        _on_redo=lambda: calls.append("redo"),
+    )
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    for key, modifiers in (
+        (Qt.Key.Key_Z, ctrl),
+        (Qt.Key.Key_Z, ctrl | Qt.KeyboardModifier.ShiftModifier),
+        (Qt.Key.Key_Y, ctrl),
+    ):
+        event = _ModifierKeyEvent(key, modifiers)
+        EditorInterface._keyPressEvent_impl(editor, event)
+        assert event.accepted
+
+    assert calls == ["undo", "redo", "redo"]
+
+
+def test_additional_modifiers_allow_custom_shortcuts():
+    editor = _key_editor_double()
+    editor._key_map_short = {
+        "CTRL+ALT+Z": "modify_char",
+        "CTRL+ALT+SHIFT+Z": "modify_line",
+        "CTRL+SHIFT+S": "save_as",
+        "CTRL+ALT+SHIFT+C": "clear_all_checkpoints",
+    }
+    _bind(editor, "_qt_key_to_name")
+    ctrl = Qt.KeyboardModifier.ControlModifier
+    shift = Qt.KeyboardModifier.ShiftModifier
+    alt = Qt.KeyboardModifier.AltModifier
+    for key, modifiers in (
+        (Qt.Key.Key_Z, ctrl | alt),
+        (Qt.Key.Key_Z, ctrl | alt | shift),
+        (Qt.Key.Key_S, ctrl | shift),
+        (Qt.Key.Key_C, ctrl | alt | shift),
+    ):
+        EditorInterface._keyPressEvent_impl(editor, _ModifierKeyEvent(key, modifiers))
+
+    assert editor._service_calls == [
+        ("action", "modify_char"),
+        ("action", "modify_line"),
+        ("action", "save_as"),
+        ("action", "clear_all_checkpoints"),
+    ]
+
+
 def test_ctrl_a_triggers_select_all():
     calls = []
     editor = SimpleNamespace(
@@ -679,6 +730,7 @@ def test_ctrl_a_long_binding_is_left_to_long_press_machinery():
         _settings_loaded=True,
         _qt_key_to_name=lambda *args, **kwargs: "CTRL+A",
         _long_press_timer=_FakeLongPressTimer(),
+        _held_key_names={},
         _pending_presses={},
         _long_press_key=None,
     )
@@ -717,3 +769,49 @@ def test_select_all_syncs_current_for_single_line_selection():
 
     assert editor._current_line_idx == 1
     assert preview._current_char_idx == 0
+
+
+def test_only_unmodified_enter_and_delete_edit_lyrics(qapp):
+    from PyQt6.QtCore import QEvent
+    from PyQt6.QtGui import QKeyEvent
+    from PyQt6.QtWidgets import QWidget
+
+    editor = EditorInterface.__new__(EditorInterface)
+    QWidget.__init__(editor)
+    editor._settings_loaded = True
+    editor._timing_service = None
+    editor._key_map_short = {}
+    editor._key_map_long = {}
+    edits = []
+    editor._insert_line_break_at_current = lambda: edits.append("break")
+    editor._delete_current_selection_or_char = lambda: edits.append("delete")
+
+    for key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Delete):
+        editor._keyPressEvent_impl(
+            QKeyEvent(QEvent.Type.KeyPress, key, Qt.KeyboardModifier.ControlModifier)
+        )
+    assert not edits
+
+    for key, modifiers in (
+        (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
+        (Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier),
+    ):
+        editor._keyPressEvent_impl(QKeyEvent(QEvent.Type.KeyPress, key, modifiers))
+    assert edits == ["break", "break", "delete"]
+
+
+def test_timing_key_release_uses_the_modifiers_at_press():
+    editor = _key_editor_double()
+    editor._key_map_short = {"CTRL+D": "tag_now", "D": "tag_and_delete_next"}
+    _bind(editor, "_qt_key_to_name")
+    down = _ModifierKeyEvent(Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier)
+    up = _ModifierKeyEvent(Qt.Key.Key_D, Qt.KeyboardModifier.NoModifier)
+
+    EditorInterface._keyPressEvent_impl(editor, down)
+    EditorInterface.keyReleaseEvent(editor, up)
+
+    assert [call[:2] for call in editor._service_calls] == [
+        ("pressed", "CTRL+D"),
+        ("released", "CTRL+D"),
+    ]

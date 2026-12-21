@@ -1,8 +1,10 @@
 from types import SimpleNamespace
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+from strange_uta_game.frontend.key_names import qt_key_to_name
 
 
 class _FakeTimer:
@@ -56,6 +58,7 @@ def _editor_double(timer):
     executed = []
     return SimpleNamespace(
         _timing_service=None,
+        _held_key_names={},
         _key_map_short={"F5": "short_action", "F6": "short_action_6"},
         _key_map_long={"F5": "long_action", "F6": "long_action_6"},
         _settings_loaded=True,
@@ -63,10 +66,7 @@ def _editor_double(timer):
         _pending_presses={"F5": ("short_action", "long_action")},
         _long_press_key="F5",
         _long_press_timer=timer,
-        _qt_key_to_name=lambda key, *args: {
-            Qt.Key.Key_F5: "F5",
-            Qt.Key.Key_F6: "F6",
-        }.get(key, ""),
+        _qt_key_to_name=qt_key_to_name,
         _execute_action=lambda action, key: executed.append((action, key)),
         _executed=executed,
     )
@@ -191,3 +191,21 @@ def test_timeout_fires_tracked_long_action_then_advances_to_next_pending():
     assert editor._executed == [("long_action", 0), ("long_action_6", 0)]
     assert editor._pending_presses == {}
     assert editor._long_press_key is None
+
+
+def test_releasing_ctrl_before_the_letter_finishes_short_press():
+    timer = _FakeTimer(active=False)
+    editor = _editor_double(timer)
+    editor._pending_presses.clear()
+    editor._key_map_short = {"CTRL+D": "short_action"}
+    editor._key_map_long = {"CTRL+D": "long_action"}
+
+    down = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_D, Qt.KeyboardModifier.ControlModifier
+    )
+    up = QKeyEvent(QEvent.Type.KeyRelease, Qt.Key.Key_D, Qt.KeyboardModifier.NoModifier)
+    EditorInterface._keyPressEvent_impl(editor, down)
+    EditorInterface.keyReleaseEvent(editor, up)
+
+    assert editor._executed == [("short_action", Qt.Key.Key_D)]
+    assert not timer.isActive()

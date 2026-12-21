@@ -87,7 +87,7 @@ from strange_uta_game.frontend.ui_motion import (
     DropHighlight,
     PrimaryActionButton as PrimaryPushButton,
 )
-from strange_uta_game.frontend.key_names import shifted_digit_key_name
+from strange_uta_game.frontend.key_names import qt_key_to_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -152,6 +152,12 @@ def _tr(source: str) -> str:
     return QCoreApplication.translate("EditorInterface", source)
 
 
+def _key_identity(event: QKeyEvent) -> tuple[int, ...]:
+    """按物理键配对按下和松开事件。合成事件可能只有 Qt 键值。"""
+    scan, vk = event.nativeScanCode(), event.nativeVirtualKey()
+    return (scan, vk) if scan or vk else (event.key(),)
+
+
 class EditorInterface(QWidget):
     """编辑器界面主容器"""
 
@@ -176,6 +182,7 @@ class EditorInterface(QWidget):
         # set_project 内消费后立即复位。
         self._preserve_audio_on_project_load = False
         self._current_line_idx = 0
+        self._held_key_names: dict[tuple[int, ...], str] = {}
         self._pressed_keys: set[str] = set()  # 当前按下的打轴按键集合（支持多键独立）
         self._last_position_update_time = 0.0  # 60fps UI 节流
         self._fast_forward_ms = 5000
@@ -184,6 +191,8 @@ class EditorInterface(QWidget):
         self._playback_range_start_ms: Optional[int] = None
         self._playback_range_end_ms: Optional[int] = None
         self._key_map = {}  # key_string -> action_name, populated by _apply_settings
+        self._key_map_short: dict[str, str] = {}
+        self._key_map_long: dict[str, str] = {}
         self._settings_loaded = False  # 配置是否已加载成功
         self._last_pause_char: str = ""  # 跟踪停顿符变更，用于实时迁移 ruby parts
         # 滚动模式：auto / always / never（由按钮循环切换，持久化到 config）
@@ -882,7 +891,6 @@ class EditorInterface(QWidget):
         settings,
         mode_key: str,
         action_names: list,
-        fallback_defaults: dict,
     ) -> tuple[dict, dict, dict, list]:
         """构建单个模式的快捷键映射。
 
@@ -891,7 +899,7 @@ class EditorInterface(QWidget):
 
         取值优先级：``shortcuts.{mode}.{action}`` > 旧扁平 ``shortcuts.{action}``
         （两个模式都回填，上游评审：老用户的编辑模式键位不能回落默认值）
-        > 设置页 _SHORTCUT_ACTIONS 的模式默认值 > fallback_defaults。
+        > 设置页 _SHORTCUT_ACTIONS 的模式默认值。
 
         旧扁平值命中且模式键缺失时，把规范化后的值列入迁移写回
         ``shortcuts.{mode}.{action}``（两个模式各转化一份）——老 schema
@@ -944,7 +952,7 @@ class EditorInterface(QWidget):
             elif flat_raw is not None:
                 raw, explicit = flat_raw, True
             else:
-                raw = mode_defaults.get(action, fallback_defaults[action])
+                raw = mode_defaults[action]
                 explicit = False
             # 旧格式自动更正：无后缀的键名补全为 :short
             normalized = cls._normalize_trigger(raw)
@@ -1179,103 +1187,14 @@ class EditorInterface(QWidget):
             "analyze_korean",
             "auto_generate_interlude_guide",
         ]
-        # 末级兜底（设置页 _SHORTCUT_ACTIONS 表未收录的动作才会用到；
-        # 该表按模式给出默认键位，见 _collect_shortcut_map）
-        defaults = {
-            "tag_now": "D:short,F:short",
-            "tag_now_extra": "SPACE:short",
-            "play_pause": "A:short",
-            "stop": "S:short",
-            "restart_playback": "SHIFT+S:short",
-            "seek_back": "Z:short",
-            "seek_forward": "X:short",
-            "lock_playback_start": "[:short",
-            "lock_playback_end": "]:short",
-            "toggle_waveform_spectrum": "",
-            "speed_down": "Q:short",
-            "speed_up": "W:short",
-            "speed_reset": "E:short",
-            "edit_ruby": "F2:short",
-            "add_checkpoint": "1:short",
-            "remove_checkpoint": "3:short",
-            "toggle_line_end": "2:short",
-            "insert_ruby_pause": "Shift+2:short",
-            "toggle_word_join": "F3:short",
-            "volume_up": "",
-            "volume_down": "",
-            "volume_reset": "",
-            "nav_prev_line": "UP:short",
-            "nav_next_line": "DOWN:short",
-            "nav_first_line": "CTRL+HOME:short",
-            "nav_last_line": "CTRL+END:short",
-            "nav_prev_char": "LEFT:short",
-            "nav_next_char": "RIGHT:short",
-            "timestamp_up": "ALT+UP:short",
-            "timestamp_down": "ALT+DOWN:short",
-            "cycle_checkpoint": "ALT+RIGHT:short",
-            "cycle_checkpoint_prev": "ALT+LEFT:short",
-            "delete_timestamp": "Backspace:short",
-            "bulk_change": "CTRL+H:short",
-            "modify_char": "J:short",
-            "insert_guide": "CTRL+1:short",
-            "toggle_needs_guide": ";:short",
-            "modify_line": "CTRL+2:short",
-            "analyze_rubies": "CTRL+3:short",
-            "analyze_rubies_by_line": "",
-            "analyze_rubies_selected": "CTRL+SHIFT+3:short",
-            "open_fulltext": "CTRL+T:short",
-            "delete_rubies_by_type": "CTRL+4:short",
-            "set_singer_by_line": "CTRL+5:short",
-            "apply_singer": "K:short",
-            "timestamps_to_sentence_end": "P:short",
-            "quick_export": "CTRL+E:short",
-            "insert_space": "M:short",
-            "delete_rubies_line": "",
-            "delete_rubies_selected": "",
-            "delete_checkpoints_by_type": "",
-            "auto_chorus": "",
-            "ai_timing": "",
-            "clear_recent_projects": "",
-            "merge_line_up": "Shift+Enter:short",
-            "tag_now_editor": "",
-            "tag_now_extra_editor": "",
-            "clear_all_checkpoints": "",
-            "tag_and_delete_next": "",
-            # 工具栏功能默认不绑定按键（留空），由用户在快捷键设置中按需配置
-            "analyze_rubies_no_cp": "",
-            "analyze_rubies_by_line_no_cp": "",
-            "analyze_rubies_selected_no_cp": "",
-            "romanize_all": "",
-            "singer_manager": "",
-            "complete_timestamp": "",
-            "separate_symbol_timestamp": "",
-            "adjust_raw_timestamp": "",
-            "adjust_raw_timestamp_line": "",
-            "adjust_raw_timestamp_selected": "",
-            "delete_all_timestamps": "",
-            "delete_all_timestamps_keep_head": "",
-            "delete_timestamps_selected": "",
-            "new_project": "CTRL+0:short",
-            "load_project": "",
-            "save_as": "",
-            "load_audio": "",
-            "load_lyrics": "",
-            "concat_sug": "",
-            "auto_insert_guide": "",
-            "analyze_pinyin": "",
-            "analyze_pinyin_katakana": "",
-            "analyze_korean": "",
-            "auto_generate_interlude_guide": "",
-        }
-
         # 标记是否有旧格式需要持久化
         self._settings_migrated = False
 
         timing_short, timing_long, timing_actions, migrated_timing = (
-            self._collect_shortcut_map(settings, "timing_mode", action_names, defaults)
+            self._collect_shortcut_map(settings, "timing_mode", action_names)
         )
         edit_short, edit_long, edit_actions, migrated_edit = (
-            self._collect_shortcut_map(settings, "edit_mode", action_names, defaults)
+            self._collect_shortcut_map(settings, "edit_mode", action_names)
         )
         for path, value in migrated_timing + migrated_edit:
             settings.set(path, value)
@@ -9466,25 +9385,22 @@ class EditorInterface(QWidget):
         modifiers = a0.modifiers()
         playing = bool(self._timing_service and self._timing_service.is_playing())
 
-        # Ctrl 快捷键（系统级，优先处理）
-        if modifiers & Qt.KeyboardModifier.ControlModifier:
-            if key == Qt.Key.Key_A and not (
-                modifiers
-                & (
-                    Qt.KeyboardModifier.ShiftModifier
-                    | Qt.KeyboardModifier.AltModifier
-                    | Qt.KeyboardModifier.MetaModifier
-                    | Qt.KeyboardModifier.GroupSwitchModifier
-                )
-            ):
-                # Ctrl+A 固定为全选所有歌词（不可修改，设置页只读）。
-                # 若用户旧配置里还有 CTRL+A 的长按绑定，则交回通用长按机制，
-                # 不把整键吞掉；否则长按绑定会变成永不触发的死键。
+        # 按住主键时松开修饰键，自动重复事件也不能改触发裸键动作。
+        if a0.isAutoRepeat() and _key_identity(a0) in self._held_key_names:
+            a0.ignore()
+            return
+
+        # 固定快捷键只匹配完整组合，额外的修饰键交给用户绑定处理。
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        ctrl_shift = ctrl | Qt.KeyboardModifier.ShiftModifier
+        if modifiers == ctrl:
+            if key == Qt.Key.Key_A:
+                # 旧配置中的 Ctrl+A 长按仍交给长按逻辑。
                 if "CTRL+A" not in (getattr(self, "_key_map_long", None) or {}):
                     self._on_select_all()
                     a0.accept()
                     return
-            if key == Qt.Key.Key_Z:
+            elif key == Qt.Key.Key_Z:
                 self._on_undo()
                 a0.accept()
                 return
@@ -9500,18 +9416,19 @@ class EditorInterface(QWidget):
                 self._on_paste_lyrics()
                 a0.accept()
                 return
-            elif key == Qt.Key.Key_C and (
-                modifiers & Qt.KeyboardModifier.ShiftModifier
-            ):
-                # Ctrl+Shift+C 固定复制正文纯文本（不含时间码/注音）
-                self._on_copy_plain_text()
-                a0.accept()
-                return
             elif key == Qt.Key.Key_C:
                 self._on_copy_chars()
                 a0.accept()
                 return
-            # 其他 Ctrl 组合键：不直接 return，继续走 key_map 查找
+        elif modifiers == ctrl_shift:
+            if key == Qt.Key.Key_Z:
+                self._on_redo()
+                a0.accept()
+                return
+            if key == Qt.Key.Key_C:
+                self._on_copy_plain_text()
+                a0.accept()
+                return
 
         # Convert Qt key to string name for mapping lookup
         key_name = self._qt_key_to_name(key, modifiers, a0.nativeVirtualKey(), a0.nativeScanCode())
@@ -9548,6 +9465,7 @@ class EditorInterface(QWidget):
                         self._keysound_player.play_press()
                 try:
                     self._pressed_keys.add(key_name)
+                    self._held_key_names[_key_identity(a0)] = key_name
                     # handler 入口到此刻的同步处理耗时（非 Qt 队列等待时间）
                     queue_delay_ms = max(0, int((time.monotonic() - handler_entry_s) * 1000))
                     queue_delay_ms = self._clamp_queue_delay(queue_delay_ms)
@@ -9578,6 +9496,7 @@ class EditorInterface(QWidget):
                         self._keysound_player.play_press()
                 try:
                     self._pressed_keys.add(key_name)
+                    self._held_key_names[_key_identity(a0)] = key_name
                     queue_delay_ms = max(0, int((time.monotonic() - handler_entry_s) * 1000))
                     queue_delay_ms = self._clamp_queue_delay(queue_delay_ms)
                     self._timing_service.on_tag_and_delete_next_pressed(key_name, queue_delay_ms)
@@ -9608,11 +9527,16 @@ class EditorInterface(QWidget):
                 self._long_press_key = key_upper
                 self._long_press_timer.start()
             self._pending_presses[key_upper] = (action_short, action_long)
+            self._held_key_names[_key_identity(a0)] = key_upper
             a0.accept()
             return
 
-        # 无绑定的按键
-        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+        # 未绑定的组合键不能触发换行或删除。小键盘标记只表示按键位置。
+        bare_key = modifiers in (
+            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.KeypadModifier,
+        )
+        if bare_key and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             # 如果焦点在 QLineEdit 上（如偏移输入框），不拦截回车
             focused = QApplication.focusWidget()
             if isinstance(focused, QLineEdit):
@@ -9620,7 +9544,7 @@ class EditorInterface(QWidget):
             self._insert_line_break_at_current()
             a0.accept()
             return
-        elif key == Qt.Key.Key_Delete:
+        elif bare_key and key == Qt.Key.Key_Delete:
             self._delete_current_selection_or_char()
             a0.accept()
             return
@@ -9634,8 +9558,16 @@ class EditorInterface(QWidget):
         # 非 Qt 队列等待（详见 _keyPressEvent_impl 处说明）。
         handler_entry_s = time.monotonic()
         key = a0.key()
-        modifiers = a0.modifiers()
-        key_name = self._qt_key_to_name(key, modifiers, a0.nativeVirtualKey(), a0.nativeScanCode())
+        # 松开主键时修饰键可能已经抬起，用原组合键结束长按或打轴。
+        identity = _key_identity(a0)
+        if a0.isAutoRepeat():
+            key_name = self._held_key_names.get(identity)
+        else:
+            key_name = self._held_key_names.pop(identity, None)
+        if key_name is None:
+            key_name = self._qt_key_to_name(
+                key, a0.modifiers(), a0.nativeVirtualKey(), a0.nativeScanCode()
+            )
         if not key_name:
             super().keyReleaseEvent(a0)
             return
@@ -9731,92 +9663,7 @@ class EditorInterface(QWidget):
         native_virtual_key: int = 0,
         native_scan_code: int = 0,
     ) -> Optional[str]:
-        """Convert Qt key enum to string name for shortcut mapping.
-
-        支持组合键，如 CTRL+F4、ALT+A、SHIFT+Z 等。
-        macOS 上 ``QKeyEvent.key()`` 对符号按键可能返回 0，
-        此时通过 ``native_virtual_key`` + Carbon kVK 映射做 fallback。
-        """
-        parts = []
-        if modifiers & Qt.KeyboardModifier.ControlModifier:
-            parts.append("CTRL")
-        if modifiers & Qt.KeyboardModifier.AltModifier:
-            parts.append("ALT")
-        if modifiers & Qt.KeyboardModifier.ShiftModifier:
-            parts.append("SHIFT")
-
-        _key_names = {
-            Qt.Key.Key_Space: "SPACE",
-            Qt.Key.Key_Escape: "ESCAPE",
-            Qt.Key.Key_F1: "F1",
-            Qt.Key.Key_F2: "F2",
-            Qt.Key.Key_F3: "F3",
-            Qt.Key.Key_F4: "F4",
-            Qt.Key.Key_F5: "F5",
-            Qt.Key.Key_F6: "F6",
-            Qt.Key.Key_F7: "F7",
-            Qt.Key.Key_F8: "F8",
-            Qt.Key.Key_F9: "F9",
-            Qt.Key.Key_F10: "F10",
-            Qt.Key.Key_F11: "F11",
-            Qt.Key.Key_F12: "F12",
-            Qt.Key.Key_Up: "UP",
-            Qt.Key.Key_Down: "DOWN",
-            Qt.Key.Key_Left: "LEFT",
-            Qt.Key.Key_Right: "RIGHT",
-            Qt.Key.Key_Return: "ENTER",
-            Qt.Key.Key_Enter: "ENTER",
-            Qt.Key.Key_Tab: "TAB",
-            Qt.Key.Key_Backspace: "BACKSPACE",
-            Qt.Key.Key_Delete: "DELETE",
-            Qt.Key.Key_Home: "HOME",
-            Qt.Key.Key_End: "END",
-            Qt.Key.Key_PageUp: "PAGEUP",
-            Qt.Key.Key_PageDown: "PAGEDOWN",
-            Qt.Key.Key_Insert: "INSERT",
-            # 标点键（#11 修复：支持字面量键名，与 _KeyCaptureButton 保持一致）
-            # 逗号用占位名 COMMA，必须与 _KeyCaptureButton._build_key_name 一致，
-            # 否则配置里存的 "COMMA" 与按键事件解析结果匹配不上。
-            Qt.Key.Key_Comma: "COMMA",
-            Qt.Key.Key_Period: ".",
-            Qt.Key.Key_Greater: ".",
-            Qt.Key.Key_At: "2",
-            Qt.Key.Key_Slash: "/",
-            Qt.Key.Key_Semicolon: ";",
-            Qt.Key.Key_Apostrophe: "'",
-            Qt.Key.Key_BracketLeft: "[",
-            Qt.Key.Key_BracketRight: "]",
-            Qt.Key.Key_Backslash: "\\",
-            Qt.Key.Key_Minus: "-",
-            Qt.Key.Key_Equal: "=",
-            Qt.Key.Key_QuoteLeft: "`",
-        }
-        if key in _key_names:
-            parts.append(_key_names[key])
-        elif Qt.Key.Key_A <= key <= Qt.Key.Key_Z:
-            parts.append(chr(key))
-        elif Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
-            parts.append(chr(key))
-        elif (
-            shifted_digit := shifted_digit_key_name(
-                key, modifiers, native_virtual_key
-            )
-        ) is not None:
-            # Ctrl+Shift+数字 在 Windows 上是 Shift 后的符号键（如 Key_NumberSign），
-            # 还原成基础数字，保证默认键位 CTRL+SHIFT+3 可触发。
-            parts.append(shifted_digit)
-        elif native_virtual_key:
-            from strange_uta_game.frontend.macos_keymap import (
-                macos_vk_to_key_name,
-            )
-            vk_name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
-            if vk_name:
-                parts.append(vk_name)
-            else:
-                return None
-        else:
-            return None
-        return "+".join(parts) if parts else None
+        return qt_key_to_name(key, modifiers, native_virtual_key, native_scan_code)
 
     def _default_key_action(
         self,

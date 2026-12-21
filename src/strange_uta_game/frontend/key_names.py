@@ -1,16 +1,55 @@
-"""快捷键按键名共享辅助。
-
-设置页按键录制（``_KeyCaptureButton``）与运行时按键解析
-（``EditorInterface._qt_key_to_name``）必须使用同一套规则，否则设置页
-存下的键名与运行时匹配不上。两处各自维护 ``_key_names`` 表，本模块集中
-放置两者都需要、且容易写错的组合键还原逻辑。
-"""
+"""录制和匹配快捷键共用的按键名称。"""
 
 from __future__ import annotations
 
 import sys
 
 from PyQt6.QtCore import Qt
+
+_KEY_NAMES = {
+    Qt.Key.Key_Space: "SPACE",
+    Qt.Key.Key_Escape: "ESCAPE",
+    Qt.Key.Key_F1: "F1",
+    Qt.Key.Key_F2: "F2",
+    Qt.Key.Key_F3: "F3",
+    Qt.Key.Key_F4: "F4",
+    Qt.Key.Key_F5: "F5",
+    Qt.Key.Key_F6: "F6",
+    Qt.Key.Key_F7: "F7",
+    Qt.Key.Key_F8: "F8",
+    Qt.Key.Key_F9: "F9",
+    Qt.Key.Key_F10: "F10",
+    Qt.Key.Key_F11: "F11",
+    Qt.Key.Key_F12: "F12",
+    Qt.Key.Key_Up: "UP",
+    Qt.Key.Key_Down: "DOWN",
+    Qt.Key.Key_Left: "LEFT",
+    Qt.Key.Key_Right: "RIGHT",
+    Qt.Key.Key_Return: "ENTER",
+    Qt.Key.Key_Enter: "ENTER",
+    Qt.Key.Key_Tab: "TAB",
+    Qt.Key.Key_Backspace: "BACKSPACE",
+    Qt.Key.Key_Delete: "DELETE",
+    Qt.Key.Key_Home: "HOME",
+    Qt.Key.Key_End: "END",
+    Qt.Key.Key_PageUp: "PAGEUP",
+    Qt.Key.Key_PageDown: "PAGEDOWN",
+    Qt.Key.Key_Insert: "INSERT",
+    # 逗号用于分隔多个绑定，按键本身以 COMMA 保存。
+    Qt.Key.Key_Comma: "COMMA",
+    Qt.Key.Key_Period: ".",
+    Qt.Key.Key_Greater: ".",
+    Qt.Key.Key_At: "2",
+    Qt.Key.Key_Slash: "/",
+    Qt.Key.Key_Semicolon: ";",
+    Qt.Key.Key_Apostrophe: "'",
+    Qt.Key.Key_BracketLeft: "[",
+    Qt.Key.Key_BracketRight: "]",
+    Qt.Key.Key_Backslash: "\\",
+    Qt.Key.Key_Minus: "-",
+    Qt.Key.Key_Equal: "=",
+    Qt.Key.Key_QuoteLeft: "`",
+}
 
 # Windows 上 Qt 对 ``Ctrl+Shift+<数字>`` 返回的是 Shift 后的符号键
 # （例如 US 布局 Ctrl+Shift+3 → ``Qt.Key.Key_NumberSign``）。快捷键系统
@@ -51,3 +90,33 @@ def shifted_digit_key_name(
     if sys.platform == "win32" and 0x30 <= int(native_virtual_key or 0) <= 0x39:
         return chr(int(native_virtual_key))
     return None
+
+
+def qt_key_to_name(
+    key: int,
+    modifiers: Qt.KeyboardModifier = Qt.KeyboardModifier.NoModifier,
+    native_virtual_key: int = 0,
+    native_scan_code: int = 0,
+) -> str | None:
+    """按配置格式组合修饰键和主键，无法识别主键时返回 None。"""
+    name = _KEY_NAMES.get(key)
+    if Qt.Key.Key_A <= key <= Qt.Key.Key_Z or Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
+        name = chr(key)
+    if name is None:
+        name = shifted_digit_key_name(key, modifiers, native_virtual_key)
+    if name is None and native_virtual_key:
+        from strange_uta_game.frontend.macos_keymap import macos_vk_to_key_name
+
+        name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
+    if name is None:
+        return None
+
+    parts = []
+    if modifiers & Qt.KeyboardModifier.ControlModifier:
+        parts.append("CTRL")
+    if modifiers & Qt.KeyboardModifier.AltModifier:
+        parts.append("ALT")
+    if modifiers & Qt.KeyboardModifier.ShiftModifier:
+        parts.append("SHIFT")
+    parts.append(name)
+    return "+".join(parts)
