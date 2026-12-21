@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import pytest
 from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QImage, QRegion
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.domain import Character, Project, Ruby, RubyPart, Sentence, Singer
@@ -944,6 +945,69 @@ def test_overlapping_wipes_refresh_nonadjacent_rows(
     for idx in (0, 2):
         rect = preview._line_repaint_rect(idx)
         assert rect.isValid() and dirty[0][0].contains(rect)
+
+
+@pytest.mark.parametrize("scroll_mode", ["auto", "never"])
+def test_disjoint_wipe_regions_reproduce_full_frames(qapp, monkeypatch, scroll_mode):
+    """只将请求刷新的区域画回旧帧，不能用 grab() 代替局部刷新。"""
+    lines = []
+    for start, stop in [(1000, 7000), (7500, 8100), (3000, 4800), (8000, 9000)]:
+        line = _stamped_line("s", start)
+        char = line.characters[0]
+        char.set_ruby(Ruby(parts=[RubyPart("あい")]))
+        char.is_sentence_end = True
+        char.set_sentence_end_ts(stop)
+        lines.append(line)
+
+    preview = preview_module.KaraokePreview()
+    preview.resize(840, 760)
+    preview.set_project(_project_from(lines))
+    preview.set_current_position(2, 0)
+    preview.set_scroll_mode(scroll_mode)
+    preview.set_playing(True)
+    preview.set_current_time_ms(3100)
+    frame = QImage(preview.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    preview.render(frame)
+    requests = []
+    monkeypatch.setattr(preview, "update", lambda *args: requests.append(args))
+    for ms in (3900, 4400, 3300, 4801, 5300, 4000):
+        requests.clear()
+        preview.set_current_time_ms(ms)
+        assert len(requests) == 1
+        region = QRegion(requests[0][0])
+        if ms == 3900:
+            assert region.contains(preview._line_repaint_rect(0).center())
+            assert region.contains(preview._line_repaint_rect(2).center())
+            assert not region.contains(preview._line_repaint_rect(1).center())
+        preview.render(frame, region.boundingRect().topLeft(), region)
+        hits = (preview._char_hitboxes.copy(), preview._checkpoint_hitboxes.copy())
+        full = QImage(frame.size(), frame.format())
+        preview.render(full)
+        assert frame == full
+        assert hits == (preview._char_hitboxes, preview._checkpoint_hitboxes)
+
+
+@pytest.mark.parametrize("target", [1514, 1482])
+def test_short_wipe_between_poll_and_paint_is_not_skipped(qapp, monkeypatch, target):
+    lines = [_stamped_line("s", ts) for ts in (1000, 3000, 1500)]
+    for line, end in zip(lines, (4000, 3500, 1506)):
+        char = line.characters[0]
+        char.is_sentence_end = True
+        char.set_sentence_end_ts(end)
+    preview = preview_module.KaraokePreview()
+    preview.resize(840, 760)
+    preview.set_project(_project_from(lines))
+    preview.set_current_position(1, 0)
+    preview.set_scroll_mode("never")
+    preview.set_playing(True)
+    preview.set_current_time_ms(1498)
+    preview.grab()
+    # 绘制第一行时引擎已推进至 1508，整段短音节都处于排队期间。
+    preview._current_time_ms = 1508
+    requests = []
+    monkeypatch.setattr(preview, "update", lambda *args: requests.append(args))
+    preview.set_current_time_ms(target)
+    assert requests[0][0].contains(preview._line_repaint_rect(2).center())
 
 
 def test_repaint_reuses_geometry_but_refreshes_checkpoint_on_backspace(qapp):

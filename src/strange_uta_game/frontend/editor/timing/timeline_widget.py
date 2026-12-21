@@ -9,7 +9,8 @@ from __future__ import annotations
 import bisect
 import math
 from collections import OrderedDict
-from typing import Callable, List, NamedTuple, Optional, Tuple
+from functools import lru_cache
+from typing import Callable, List, NamedTuple, Optional, Tuple, TypeVar
 
 import numpy as np
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QSize, QRect, QRectF, Qt, QTimer, pyqtSignal
@@ -29,6 +30,7 @@ from PyQt6.QtGui import (
     QPixmap,
     QPolygon,
     QPolygonF,
+    QRegion,
     QResizeEvent,
 )
 from PyQt6.QtWidgets import (
@@ -77,6 +79,46 @@ class TimeTag(NamedTuple):
     label: Optional[str]
     ruby: Optional[str]
     handle: TagHandle
+
+
+_TAG_NORMAL, _TAG_END, _TAG_WARNING = range(3)
+_TagEntry = tuple[int, TimeTag, int, bool]  # x、标签、样式、行界标志（把手为选中标志）
+_TagLabel = tuple[int, int, TimeTag, int, str]  # 左右边界、标签、样式、显示文本
+_T = TypeVar("_T")
+
+
+def _changed_items(old: list[_T], new: list[_T]) -> list[_T]:
+    """跳过共同前后缀，保留新增、消失和叠画顺序变化的图元。"""
+    start = 0
+    limit = min(len(old), len(new))
+    while start < limit and old[start] == new[start]:
+        start += 1
+    end_old, end_new = len(old), len(new)
+    while (end_old > start and end_new > start
+           and old[end_old - 1] == new[end_new - 1]):
+        end_old -= 1
+        end_new -= 1
+    return old[start:end_old] + new[start:end_new]
+
+
+class _TagLayout(NamedTuple):
+    lines: list[_TagEntry]
+    labels: list[_TagLabel]
+    handles: list[_TagEntry]
+
+    def damage(self, previous: _TagLayout, w: int, h: int, pad: int) -> QRect:
+        """按实际排版比较新旧画面，覆盖被挤开的字标和把手。"""
+        left, right = w + 1, -1
+        for old, new in ((previous.lines, self.lines), (previous.handles, self.handles)):
+            for x, _, _, _ in _changed_items(old, new):
+                left = min(left, x)
+                right = max(right, x)
+        for a, b, _, _, _ in _changed_items(previous.labels, self.labels):
+            left = min(left, a)
+            right = max(right, b)
+        if right < left:
+            return QRect()
+        return QRect(left - pad, 0, right - left + 2 * pad + 1, h)
 
 
 # ──────────────────────────────────────────────
@@ -191,8 +233,8 @@ class WaveformDisplay(QWidget):
         self._is_playing: bool = False
 
         # 波形峰值缓存
-        self._peaks_cache: Optional[List[tuple]] = None
-        self._peaks_cache_key: Optional[tuple] = None  # (width, zoom, scroll, samples_id)
+        self._peaks_cache: np.ndarray | None = None
+        self._peaks_cache_key: tuple | None = None
         # 逐采样视图缓存（spp<1 区间）：(values, anchor_x, anchor_v)
         self._sample_view_cache: Optional[tuple] = None
         self._sample_view_cache_key: Optional[tuple] = None
@@ -265,6 +307,12 @@ class WaveformDisplay(QWidget):
         # 逐帧只需绘制该图层和播放头；缩放/滚动/数据变化时再失效重建。
         self._static_layer: Optional[QPixmap] = None
         self._static_layer_key: Optional[tuple] = None
+        # 只保留当前视窗的无标签底图，居中跟随两次推进之间的打轴也可复用。
+        self._plot_layer: QPixmap | None = None
+        self._plot_layer_key: tuple | None = None
+        self._tag_frame: tuple[QPixmap, _TagLayout] | None = None
+        self._label_font_key: tuple | None = None
+        self._label_widths: dict[str, int] = {}
 
         # 左键拖动平移状态
         self._pan_start_x: Optional[float] = None
@@ -328,6 +376,12 @@ class WaveformDisplay(QWidget):
         theme.editorColorsChanged.connect(self._on_theme_changed)
 
     def _invalidate_static_layer(self) -> None:
+        self._plot_layer = None
+        self._plot_layer_key = None
+        self._tag_frame = None
+        WaveformDisplay._invalidate_tag_layer(self)
+
+    def _invalidate_tag_layer(self) -> None:
         self._static_layer = None
         self._static_layer_key = None
 
@@ -363,8 +417,7 @@ class WaveformDisplay(QWidget):
         self._is_panning = False
         self._reset_marquee()
         # Keep this method usable by the lightweight non-QWidget test double.
-        self._static_layer = None
-        self._static_layer_key = None
+        WaveformDisplay._invalidate_static_layer(self)
         self.update()
 
     def set_playback_range(
@@ -439,8 +492,9 @@ class WaveformDisplay(QWidget):
         )
         self.scroll_position_changed.emit(self._scroll_position)
 
-    def set_position(self, ms: int):
+    def set_position(self, ms: int) -> None:
         old_scroll = self._scroll_position
+        old_ms = self._current_ms
         self._current_ms = ms
         if self._marquee_active:
             # 框选中冻结视窗：自动滚动/seek 只更新播放头，不移动框选坐标映射
@@ -459,9 +513,24 @@ class WaveformDisplay(QWidget):
                 )
                 self._scroll_position = new_scroll
                 self.scroll_position_changed.emit(self._scroll_position)
-        if self._center_playhead_mode or self._scroll_position != old_scroll:
+        if (self._playhead_centered() and ms != old_ms) or self._scroll_position != old_scroll:
             self._invalidate_static_layer()
-        self.update()
+            self.update()
+        elif self._static_layer is None:
+            self.update()
+        else:
+            # 播放时间始终更新到毫秒。固定视窗内只需擦掉旧播放头、画上新播放头，
+            # 两次落在同一列时无需重绘。跳转时两个窄区也不会覆盖中间整段。
+            axis = self._spectrum_axis_width()
+            start = self._visible_start_ms()
+            duration = self._visible_duration_ms()
+            width = self.width() - axis
+            old_x = self._playhead_x(old_ms, start, duration, width)
+            new_x = self._playhead_x(ms, start, duration, width)
+            if old_x != new_x:
+                for x in (old_x, new_x):
+                    if x is not None:
+                        self.update(axis + x - 8, 0, 17, self.height())
 
     @log_slow_method(
         "timeline.set_time_tags",
@@ -512,27 +581,33 @@ class WaveformDisplay(QWidget):
         self._entries_by_handle = {
             (entry[2], entry[3], entry[4], entry[5]): entry for entry in tags
         }
-        WaveformDisplay._invalidate_static_layer(self)
+        WaveformDisplay._invalidate_tag_layer(self)
         self.update()
 
-    def _append_time_tag(self, entry: Tuple[int, str, int, int, int, bool, Optional[str]]) -> None:
-        """顺序打轴增量插入单个新标签（位于文件序末尾，不影响已有标签归类）。"""
+    def _append_time_tag(
+        self, entry: tuple[int, str, int, int, int, bool, str | None],
+        *, insert_at: int | None = None,
+    ) -> None:
+        """追加一个标签，或在已确认不影响其他标签归类的位置补轴。"""
         ts, char, line_idx, char_idx, cp_idx, is_end, ruby_text = entry
         char_key = (line_idx, char_idx)
         label: Optional[str] = char if char_key not in self._seen_char_keys else None
         self._seen_char_keys.add(char_key)
         handle: TagHandle = (line_idx, char_idx, cp_idx, is_end)
         item = TimeTag(ts, label, ruby_text, handle)
-        if ts < self._running_max_ts:
+        if insert_at is not None:
+            self._time_tags.insert(insert_at, item)
+        elif ts < self._running_max_ts:
             bisect.insort(self._warning_time_tags, item, key=lambda x: x.ts)
         else:
             bisect.insort(self._time_tags, item, key=lambda x: x.ts)
             self._running_max_ts = ts
         self._handle_index[handle] = item
         self._entries_by_handle[handle] = entry
-        self._max_file_order_key = (line_idx, char_idx, cp_idx)
+        if insert_at is None:
+            self._max_file_order_key = (line_idx, char_idx, cp_idx)
         self._update_line_edges_on_append(line_idx, ts, handle)
-        WaveformDisplay._invalidate_static_layer(self)
+        WaveformDisplay._invalidate_tag_layer(self)
         self.update()
 
     def _recompute_line_edge_handles(self) -> None:
@@ -600,9 +675,9 @@ class WaveformDisplay(QWidget):
                     cp_idx: int, is_end: bool, ruby: Optional[str]) -> bool:
         """Add a newly timed checkpoint without rescanning the project.
 
-        The common file-tail case keeps the O(log N) append path. Filling an
-        earlier gap rebuilds classification from the widget's local raw-entry
-        cache because it can change which later timestamps are warnings.
+        When both file order and time order agree, filling a gap between two
+        distinct timestamps cannot reclassify later tags. Otherwise rebuild
+        from the local entries so warnings and first-character labels stay exact.
         """
         handle: TagHandle = (line_idx, char_idx, cp_idx, is_end)
         if handle in self._handle_index:
@@ -611,6 +686,16 @@ class WaveformDisplay(QWidget):
             return True
 
         entry = (ts, char, line_idx, char_idx, cp_idx, is_end, ruby)
+        if not self._warning_time_tags and (line_idx, char_idx) not in self._seen_char_keys:
+            # 无倒序时普通标签同时有序于文件句柄和时间。严格夹在相邻时间点
+            # 之间才走增量，保留同刻行界和多节奏点的原始去重/排序语义。
+            tags = self._time_tags
+            pos = bisect.bisect_left(tags, handle, key=lambda t: t.handle)
+            before = tags[pos - 1].ts if pos else -1
+            if pos < len(tags) and before < ts < tags[pos].ts:
+                WaveformDisplay._append_time_tag(self, entry, insert_at=pos)
+                self._last_tags_input = None
+                return True
         cached = list(self._entries_by_handle.values())
         cached.append(entry)
         cached.sort(key=lambda item: (item[2], item[3], item[4], item[5]))
@@ -711,7 +796,7 @@ class WaveformDisplay(QWidget):
             self._selected_handles.clear()
             self._press_handle = None
             self.unsetCursor()
-        self._invalidate_static_layer()
+        self._invalidate_tag_layer()
         self.update()
 
     def set_tag_char_enabled(self, enabled: bool) -> None:
@@ -719,7 +804,7 @@ class WaveformDisplay(QWidget):
         enabled = bool(enabled)
         if enabled != self._tag_char_enabled:
             self._tag_char_enabled = enabled
-            self._invalidate_static_layer()
+            self._invalidate_tag_layer()
             self.update()
 
     def set_tag_ruby_enabled(self, enabled: bool) -> None:
@@ -727,7 +812,7 @@ class WaveformDisplay(QWidget):
         enabled = bool(enabled)
         if enabled != self._tag_ruby_enabled:
             self._tag_ruby_enabled = enabled
-            self._invalidate_static_layer()
+            self._invalidate_tag_layer()
             self.update()
 
     def clear_tag_selection(self) -> None:
@@ -737,7 +822,7 @@ class WaveformDisplay(QWidget):
         self._reset_marquee()
         if self._selected_handles:
             self._selected_handles.clear()
-            self._invalidate_static_layer()
+            self._invalidate_tag_layer()
             self.update()
 
     def _reset_drag(self) -> None:
@@ -990,6 +1075,11 @@ class WaveformDisplay(QWidget):
             return delta
         return max(delta, -min(sel_ts))
 
+    def _compute_waveform_peaks(self, width: int) -> list[tuple] | None:
+        """保留逐列三元组接口，绘制直接使用底层数组。"""
+        peaks = self._waveform_peak_array(width)
+        return None if peaks is None else list(map(tuple, peaks.tolist()))
+
     @log_slow_method(
         "timeline.compute_waveform_peaks",
         20,
@@ -998,7 +1088,7 @@ class WaveformDisplay(QWidget):
             "zoom": f"{self._zoom_factor:.2f}",
         },
     )
-    def _compute_waveform_peaks(self, width: int) -> Optional[List[tuple]]:
+    def _waveform_peak_array(self, width: int) -> np.ndarray | None:
         """从整段峰值层中截取当前窗口；每种采样粒度只计算一次。
 
         SV 式口径：每像素 min/max 峰值（外层轮廓）+ RMS 均方根（内层核心），
@@ -1010,7 +1100,8 @@ class WaveformDisplay(QWidget):
         # 居中播放时 visible_start 随播放位置逐帧变化，必须进入缓存键。
         samples_id = id(self._samples)
         visible_start_ms = self._visible_start_ms()
-        cache_key = (width, self._zoom_factor, visible_start_ms, samples_id)
+        visible_duration_ms = self._visible_duration_ms()
+        cache_key = (width, visible_duration_ms, visible_start_ms, samples_id)
 
         if self._peaks_cache_key == cache_key and self._peaks_cache is not None:
             return self._peaks_cache
@@ -1019,7 +1110,6 @@ class WaveformDisplay(QWidget):
         if samples is None:
             return None
 
-        visible_duration_ms = self._visible_duration_ms()
         samples_per_pixel = max(
             1.0, visible_duration_ms / 1000.0 * self._sample_rate / width
         )
@@ -1061,10 +1151,7 @@ class WaveformDisplay(QWidget):
             mins = np.where(valid, mins, 0.0)
             maxs = np.where(valid, maxs, 0.0)
             rmss = np.where(valid, rmss, 0.0)
-            peaks = [
-                (float(lo), float(hi), float(rm))
-                for lo, hi, rm in zip(mins, maxs, rmss)
-            ]
+            peaks = np.column_stack((mins, maxs, rmss))
             self._peaks_cache = peaks
             self._peaks_cache_key = cache_key
             return peaks
@@ -1113,10 +1200,7 @@ class WaveformDisplay(QWidget):
         mins = np.where(valid, mins, 0.0)
         maxs = np.where(valid, maxs, 0.0)
         rmss = np.where(valid, rmss, 0.0)
-        peaks = [
-            (float(lo), float(hi), float(rm))
-            for lo, hi, rm in zip(mins, maxs, rmss)
-        ]
+        peaks = np.column_stack((mins, maxs, rmss))
 
         # 更新缓存
         self._peaks_cache = peaks
@@ -1221,6 +1305,9 @@ class WaveformDisplay(QWidget):
                 if b not in self._waveform_peak_levels:
                     self._waveform_peak_levels[b] = level
             self._trim_peak_level_cache()
+            # 同一视窗可能刚用较粗的回退层绘制过，精确层就绪后须重新取列。
+            self._peaks_cache = None
+            self._peaks_cache_key = None
             self._invalidate_static_layer()
             self.update()
 
@@ -2000,10 +2087,60 @@ class WaveformDisplay(QWidget):
         visible_end_ms: float,
         visible_duration_ms: float,
     ) -> QPixmap:
+        dpr = max(1.0, float(self.devicePixelRatioF()))
+        axis = self._spectrum_axis_width()
+        is_dual = self._display_mode == "dual"
+        wave_h, spec_h = self._dual_lane_heights(h) if is_dual else (0, h)
+        key = (
+            w, h, dpr, visible_start_ms, visible_duration_ms, self._display_mode,
+            wave_h, self._range_start_ms, self._range_end_ms,
+        )
+        previous = None
+        if self._plot_layer is not None and self._plot_layer_key == key:
+            if self._tag_frame is not None:
+                last_layer, previous = self._tag_frame
+                layer = QPixmap(last_layer)
+            else:
+                layer = QPixmap(self._plot_layer)
+        else:
+            self._tag_frame = None
+            layer = self._render_plot_layer(
+                w, h, dpr, visible_start_ms, visible_end_ms, visible_duration_ms
+            )
+            self._plot_layer = QPixmap(layer)
+            self._plot_layer_key = key
+
+        painter = QPainter(layer)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
+        painter.save()
+        painter.translate(axis, 0)
+        layout = self._draw_time_tags(
+            painter, w - axis, h, visible_start_ms, visible_duration_ms, previous
+        )
+        painter.restore()
+        # 频率轴最后画，遮住越过左边界的标签（双谱只标声谱 lane）。
+        if axis:
+            painter.translate(0, wave_h)
+            self._draw_freq_axis(painter, axis, spec_h)
+        painter.end()
+        # 仅波形模式复用合成图，声谱和双谱还有单独覆盖在最上方的频率轴。
+        if not axis:
+            self._tag_frame = layer, layout
+        return layer
+
+    def _render_plot_layer(
+        self,
+        w: int,
+        h: int,
+        dpr: float,
+        visible_start_ms: float,
+        visible_end_ms: float,
+        visible_duration_ms: float,
+    ) -> QPixmap:
         # QPixmap dimensions are physical pixels. Without a matching DPR the
         # logical-size cache is stretched by Windows at 125%/150%/200%, which
         # blurs both the waveform and the small ruby labels.
-        dpr = max(1.0, float(self.devicePixelRatioF()))
         layer = QPixmap(
             max(1, int(math.ceil(w * dpr))),
             max(1, int(math.ceil(h * dpr))),
@@ -2050,18 +2187,8 @@ class WaveformDisplay(QWidget):
             self._draw_playback_range(
                 painter, plot_w, h, visible_start_ms, visible_duration_ms
             )
-            self._draw_time_tags(painter, plot_w, h, visible_start_ms, visible_duration_ms)
         finally:
             painter.restore()
-        # 轴区：不透明背景 + 强度色卡 + 分隔线 + 频率刻度（双谱只标声谱 lane）。
-        if axis:
-            if is_dual:
-                painter.save()
-                painter.translate(0, dual_wave_h)
-                self._draw_freq_axis(painter, axis, dual_spec_h)
-                painter.restore()
-            else:
-                self._draw_freq_axis(painter, axis, h)
         painter.end()
         return layer
 
@@ -2293,7 +2420,7 @@ class WaveformDisplay(QWidget):
             painter.drawPath(path)
 
     def _rasterize_waveform_bars(
-        self, painter: QPainter, w: int, h: int, peaks: List[tuple]
+        self, painter: QPainter, w: int, h: int, peaks: np.ndarray | list[tuple]
     ) -> Optional[QImage]:
         """把 min/max 包络 + RMS 核心带直接光栅化进 ARGB 缓冲（numpy）。
 
@@ -2320,10 +2447,13 @@ class WaveformDisplay(QWidget):
 
         RMS 核心带是横向连续的带状，保持整列填充。
         """
-        if not peaks or w <= 0 or h <= 0:
+        if peaks is None or len(peaks) == 0 or w <= 0 or h <= 0:
             return None
         arr = np.asarray(peaks, dtype=np.float32)  # (w, 3): min, max, rms
-        dpr = max(1.0, float(painter.device().devicePixelRatioF()))
+        device = painter.device()
+        if device is None:
+            return None
+        dpr = max(1.0, float(device.devicePixelRatioF()))
         pw = max(1, int(math.ceil(w * dpr)))
         ph = max(1, int(math.ceil(h * dpr)))
         # 兼容直接调用者传入逻辑列；正式绘制路径会传入 pw 个独立峰值。
@@ -2352,16 +2482,15 @@ class WaveformDisplay(QWidget):
         stroke_argb = int(theme.waveform_fill.rgba())
         line_argb = int(theme.waveform_line.rgba())
 
-        buf = np.zeros((ph, pw), dtype=np.uint32)
-
-        # 包络：每个物理列都有自己对应时间片的 min/max，不留规则空列。
-        rows = np.arange(ph, dtype=np.int32)[:, None]
-        stroke_mask = (rows >= top[None, :]) & (rows < bot[None, :])
-        buf[stroke_mask] = stroke_argb
+        # 直接写入 QImage 持有的内存，避免每帧把整张图再复制成 bytes。
+        image = QImage(pw, ph, QImage.Format.Format_ARGB32)
+        bits = image.bits()
+        bits.setsize(image.sizeInBytes())
+        buf = np.asarray(bits).view(np.uint32).reshape(ph, pw)
+        buf.fill(0)
 
         # 中点连接线（SV 情况 B）：非重叠相邻列 / 不足 1px 高的列之间，
         # 在竖线列之间的空隙物理列上补 1px 插值点，串成连续折线
-        mids = ((top + bot) // 2).astype(np.int32)
         trivial = (bot_logical - top_logical) < 1.0
         contig = np.ones(pw, dtype=bool)
         contig[1:] = (
@@ -2370,17 +2499,15 @@ class WaveformDisplay(QWidget):
         )
         active = (~contig) | trivial  # 本列与前一列之间需要连接线
         active[0] = False
-        if pw > 1:
-            # 相邻物理列之间没有空 x 可插值；在当前列补齐两个中点间的
-            # 像素，等价于无 AA 的陡斜线，避免低幅尾部断成散点。
-            conn_top = np.minimum(mids, np.r_[mids[0], mids[:-1]])
-            conn_bot = np.maximum(mids, np.r_[mids[0], mids[:-1]]) + 1
-            conn_mask = (
-                (rows >= conn_top[None, :])
-                & (rows < conn_bot[None, :])
-                & active[None, :]
-            )
-            buf[conn_mask] = stroke_argb
+        # 连接线在本列中点处与包络相交，合并成一个连续区间即可一次填色。
+        # 原始 top/bot 仍供 RMS 钳位，连接线不会加粗核心带。
+        stroke_top, stroke_bot = top, bot
+        if active.any():
+            previous_mid = np.roll((top + bot) // 2, 1)
+            stroke_top = np.where(active, np.minimum(top, previous_mid), top)
+            stroke_bot = np.where(active, np.maximum(bot, previous_mid + 1), bot)
+        rows = np.arange(ph, dtype=np.int32)[:, None]
+        buf[(rows >= stroke_top) & (rows < stroke_bot)] = stroke_argb
 
         if self._waveform_rms_enabled:
             # RMS 核心带：钳在包络内，整列填充（带状横向连续）
@@ -2402,11 +2529,10 @@ class WaveformDisplay(QWidget):
                 (rows >= r_top[None, :]) & (rows < r_bot[None, :])
             ] = line_argb
 
-        image = QImage(buf.tobytes(), pw, ph, pw * 4, QImage.Format.Format_ARGB32)
         image.setDevicePixelRatio(dpr)
         return image
 
-    def _draw_waveform(self, painter: QPainter, w: int, h: int):
+    def _draw_waveform(self, painter: QPainter, w: int, h: int) -> None:
         """波形绘制（Sonic Visualiser 口径，按采样密度分区间）：
 
         - 每像素 ≥ 1 采样（FramesPerPixel）：双层包络——外层 min/max 峰值
@@ -2418,10 +2544,13 @@ class WaveformDisplay(QWidget):
             self._draw_sample_view(painter, w, h)
             return
 
-        dpr = max(1.0, float(painter.device().devicePixelRatioF()))
+        device = painter.device()
+        if device is None:
+            return
+        dpr = max(1.0, float(device.devicePixelRatioF()))
         peak_columns = max(1, int(math.ceil(w * dpr)))
-        peaks = self._compute_waveform_peaks(peak_columns)
-        if not peaks:
+        peaks = self._waveform_peak_array(peak_columns)
+        if peaks is None or len(peaks) == 0:
             return
 
         image = self._rasterize_waveform_bars(painter, w, h, peaks)
@@ -2479,6 +2608,7 @@ class WaveformDisplay(QWidget):
         draw_boundary(self._range_end_ms, theme.accent_warning, "B")
 
     @staticmethod
+    @lru_cache(maxsize=2048)
     def _format_ruby_label(ruby_text: str) -> str:
         # 按字素簇截断：附加符不与基字截开（IPA ɛ̃/n̩ 等）
         from strange_uta_game.backend.domain.graphemes import (
@@ -2491,7 +2621,7 @@ class WaveformDisplay(QWidget):
         return f"「{ruby_text}」"
 
     def _draw_label_plate(self, painter: QPainter, x: int, label_y: int,
-                          fm, text: str, color, text_w: int) -> None:
+                          fm: QFontMetrics, text: str, color: QColor, text_w: int) -> None:
         """带半透明背景底片绘制标签文字：在文字后铺一层接近不透明的背景色底，
         把文字从蓝色波形上分离出来，可读性显著优于细光晕，且仍透出少量波形。
         声谱/双谱模式下底片更不透明——热力图颜色杂乱，需要更强的分离。
@@ -2509,145 +2639,176 @@ class WaveformDisplay(QWidget):
         painter.drawText(x, label_y, text)
 
     def _draw_time_tags(self, painter: QPainter, w: int, h: int,
-                        visible_start_ms: float, visible_duration_ms: float):
-        """绘制时间标签/把手。
+                        visible_start_ms: float, visible_duration_ms: float,
+                        previous: _TagLayout | None = None) -> _TagLayout:
+        """两个 lane 共用同一组可见标签，按原顺序叠画竖线、文字和把手。"""
+        if visible_duration_ms <= 0:
+            self._hit_boxes = []
+            return _TagLayout([], [], [])
+        # 与命中/框选共用精确的 duration，不能从 end - start 反推；
+        # 浮点误差会在整数边界改变 x，进而改变把手密度门控的结果。
+        end = visible_start_ms + visible_duration_ms
+        entries: list[_TagEntry] = []
+        for tags, warning in ((self._time_tags, False), (self._warning_time_tags, True)):
+            for tag in self._visible_slice(tags, visible_start_ms, end):
+                ts = self._draw_ts(tag)
+                if visible_start_ms <= ts <= end:
+                    x = self._ts_to_x(ts, visible_start_ms, visible_duration_ms, w)
+                    style = _TAG_WARNING if warning else (_TAG_END if tag.handle[3] else _TAG_NORMAL)
+                    entries.append((x, tag, style, tag.handle in self._line_edge_handles))
+        handles = []
+        if self._tag_edit_enabled:
+            last_x = None
+            for x, tag, style, _ in sorted(entries, key=lambda e: e[0]):
+                if last_x is None or x - last_x >= self._MIN_HANDLE_SPACING:
+                    handles.append((x, tag, style, tag.handle in self._selected_handles))
+                    last_x = x
 
-        visible_duration_ms 与命中、框选共用**同一个精确值**（`_visible_duration_ms()`），
-        不要用 ``end - start`` 反推：两者在浮点下可差 1e-12，`int()` 截断会在整数
-        边界差 1px，密度门控的 `last_x` 随之翻转，导致框选集与绘制/可点击集错位。
-        """
-        self._hit_boxes = []  # (x, handle, ts, cy)——cy 为把手所属 lane 的中心
-        visible_duration = visible_duration_ms
-        if visible_duration <= 0:
-            return
-        visible_end_ms = visible_start_ms + visible_duration
+        labels = self._layout_tag_labels(painter, entries) if self._tag_char_enabled else []
+        layout = _TagLayout(entries, labels, handles)
+        if previous is not None and self._plot_layer is not None:
+            # 留出加宽的行界描边、选中把手、标签底片和字形越界。
+            pad = max(self._HANDLE_SEL_HALF_W + 2, painter.fontMetrics().height() * 2)
+            dirty = layout.damage(previous, w, h, pad)
+            if dirty.isEmpty():
+                return layout
+            # 在上一帧上用无标签底图擦掉变化区，连同伸进该区的相邻图元一起重画。
+            painter.setClipRegion(QRegion(dirty))
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
+            painter.drawPixmap(0, 0, self._plot_layer)
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
+            left, right = dirty.left() - pad, dirty.right() + pad
+            entries = [item for item in entries if left <= item[0] <= right]
+            labels = [item for item in labels if item[0] <= right and item[1] >= left]
+            # 命中表始终涵盖完整视窗，不能只保留局部重绘的把手。
+            handles = [item for item in handles if left <= item[0] <= right]
 
+        self._hit_boxes = []
+        colors = (theme.accent_warning, theme.timetag_sentence_end, theme.timetag_nonmonotonic)
+        for top, lane_h, spec in self._tag_lanes(h):
+            self._draw_tag_lines(painter, entries, colors, top, lane_h, spec)
+            if top == 0 and labels:
+                self._draw_tag_labels(painter, labels, colors)
+            if handles:
+                self._draw_tag_handles(painter, handles, colors, top, lane_h, spec)
+            cy = int(top + lane_h / 2)
+            self._hit_boxes.extend((x, tag.handle, tag.ts, cy) for x, tag, _, _ in layout.handles)
+        return layout
+
+    def _draw_tag_lines(
+        self, painter: QPainter, entries: list[_TagEntry], colors: tuple[QColor, ...],
+        top: int, lane_h: int, spec: bool,
+    ) -> None:
+        # 样式只取决于 lane、语义色和行界。预先算好笔和端点，保留原始
+        # 叠画顺序（同一列上可能同时有普通点、行界描边和倒序警告）。
+        styles = {}
+        bg = theme.waveform_bg
+        for style, color in enumerate(colors):
+            warning = style == _TAG_WARNING
+            for edge in (False, True):
+                if spec:
+                    y1, y2 = 0.0, 0.96 if warning else 0.92
+                else:
+                    y1, y2 = (0.1, 0.9) if warning else (0.2, 0.8)
+                width = 3 if warning else 2
+                if edge:
+                    width += self._EDGE_LINE_WIDTH_BONUS
+                    y1 = max(0.0, y1 - self._EDGE_LINE_SPAN_EXT)
+                    y2 = min(self._EDGE_LINE_SPAN_CAP, y2 + self._EDGE_LINE_SPAN_EXT)
+                pen = QPen(color, width)
+                if warning:
+                    pen.setStyle(Qt.PenStyle.DashLine)
+                halo = QPen(bg, width + 3) if spec or edge else None
+                styles[style, edge] = pen, halo, int(top + lane_h * y1), int(top + lane_h * y2)
+
+        previous = None
+        for x, _, style, edge in entries:
+            pen, halo, y1, y2 = styles[style, edge]
+            if halo is not None:
+                painter.setPen(halo)
+                painter.drawLine(x, y1, x, y2)
+            if halo is not None or previous is not pen:
+                painter.setPen(pen)
+                previous = pen
+            painter.drawLine(x, y1, x, y2)
+
+    def _layout_tag_labels(self, painter: QPainter, entries: list[_TagEntry]) -> list[_TagLabel]:
         font = painter.font()
         font.setPointSize(8)
         painter.setFont(font)
         fm = painter.fontMetrics()
-        label_y = fm.ascent() + 1  # 所有标签统一贴顶显示，竖线在其下方展开
-        label_dx = 2
-        show_char = self._tag_char_enabled
-        # 注音显示以字符显示为前提：字符关则注音也不显示
-        show_ruby = self._tag_ruby_enabled and self._tag_char_enabled
+        device = painter.device()
+        if device is None:
+            return []
+        font_key = (font.key(), device.logicalDpiX(), device.logicalDpiY(), device.devicePixelRatioF())
+        if font_key != self._label_font_key:
+            self._label_font_key = font_key
+            self._label_widths.clear()
+        widths = self._label_widths
+        labels = []
+        # 没有选中项时按标签左边界贪心；已被占用的位置连文字和字宽都不必求。
+        # 有选中项则保留原输入顺序，由 _resolve_label_layout 分配优先名额。
+        greedy = not self._selected_handles
+        right = None
+        if greedy:
+            entries = sorted(entries, key=lambda e: e[0] + (self._EDGE_LABEL_DX if e[3] else 2))
+        for x, tag, style, edge in entries:
+            a = x + (self._EDGE_LABEL_DX if edge else 2)
+            if greedy and right is not None and a <= right:
+                continue
+            text = tag.label or ""
+            if self._tag_ruby_enabled and tag.ruby:
+                text += self._format_ruby_label(tag.ruby)
+            if not text:
+                continue
+            width = widths.get(text)
+            if width is None:
+                width = fm.horizontalAdvance(text)
+                if len(widths) >= 4096:
+                    widths.clear()
+                widths[text] = width
+            right = a + width
+            labels.append((a, right, tag, style, text))
+        return labels if greedy else self._resolve_label_layout(labels)
 
-        normal_color = theme.accent_warning
-        end_color = theme.timetag_sentence_end
-        warn_color = theme.timetag_nonmonotonic
+    def _draw_tag_labels(
+        self, painter: QPainter, labels: list[_TagLabel], colors: tuple[QColor, ...],
+    ) -> None:
+        fm = painter.fontMetrics()
+        label_y = fm.ascent() + 1
+        for a, b, _tag, style, text in labels:
+            self._draw_label_plate(painter, a, label_y, fm, text, colors[style], b - a)
 
-        # 双谱两 lane 读同一份 tag 列表：竖线/把手逐 lane 绘制（同步的根源
-        # 就是单数据源 + 双份渲染）；顶部标签轨道整体只有一条，只画一份。
-        lanes = self._tag_lanes(h)
-        label_lane = lanes[0]
-
-        for lane_top, lane_h, lane_is_spec in lanes:
-            # 声谱 lane：竖线从顶部轨道一直延伸进内容区（把手在轨道下沿），
-            # 并加高对比 halo——inferno 色带覆盖紫/红/橙/黄，语义色竖线单靠
-            # 颜色在部分区域不可辨；警告 tag 额外用虚线区分（两类 lane 一致）。
-            if lane_is_spec:
-                line_top, line_bot = 0.0, 0.92
-                warn_top, warn_bot = 0.0, 0.96
+    def _draw_tag_handles(
+        self, painter: QPainter, handles: list[_TagEntry], colors: tuple[QColor, ...],
+        top: int, lane_h: int, spec: bool,
+    ) -> None:
+        cy = int(top + lane_h / 2)
+        painter.setPen(QPen(theme.waveform_bg, 2 if spec else 1))
+        brushes = [QBrush(color) for color in colors]
+        selected_brush = QBrush(theme.accent_secondary)
+        previous = None
+        for x, tag, style, selected in handles:
+            brush = selected_brush if selected else brushes[style]
+            if previous is not brush:
+                painter.setBrush(brush)
+                previous = brush
+            half = self._HANDLE_SEL_HALF_W if selected else self._HANDLE_HALF_W
+            if tag.handle[3]:
+                half_h = self._HANDLE_HEIGHT / 2
+                painter.drawPolygon(QPolygonF([
+                    QPointF(x, cy - half_h),
+                    QPointF(x + half, cy),
+                    QPointF(x, cy + half_h),
+                    QPointF(x - half, cy),
+                ]))
             else:
-                line_top, line_bot = 0.2, 0.8
-                warn_top, warn_bot = 0.1, 0.9
+                painter.drawRect(x - half, cy - self._HANDLE_HEIGHT // 2, half * 2, self._HANDLE_HEIGHT)
 
-            # ── pass 1：竖线（语义色不变，拖拽中的选中标签按 delta 平移）；收集可见标签 ──
-            # entries：(x, tag, is_warning, color)
-            entries: List[Tuple[int, TimeTag, bool, object]] = []
-
-            def _draw_line(tag: TimeTag, color, width_px: int,
-                           y_top: float, y_bot: float, is_warning: bool,
-                           _top=lane_top, _lane_h=lane_h,
-                           _is_spec=lane_is_spec, _entries=entries):
-                ts = self._draw_ts(tag)
-                if not (visible_start_ms <= ts <= visible_end_ms):
-                    return
-                x = self._ts_to_x(ts, visible_start_ms, visible_duration, w)
-                # 行首/行尾强调（只动竖线，把手不变）：加粗一档、向两端显著
-                # 延长，并垫一圈背景色 halo——波形 lane 上相当于给竖线加描边；
-                # 密集缩放下把手会被密度门控隐藏，竖线保证行边界仍可辨认
-                is_edge = tag.handle in self._line_edge_handles
-                if is_edge:
-                    width_px += self._EDGE_LINE_WIDTH_BONUS
-                    y_top = max(0.0, y_top - self._EDGE_LINE_SPAN_EXT)
-                    y_bot = min(self._EDGE_LINE_SPAN_CAP, y_bot + self._EDGE_LINE_SPAN_EXT)
-                if _is_spec or is_edge:
-                    painter.setPen(QPen(theme.waveform_bg, width_px + 3))
-                    painter.drawLine(x, int(_top + _lane_h * y_top),
-                                     x, int(_top + _lane_h * y_bot))
-                pen = QPen(color, width_px)
-                if is_warning:
-                    pen.setStyle(Qt.PenStyle.DashLine)
-                painter.setPen(pen)
-                painter.drawLine(x, int(_top + _lane_h * y_top),
-                                 x, int(_top + _lane_h * y_bot))
-                _entries.append((x, tag, is_warning, color))
-
-            # A：只遍历可见窗内的标签（列表已按 ts 排序，二分定位），把每帧 O(N) 降到 O(可见数)
-            for tag in self._visible_slice(self._time_tags, visible_start_ms, visible_end_ms):
-                color = end_color if tag.handle[3] else normal_color
-                _draw_line(tag, color, 2, line_top, line_bot, False)
-            for tag in self._visible_slice(self._warning_time_tags, visible_start_ms, visible_end_ms):
-                _draw_line(tag, warn_color, 3, warn_top, warn_bot, True)
-
-            # ── pass 2：标签文字按优先级放置，避免重叠（先画，把手随后覆盖其上）──
-            # 优先级：选中的标签无条件显示；其余按 x 从左到右贪心，左侧优先占位。
-            # 双谱两 lane 的 entries 完全一致，只在第一条 lane 画一份。
-            if (lane_top, lane_h, lane_is_spec) == label_lane:
-                labels = []  # (a, b, tag, color, text)
-                for x, tag, is_warning, color in entries:
-                    text = ""
-                    if show_char and tag.label:
-                        text += tag.label
-                    if show_ruby and tag.ruby:
-                        text += self._format_ruby_label(tag.ruby)
-                    if not text:
-                        continue
-                    # 行首/行尾的标签右移让开加宽的竖线（见 _EDGE_LABEL_DX）
-                    dx = (self._EDGE_LABEL_DX
-                          if tag.handle in self._line_edge_handles else label_dx)
-                    a = x + dx
-                    b = a + fm.horizontalAdvance(text)
-                    labels.append((a, b, tag, color, text))
-
-                for a, b, tag, color, text in self._resolve_label_layout(labels):
-                    self._draw_label_plate(painter, a, label_y, fm, text, color, b - a)
-
-            # ── pass 3：把手在所属 lane 竖直中央（波形谱/声谱 lane 各自居中）。
-            # 仅编辑开启。密度门控：相邻把手过近则跳过（不绘制 / 不可命中）──逐
-            # lane 独立判定，双谱两条谱互不影响。
-            if self._tag_edit_enabled:
-                sel_color = theme.accent_secondary
-                cy = int(lane_top + lane_h / 2)
-                last_x = None
-                for x, tag, is_warning, color in sorted(entries, key=lambda e: e[0]):
-                    if last_x is not None and (x - last_x) < self._MIN_HANDLE_SPACING:
-                        continue
-                    last_x = x
-                    selected = tag.handle in self._selected_handles
-                    half = self._HANDLE_SEL_HALF_W if selected else self._HANDLE_HALF_W
-                    rect = QRect(x - half, cy - self._HANDLE_HEIGHT // 2, half * 2, self._HANDLE_HEIGHT)
-                    # 选中只改填色：结束点保持菱形，普通点保持方块。
-                    # 警告点仍使用时序警告色；声谱 lane 的背景描边加宽。
-                    painter.setPen(QPen(theme.waveform_bg, 2 if lane_is_spec else 1))
-                    painter.setBrush(QBrush(sel_color if selected else color))
-                    if tag.handle[3]:
-                        half_h = self._HANDLE_HEIGHT / 2
-                        painter.drawPolygon(QPolygonF([
-                            QPointF(x, cy - half_h),
-                            QPointF(x + half, cy),
-                            QPointF(x, cy + half_h),
-                            QPointF(x - half, cy),
-                        ]))
-                    else:
-                        painter.drawRect(rect)
-                    self._hit_boxes.append((x, tag.handle, tag.ts, cy))
-
-    def _resolve_label_layout(self, labels):
+    def _resolve_label_layout(self, labels: list[_TagLabel]) -> list[_TagLabel]:
         """标签防重叠优先级布局。
 
-        labels: ``(a, b, tag, color, text)`` 列表（a/b 为标签左右像素边界）。
+        labels: ``(a, b, tag, style, text)`` 列表（a/b 为标签左右像素边界）。
         规则：选中的标签无条件保留；其余按左边界从左到右贪心占位，与已占用区间
         重叠则丢弃（左侧优先）。返回需要绘制的标签子集。
 
@@ -2696,15 +2857,15 @@ class WaveformDisplay(QWidget):
                 _occupy(a, b)
         return out
 
+    def _playhead_x(self, ms: int, start: float, duration: float, w: int) -> int | None:
+        if duration > 0 and start <= ms <= start + duration:
+            return self._ts_to_x(ms, start, duration, w)
+        return None
+
     def _draw_playhead(self, painter: QPainter, w: int, h: int,
                        visible_start_ms: float, visible_duration_ms: float):
-        if visible_duration_ms <= 0:
-            return
-
-        if visible_start_ms <= self._current_ms <= visible_start_ms + visible_duration_ms:
-            ratio = (self._current_ms - visible_start_ms) / visible_duration_ms
-            x = int(ratio * w)
-
+        x = self._playhead_x(self._current_ms, visible_start_ms, visible_duration_ms, w)
+        if x is not None:
             painter.setPen(QPen(theme.accent_primary, 2))
             painter.drawLine(x, 0, x, h)
 
@@ -2944,7 +3105,7 @@ class WaveformDisplay(QWidget):
                     # 既让拖拽有"组"语义，又不影响单击的"松手才选中+seek"。
                     if self._press_handle not in self._selected_handles:
                         self._selected_handles = {self._press_handle}
-                        self._invalidate_static_layer()
+                        self._invalidate_tag_layer()
                     self._is_dragging_tags = True
                     self._drag_anchor_handle = self._press_handle
                     self._drag_anchor_ts = self._press_handle_ts
@@ -3612,9 +3773,11 @@ class TimelineWidget(QWidget):
         self._update_scroll_bar_metrics()
 
     def _on_scroll_changed(self, position: float):
-        self.scroll_bar.blockSignals(True)
-        self.scroll_bar.setValue(int(round(position * self._SCROLL_SCALE)))
-        self.scroll_bar.blockSignals(False)
+        value = int(round(position * self._SCROLL_SCALE))
+        if value != self.scroll_bar.value():
+            blocked = self.scroll_bar.blockSignals(True)
+            self.scroll_bar.setValue(value)
+            self.scroll_bar.blockSignals(blocked)
 
     def _update_scroll_bar_metrics(self):
         """根据当前缩放刷新横向滚动条的 pageStep / range / value。

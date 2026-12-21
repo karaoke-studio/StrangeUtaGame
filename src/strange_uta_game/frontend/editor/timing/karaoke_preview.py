@@ -26,6 +26,7 @@ from PyQt6.QtGui import (
     QPainterPath,
     QPaintEvent,
     QPen,
+    QRegion,
     QWheelEvent,
 )
 
@@ -614,6 +615,7 @@ class KaraokePreview(QWidget):
         self._current_char_idx = 0
         self._current_checkpoint_idx: Optional[int] = None
         self._current_time_ms = 0
+        self._last_requested_time_ms = 0
         self._global_offset_ms = 0
         self._duration_ms = 0  # 音频总时长（用于行尾非停顿点时的wipe右边界）
         self._visible_lines = 7  # 视口内可见行数（决定行高）
@@ -1696,7 +1698,7 @@ class KaraokePreview(QWidget):
             "auto_line": self._last_auto_scroll_line_idx,
         },
     )
-    def set_current_time_ms(self, time_ms: int):
+    def set_current_time_ms(self, time_ms: int) -> None:
         prev_time = self._current_time_ms
         self._current_time_ms = time_ms
         # 自动滚动：检测播放行变化（用于 cooldown 判断），
@@ -1721,6 +1723,7 @@ class KaraokePreview(QWidget):
             self.update()
         else:
             self._update_dynamic_playback_rows(prev_time)
+        self._last_requested_time_ms = time_ms
 
     def _line_repaint_rect(self, line_idx: int) -> QRect:
         """单行重绘带：覆盖该行实际绘制内容的完整外沿。
@@ -1754,7 +1757,9 @@ class KaraokePreview(QWidget):
         )
         return QRect(0, top, self.width(), max(1, bottom - top)).intersected(self.rect())
 
-    def _wipe_affected_lines(self, t0: Optional[int], t1: int) -> Optional[set[int]]:
+    def _wipe_affected_lines(
+        self, t0: int | None, t1: int, *, visible_only: bool = False,
+    ) -> set[int] | None:
         """返回 ``[t0, t1]`` 之间 wipe 状态可能变化的行集合；跨多行返回 None。
 
         wipe 是 ``_current_time_ms`` 的纯函数，与自动滚动开关、播放状态均
@@ -1769,16 +1774,17 @@ class KaraokePreview(QWidget):
             lo = hi = t1
         else:
             lo, hi = (t0, t1) if t0 <= t1 else (t1, t0)
-        total = len(self._project.sentences)
         # 包含 lo 所在行和 (lo, hi] 的所有换行点。首个时间点之前仍显示首行。
         start = max(0, bisect_right(points, (lo, sys.maxsize)) - 1)
         stop = max(1, bisect_right(points, (hi, sys.maxsize)))
         if stop - start > 5:
             return None
-        rows = {li for _, li in points[start:stop]}
-        rows |= {
-            li + d for li in list(rows) for d in (-1, 1) if 0 <= li + d < total
-        }
+        rows: set[int] = set()
+        if not visible_only:
+            # 首帧、排版变化和暂停跳转尚不能只依赖上一帧的几何信息。
+            total = len(self._project.sentences)
+            for _, li in points[start:stop]:
+                rows.update(range(max(0, li - 1), min(total, li + 2)))
         # 最近起唱的行只决定自动跟随。先前起唱的声部可能仍在走字，
         # 且与它相隔多行。只检查上一帧的可见排版，不扫描整曲或整份缓存。
         for idx, row in self._row_geometries.items():
@@ -1799,6 +1805,31 @@ class KaraokePreview(QWidget):
         - 暂停 seek：新旧时间所在行的 wipe 显示都会变化。
         - 大跨度 seek：受影响行过多，回退全量重绘。
         """
+        stable = bool(
+            self._is_playing and prev_time is not None
+            and self._row_geometries and not self._horizontal_layout_dirty
+        )
+        lo, hi = prev_time, self._current_time_ms
+        if prev_time is not None:
+            # paintEvent 会再次读取引擎时间。涵盖上次请求和真正绘制的时刻，
+            # 避免正放或回跳时漏掉恰好落在排队期间的短音节。
+            lo = min(prev_time, self._last_requested_time_ms, self._current_time_ms)
+            hi = max(prev_time, self._last_requested_time_ms, self._current_time_ms)
+        wipe_rows = self._wipe_affected_lines(lo, hi, visible_only=stable)
+        if wipe_rows is None:
+            self.update()
+            return
+        if stable:
+            # 已排版的稳定视窗有每行实际走字范围（包括借用锚点和连词注音）。
+            # 光标/选区/指引变化由各自的 setter 请求重绘，不必每帧连带刷新
+            # 静止的邻行。用不连续区域保留相隔多行的重叠声部。
+            region = QRegion()
+            for idx in wipe_rows:
+                region |= QRegion(self._line_repaint_rect(idx))
+            if not region.isEmpty():
+                self.update(region)
+            return
+
         rows = {self._effective_current_line()}
         # 播放行与编辑光标行可能不同（滚动挂起 / 从不滚动），二者都要刷新；
         # 自动滚动激活时 effective_current 已是播放行，此处为幂等兜底。
@@ -1810,10 +1841,6 @@ class KaraokePreview(QWidget):
             rows.add(self._last_auto_scroll_line_idx)
         if self._preview_guide_enabled:
             rows.add(self._current_line_idx)
-        wipe_rows = self._wipe_affected_lines(prev_time, self._current_time_ms)
-        if wipe_rows is None:
-            self.update()
-            return
         rows.update(wipe_rows)
         dirty = QRect()
         for line_idx in rows:
@@ -3984,6 +4011,7 @@ class KaraokePreview(QWidget):
         singer_colors: dict[str, list[QColor]] = {}
         frame_rows: dict[int, _RowGeometry] = {}
         clip = a0.rect() if a0 is not None else self.rect()
+        region = a0.region() if a0 is not None else QRegion(clip)
         overhang = 4 + max(
             fm_current.height(), fm_context.height(), fm_ruby.height(),
             self._fm_needs_guide.horizontalAdvance(self._needs_guide_symbol),
@@ -4042,14 +4070,6 @@ class KaraokePreview(QWidget):
                 line_num_text,
             )
 
-            # 根据演唱者获取行级别默认高亮颜色
-            singer = (
-                self._project.get_singer(line.singer_id) if line.singer_id else None
-            )
-            highlight_color = (
-                QColor(singer.color) if singer and singer.color else default_highlight
-            )
-
             if is_current:
                 main_font = font_current
                 main_fm = fm_current
@@ -4062,29 +4082,6 @@ class KaraokePreview(QWidget):
                 main_font = font_context
                 main_fm = fm_context
                 base_color = theme.karaoke_text_future
-
-            # 打轴指引开启时，Ruby 使用主题纯黑/白；非当前行把原 past/future
-            # 灰度换算成等效 alpha 上限，未打轴/已打轴再保持 30%/100% 比例。
-            # 关闭时由 _draw_ruby_base 直接绘制原有 base_color。
-            _ruby_foreground = theme.karaoke_text_current
-            _ruby_max_alpha = _foreground_alpha_for_color(
-                base_color, _ruby_foreground, theme.karaoke_bg
-            )
-
-            # 走字预览指引：仅在「设置开启 + 播放中 + 打轴光标所在行」时，对本行
-            # 以光标 _current_char_idx 为锚，计算"上一个/正在/下一个"字群的过渡不透明度。
-            # 锚定 _current_line_idx（打轴光标行）而非 effective_current（视觉高亮行），
-            # 两者在播放/自动滚动挂起等状态下可能不一致。
-            if (
-                self._preview_guide_enabled
-                and self._is_playing
-                and idx == self._current_line_idx
-            ):
-                guide_alpha = self._compute_guide_alpha(
-                    line.characters, self._current_char_idx
-                )
-            else:
-                guide_alpha = {}
 
             # 使用缓存的渲染数据（字符宽度/分组/wipe时间/连词信息）
             _rd = self._get_sentence_render_data(
@@ -4172,8 +4169,36 @@ class KaraokePreview(QWidget):
                 marker_y + self._marker_glyph_bottom, ruby_y + _frame_bottom_off,
                 y_center - main_fm.ascent() + self._fm_needs_guide.height(),
             )
-            if bottom + 4 < clip.top() or top - 4 > clip.bottom():
+            if not region.intersects(QRect(0, top - 4, w, bottom - top + 9)):
                 continue
+
+            singer = self._project.get_singer(line.singer_id) if line.singer_id else None
+            highlight_color = (
+                QColor(singer.color) if singer and singer.color else default_highlight
+            )
+
+            # 打轴指引开启时，Ruby 使用主题纯黑/白；非当前行把原 past/future
+            # 灰度换算成等效 alpha 上限，未打轴/已打轴再保持 30%/100% 比例。
+            # 关闭时由 _draw_ruby_base 直接绘制原有 base_color。
+            _ruby_foreground = theme.karaoke_text_current
+            _ruby_max_alpha = _foreground_alpha_for_color(
+                base_color, _ruby_foreground, theme.karaoke_bg
+            )
+
+            # 走字预览指引：仅在「设置开启 + 播放中 + 打轴光标所在行」时，对本行
+            # 以光标 _current_char_idx 为锚，计算"上一个/正在/下一个"字群的过渡不透明度。
+            # 锚定 _current_line_idx（打轴光标行）而非 effective_current（视觉高亮行），
+            # 两者在播放/自动滚动挂起等状态下可能不一致。
+            if (
+                self._preview_guide_enabled
+                and self._is_playing
+                and idx == self._current_line_idx
+            ):
+                guide_alpha = self._compute_guide_alpha(
+                    line.characters, self._current_char_idx
+                )
+            else:
+                guide_alpha = {}
 
             # 横向裁剪保留字形越界的余量。连词组的注音和外框由首字绘制。
             xs = row.char_xs

@@ -194,6 +194,7 @@ class TransportBar(QFrame):
         layout.addWidget(self.btn_play)
 
         self.lbl_time = QLabel("00:00.00 / 00:00.00")
+        self._displayed_time: tuple[int, int] | None = None
         self.lbl_time.setStyleSheet("font-family: monospace; font-size: 12px;")
         self.lbl_time.setMinimumWidth(140)
         layout.addWidget(self.lbl_time)
@@ -327,10 +328,12 @@ class TransportBar(QFrame):
         self._is_dragging = False
         return False
 
-    def set_position(self, ms: int):
+    def set_position(self, ms: int) -> None:
         self._current_ms = ms
         if self._duration_ms > 0 and not self._is_progress_drag_active():
-            self.slider_progress.setValue(int((ms / self._duration_ms) * 10000))
+            value = int((ms / self._duration_ms) * 10000)
+            if value != self.slider_progress.value():
+                self.slider_progress.setValue(value)
             self._update_label()
 
     def set_playing(self, playing: bool):
@@ -340,8 +343,14 @@ class TransportBar(QFrame):
     def _update_label(self):
         self._update_label_with_time(self._current_ms)
 
-    def _update_label_with_time(self, current_ms: int):
-        def fmt(ms):
+    def _update_label_with_time(self, current_ms: int) -> None:
+        # 时间标签精确到百分之一秒；拖动预览与播放共用同一个显示状态。
+        displayed = (current_ms // 10, self._duration_ms // 10)
+        if displayed == self._displayed_time:
+            return
+        self._displayed_time = displayed
+
+        def fmt(ms: int) -> str:
             s = ms // 1000
             c = (ms % 1000) // 10
             return f"{s // 60:02d}:{s % 60:02d}.{c:02d}"

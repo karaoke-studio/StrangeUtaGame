@@ -1,7 +1,11 @@
-from strange_uta_game.frontend.editor.timing_interface import EditorInterface
-from strange_uta_game.frontend.editor.timing.timeline_widget import WaveformDisplay
-from strange_uta_game.frontend.editor.timing import timeline_widget as timeline_module
+import pytest
+from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QRegion
+
 from strange_uta_game.backend.domain import Character, Project, Sentence
+from strange_uta_game.frontend.editor.timing import timeline_widget as timeline_module
+from strange_uta_game.frontend.editor.timing.timeline_widget import WaveformDisplay
+from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 
 
 class _DummySignal:
@@ -54,6 +58,59 @@ def test_waveform_static_layer_is_reused_for_playhead_updates(qapp, monkeypatch)
     assert calls == 1
 
 
+@pytest.mark.parametrize("mode", ["waveform", "spectrum", "dual"])
+def test_stationary_view_updates_only_old_and_new_playhead_columns(qapp, monkeypatch, mode):
+    display = WaveformDisplay()
+    display.set_display_mode(mode)
+    display.resize(800, 165)
+    display.set_duration(120_000)
+    display.set_zoom(1)
+    display.set_position(0)
+    display.grab()
+    updates = []
+    monkeypatch.setattr(display, "update", lambda *args: updates.append(args))
+    display.set_position(16)
+    assert display._current_ms == 16
+    assert updates == []
+    display.set_position(60_000)
+    axis = display._spectrum_axis_width()
+    region = QRegion()
+    for args in updates:
+        region |= QRegion(QRect(*args))
+    for x in (axis, axis + display._plot_width() // 2):
+        assert region.contains(QRect(x, 0, 1, display.height()).center())
+    assert not region.contains(QRect(200, 0, 1, display.height()).center())
+
+
+def test_centered_edit_between_ticks_reuses_only_current_plot(qapp, qtbot):
+    display = WaveformDisplay()
+    qtbot.addWidget(display)
+    display.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    display.resize(800, 165)
+    display.set_duration(60_000)
+    display.set_zoom(2)
+    display.set_center_playhead_mode(True)
+    display.set_playing(True)
+    display.set_position(30_000)
+    # 隐藏控件的 grab 会额外发送 resizeEvent，必须按真实播放时的可见状态测。
+    display.show()
+    qapp.processEvents()
+    display.grab()
+    before = display._plot_layer
+    assert before is not None
+    assert display.try_add_tag(30_000, "あ", 0, 0, 0, False, None)
+    display.set_position(30_000)
+    incremental = display.grab().toImage()
+    assert display._plot_layer is before
+    display._invalidate_static_layer()
+    assert display.grab().toImage() == incremental
+    after = display._plot_layer
+    display.set_position(30_016)
+    display.grab()
+    assert display._plot_layer is not after
+    assert display._visible_start_ms() == 15_016
+
+
 def test_waveform_static_layer_rebuilds_after_scroll(qapp, monkeypatch):
     monkeypatch.setattr(timeline_module, "theme", _TimelineThemeProxy())
     display = WaveformDisplay()
@@ -103,6 +160,52 @@ def test_waveform_static_layer_uses_physical_pixels_on_high_dpi(qapp, monkeypatc
     assert layer.height() == 180
     assert layer.deviceIndependentSize().width() == 640
     assert layer.deviceIndependentSize().height() == 120
+
+
+@pytest.mark.parametrize("dpr", [1.0, 1.25, 1.5, 2.0])
+def test_tag_edits_reuse_plot_and_match_full_render(qapp, monkeypatch, dpr):
+    display = WaveformDisplay()
+    monkeypatch.setattr(display, "devicePixelRatioF", lambda: dpr)
+    display.set_duration(10_000)
+    display.set_zoom(1.0)
+    display.set_tag_edit_enabled(True)
+    display.set_tag_char_enabled(True)
+    display.set_tag_ruby_enabled(True)
+    display.set_playback_range(600, 8300)
+
+    def render():
+        return display._render_static_layer(733, 127, 0.0, 10_000.0, 10_000.0).toImage()
+
+    tags = [(100 + i * 55, "春", i // 12, i % 12, 0, False, "はる") for i in range(175)]
+    display.set_time_tags(tags)
+    render()
+    for step in range(6):
+        plot = display._plot_layer
+        assert plot is not None
+        if step == 0:
+            assert display.try_add_tag(9750, "声", 14, 7, 0, False, "こえ")
+        elif step == 1:
+            display.set_time_tags(tags[:62] + [(4100, "風", 5, 2, 0, False, "かぜ")] + tags[63:])
+            assert display._warning_time_tags
+        elif step == 2:
+            display._selected_handles = {display._time_tags[17].handle}
+        elif step == 3:
+            display._is_dragging_tags = True
+            display._drag_delta_ms = 312
+        elif step == 4:
+            display._reset_drag()
+            display.set_tag_ruby_enabled(False)
+        else:
+            display.set_time_tags([])
+        partial = render()
+        assert display._plot_layer is plot
+        hits = display._hit_boxes.copy()
+        display._invalidate_static_layer()
+        assert partial == render()
+        assert display._hit_boxes == hits
+
+    display.set_playback_range(950, 7400)
+    assert display._plot_layer is None
 
 
 class _Label:

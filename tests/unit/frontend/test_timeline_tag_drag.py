@@ -168,16 +168,38 @@ def test_try_append_tag_not_at_end_fails():
 
 
 def test_try_add_tag_fills_gap_without_project_rescan():
-    """Interior additions rebuild from the widget cache instead of project collect."""
+    """单调补轴不用重建全表，且不改变文件尾、后续倒序分类和行界。"""
     initial = [(100, "a", 0, 0, 0, False, None),
                (300, "c", 0, 2, 0, False, None)]
     wd = _fake_wd()
     wd.set_time_tags(initial)
 
+    def unexpected_rebuild(_tags):
+        raise AssertionError("ordered insertion should not rebuild the tag lists")
+
+    wd.set_time_tags = unexpected_rebuild
     assert wd.try_add_tag(200, "b", 0, 1, 0, False, None) is True
-    expected = initial + [(200, "b", 0, 1, 0, False, None)]
-    expected.sort(key=lambda item: (item[2], item[3], item[4], item[5]))
+    assert wd._max_file_order_key == (0, 2, 0)
+    assert wd._running_max_ts == 300
+    end = (280, "d", 0, 3, 0, False, None)
+    assert wd.try_add_tag(*end)
+    expected = [initial[0], (200, "b", 0, 1, 0, False, None), initial[1], end]
     assert _summary(wd) == _summary(_full_rebuild(expected))
+
+
+def test_try_add_tag_reclassifies_warnings_and_moves_first_label():
+    initial = [(100, "a", 0, 0, 0, False, None), (300, "c", 0, 2, 1, False, "し")]
+    wd = _fake_wd()
+    wd.set_time_tags(initial)
+    # 补打同一字的首个节奏点，字标必须从第二个点移到第一个点。
+    first = (250, "c", 0, 2, 0, False, "か")
+    assert wd.try_add_tag(*first)
+    assert _summary(wd) == _summary(_full_rebuild([initial[0], first, initial[1]]))
+    # 再补一个较晚的时间，后面两点都应变成倒序警告。
+    late = (450, "b", 0, 1, 0, False, None)
+    assert wd.try_add_tag(*late)
+    assert _summary(wd) == _summary(_full_rebuild([initial[0], late, first, initial[1]]))
+    assert len(wd._warning_time_tags) == 2
 
 
 def test_visible_slice():
