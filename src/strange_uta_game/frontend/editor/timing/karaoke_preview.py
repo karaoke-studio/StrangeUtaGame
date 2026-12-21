@@ -7,7 +7,10 @@
 
 from __future__ import annotations
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right, insort
+from collections import OrderedDict
+from dataclasses import dataclass
+from functools import lru_cache, partial
 import math
 import sys
 import time
@@ -404,8 +407,10 @@ def _draw_ruby_base(
     )
 
 
-def _ink_bounds(fm: QFontMetrics, text: str) -> tuple[int, int]:
-    """返回 ``text`` 在给定字体度量下的墨水边界：``(ink_left, ink_width)``。
+def _tight_ink_bounds(
+    fm: QFontMetrics, text: str
+) -> tuple[int, int, int | None, int | None]:
+    """用一次 Qt 测量同时取得走字横向边界和行内墨水上下界。
 
     - ``ink_left``：墨水最左像素相对于 ``drawText(x, y, text)`` 中 ``x`` 的偏移
       （即 ``tightBoundingRect`` 的 ``x()`` 字段）。
@@ -423,66 +428,32 @@ def _ink_bounds(fm: QFontMetrics, text: str) -> tuple[int, int]:
     GPOS 定位的组合附加符**（``n̩`` ``d̥`` 的下标符号、``t͡ʃ`` 的连结线都不在
     盒内）。需要含附加符的精确墨水时用 :func:`_vector_ink_bounds`。
 
-    返回为 int；底层 Qt API 已是 int。
+    无高度的字形不参与整行上下界的计算。
     """
-    if not text:
-        return (0, 0)
+    if not text or text.isspace():
+        return 0, 0, None, None
     rect = fm.tightBoundingRect(text)
-    # 空矩形哨兵（width<=0 或 x 到达哨兵值）：无墨水
-    if rect.width() <= 0 or rect.x() >= 100000 or rect.y() >= 100000:
-        return (0, 0)
-    return (int(rect.x()), int(rect.width()))
+    if rect.x() >= 100000 or rect.y() >= 100000:
+        return 0, 0, None, None
+    left, width = (rect.x(), rect.width()) if rect.width() > 0 else (0, 0)
+    if rect.height() <= 0:
+        return left, width, None, None
+    # QRect.bottom() 含末像素，绘制时再 +1。
+    return left, width, rect.top(), rect.bottom()
 
 
 def _vector_ink_bounds(
-    font: QFont, text: str, cache: Optional[dict] = None
+    font: QFont, text: str
 ) -> Optional[tuple[float, float, float, float]]:
-    """矢量轮廓墨水盒 ``(x, top, width, height)``，相对 drawText 的 ``(x, baseline)``。
-
-    用 ``QPainterPath.addText`` 的包围盒（与实际绘制同源、完整排版）：
-    GPOS 定位的组合附加符（上下标）、连结线的左右越界、声调字母的高低
-    全部计入——这是连词框 / 走字裁剪几何的可靠依据（tightBoundingRect
-    在 Windows 上会漏算附加符）。
-
-    ``top`` 相对基线（负=基线上方）。无墨水（空白 / 纯附加符孤段）返回
-    ``None``。``cache`` 传入实例级缓存字典（键含字体签名）。
-    """
+    """矢量墨水盒，相对基线的 (x, top, width, height)，包含 GPOS 组合附加符。"""
     if not text:
         return None
-    key = None
-    if cache is not None:
-        fams = font.families()
-        key = (
-            # 不只取首族名：IPA 字体与主字体可能同首族、不同回退链，缺字
-            # 时墨水盒会不同（缓存键必须包含完整字体链与具体字面）。
-            tuple(fams) if fams else (font.family(),),
-            font.styleName(),
-            font.pointSizeF() if font.pointSizeF() >= 0 else font.pointSize(),
-            font.pixelSize(),
-            int(font.weight()),
-            font.italic(),
-            font.stretch(),
-            font.letterSpacing(),
-            font.capitalization(),
-            font.overline(),
-            font.hintingPreference(),
-            text,
-        )
-        hit = cache.get(key)
-        if hit is not None:
-            return hit if hit != "" else None
     path = QPainterPath()
     path.addText(0.0, 0.0, font, text)
     br = path.boundingRect()
-    if br.isEmpty() or br.width() <= 0 or br.height() <= 0:
-        result = None
-    else:
-        result = (br.x(), br.y(), br.width(), br.height())
-    if cache is not None and key is not None:
-        if len(cache) > 20000:
-            cache.clear()
-        cache[key] = result if result is not None else ""
-    return result
+    if br.isEmpty():
+        return None
+    return br.x(), br.y(), br.width(), br.height()
 
 
 def _has_multicodepoint_cluster(text: str) -> bool:
@@ -498,9 +469,42 @@ def _has_multicodepoint_cluster(text: str) -> bool:
 
 def _wipe_ink_bounds(fm: QFontMetrics, text: str) -> tuple[int, int]:
     """返回 wipe 使用的墨水边界；所有空白字符只占排版宽度，不参与 wipe。"""
-    if text.isspace():
-        return (0, 0)
-    return _ink_bounds(fm, text)
+    return _tight_ink_bounds(fm, text)[:2]
+
+
+def _measure_character(
+    font: QFont, fm: QFontMetrics, text: str, use_vector: bool
+) -> tuple[float, int, float, float, float | None, float | None]:
+    """格宽、步进和墨水边界。IPA 上下文不同，同一字符也可能需要不同的度量。"""
+    advance = fm.horizontalAdvance(text)
+    width = fm.averageCharWidth() if text == " " else advance
+    if use_vector or (width <= 0 and text and not text.isspace()):
+        ink = _vector_ink_bounds(font, text)
+        if ink is not None:
+            left, top, ink_width, height = ink
+            # 零步进附加符和多码点簇的墨水可能超出字格。
+            if width <= 0:
+                width = ink_width + 2
+            else:
+                width = max(width, ink_width + max(0.0, left))
+            return width, advance, left, ink_width, top, top + height
+    return width, advance, *_tight_ink_bounds(fm, text)
+
+
+def _measure_ruby_ink(
+    font: QFont, fm: QFontMetrics, text: str
+) -> tuple[float, float, float, float]:
+    from strange_uta_game.backend.infrastructure.parsers.ipa import has_ipa_text
+
+    if has_ipa_text(text) or _has_multicodepoint_cluster(text):
+        ink = _vector_ink_bounds(font, text)
+        if ink is not None:
+            x, top, w, h = ink
+            return x, w, top, top + h
+    rect = fm.tightBoundingRect(text)
+    if rect.isEmpty() or rect.x() >= 100000 or rect.y() >= 100000:
+        return 0.0, 0.0, 0.0, 0.0
+    return rect.x(), rect.width(), rect.top(), rect.bottom()
 
 
 def _weighted_wipe_windows(
@@ -549,6 +553,18 @@ class _PreviewScrollBar(QScrollBar):
         else:
             super().wheelEvent(event)
 
+@dataclass
+class _RowGeometry:
+    """仅保留上一帧视口内的坐标。选中状态、颜色和走字进度仍逐帧读取。"""
+
+    layout: dict
+    placement: tuple[float, int, int, int]
+    char_xs: list[float]
+    char_hits: list[tuple[QRect, int, int]]
+    checkpoint_hits: list[tuple[QRect, int, int, int]]
+    markers: list[list[tuple[int, str, bool]]]
+
+
 class KaraokePreview(QWidget):
     """多行歌词预览，带逐字高亮、注音显示和滚动支持。
 
@@ -557,6 +573,8 @@ class KaraokePreview(QWidget):
     - 手动滚动：鼠标滚轮浏览，点击某行后重新居中
     - 首行居中：_scroll_center_line=0 时首行在正中央，上方留空
     """
+
+    _MAX_CACHED_LAYOUTS = 512  # 当前行与上下文各一份，约 256 行
 
     line_clicked = pyqtSignal(int)
     checkpoint_clicked = pyqtSignal(int, int, int)  # line_idx, char_idx, checkpoint_idx
@@ -605,6 +623,7 @@ class KaraokePreview(QWidget):
         self._scroll_center_line: float = 0.0  # 视口中央对应的行索引
         self._checkpoint_hitboxes: list = []  # [(QRect, line_idx, char_idx, cp_idx)]
         self._char_hitboxes: list = []  # [(QRect, line_idx, char_idx)]
+        self._row_geometries: dict[int, _RowGeometry] = {}
         self.setMinimumHeight(400)
         self.setMouseTracking(True)
 
@@ -684,10 +703,10 @@ class KaraokePreview(QWidget):
         self._fm_ruby = QFontMetrics(self._font_ruby)
         self._fm_checkpoint = QFontMetrics(self._font_checkpoint)
         self._fm_line_number = QFontMetrics(self._font_line_number)
-        # 矢量墨水盒缓存：(字体签名, 文本) → (x, top, width, height) | None
-        self._vector_ink_cache: dict = {}
+        self._reset_text_metrics()
         self._line_number_margin = 45  # 行号左侧区域宽度
         self._ruby_spacing = 4  # Ruby与主文字的垂直间距
+        self._line_height_factor = 1.20
         self._cp_spacing = 4  # 节奏点标记顶端与整行 ink 底部的垂直间距
         # 节奏点字形墨水顶端/底端相对 baseline 的 y（top 通常为负，bottom 通常 ≥0）。
         # 用于把所有 marker 的视觉顶端统一锚定到 (_line_ink_bottom + cp_spacing)，
@@ -720,7 +739,7 @@ class KaraokePreview(QWidget):
         # 每行有自己的版本号，只有数据改变的行才重新计算
         # 同一行的当前行/上下文行字号不同，必须各自保留一份排版结果；两条
         # 预热路径共同填充这里，绘制时再按现场视觉状态选择对应条目。
-        self._sentence_cache: dict[tuple[int, str], dict] = {}
+        self._sentence_cache: OrderedDict[tuple[int, str], dict] = OrderedDict()
         self._line_versions: dict = {}  # line_idx -> version
         self._global_version: int = 0  # 全局版本号，用于字体变化等全局刷新
         self._is_playing: bool = False
@@ -738,6 +757,10 @@ class KaraokePreview(QWidget):
         self._scroll_mode: str = "auto"  # auto / always / never
         self._last_auto_scroll_line_idx: int = -1  # 上次自动滚动到的行（与 _current_line_idx 独立）
         self._line_switch_points: list[tuple[int, int]] = []  # [(switch_ms, line_idx)]
+        self._line_start_times: list[int | None] = []  # 行号 → 已索引的时间，供局部改轴
+        self._dirty_switch_lines: set[int] = set()
+        self._next_anchors: dict[int, int | None] = {}
+        self._prev_anchors: dict[int, int | None] = {}
         self._line_switch_points_dirty: bool = False  # 编辑后置脏，待下次使用前重建
         self._current_switch_idx: int = 0  # 当前快照位置
         self._SCROLL_SCALE = 1000  # 滚动条精度缩放因子（1行=1000单位）
@@ -773,6 +796,20 @@ class KaraokePreview(QWidget):
         # 初始化 marker 字形顶端缓存
         self._recompute_marker_glyph_top()
 
+    def _reset_text_metrics(self) -> None:
+        """每种字体有独立的有界缓存，切换字体时整体替换，不持有控件或项目。"""
+        self._measure_char = {
+            key: lru_cache(maxsize=4096)(partial(_measure_character, font, fm))
+            for key, font, fm in (
+                ("cur", self._font_current, self._fm_current),
+                ("ctx", self._font_context, self._fm_context),
+            )
+        }
+        self._measure_ruby_ink = lru_cache(maxsize=2048)(
+            partial(_measure_ruby_ink, self._font_ruby, self._fm_ruby)
+        )
+        self._ruby_advance = lru_cache(maxsize=2048)(self._fm_ruby.horizontalAdvance)
+
     @staticmethod
     def _build_checkpoint_font(cp_size: int) -> QFont:
         """构造节奏点标记字体（微软雅黑，整数点字号）。
@@ -793,9 +830,12 @@ class KaraokePreview(QWidget):
         **轮廓**而非点阵 strike，``fillPath`` 填充必然得到完整字形——根治"marker
         自身画不全（顶端残缺）"。
         """
-        path = QPainterPath()
-        path.addText(x, baseline_y, self._font_checkpoint, ch)
-        return path
+        path = self._marker_paths.get(ch)
+        if path is None:
+            path = QPainterPath()
+            path.addText(0.0, 0.0, self._font_checkpoint, ch)
+            self._marker_paths[ch] = path
+        return path.translated(x, baseline_y)
 
     def _recompute_marker_glyph_top(self):
         """计算所有 marker 字形相对 baseline 的统一墨水上下边界（矢量精确）。
@@ -811,7 +851,12 @@ class KaraokePreview(QWidget):
 
         只在字体/marker 字符变化时重算一次，paint 路径零额外开销。
         """
-        import math
+        # 字体或符号变动才重新排字。整屏节奏点共享原点轮廓与步进宽度。
+        self._marker_paths: dict[str, QPainterPath] = {}
+        self._marker_widths = {
+            ch: self._fm_checkpoint.horizontalAdvance(ch)
+            for ch in set(self._checkpoint_markers.values())
+        }
 
         top_min = 0.0
         bottom_max = 0.0
@@ -844,23 +889,64 @@ class KaraokePreview(QWidget):
         was_playing = self._is_playing
         self._is_playing = bool(playing)
         if playing:
-            self._build_line_switch_points()
+            self._ensure_line_switch_points()
         if was_playing != self._is_playing:
             self._mark_horizontal_layout_dirty()
             self.update()
 
     def _build_line_switch_points(self):
         """构建换行时间点快照，记录每个时间点应切换到哪一行。"""
+        self._next_anchors.clear()
+        self._prev_anchors.clear()
         self._line_switch_points = []
+        self._line_start_times = []
+        self._dirty_switch_lines.clear()
+        self._line_switch_points_dirty = False
         self._current_switch_idx = 0
         if not self._project or not self._project.sentences:
             return
         for idx, sentence in enumerate(self._project.sentences):
             ts = sentence.global_timing_start_ms
+            self._line_start_times.append(ts)
             if ts is not None:
                 self._line_switch_points.append((ts, idx))
         self._line_switch_points.sort()
+
+    def _ensure_line_switch_points(self) -> None:
+        """空快照也有效。逐字打轴只更新改动行，结构或偏移变化再全量重建。"""
+        if not self._line_switch_points_dirty:
+            return
+        sentences = self._project.sentences if self._project else ()
+        dirty = self._dirty_switch_lines
+        if (
+            not dirty
+            or len(sentences) != len(self._line_start_times)
+            or len(dirty) > 64  # 批量改轴时避免在有序列表中反复搬移元素
+        ):
+            self._build_line_switch_points()
+            return
+        points = self._line_switch_points
+        for idx in dirty:
+            old = self._line_start_times[idx]
+            new = sentences[idx].global_timing_start_ms
+            if old == new:
+                continue
+            if old is not None:
+                points.pop(bisect_left(points, (old, idx)))
+            if new is not None:
+                insort(points, (new, idx))
+            self._line_start_times[idx] = new
+        dirty.clear()
         self._line_switch_points_dirty = False
+
+    def _invalidate_switch_points(self) -> None:
+        self._line_start_times.clear()
+        self._dirty_switch_lines.clear()
+        self._line_switch_points_dirty = True
+
+    def _invalidate_switch_line(self, idx: int) -> None:
+        self._dirty_switch_lines.add(idx)
+        self._line_switch_points_dirty = True
 
     def character_global_rect(self, line_idx: int, char_idx: int) -> QRect | None:
         """Return a rendered character hitbox in global screen coordinates."""
@@ -942,12 +1028,21 @@ class KaraokePreview(QWidget):
 
     def set_duration(self, duration_ms: int):
         """设置音频总时长（用于行尾非停顿点时的wipe右边界）"""
+        if duration_ms == self._duration_ms:
+            return
         self._duration_ms = duration_ms
+        # 音频常在首屏预热后才加载完成。仅重排依赖音频时长的行。
+        for key, entry in list(self._sentence_cache.items()):
+            if entry["uses_duration"]:
+                del self._sentence_cache[key]
+        self.update()
 
     def set_project(self, project: Project):
         self._project = project
         self._scroll_center_line = 0.0
         self._sentence_cache.clear()
+        self._line_versions.clear()
+        self._row_geometries.clear()
         # focus 域默认值：首个非空行的首字符。空项目保持 -1。
         # focus 是用户视觉/操作真理来源（点字符/拖选/纯←→），与 current（cp 域反馈）独立。
         self._focus_line_idx = -1
@@ -960,6 +1055,7 @@ class KaraokePreview(QWidget):
         self._last_selected_char = None
         self._reset_ctrl_selection_gesture()
         self._suppress_left_release = False
+        self._build_line_switch_points()
         if project and project.sentences:
             for idx, sentence in enumerate(project.sentences):
                 if sentence.characters:
@@ -970,9 +1066,6 @@ class KaraokePreview(QWidget):
                     break
             # 预热：同步只渲染一屏（focus 附近），剩余分批后台补齐
             self._start_prewarm()
-        # 换工程后换行快照必须重建：旧快照的行号指向新工程会找错播放行
-        # （暂停 seek / 未播放时局部重绘也依赖此快照定位受影响行）
-        self._build_line_switch_points()
         self._update_scrollbar_range()
         self._sync_scrollbar_to_scroll_center()
         self._mark_horizontal_layout_dirty()
@@ -1581,6 +1674,7 @@ class KaraokePreview(QWidget):
         Returns:
             行索引，如果没有找到返回 None
         """
+        self._ensure_line_switch_points()
         points = self._line_switch_points
         if not points:
             return None
@@ -1605,9 +1699,6 @@ class KaraokePreview(QWidget):
     def set_current_time_ms(self, time_ms: int):
         prev_time = self._current_time_ms
         self._current_time_ms = time_ms
-        # 播放期间按就近扩散顺序预热少量邻近行，降低视口内首帧卡顿
-        if self._is_playing:
-            self._warm_nearby_cache(budget=2)
         # 自动滚动：检测播放行变化（用于 cooldown 判断），
         # 仅在未挂起时才移动视口（不改变编辑光标 _current_line_idx）
         line_changed = False
@@ -1621,6 +1712,9 @@ class KaraokePreview(QWidget):
                     self.auto_scroll_line_changed.emit()
                     if not self._auto_scroll_suspended:
                         self._scroll_to_line(target_line_idx)
+        # 先确定播放行，避免跳转后还在预热旧位置。
+        if self._is_playing:
+            self._warm_nearby_cache(budget=2)
         if line_changed:
             # 换行瞬间：视口滚动 + 播放行切换大字体 + 上一行走字收尾，
             # 受影响像素遍布视口，全量重绘
@@ -1664,35 +1758,33 @@ class KaraokePreview(QWidget):
         """返回 ``[t0, t1]`` 之间 wipe 状态可能变化的行集合；跨多行返回 None。
 
         wipe 是 ``_current_time_ms`` 的纯函数，与自动滚动开关、播放状态均
-        无关。受影响行 = 新旧时间各自所在的行 + 区间内开始演唱的行 ± 1 个
-        邻居（夹在两个已打轴行之间的未打轴行由邻行时间戳插值走字，不会
-        出现在换行快照里）。区间跨过多行（大跨度 seek）时返回 None，调用
-        方回退全量重绘。
+        无关。换行索引覆盖起唱行及其邻行，再按屏幕上各行实际的走字区间
+        补齐乱序、同起点及重叠演唱的行。大跨度 seek 回退全量重绘。
         """
         if not self._project or not self._project.sentences:
             return set()
-        if not self._line_switch_points or self._line_switch_points_dirty:
-            # 暂停 seek / 加载后未播放过时快照可能尚未构建；
-            # 暂停期间的编辑会把快照置脏，局部重绘前必须重建
-            self._build_line_switch_points()
-        if not self._line_switch_points:
-            return set()
+        self._ensure_line_switch_points()
+        points = self._line_switch_points
         if t0 is None or t0 == t1:
             lo = hi = t1
         else:
             lo, hi = (t0, t1) if t0 <= t1 else (t1, t0)
         total = len(self._project.sentences)
-        rows: set[int] = set()
-        for tv in (lo, hi):
-            li = self._find_line_for_time(tv)
-            if li is not None:
-                rows.add(li)
-        for ts, li in self._line_switch_points:
-            if lo < ts <= hi and 0 <= li < total:
-                rows.add(li)
+        # 包含 lo 所在行和 (lo, hi] 的所有换行点。首个时间点之前仍显示首行。
+        start = max(0, bisect_right(points, (lo, sys.maxsize)) - 1)
+        stop = max(1, bisect_right(points, (hi, sys.maxsize)))
+        if stop - start > 5:
+            return None
+        rows = {li for _, li in points[start:stop]}
         rows |= {
             li + d for li in list(rows) for d in (-1, 1) if 0 <= li + d < total
         }
+        # 最近起唱的行只决定自动跟随。先前起唱的声部可能仍在走字，
+        # 且与它相隔多行。只检查上一帧的可见排版，不扫描整曲或整份缓存。
+        for idx, row in self._row_geometries.items():
+            span = row.layout["wipe_span"]
+            if span is not None and span[0] <= hi and lo <= span[1]:
+                rows.add(idx)
         if len(rows) > 5:
             return None
         return rows
@@ -1850,8 +1942,11 @@ class KaraokePreview(QWidget):
     def set_global_offset(self, offset_ms: int):
         """设置全局偏移量（毫秒），更新所有字符的时间戳"""
         self._global_offset_ms = offset_ms
+        self._invalidate_switch_points()
         # 偏移变更时，清除缓存使 wipe 区间重新计算
         self._sentence_cache.clear()
+        self._mark_horizontal_layout_dirty()
+        self.update()
 
     def set_audio_engine(self, engine):
         """设置音频引擎引用，使 paintEvent 可主动拉取高精度时间。"""
@@ -1911,14 +2006,25 @@ class KaraokePreview(QWidget):
         ruby_spacing = max(0, min(99, ruby_spacing))
         cp_spacing = max(0, min(99, cp_spacing))
 
-        self._font_current = lyrics_font(main_font, current_size, QFont.Weight.Bold)
-        self._font_context = lyrics_font(main_font, context_size)
-        self._font_ruby = lyrics_font(ruby_font, ruby_size)
-        self._font_checkpoint = self._build_checkpoint_font(cp_size)
+        fonts = (
+            lyrics_font(main_font, current_size, QFont.Weight.Bold),
+            lyrics_font(main_font, context_size),
+            lyrics_font(ruby_font, ruby_size),
+            self._build_checkpoint_font(cp_size),
+        )
+        if (
+            fonts == (self._font_current, self._font_context, self._font_ruby, self._font_checkpoint)
+            and self._ruby_spacing == ruby_spacing
+            and self._cp_spacing == cp_spacing
+            and self._line_height_factor == line_height_factor
+        ):
+            return
+        self._font_current, self._font_context, self._font_ruby, self._font_checkpoint = fonts
         self._fm_current = QFontMetrics(self._font_current)
         self._fm_context = QFontMetrics(self._font_context)
         self._fm_ruby = QFontMetrics(self._font_ruby)
         self._fm_checkpoint = QFontMetrics(self._font_checkpoint)
+        self._reset_text_metrics()
         self._ruby_spacing = ruby_spacing
         self._cp_spacing = cp_spacing
         self._line_height_factor = line_height_factor
@@ -1947,7 +2053,7 @@ class KaraokePreview(QWidget):
             + self._fm_checkpoint.height()
         )
         # factor<=0 时视为极紧凑（显示最多行），避免除以零
-        safe_factor = max(0.05, getattr(self, "_line_height_factor", 1.20))
+        safe_factor = max(0.05, self._line_height_factor)
         return total_height * safe_factor
 
     def _recompute_visible_lines(self) -> None:
@@ -1980,6 +2086,8 @@ class KaraokePreview(QWidget):
 
     def set_checkpoint_markers(self, markers: dict[str, str]):
         """设置 checkpoint 标记字符并刷新缓存。"""
+        if all(self._checkpoint_markers.get(k) == v for k, v in markers.items()):
+            return
         self._checkpoint_markers.update(markers)
         self._recompute_marker_glyph_top()
         self._sentence_cache.clear()
@@ -2013,10 +2121,16 @@ class KaraokePreview(QWidget):
         ):
             return
 
+        # 退格可能删除该行最早的时间戳。保留走字锚点，同时更新播放换行索引。
+        self._invalidate_switch_line(line_idx)
+        self._next_anchors.clear()
+        self._prev_anchors.clear()
+        self._row_geometries.pop(line_idx, None)
         characters = self._project.sentences[line_idx].characters
         fm_ruby = self._fm_ruby
-        for (cached_line_idx, _font_key), entry in self._sentence_cache.items():
-            if cached_line_idx != line_idx:
+        for font_key in ("cur", "ctx"):
+            entry = self._sentence_cache.get((line_idx, font_key))
+            if entry is None:
                 continue
             char_spans, group_spans = _ruby_timed_span_maps(
                 fm_ruby,
@@ -2031,6 +2145,7 @@ class KaraokePreview(QWidget):
 
     def _update_display(self):
         self._global_version += 1
+        self._invalidate_switch_points()
         # 内容（句子数）可能在结构性编辑后变化（如首次粘贴/导入歌词使项目从空
         # 变为有句子），需同步刷新滚动条的可见性与 range；否则滚动条会一直停留在
         # 初始的隐藏状态，直到某次 resize/主题切换才被动显示。
@@ -2040,49 +2155,40 @@ class KaraokePreview(QWidget):
 
     def _invalidate_line(self, line_idx: int):
         """使特定行的缓存失效（用于行内数据改变时）"""
+        self._next_anchors.pop(line_idx, None)
+        self._prev_anchors.pop(line_idx, None)
         self._line_versions[line_idx] = self._line_versions.get(line_idx, 0) + 1
         self._mark_horizontal_layout_dirty()
         self.update()
 
     @staticmethod
-    def _line_blocks_next_scan(line) -> bool:
-        """行是否会终止 `_find_next_line_first_timestamp` 的向后扫描。
-
-        返回 True 表示「屏障」或「能产出 first_ts」——无论哪种，扫描都会停在此行。
-        False 表示「全 cc=0 且无任何时间戳」——扫描会跳过此行继续向后。
-        """
+    def _line_anchor(line, *, forward: bool) -> tuple[bool, int | None]:
+        """返回是否停止跨行查找和可借时间。未完成打轴的行阻断查找。"""
+        anchor = None
         for ch in line.characters:
             if ch.is_sentence_end and ch.global_sentence_end_ts is None:
-                return True
+                return True, None
             if ch.check_count > 0 and not ch.global_timestamps:
-                return True
-            if ch.global_timestamps:
-                return True
-        return False
-
-    @staticmethod
-    def _line_blocks_prev_scan(line) -> bool:
-        """行是否会终止 `_find_prev_line_last_timestamp` 的向前扫描。
-
-        prev 扫描相比 next 多一个产出来源：`is_sentence_end` 且 `global_sentence_end_ts`
-        非 None 也算 last_ts。其余规则同 next。
-        """
-        for ch in line.characters:
-            if ch.is_sentence_end and ch.global_sentence_end_ts is None:
-                return True
-            if ch.check_count > 0 and not ch.global_timestamps:
-                return True
-            if ch.is_sentence_end and ch.global_sentence_end_ts is not None:
-                return True
-            if ch.global_timestamps:
-                return True
-        return False
+                return True, None
+            if forward:
+                # 往后找首个普通时间戳，仍须检查后面是否有未完成的节奏点。
+                if ch.global_timestamps and anchor is None:
+                    anchor = int(ch.global_timestamps[0])
+            else:
+                # 往前找末尾时间，包含停顿点。
+                if ch.global_timestamps:
+                    ts = int(ch.global_timestamps[-1])
+                    anchor = ts if anchor is None else max(anchor, ts)
+                if ch.is_sentence_end:
+                    ts = int(ch.global_sentence_end_ts)
+                    anchor = ts if anchor is None else max(anchor, ts)
+        return anchor is not None, anchor
 
     def _invalidate_line_and_dependents(self, changed_idx: int) -> None:
         """失效该行及其缓存依赖闭包内的所有行。
 
         per-line cache 不是纯行内的：每行的 wipe 计算会调
-        `_find_next_line_first_timestamp` / `_find_prev_line_last_timestamp`，
+        `_adjacent_anchor` 寻找前后行时间戳，
         两者会跨过「全 cc=0 且无时间戳」的空行，直到找到能产出时间戳的行或屏障行。
         因此 line C 的改动可影响半径任意大的相邻行 —— 只要中间隔的全是可跳过的空行。
         这里按真实扫描语义双向扩散失效，确保 A·B(空)·C·D(空)·E 这种排布下 A/E 也被刷新。
@@ -2096,8 +2202,7 @@ class KaraokePreview(QWidget):
 
         # 行内容变化可能改变行起始时间戳 → 换行快照置脏，
         # 待 _wipe_affected_lines / set_playing 下次使用前重建
-        self._line_switch_points_dirty = True
-
+        self._invalidate_switch_line(changed_idx)
         self._invalidate_line(changed_idx)
 
         # 向前：L < C 的行，其 forward-scan 能否到达 C，
@@ -2105,7 +2210,7 @@ class KaraokePreview(QWidget):
         idx = changed_idx - 1
         while idx >= 0:
             self._invalidate_line(idx)
-            if self._line_blocks_next_scan(sentences[idx]):
+            if self._line_anchor(sentences[idx], forward=True)[0]:
                 break
             idx -= 1
 
@@ -2114,12 +2219,13 @@ class KaraokePreview(QWidget):
         idx = changed_idx + 1
         while idx < total:
             self._invalidate_line(idx)
-            if self._line_blocks_prev_scan(sentences[idx]):
+            if self._line_anchor(sentences[idx], forward=False)[0]:
                 break
             idx += 1
 
     def _invalidate_all_lines(self):
         """使所有行的缓存失效（用于全局数据改变时）"""
+        self._invalidate_switch_points()
         cached_line_indices = {line_idx for line_idx, _font_key in self._sentence_cache}
         line_indices = set(self._line_versions.keys()) | cached_line_indices
         for line_idx in line_indices:
@@ -3016,65 +3122,33 @@ class KaraokePreview(QWidget):
             menu.addMenu(singer_menu)
         menu.exec(global_pos)
 
-    def _find_next_line_first_timestamp(self, current_line_idx: int) -> Optional[int]:
-        """向后逐行查找最近一个有时间戳行的第一个时间戳，用于行尾非停顿点时的 wipe 右边界。
-
-        对每一行执行早停检测：若该行存在 is_sentence_end=True 但无 global_sentence_end_ts，
-        或存在 check_count>0 但无 global_timestamps，视为该行未完整打轴，则结束（返回 None）。
-        若该行全为 cc=0 且无时间戳，则跳过继续向后找。
-
-        Returns:
-            最近一个有时间戳行的第一个时间戳，或 None（遇到未完整打轴行或找到尾）。
-        """
+    def _adjacent_anchor(self, idx: int, *, forward: bool) -> int | None:
+        """借用相邻完整行的时间。跨过无节奏点行时，沿途各行共享同一结果。"""
         if not self._project or not self._project.sentences:
             return None
-        total = len(self._project.sentences)
-        for line_idx in range(current_line_idx + 1, total):
-            line = self._project.sentences[line_idx]
-            first_ts: Optional[int] = None
-            for ch in line.characters:
-                if ch.is_sentence_end and ch.global_sentence_end_ts is None:
-                    return None
-                if ch.check_count > 0 and not ch.global_timestamps:
-                    return None
-                if ch.global_timestamps and first_ts is None:
-                    first_ts = int(ch.global_timestamps[0])
-            if first_ts is not None:
-                return first_ts
-        return None
-
-    def _find_prev_line_last_timestamp(self, current_line_idx: int) -> Optional[int]:
-        """向前逐行查找最近一个有时间戳行的最后时间戳，用于行首 cc=0 字符的 wipe 起始锚点。
-
-        对每一行执行早停检测：若该行存在 is_sentence_end=True 但无 global_sentence_end_ts，
-        或存在 check_count>0 但无 global_timestamps，视为该行未完整打轴，则结束（返回 None）。
-        若该行全为 cc=0 且无时间戳，则跳过继续向前找。
-
-        Returns:
-            最近一个有时间戳行的最后时间戳，或 None（遇到未完整打轴行或找到头）。
-        """
-        if not self._project or not self._project.sentences or current_line_idx <= 0:
+        self._ensure_line_switch_points()
+        if not self._line_switch_points:
             return None
-        for line_idx in range(current_line_idx - 1, -1, -1):
-            line = self._project.sentences[line_idx]
-            last_ts: Optional[int] = None
-            for ch in line.characters:
-                if ch.is_sentence_end and ch.global_sentence_end_ts is None:
-                    return None  # 未完整打轴，作为屏障终止查找
-                if ch.check_count > 0 and not ch.global_timestamps:
-                    return None  # 未完整打轴，作为屏障终止查找
-                if ch.is_sentence_end and ch.global_sentence_end_ts is not None:
-                    t = int(ch.global_sentence_end_ts)
-                    if last_ts is None or t > last_ts:
-                        last_ts = t
-                if ch.global_timestamps:
-                    t = int(ch.global_timestamps[-1])
-                    if last_ts is None or t > last_ts:
-                        last_ts = t
-            if last_ts is not None:
-                return last_ts
-            # 该行全为 cc=0 且无时间戳，继续向前找
-        return None
+        sentences = self._project.sentences
+        cache = self._next_anchors if forward else self._prev_anchors
+        step = 1 if forward else -1
+        start = idx
+        anchor = None
+        while idx not in cache:
+            neighbor = idx + step
+            if not 0 <= neighbor < len(sentences):
+                break
+            stop, anchor = self._line_anchor(sentences[neighbor], forward=forward)
+            if stop:
+                break
+            idx = neighbor
+        else:
+            anchor = cache[idx]
+
+        # 仅缓存跨行查找；普通相邻行不会随播放在这里累积条目。
+        if idx != start:
+            cache.update(dict.fromkeys(range(start, idx + step, step), anchor))
+        return anchor
 
     def _get_sentence_render_data(
         self, idx: int, sentence, main_fm, font_key: str
@@ -3099,6 +3173,7 @@ class KaraokePreview(QWidget):
         cache_key = (idx, font_key)
         entry = self._sentence_cache.get(cache_key)
         if entry and entry["v"] == line_version and entry["gv"] == self._global_version:
+            self._sentence_cache.move_to_end(cache_key)
             return entry
 
         _perf_start = time.perf_counter() if perf_enabled() else None
@@ -3107,7 +3182,6 @@ class KaraokePreview(QWidget):
         n_chars = len(chars)
 
         # IPA 和组合字符按字形轮廓计算墨水边界。
-        base_font = self._font_context if font_key == "ctx" else self._font_current
         char_uses_ipa: list[bool] = [False] * n_chars
         if n_chars:
             from strange_uta_game.backend.infrastructure.parsers.ipa import (
@@ -3128,7 +3202,6 @@ class KaraokePreview(QWidget):
         # 同时计算字符的"墨水"边界—— wipe 严格按墨水边界裁剪，不再扫过
         # 字形周围的透明像素；连词框取真实墨水并集（含上下附加符）。
         fm_ruby = self._fm_ruby
-        avg_char_w = main_fm.averageCharWidth()
         char_widths = []
         # char_ink_offsets[ci] = ink_left（相对 drawText 的 x）
         # char_ink_widths[ci]  = ink 实际像素宽度
@@ -3143,55 +3216,9 @@ class KaraokePreview(QWidget):
         line_ink_top = float("inf")
         line_ink_bottom = float("-inf")
         has_line_ink = False
-        # IPA/多码点簇用矢量轮廓（tightBoundingRect 在 Windows 上不计
-        # GPOS 附加符）；其余普通歌词沿用 tightBoundingRect 的像素口径，
-        # 保证非 IPA 行的 wipe/注音几何与历史逐像素一致。
+        measure = self._measure_char[font_key]
         for ci, ch in enumerate(chars):
-            char_w = main_fm.horizontalAdvance(ch)
-            adv = char_w
-            if ch == ' ':
-                char_w = avg_char_w if main_fm is main_fm else main_fm.averageCharWidth()
-            use_vector = bool(char_uses_ipa[ci])
-            ink = (
-                _vector_ink_bounds(base_font, ch, self._vector_ink_cache)
-                if use_vector
-                else None
-            )
-            # 非 IPA 的孤立零 advance 附加符（U+0303 等）没有可排版的
-            # tight 墨水，但矢量轮廓有；沿用 IPA 支持的兜底，避免变 0 宽
-            # 格子后与后字重叠。普通正 advance 字符不会走到这里。
-            if ink is None and char_w <= 0 and ch and not ch.isspace():
-                ink = _vector_ink_bounds(base_font, ch, self._vector_ink_cache)
-            ink_top: Optional[float] = None
-            ink_bottom: Optional[float] = None
-            if ink is not None:
-                ink_off, _ink_top, ink_w, _ink_h = ink
-                # 零 advance 但有墨水（Tahoma 式零宽重音符等）：以墨水宽度
-                # 作为格子宽，避免与后字重叠
-                if char_w <= 0 and ink_w > 0:
-                    char_w = ink_w + 2
-                elif use_vector and ink_w > 0:
-                    # 多码点簇（keycap/emoji/组合附加符）的轮廓可能比 advance
-                    # 宽；格子至少要覆盖墨水右缘，否则后字会压上来。
-                    _ink_cell = ink_w if ink_off < 0 else ink_off + ink_w
-                    if _ink_cell > char_w:
-                        char_w = _ink_cell
-                ink_top = _ink_top
-                ink_bottom = _ink_top + _ink_h  # QRectF 底边（不含）
-            else:
-                ink_off, ink_w = _wipe_ink_bounds(main_fm, ch)
-                if ch and not ch.isspace():
-                    _br = main_fm.tightBoundingRect(ch)
-                    # 空矩形哨兵（无字形码点）与无高度退化盒不参与行墨水
-                    if (
-                        _br.height() > 0
-                        and _br.x() < 100000
-                        and _br.y() < 100000
-                    ):
-                        ink_top = _br.top()
-                        # QRect.bottom() 是含端像素，paintEvent 统一 +1，
-                        # 与历史 tightBoundingRect 行墨水口径一致
-                        ink_bottom = _br.bottom()
+            char_w, adv, ink_off, ink_w, ink_top, ink_bottom = measure(ch, char_uses_ipa[ci])
             char_widths.append(char_w)
             char_advances.append(adv)
             char_ink_offsets.append(ink_off)
@@ -3235,9 +3262,7 @@ class KaraokePreview(QWidget):
                 if _r:
                     merged_ruby_text += _r.text
             if merged_ruby_text:
-                merged_ruby_w = fm_ruby.horizontalAdvance(
-                    merged_ruby_text
-                )
+                merged_ruby_w = self._ruby_advance(merged_ruby_text)
                 group_total_char_w = sum(char_widths[g] for g in group)
                 # 确保组的总宽度 >= 合并后ruby的宽度
                 target_total_w = max(group_total_char_w, merged_ruby_w)
@@ -3252,27 +3277,18 @@ class KaraokePreview(QWidget):
                 continue  # 连词组成员已处理
             ruby = characters[ci].ruby
             if ruby:
-                ruby_w = fm_ruby.horizontalAdvance(ruby.text)
+                ruby_w = self._ruby_advance(ruby.text)
                 char_widths[ci] = max(char_widths[ci], ruby_w)
 
         # 确保字符宽度 >= CP标记总宽度（避免CP标记重叠）
         # 停顿点marker独立于普通marker，在字符右侧扩展半字符宽度
-        fm_checkpoint = self._fm_checkpoint
         end_sentence_w: dict[int, int] = {}
         for ci, ch_obj in enumerate(characters):
-            if ch_obj.total_timing_points > 0:
-                total_cp_w = 0
-                for cp_idx in range(ch_obj.total_timing_points):
-                    is_sentence_end_marker = (
-                        ch_obj.is_sentence_end and cp_idx == ch_obj.check_count
-                    )
-                    if is_sentence_end_marker:
-                        continue  # 停顿点marker不计入普通CP宽度
-                    elif cp_idx == 0:
-                        marker_char = self._checkpoint_markers["cp_first_timed"] if cp_idx < len(ch_obj.global_timestamps) else self._checkpoint_markers["cp_first_empty"]
-                    else:
-                        marker_char = self._checkpoint_markers["cp_multi_timed"] if cp_idx < len(ch_obj.global_timestamps) else self._checkpoint_markers["cp_multi_empty"]
-                    total_cp_w += fm_checkpoint.horizontalAdvance(marker_char)
+            if ch_obj.check_count:
+                total_cp_w = sum(
+                    self._marker_widths[self._checkpoint_symbol(cp, cp < len(ch_obj.global_timestamps))]
+                    for cp in range(ch_obj.check_count)
+                )
                 char_widths[ci] = max(char_widths[ci], total_cp_w)
             # 停顿点字符扩展一个全角汉字宽度的一半用于放置停顿点marker（单独追踪，不混入 char_widths）
             if ch_obj.is_sentence_end:
@@ -3302,15 +3318,18 @@ class KaraokePreview(QWidget):
         # 预处理：为行尾非停顿点的情况准备右边界
         # 如果最后一个 sent_range 的最后一个字符不是停顿点，去下一行借时间戳
         fallback_sentence_end_ts: Optional[int] = None
+        uses_duration = False
         if sent_ranges:
             last_sent_start, last_sent_end = sent_ranges[-1]
             last_char = characters[last_sent_end]
             if not last_char.is_sentence_end:
-                next_ts = self._find_next_line_first_timestamp(idx)
+                next_ts = self._adjacent_anchor(idx, forward=True)
                 if next_ts is not None:
                     fallback_sentence_end_ts = next_ts
-                elif self._duration_ms > 0:
-                    fallback_sentence_end_ts = self._duration_ms
+                else:
+                    uses_duration = True
+                    if self._duration_ms > 0:
+                        fallback_sentence_end_ts = self._duration_ms
 
         char_wipe_times: dict = {}
         # ---------- 合并段锚点组（多cp leader + 后随 cc=0 字符） ----------
@@ -3352,7 +3371,7 @@ class KaraokePreview(QWidget):
                 if end_ts_nl is None:
                     continue
                 if _prev_line_last_ts is None:
-                    _prev_line_last_ts = self._find_prev_line_last_timestamp(idx)
+                    _prev_line_last_ts = self._adjacent_anchor(idx, forward=False)
                 if _prev_line_last_ts is None:
                     continue  # 上一行未完整打轴或不存在，无有效起点，不 wipe
                 start_ts_nl = _prev_line_last_ts
@@ -3431,7 +3450,7 @@ class KaraokePreview(QWidget):
                         _l_ruby = characters[leader].ruby
                         if _l_ruby and _l_ruby.parts and len(_l_ruby.parts) == len(_anchors) - 1:
                             _part_ws = [
-                                fm_ruby.horizontalAdvance(p.text) for p in _l_ruby.parts
+                                self._ruby_advance(p.text) for p in _l_ruby.parts
                             ]
                         seg_anchor_groups[leader] = {
                             "anchors": _anchors,
@@ -3460,7 +3479,7 @@ class KaraokePreview(QWidget):
                     _start_anchor: Optional[int] = None
                     if sent_start == 0:
                         if _prev_line_last_ts is None:
-                            _prev_line_last_ts = self._find_prev_line_last_timestamp(idx)
+                            _prev_line_last_ts = self._adjacent_anchor(idx, forward=False)
                         _start_anchor = _prev_line_last_ts
                     else:
                         prev_end_ts = characters[sent_start - 1].global_sentence_end_ts
@@ -3533,37 +3552,13 @@ class KaraokePreview(QWidget):
         # 基线（负=上方），wipe 裁剪与连词框几何用；无墨水时为 (0,0,0,0)。
         char_ruby_ink: dict[int, tuple[float, float, float, float]] = {}
         group_ruby_ink: dict[int, tuple[float, float, float, float]] = {}
-        from strange_uta_game.backend.infrastructure.parsers.ipa import has_ipa_text
-
-        def _ruby_ink_bounds(text: str) -> tuple[float, float, float, float]:
-            if has_ipa_text(text) or _has_multicodepoint_cluster(text):
-                # IPA 注音：矢量轮廓，含 GPOS 定位的上下附加符
-                ink = _vector_ink_bounds(self._font_ruby, text, self._vector_ink_cache)
-                if ink is not None:
-                    x, top, w, h = ink
-                    return (x, w, top, top + h)
-            # 非 IPA 注音：沿用历史 tightBoundingRect 像素口径
-            rect = fm_ruby.tightBoundingRect(text)
-            if (
-                rect.width() <= 0
-                or rect.height() <= 0
-                or rect.x() >= 100000
-                or rect.y() >= 100000
-            ):
-                return (0.0, 0.0, 0.0, 0.0)
-            return (
-                float(rect.x()),
-                float(rect.width()),
-                float(rect.top()),
-                float(rect.bottom()),
-            )
 
         for ci, ch_obj in enumerate(characters):
             if ci in linked_leader_groups or ci in linked_non_leader:
                 continue
             ruby = ch_obj.ruby
             if ruby and ruby.text:
-                char_ruby_ink[ci] = _ruby_ink_bounds(ruby.text)
+                char_ruby_ink[ci] = self._measure_ruby_ink(ruby.text)
         for leader_ci, group in linked_leader_groups.items():
             merged_text = ""
             for _gci in group:
@@ -3571,7 +3566,7 @@ class KaraokePreview(QWidget):
                 if _r:
                     merged_text += _r.text
             if merged_text:
-                group_ruby_ink[leader_ci] = _ruby_ink_bounds(merged_text)
+                group_ruby_ink[leader_ci] = self._measure_ruby_ink(merged_text)
 
         char_ruby_timed_spans, group_ruby_timed_spans = _ruby_timed_span_maps(
             fm_ruby, characters, linked_leader_groups, linked_non_leader
@@ -3628,10 +3623,10 @@ class KaraokePreview(QWidget):
                 parts = ruby.parts if ruby.parts else []
                 if gts and len(parts) == len(gts):
                     for _ts, _p in zip(gts, parts):
-                        flat.append((int(_ts), float(fm_ruby.horizontalAdvance(_p.text))))
+                        flat.append((int(_ts), float(self._ruby_advance(_p.text))))
                 elif gts:
                     # parts 数与时间戳数不一致：整串 advance 等分到各时间戳
-                    _per = float(fm_ruby.horizontalAdvance(ruby.text)) / len(gts)
+                    _per = float(self._ruby_advance(ruby.text)) / len(gts)
                     for _ts in gts:
                         flat.append((int(_ts), _per))
                 else:
@@ -3639,7 +3634,7 @@ class KaraokePreview(QWidget):
                     _wt = char_wipe_times.get(gci)
                     if _wt:
                         flat.append(
-                            (_wt[0], float(fm_ruby.horizontalAdvance(ruby.text)))
+                            (_wt[0], float(self._ruby_advance(ruby.text)))
                         )
             if not flat or group_end is None:
                 continue
@@ -3660,10 +3655,22 @@ class KaraokePreview(QWidget):
                 segs.append((t0, t1, w0, cum / total_w))
             group_ruby_wipe[leader_ci] = segs
 
+        # 用已经算好的走字时间，包含借自相邻行或音频时长的边界。
+        # 不能假设文本首尾字符就是时间最早和最晚的字符。
+        wipe_span = None
+        if char_wipe_times:
+            first_ms = min(start for start, _ in char_wipe_times.values())
+            last_ms = max(end for _, end in char_wipe_times.values())
+            for segments in group_ruby_wipe.values():
+                first_ms = min(first_ms, segments[0][0])
+                last_ms = max(last_ms, segments[-1][1])
+            wipe_span = (first_ms, last_ms)
+
         entry = {
             "v": line_version,
             "gv": self._global_version,
             "fk": font_key,
+            "uses_duration": uses_duration,
             "char_widths": char_widths,
             "char_ink_offsets": char_ink_offsets,
             "char_ink_widths": char_ink_widths,
@@ -3674,6 +3681,7 @@ class KaraokePreview(QWidget):
             "end_sentence_w": end_sentence_w,
             "total_text_width": sum(char_widths) + sum(end_sentence_w.values()),
             "char_wipe_times": char_wipe_times,
+            "wipe_span": wipe_span,
             "linked_leader_groups": linked_leader_groups,
             "linked_non_leader": linked_non_leader,
             "char_part_anchors": char_part_anchors,
@@ -3688,6 +3696,9 @@ class KaraokePreview(QWidget):
             "group_ruby_wipe": group_ruby_wipe,
         }
         self._sentence_cache[cache_key] = entry
+        self._sentence_cache.move_to_end(cache_key)
+        if len(self._sentence_cache) > self._MAX_CACHED_LAYOUTS:
+            self._sentence_cache.popitem(last=False)
         if _perf_start is not None:
             log_elapsed(
                 "preview.render_data",
@@ -3853,6 +3864,52 @@ class KaraokePreview(QWidget):
                 alpha[ci] = self._guide_next_alpha
         return alpha
 
+    def _checkpoint_symbol(self, index: int, timed: bool) -> str:
+        markers = self._checkpoint_markers
+        if index == 0:
+            return markers["cp_first_timed" if timed else "cp_first_empty"]
+        return markers["cp_multi_timed" if timed else "cp_multi_empty"]
+
+    def _row_geometry(
+        self, idx: int, layout: dict, start_x: float, top: int, height: int, marker_top: int
+    ) -> _RowGeometry:
+        """复用命中区，局部重绘也必须能点击和框选整屏的字符及节奏点。"""
+        placement = (start_x, top, height, marker_top)
+        cached = self._row_geometries.get(idx)
+        if cached and cached.layout is layout and cached.placement == placement:
+            return cached
+
+        row = _RowGeometry(layout, placement, [], [], [], [])
+        marker_height = self._fm_checkpoint.height()
+        x = start_x
+        for ci, ch in enumerate(self._project.sentences[idx].characters):
+            width = layout["char_widths"][ci]
+            end_width = layout["end_sentence_w"].get(ci, 0)
+            row.char_xs.append(x)
+            row.char_hits.append((QRect(int(x), top, int(width), height), idx, ci))
+            markers = []
+            mx = x
+            for cp in range(ch.check_count):
+                timed = cp < len(ch.global_timestamps)
+                symbol = self._checkpoint_symbol(cp, timed)
+                mw = self._marker_widths[symbol]
+                markers.append((int(mx), symbol, timed))
+                rect = QRect(int(mx), marker_top, mw, marker_height)
+                row.checkpoint_hits.append((rect, idx, ci, cp))
+                mx += mw
+            if ch.is_sentence_end:
+                # 停顿点在字右边，整个扩展区都可点击。
+                timed = ch.global_sentence_end_ts is not None
+                key = "cp_sentence_end_timed" if timed else "cp_sentence_end_empty"
+                mx = int(x + width)
+                markers.append((mx, self._checkpoint_markers[key], timed))
+                rect = QRect(mx, top, end_width, height)
+                row.checkpoint_hits.append((rect, idx, ci, ch.check_count))
+            row.markers.append(markers)
+            # 保留连词均分后的亚像素字距，避免长行累积取整误差。
+            x += width + end_width
+        return row
+
     # ---- 绘制 ----
 
     @log_slow_method(
@@ -3916,7 +3973,6 @@ class KaraokePreview(QWidget):
         font_current = self._font_current
         font_context = self._font_context
         font_ruby = self._font_ruby
-        font_checkpoint = self._font_checkpoint
 
         fm_current = self._fm_current
         fm_context = self._fm_context
@@ -3924,6 +3980,15 @@ class KaraokePreview(QWidget):
         fm_checkpoint = self._fm_checkpoint
 
         default_highlight = theme.default_highlight
+        default_singer = self._project.get_default_singer()
+        singer_colors: dict[str, list[QColor]] = {}
+        frame_rows: dict[int, _RowGeometry] = {}
+        clip = a0.rect() if a0 is not None else self.rect()
+        overhang = 4 + max(
+            fm_current.height(), fm_context.height(), fm_ruby.height(),
+            self._fm_needs_guide.horizontalAdvance(self._needs_guide_symbol),
+            *self._marker_widths.values(),
+        )
 
         # 计算可见行范围（留 1 行余量避免边缘裁切）
         half_visible = self._visible_lines / 2.0 + 1
@@ -3985,23 +4050,6 @@ class KaraokePreview(QWidget):
                 QColor(singer.color) if singer and singer.color else default_highlight
             )
 
-            # 预计算每个字符的 per-char singer 颜色（从 Character.singer_id 读取）
-            # 值为 List[QColor]：solid 模式长度为 1，split 模式长度 2-5
-            _char_singer_colors: dict = {}  # char_idx -> List[QColor] (基色列表)
-            _char_complement_colors: dict = {}  # char_idx -> QColor (选中高亮色 = 演唱者补色)
-            default_singer = self._project.get_default_singer()
-            for ci, char in enumerate(line.characters):
-                singer_obj = self._project.get_singer(char.singer_id)
-                eff = singer_obj if (singer_obj and singer_obj.color) else default_singer
-                if eff:
-                    all_colors = [QColor(c) for c in eff.get_all_colors()]
-                    comp_color = eff.complement_color or eff.color
-                else:
-                    all_colors = [QColor("#FFFFFF")]
-                    comp_color = "#FFFFFF"
-                _char_singer_colors[ci] = all_colors
-                _char_complement_colors[ci] = QColor(comp_color)
-
             if is_current:
                 main_font = font_current
                 main_fm = fm_current
@@ -4045,7 +4093,7 @@ class KaraokePreview(QWidget):
             char_widths = _rd["char_widths"]
             _char_ink_offsets = _rd["char_ink_offsets"]
             _char_ink_widths = _rd["char_ink_widths"]
-            char_advances = _rd.get("char_advances")
+            char_advances = _rd["char_advances"]
             _char_uses_ipa = _rd.get("char_uses_ipa")
             _end_sentence_w = _rd["end_sentence_w"]
             total_text_width = _rd["total_text_width"]
@@ -4109,15 +4157,32 @@ class KaraokePreview(QWidget):
                     selected_range = range(first, stop)
 
             # 先画整行背景，避免相邻字符的背景盖住越界的笔画或跨字的注音框。
-            # 保留取整前的横坐标，让两次绘制共用同一套字距和停顿点间距。
-            char_xs: list[float] = []
-            curr_x = start_x
-            for char_pos, char_w in enumerate(char_widths):
-                char_xs.append(curr_x)
-                char_rect = QRect(int(curr_x), _rect_top, int(char_w), _rect_height)
-                self._char_hitboxes.append((char_rect, idx, char_pos))
-                curr_x += char_w + _end_sentence_w.get(char_pos, 0)
+            marker_top = _line_ink_bottom + self._cp_spacing
+            marker_y = marker_top - self._marker_glyph_top
+            row = self._row_geometry(idx, _rd, start_x, _rect_top, _rect_height, marker_top)
+            frame_rows[idx] = row
+            self._char_hitboxes.extend(row.char_hits)
+            self._checkpoint_hitboxes.extend(row.checkpoint_hits)
 
+            # 行号已绘制。保留注音框、导唱符号、标记和选区的实际外沿。
+            ruby_y = y_center - main_fm.ascent() - self._ruby_spacing
+            top = min(_rect_top, _line_ink_top, ruby_y + _frame_top_off)
+            bottom = max(
+                _rect_top + _rect_height, _line_ink_bottom + 3,
+                marker_y + self._marker_glyph_bottom, ruby_y + _frame_bottom_off,
+                y_center - main_fm.ascent() + self._fm_needs_guide.height(),
+            )
+            if bottom + 4 < clip.top() or top - 4 > clip.bottom():
+                continue
+
+            # 横向裁剪保留字形越界的余量。连词组的注音和外框由首字绘制。
+            xs = row.char_xs
+            first = max(0, bisect_left(xs, clip.left() - overhang) - 1)
+            while first in _linked_non_leader:
+                first -= 1
+            visible = range(first, bisect_right(xs, clip.right() + overhang))
+            for char_pos in visible:
+                char_rect = row.char_hits[char_pos][0]
                 if show_current and char_pos == self._current_char_idx:
                     painter.fillRect(char_rect.adjusted(-1, 0, 1, 0), theme.karaoke_highlight_bg)
 
@@ -4129,9 +4194,18 @@ class KaraokePreview(QWidget):
                 if show_selection and selected:
                     painter.fillRect(char_rect.adjusted(-1, 0, 1, 0), theme.karaoke_selection_bg)
 
-            for char_pos, curr_x in enumerate(char_xs):
-                ch = line.characters[char_pos].char
+            for char_pos in visible:
+                curr_x = xs[char_pos]
+                ch_obj = line.characters[char_pos]
+                ch = ch_obj.char
                 char_w = char_widths[char_pos]
+                char_colors = singer_colors.get(ch_obj.singer_id)
+                if char_colors is None:
+                    owner = self._project.get_singer(ch_obj.singer_id)
+                    if not owner or not owner.color:
+                        owner = default_singer
+                    char_colors = [QColor(c) for c in owner.get_all_colors()]
+                    singer_colors[ch_obj.singer_id] = char_colors
 
                 # Ruby — 连词组合并绘制 / 单字独立绘制
                 if char_pos in _linked_non_leader:
@@ -4147,7 +4221,7 @@ class KaraokePreview(QWidget):
                     if _grp_rubies:
                         _merged = "".join(r.text for r in _grp_rubies)
                         _grp_w = sum(char_widths[g] for g in _grp)
-                        ruby_text_w = fm_ruby.horizontalAdvance(_merged)
+                        ruby_text_w = self._ruby_advance(_merged)
                         ruby_x = curr_x + (_grp_w - ruby_text_w) // 2
                         ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
                         # Ruby 整串墨水边界（合并后整体墨水盒；普通注音为
@@ -4158,7 +4232,7 @@ class KaraokePreview(QWidget):
                         )
                         _r_ink_x = ruby_x + _r_ink_off
                         painter.setFont(font_ruby)
-                        _rh_colors = _char_singer_colors.get(_grp[0], [highlight_color])
+                        _rh_colors = char_colors
                         # Ruby 分色边界：基于该 ruby 串的实际墨水范围
                         _rh_ink_top = int(ruby_y + _r_ink_top)
                         _rh_ink_bottom = int(ruby_y + _r_ink_bottom) + 1
@@ -4290,7 +4364,7 @@ class KaraokePreview(QWidget):
                     if ruby:
                         # 单字符 ruby（per-char 模型）
                         _ruby_disp = ruby.text
-                        ruby_text_w = fm_ruby.horizontalAdvance(_ruby_disp)
+                        ruby_text_w = self._ruby_advance(_ruby_disp)
                         ruby_x = curr_x + (char_w - ruby_text_w) // 2
                         ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
                         # Ruby 文本整串墨水边界（普通注音 tight 像素口径，
@@ -4301,9 +4375,7 @@ class KaraokePreview(QWidget):
                         )
                         _r_ink_x = ruby_x + _r_ink_off
                         painter.setFont(font_ruby)
-                        ruby_highlight_colors = _char_singer_colors.get(
-                            char_pos, [highlight_color]
-                        )
+                        ruby_highlight_colors = char_colors
                         # Ruby 分色边界：基于该 ruby 串的实际墨水范围
                         _ruby_ink_top = int(ruby_y + _r_ink_top)
                         _ruby_ink_bottom = int(ruby_y + _r_ink_bottom) + 1
@@ -4331,7 +4403,7 @@ class KaraokePreview(QWidget):
                                 _parts = ruby.parts if ruby.parts else []
                                 if len(_parts) == _n and _n > 0:
                                     _part_ws = [
-                                        fm_ruby.horizontalAdvance(p.text)
+                                        self._ruby_advance(p.text)
                                         for p in _parts
                                     ]
                                     _total_pw = sum(_part_ws)
@@ -4402,7 +4474,6 @@ class KaraokePreview(QWidget):
                 # 主文字 — 基于 checkpoint 的逐字 wipe
                 painter.setFont(main_font)
                 # 使用 per-char singer 颜色（List[QColor]，支持分色）
-                char_colors = _char_singer_colors.get(char_pos, [highlight_color])
 
                 # 字符在 char_w 宽度内居中（与 ruby 对齐）。多码点/矢量簇
                 # 的轮廓可能比 advance 宽（如 keycap 1️⃣）：此时按墨水左缘
@@ -4410,7 +4481,7 @@ class KaraokePreview(QWidget):
                 _is_vector_char = bool(
                     _char_uses_ipa and _char_uses_ipa[char_pos]
                 )
-                char_text_w = main_fm.horizontalAdvance(ch)
+                char_text_w = char_advances[char_pos]
                 if (
                     _is_vector_char
                     and _char_ink_widths[char_pos] > char_text_w
@@ -4573,97 +4644,12 @@ class KaraokePreview(QWidget):
                         _ind_y,
                     )
 
-                # Checkpoint 标记（逐 checkpoint 绘制）
-                # 停顿点marker独立于普通marker，绘制在字符右侧扩展区域
-                ch_obj = line.characters[char_pos]
-                if ch_obj.total_timing_points > 0:
-                    painter.setFont(font_checkpoint)
+                # 颜色随光标和主题实时变化，轮廓、基线和命中区可复用。
+                for cp, (mx, symbol, timed) in enumerate(row.markers[char_pos]):
+                    if ch_obj.selected_checkpoint_idx == cp:
+                        color = char_colors[0]
+                    else:
+                        color = base_color if timed else _ruby_foreground
+                    painter.fillPath(self._marker_path(symbol, mx, marker_y), color)
 
-                    # 普通markers（不含停顿点marker）
-                    regular_markers = []
-                    for cp_idx in range(ch_obj.check_count):
-                        has_timed = cp_idx < len(ch_obj.global_timestamps)
-                        if cp_idx == 0:
-                            marker_char = self._checkpoint_markers["cp_first_timed"] if has_timed else self._checkpoint_markers["cp_first_empty"]
-                        else:
-                            marker_char = self._checkpoint_markers["cp_multi_timed"] if has_timed else self._checkpoint_markers["cp_multi_empty"]
-                        regular_markers.append((cp_idx, marker_char, has_timed))
-
-                    # 左对齐排列普通marker（在原始字符宽度内）
-                    # marker 视觉顶端对齐到 (整行 ink 底部 + cp_spacing)：
-                    #   - 锚点 = _line_ink_bottom（该行所有字符的实际墨水最低 y）
-                    #   - cp_spacing=0 时 marker 顶端紧贴主文字 ink 底部
-                    #   - 用 marker 字形矢量 boundingRect.top() 反推 baseline（_marker_glyph_top），
-                    #     消除 fm.ascent 与字形顶之间的"空白冠"
-                    mx = curr_x
-                    marker_visible_top = _line_ink_bottom + self._cp_spacing
-                    marker_y = int(marker_visible_top - self._marker_glyph_top)
-
-                    for cp_idx, marker_char, has_timed in regular_markers:
-                        is_selected = (
-                            ch_obj.selected_checkpoint_idx == cp_idx
-                        )
-                        if is_selected:
-                            color = _char_singer_colors.get(char_pos, [highlight_color])[0]
-                        elif not has_timed:
-                            color = theme.karaoke_text_current
-                        else:
-                            color = base_color
-
-                        mw = fm_checkpoint.horizontalAdvance(marker_char)
-
-                        # 矢量轮廓填充（非 drawText 点阵）——保证字形完整，不被点阵 strike 切顶
-                        painter.fillPath(
-                            self._marker_path(marker_char, float(int(mx)), float(marker_y)),
-                            color,
-                        )
-
-                        # hitbox 从可视顶端起算，避免上沿越过主文字 ink 区与字符 hitbox 重叠
-                        marker_rect = QRect(
-                            int(mx),
-                            int(marker_visible_top),
-                            int(mw),
-                            fm_checkpoint.height(),
-                        )
-                        self._checkpoint_hitboxes.append(
-                            (marker_rect, idx, char_pos, cp_idx)
-                        )
-
-                        mx += mw
-
-                    # 停顿点marker：独立绘制在字符右侧扩展区域
-                    if ch_obj.is_sentence_end:
-                        se_cp_idx = ch_obj.check_count
-                        has_timed = ch_obj.global_sentence_end_ts is not None
-                        marker_char = self._checkpoint_markers["cp_sentence_end_timed"] if has_timed else self._checkpoint_markers["cp_sentence_end_empty"]
-
-                        is_selected = (
-                            ch_obj.selected_checkpoint_idx == se_cp_idx
-                        )
-                        if is_selected:
-                            color = _char_singer_colors.get(char_pos, [highlight_color])[0]
-                        elif not has_timed:
-                            color = theme.karaoke_text_current
-                        else:
-                            color = base_color
-
-                        # 扩展区域：字符右侧，宽度为半字符宽
-                        se_area_x = curr_x + char_w
-                        se_area_w = _end_sentence_w.get(char_pos, 0)
-
-                        # 矢量轮廓填充（同上，保证停顿点 marker 完整）
-                        painter.fillPath(
-                            self._marker_path(marker_char, float(int(se_area_x)), float(marker_y)),
-                            color,
-                        )
-
-                        # hitbox覆盖整个扩展区域（高度与字符区域一致）
-                        se_rect = QRect(
-                            int(se_area_x),
-                            _rect_top,
-                            int(se_area_w),
-                            _rect_height,
-                        )
-                        self._checkpoint_hitboxes.append(
-                            (se_rect, idx, char_pos, se_cp_idx)
-                        )
+        self._row_geometries = frame_rows

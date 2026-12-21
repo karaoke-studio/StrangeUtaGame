@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.domain import Character, Project, Ruby, RubyPart, Sentence, Singer
@@ -12,8 +12,9 @@ from strange_uta_game.frontend.editor.timing import karaoke_preview as preview_m
 from ._wheel import wheel_event
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def qapp():
+    # QApplication 销毁会同时删除全局 theme，后续界面测试仍要使用它。
     app = QApplication.instance() or QApplication([])
     yield app
 
@@ -844,3 +845,220 @@ def test_prewarm_targets_current_line_and_visible_window(qapp, monkeypatch):
     preview._on_viewport_settled()
     for font_key, marker in markers.items():
         assert preview._sentence_cache[(40, font_key)] is not marker
+
+
+def test_untimed_playback_reuses_empty_index_and_only_reads_edited_line(qapp, monkeypatch):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_barrier_line("s") for _ in range(100)])
+    preview.set_project(project)
+    reads = []
+    original = Sentence.global_timing_start_ms.fget
+
+    def record(line):
+        reads.append(line)
+        return original(line)
+
+    monkeypatch.setattr(Sentence, "global_timing_start_ms", property(record))
+    preview.set_playing(True)
+    for t in range(0, 160, 16):
+        preview.set_current_time_ms(t)
+    assert not reads
+
+    line = project.sentences[40]
+    line.characters[0].add_timestamp(120)
+    preview._invalidate_line_and_dependents(40)
+    assert preview._find_line_for_time(130) == 40
+    assert len(reads) == 1 and reads[0] is line
+
+    line.characters[0].clear_timestamps()
+    preview._refresh_ruby_timing_state(40)
+    assert preview._wipe_affected_lines(130, 140) == set()
+    assert len(reads) == 2 and reads[1] is line
+
+
+def test_switch_range_handles_ties_seeks_and_global_offset(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_stamped_line("s", t) for t in (100, 200, 200, 300, 400, 500)])
+    preview.set_project(project)
+
+    class IndexedOnly(list):
+        def __iter__(self):
+            pytest.fail("播放帧不应遍历全曲时间点")
+
+    preview._line_switch_points = IndexedOnly(preview._line_switch_points)
+    assert preview._wipe_affected_lines(0, 50) == {0, 1}
+    assert preview._wipe_affected_lines(200, 199) == {0, 1, 2, 3}
+    assert preview._wipe_affected_lines(200, 201) == {1, 2, 3}
+    assert preview._wipe_affected_lines(500, 50) is None
+    for line in project.sentences:
+        line.characters[0].set_offset(500)
+    preview.set_global_offset(500)
+    assert preview._find_line_for_time(699) == 0
+    assert preview._find_line_for_time(700) == 2
+
+
+def test_follow_uses_time_order_without_reordering_lyrics(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_stamped_line("s", t) for t in (1000, 5000, 3000)])
+    preview.set_project(project)
+    assert preview._find_line_for_time(3500) == 2
+    assert preview._find_line_for_time(5500) == 1
+    assert preview._find_line_for_time(2400) == 0
+    assert [s.global_timing_start_ms for s in project.sentences] == [1000, 5000, 3000]
+
+    # 改轴使一行跨过其他行的起点，增量索引也要保持有序。
+    ch = project.sentences[1].characters[0]
+    ch.clear_timestamps()
+    ch.add_timestamp(2000)
+    preview._invalidate_line_and_dependents(1)
+    assert preview._find_line_for_time(2400) == 1
+    assert preview._find_line_for_time(5500) == 2
+
+
+@pytest.mark.parametrize("first_start", [1000, 3000])
+@pytest.mark.parametrize("start,end", [(3100, 4400), (4400, 3100)])
+def test_overlapping_wipes_refresh_nonadjacent_rows(
+    qapp, monkeypatch, first_start, start, end
+):
+    # 第三行起唱时第一行仍在走字。两行也可能同时起唱。
+    lines = []
+    for t, stop in [(first_start, 7000), (5000, 6000), (3000, 4800), (8000, 9000)]:
+        line = _stamped_line("s", t)
+        ch = line.characters[0]
+        ch.is_sentence_end = True
+        ch.set_sentence_end_ts(stop)
+        lines.append(line)
+    preview = preview_module.KaraokePreview()
+    preview.resize(1000, 760)
+    preview.set_project(_project_from(lines))
+    preview.set_current_position(2, 0)
+    preview.set_playing(True)
+    preview.set_current_time_ms(start)
+    preview.grab()
+    assert preview._effective_current_line() == 2
+    assert preview._row_geometries[0].layout["wipe_span"] == (first_start, 7000)
+    dirty = []
+    monkeypatch.setattr(preview, "update", lambda *args: dirty.append(args))
+    preview.set_current_time_ms(end)
+    assert len(dirty) == 1 and len(dirty[0]) == 1
+    for idx in (0, 2):
+        rect = preview._line_repaint_rect(idx)
+        assert rect.isValid() and dirty[0][0].contains(rect)
+
+
+def test_repaint_reuses_geometry_but_refreshes_checkpoint_on_backspace(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_stamped_line("s", 1000)])
+    preview.set_project(project)
+    preview.grab()
+    row = preview._row_geometries[0]
+    assert row.markers[0][0][2]
+    paths = preview._marker_paths.copy()
+    preview.set_current_time_ms(1010)
+    preview.grab()
+    assert preview._row_geometries[0] is row
+    assert all(preview._marker_paths[s] is path for s, path in paths.items())
+    project.sentences[0].characters[0].clear_timestamps()
+    preview._refresh_ruby_timing_state(0)
+    preview.grab()
+    assert not preview._row_geometries[0].markers[0][0][2]
+    preview.set_checkpoint_markers({"cp_first_empty": "+"})
+    preview.grab()
+    assert preview._row_geometries[0].markers[0][0][1] == "+"
+
+
+def test_font_metrics_reused_across_rows_and_reset_on_font_change(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _plain_project(3, 8)
+    preview.set_project(project)
+    measure = preview._measure_char["cur"]
+    assert measure.cache_info().misses == 1
+    assert measure.cache_info().hits >= 23
+    preview.set_font_sizes(20, 36)
+    assert preview._measure_char["cur"] is not measure
+    data = preview._get_sentence_render_data(0, project.sentences[0], preview._fm_current, "cur")
+    assert data["char_advances"][0] == preview._fm_current.horizontalAdvance("长")
+    preview.set_font_sizes(20, 36)
+    assert preview._sentence_cache[(0, "cur")] is data
+
+
+def test_clipped_paint_keeps_all_hitboxes_but_skips_distant_markers(qapp, monkeypatch):
+    preview = preview_module.KaraokePreview()
+    preview.resize(800, 520)
+    line = Sentence(
+        singer_id="s",
+        characters=[Character(char="歌", check_count=1, singer_id="s") for _ in range(100)],
+    )
+    preview.set_project(_project_from([line]))
+    drawn = []
+    marker_path = preview._marker_path
+
+    def record(symbol, x, y):
+        drawn.append(x)
+        return marker_path(symbol, x, y)
+
+    monkeypatch.setattr(preview, "_marker_path", record)
+    preview.grab()
+    full_count = len(drawn)
+    chars = preview._char_hitboxes.copy()
+    points = preview._checkpoint_hitboxes.copy()
+    assert len(chars) == len(points) == 100
+    drawn.clear()
+    preview.grab(QRect(320, 0, 120, preview.height()))
+    assert 0 < len(drawn) < full_count < len(points)
+    assert preview._char_hitboxes == chars
+    assert preview._checkpoint_hitboxes == points
+
+
+def test_layout_eviction_keeps_recent_rows_and_rebuilds_on_return(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_stamped_line("s", i * 100) for i in range(12)])
+    preview.set_project(project)
+    preview._sentence_cache.clear()
+    preview._MAX_CACHED_LAYOUTS = 3
+
+    def render(i):
+        return preview._get_sentence_render_data(i, project.sentences[i], preview._fm_current, "cur")
+
+    recent = render(0)
+    evicted = render(1)
+    render(2)
+    assert render(0) is recent
+    render(3)
+    assert len(preview._sentence_cache) == 3
+    assert (1, "cur") not in preview._sentence_cache
+    assert render(0) is recent
+    rebuilt = render(1)
+    assert rebuilt == evicted and rebuilt is not evicted
+
+
+def test_audio_duration_after_prewarm_only_refreshes_dependent_rows(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([_stamped_line("s", 1000), _stamped_line("s", 2000)])
+    preview.set_project(project)
+    first = preview._sentence_cache[(0, "cur")]
+    preview.set_duration(3500)
+    assert preview._sentence_cache[(0, "cur")] is first
+    preview._prewarm_sentence_states(1, project.sentences[1])
+    assert preview._sentence_cache[(1, "cur")]["char_wipe_times"][0] == (2000, 3500)
+
+
+def test_skipped_rows_share_anchors_until_an_intervening_edit(qapp):
+    preview = preview_module.KaraokePreview()
+    project = _project_from([
+        _stamped_line("s", 100), *[_skip_line("s") for _ in range(40)], _stamped_line("s", 900)
+    ])
+    preview.set_project(project)
+    assert preview._adjacent_anchor(0, forward=True) == 900
+    assert preview._adjacent_anchor(41, forward=False) == 100
+    assert preview._next_anchors[10] == 900
+    assert preview._prev_anchors[30] == 100
+    ch = project.sentences[20].characters[0]
+    ch.check_count = 1
+    preview._invalidate_line_and_dependents(20)
+    assert preview._adjacent_anchor(10, forward=True) is None
+    assert preview._adjacent_anchor(30, forward=False) is None
+    ch.add_timestamp(500)
+    preview._invalidate_line_and_dependents(20)
+    assert preview._adjacent_anchor(10, forward=True) == 500
+    assert preview._adjacent_anchor(30, forward=False) == 500

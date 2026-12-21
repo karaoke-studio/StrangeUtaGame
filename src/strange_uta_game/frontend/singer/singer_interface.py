@@ -32,7 +32,7 @@ from PyQt6.QtWidgets import (
     QStyleOptionViewItem,
 )
 from PyQt6.QtCore import QEvent, Qt, QRect, QSize, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QPixmap, QPainter
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPixmap
 from qfluentwidgets import (
     CheckBox,
     ComboBox,
@@ -1122,6 +1122,36 @@ class SingerPresetLoadDialog(QDialog):
         return result
 
 
+class _SingerSwatch(QWidget):
+    """外框和空状态跟随主题，色带保留项目中指定的原色。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setMinimumSize(152, 96)
+        self._colors: tuple[QColor, ...] = ()
+        theme.changed.connect(self.update)
+
+    def set_colors(self, colors) -> None:
+        self._colors = tuple(QColor(color) for color in colors)
+        self.update()
+
+    def paintEvent(self, event) -> None:  # noqa: N802
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            frame = QPainterPath()
+            frame.addRoundedRect(0.5, 0.5, self.width() - 1, self.height() - 1, 6, 6)
+            painter.fillPath(frame, theme.bg_secondary)
+            painter.setClipPath(frame)
+            count = len(self._colors)
+            for i, color in enumerate(self._colors):
+                top = self.height() * i // count
+                bottom = self.height() * (i + 1) // count
+                painter.fillRect(0, top, self.width(), bottom - top, color)
+            painter.setClipping(False)
+            painter.setPen(theme.border_primary)
+            painter.drawPath(frame)
+
+
 class SingerColorPreviewPanel(QWidget):
     """独立的演唱者颜色预览面板，不受列表背景色影响"""
 
@@ -1140,9 +1170,7 @@ class SingerColorPreviewPanel(QWidget):
         title = CaptionLabel(self.tr("颜色预览"))
         layout.addWidget(title)
 
-        self._swatch = QLabel()
-        self._swatch.setMinimumSize(152, 96)
-        self._swatch.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._swatch = _SingerSwatch(self)
         layout.addWidget(self._swatch)
 
         self._name_label = CaptionLabel(self.tr("未选中"))
@@ -1155,36 +1183,15 @@ class SingerColorPreviewPanel(QWidget):
 
     def set_preview(self, name: str, colors: list):
         self._name_label.setText(name)
-
-        w = max(self._swatch.width(), 152)
-        h = max(self._swatch.height(), 96)
-        pixmap = QPixmap(w, h)
-        pixmap.fill(QColor("#2B2B2B"))
-
-        if colors:
-            p = QPainter(pixmap)
-            n = len(colors)
-            pen_w = 2
-            for i, c in enumerate(colors):
-                t = int(i * (h - pen_w * 2) / n) + pen_w
-                b = int((i + 1) * (h - pen_w * 2) / n) + pen_w
-                p.fillRect(QRect(pen_w, t, w - pen_w * 2, b - t), QColor(c))
-            p.end()
-
-        self._swatch.setPixmap(pixmap)
+        self._swatch.set_colors(colors)
 
     def set_multiple(self, count: int):
         self._name_label.setText(self.tr("已选中 {n} 位").format(n=count))
-        self._clear_swatch()
+        self._swatch.set_colors(())
 
     def _clear(self):
         self._name_label.setText(self.tr("未选中"))
-        self._clear_swatch()
-
-    def _clear_swatch(self):
-        pixmap = QPixmap(152, 96)
-        pixmap.fill(QColor("#2B2B2B"))
-        self._swatch.setPixmap(pixmap)
+        self._swatch.set_colors(())
 
 
 class SingerManagerInterface(QWidget):
@@ -1246,6 +1253,7 @@ class SingerManagerInterface(QWidget):
         outer.setSpacing(0)
 
         self._scroll_area = ScrollArea(self)
+        self._scroll_area.setFrameShape(ScrollArea.Shape.NoFrame)
         self._scroll_area.setWidgetResizable(True)
         self._scroll_area.setHorizontalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAsNeeded
@@ -1454,6 +1462,9 @@ class SingerManagerInterface(QWidget):
         layout.addWidget(self.lbl_stats)
 
         self._scroll_area.setWidget(content)
+        # setWidget 会打开内容的背景填充。在挂载后与设置页一样透出主面板底色。
+        self._scroll_area.viewport().setAutoFillBackground(False)
+        content.setAutoFillBackground(False)
         self._refresh_auto_chorus_targets()
         self._refresh_auto_chorus_controls_enabled()
 

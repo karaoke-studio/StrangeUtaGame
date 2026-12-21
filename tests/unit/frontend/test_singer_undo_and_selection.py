@@ -14,7 +14,8 @@ from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QDialog, QMenu
+from PyQt6.QtGui import QColor, QPalette
+from PyQt6.QtWidgets import QApplication, QDialog, QMenu, QWidget
 
 import strange_uta_game.frontend.singer.singer_interface as si_mod
 from strange_uta_game.backend.application import CommandManager
@@ -23,6 +24,7 @@ from strange_uta_game.frontend.singer.singer_interface import (
     SingerEditDialog,
     SingerManagerInterface,
 )
+from strange_uta_game.frontend.theme import ThemeMode, theme
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +62,39 @@ def _make_page(qapp) -> tuple[SingerManagerInterface, Project]:
     )
     page.set_project(project)
     return page, project
+
+
+def test_singer_page_inherits_host_background_and_preserves_split_colors(qapp):
+    host = QWidget()
+    host.resize(1240, 760)
+    host.setAutoFillBackground(True)
+    page = SingerManagerInterface(parent=host)
+    page.resize(host.size())
+    panel = page._color_preview_panel
+    old_mode = theme.mode
+    try:
+        for mode, background in ((ThemeMode.LIGHT, "#fbfcfd"), (ThemeMode.DARK, "#252628")):
+            theme.mode = mode
+            palette = host.palette()
+            palette.setColor(QPalette.ColorRole.Window, QColor(background))
+            host.setPalette(palette)
+            host.show()
+            qapp.processEvents()
+            image = host.grab().toImage()
+            # 外沿和页内留白都应透出宿主底色。
+            assert image.pixelColor(0, 8).name() == background
+            assert image.pixelColor(12, 8).name() == background
+            empty = panel._swatch.grab().toImage()
+            assert empty.pixelColor(10, 10) == theme.bg_secondary
+            panel.set_preview("A", ["#758cb6", "#ff2345"])
+            swatch = panel._swatch.grab().toImage()
+            assert swatch.pixelColor(10, 10).name() == "#758cb6"
+            assert swatch.pixelColor(10, swatch.height() - 10).name() == "#ff2345"
+            panel.set_multiple(2)
+            assert panel._swatch.grab().toImage().pixelColor(10, 10) == theme.bg_secondary
+    finally:
+        host.close()
+        theme.mode = old_mode
 
 
 def test_push_singers_undo_registers_and_restores(qapp):
