@@ -50,6 +50,7 @@ from qfluentwidgets import (
 )
 
 from typing import Optional, List, Set
+from strange_uta_game.frontend.key_names import format_key_for_display
 
 from strange_uta_game.frontend.ui_motion import (
     ActionButton as PushButton,
@@ -1266,7 +1267,9 @@ class SingerManagerInterface(QWidget):
 
         # 说明
         desc = CaptionLabel(
-            self.tr("管理演唱者：双击编辑；Ctrl/Shift 多选可批量操作；拖动可调整顺序。")
+            self.tr("管理演唱者：双击编辑；{ctrl}/{shift} 多选可批量操作；拖动可调整顺序。").format(
+                ctrl=format_key_for_display("Ctrl"), shift=format_key_for_display("Shift")
+            )
         )
         layout.addWidget(desc)
 

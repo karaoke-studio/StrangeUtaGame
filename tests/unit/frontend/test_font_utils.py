@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QChar
 from PyQt6.QtGui import QFont, QFontDatabase, QTextLayout
 
+from strange_uta_game.frontend import font_cache, font_utils
 from strange_uta_game.frontend.font_utils import (
     resolve_ui_font_override,
     set_ui_font_override,
@@ -58,12 +60,41 @@ def test_missing_korean_font_preserves_fallbacks(qapp, monkeypatch):
     assert configure_korean_font_fallback() is False
 
 
-def test_ui_font_changes_with_language(qapp, monkeypatch):
-    monkeypatch.setattr(
-        "strange_uta_game.frontend.font_cache.QFontDatabase.families",
-        lambda: ["Microsoft YaHei UI", "Yu Gothic UI", "Segoe UI"],
-    )
+@pytest.fixture
+def windows_ui_fonts(qapp, monkeypatch):
+    """用 Windows 的选字规则匹配测试提供的 Windows 字体列表。"""
+    with monkeypatch.context() as patch:
+        patch.setattr(font_utils, "sys", SimpleNamespace(platform="win32"))
+        patch.setattr(QFontDatabase, "families", lambda: [
+            "Arial", "Microsoft YaHei UI", "Yu Gothic UI", "Segoe UI"
+        ])
+        yield
+    font_cache.invalidate()
+    set_ui_language(localization.effective_code)
 
+
+def test_macos_system_font_precedes_cjk_fallbacks(qapp, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(font_utils, "sys", SimpleNamespace(platform="darwin"))
+        patch.setattr(font_cache, "system_general_family", lambda: "System UI")
+        patch.setattr(QFontDatabase, "families", lambda: [
+            "System UI", "PingFang SC", "Hiragino Sans", "Helvetica Neue"
+        ])
+        assert font_utils.ui_font_families("zh_CN") == ["System UI", "PingFang SC"]
+        assert font_utils.ui_font_families("ja_JP") == ["System UI", "Hiragino Sans"]
+        assert font_utils.ui_font_families("en_US") == ["Helvetica Neue", "System UI"]
+        try:
+            set_ui_font_override("Helvetica Neue")
+            assert font_utils.ui_font_families("zh_CN") == [
+                "Helvetica Neue", "System UI", "PingFang SC"
+            ]
+        finally:
+            set_ui_font_override("")
+    font_cache.invalidate()
+    set_ui_language(localization.effective_code)
+
+
+def test_ui_font_changes_with_language(qapp, windows_ui_fonts):
     set_ui_language("zh_CN")
     assert ui_font(10).families()[0] == "Microsoft YaHei UI"
 
@@ -74,11 +105,7 @@ def test_ui_font_changes_with_language(qapp, monkeypatch):
     assert ui_font(10).families()[0] == "Segoe UI"
 
 
-def test_language_manager_updates_application_font(qapp, monkeypatch):
-    monkeypatch.setattr(
-        "strange_uta_game.frontend.font_cache.QFontDatabase.families",
-        lambda: ["Microsoft YaHei UI", "Yu Gothic UI", "Segoe UI"],
-    )
+def test_language_manager_updates_application_font(qapp, windows_ui_fonts):
     previous = QFont(qapp.font())
     previous_language = localization.current_code
     try:
@@ -91,7 +118,7 @@ def test_language_manager_updates_application_font(qapp, monkeypatch):
         qapp.setFont(previous)
 
 
-def test_user_override_precedes_language_font_and_keeps_fallbacks(qapp, monkeypatch):
+def test_user_override_precedes_language_font_and_keeps_fallbacks(qapp, windows_ui_fonts):
     from PyQt6.QtWidgets import QLabel, QLineEdit, QTableWidget, QToolTip, QWidget
     from qfluentwidgets import (
         Action,
@@ -102,10 +129,6 @@ def test_user_override_precedes_language_font_and_keeps_fallbacks(qapp, monkeypa
         SettingCardGroup,
     )
 
-    monkeypatch.setattr(
-        "strange_uta_game.frontend.font_cache.QFontDatabase.families",
-        lambda: ["Arial", "Yu Gothic UI", "Segoe UI"],
-    )
     try:
         set_ui_language("ja_JP")
         existing_fluent_button = PushButton("existing")

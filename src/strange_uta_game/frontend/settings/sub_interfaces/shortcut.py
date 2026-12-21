@@ -7,10 +7,15 @@ _on_shortcut_changed 与原始 SettingsInterface 逻辑完全一致：
 
 from __future__ import annotations
 
+import sys
+
 from PyQt6.QtCore import Qt, QCoreApplication, QPoint, QTimer
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 from qfluentwidgets import FluentIcon as FIF, InfoBar, InfoBarPosition, SettingCardGroup
 
+from strange_uta_game.frontend.key_names import format_key_for_display
+
+from ..app_settings import shortcut_overrides
 from ..cards import ComboSettingCard, ShortcutSettingCard
 from .base import SubSettingInterface
 
@@ -83,8 +88,8 @@ class ShortcutSubInterface(SubSettingInterface):
         # ── 节奏点与停顿点 ──
         ("add_checkpoint", FIF.PIN, "增加节奏点", "增加当前字符的节奏点数量", "1:short", "Space:short", "split", "增加当前字符的节奏点数量（默认 1）", "增加当前字符的节奏点数量（默认 Space）", False),
         ("remove_checkpoint", FIF.REMOVE, "删除节奏点", "减少当前字符的节奏点数量", "3:short", "BACKSPACE:short", "split", "减少当前字符的节奏点数量（默认 3）", "减少当前字符的节奏点数量（默认 Backspace）", False),
-        ("cycle_checkpoint", FIF.SYNC, "切换字内节奏点", "在当前字符的多个节奏点之间循环切换（Alt+→）", "ALT+RIGHT:short", "ALT+RIGHT:short", "both", None, None, False),
-        ("cycle_checkpoint_prev", FIF.SYNC, "切换字内节奏点（反向）", "在当前字符的多个节奏点之间反向循环切换（Alt+←）", "ALT+LEFT:short", "ALT+LEFT:short", "both", None, None, False),
+        ("cycle_checkpoint", FIF.SYNC, "切换字内节奏点", "在当前字符的多个节奏点之间循环切换（{right}）", "ALT+RIGHT:short", "ALT+RIGHT:short", "both", None, None, False),
+        ("cycle_checkpoint_prev", FIF.SYNC, "切换字内节奏点（反向）", "在当前字符的多个节奏点之间反向循环切换（{left}）", "ALT+LEFT:short", "ALT+LEFT:short", "both", None, None, False),
         ("clear_all_checkpoints", FIF.DELETE, "删除所选字符节奏点", "清除所选字符的全部节奏点、时间戳和停顿标记", "", "", "both", None, None, False),
         ("delete_checkpoints_by_type", FIF.DELETE, "按类型删除节奏点", "", "", "", "both", None, None, False),
         ("toggle_line_end", FIF.TAG, "切换停顿点", "切换当前字符的停顿点标记", "2:short", ".:short", "split", "切换当前字符的停顿点标记（默认 2）", "切换当前字符的停顿点标记（默认句号）", False),
@@ -183,8 +188,27 @@ class ShortcutSubInterface(SubSettingInterface):
         ("固定功能（不可修改）", "undo"),
     ]
 
+    @classmethod
+    def actions_for_platform(cls, platform: str) -> list:
+        """仅替换当前平台有差异的两列默认值，保留通用表供其他平台使用。"""
+        overrides = shortcut_overrides(platform)
+        if not overrides:
+            return cls._SHORTCUT_ACTIONS
+        rows = []
+        for row in cls._SHORTCUT_ACTIONS:
+            binding = overrides.get(row[0])
+            if binding is not None:
+                row = (*row[:4], binding, binding, *row[6:])
+            rows.append(row)
+        return rows
+
     def __init__(self, parent=None, *, defer_rows=False):
         super().__init__(parent)
+        self._actions = self.actions_for_platform(sys.platform)
+        self._description_keys = {
+            "left": format_key_for_display("Alt+←"),
+            "right": format_key_for_display("Alt+→"),
+        }
         self._shortcut_cards: dict[str, dict[str, ShortcutSettingCard]] = {
             mode_key: {} for mode_key, _ in self._SHORTCUT_MODES
         }
@@ -314,9 +338,9 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("在波形图、声谱图与双谱模式之间循环切换")
         tr("在当前行内移动到上一个字符；若已在首字符则跳到上一行末字符")
         tr("在当前行内移动到下一个字符；若已在末字符则跳到下一行首字符")
-        tr("在当前字符的多个节奏点之间反向循环切换（Alt+←）")
+        tr("在当前字符的多个节奏点之间反向循环切换（{left}）")
         tr("增加选中节奏点时间戳"); tr("减少选中节奏点时间戳")
-        tr("在当前字符的多个节奏点之间循环切换（Alt+→）")
+        tr("在当前字符的多个节奏点之间循环切换（{right}）")
         tr("编辑当前字符注音")
         tr("连词/取消连词；划选多个字符时：全未连词则整段连为一个词，否则整段取消连词")
         tr("打轴操作的按键【仅打轴模式】")
@@ -414,7 +438,7 @@ class ShortcutSubInterface(SubSettingInterface):
     def _init_ui(self, defer_rows):
         self._validate_group_boundaries()
         boundaries = {first: title for title, first in self._SHORTCUT_GROUPS}
-        for index, row in enumerate(self._SHORTCUT_ACTIONS):
+        for index, row in enumerate(self._actions):
             key, scope = row[0], row[6]
             if key in boundaries:
                 group_title = boundaries[key]
@@ -433,6 +457,9 @@ class ShortcutSubInterface(SubSettingInterface):
             group.addSettingCard(slot)
             self._pending_rows[slot] = row
 
+    def _shortcut_description(self, source: str) -> str:
+        return self.tr(source).format(**self._description_keys)
+
     def _build_row(self, row, parent, add):
         key, icon, title, content, dt, de, scope, tc, ec, readonly = row
         tr = self.tr
@@ -441,7 +468,7 @@ class ShortcutSubInterface(SubSettingInterface):
         def make(tag, modes, description, default):
             # Shared cards previously received the edit binding last.
             value = self._bindings.get(modes[-1], {}).get(key, default)
-            card = ShortcutSettingCard(icon, "", tr(description), value or "", parent=parent)
+            card = ShortcutSettingCard(icon, "", self._shortcut_description(description), value or "", parent=parent)
             card.setTitle(self._make_tag_html(tag, tr(title), colors))
             for mode in modes:
                 self._shortcut_cards[mode][key] = card
@@ -536,24 +563,23 @@ class ShortcutSubInterface(SubSettingInterface):
             self._refresh_tag_colors()
         except Exception:
             pass
-        tr = self.tr
         for row in self._SHORTCUT_ACTIONS:
             key, _, _, content, _, _, scope, tc, ec, _ = row
             if scope in ("both", "timing_only"):
                 card = self._shortcut_cards["timing_mode"].get(key)
                 if card is not None and hasattr(card, "contentLabel"):
-                    card.contentLabel.setText(tr(content))
+                    card.contentLabel.setText(self._shortcut_description(content))
             if scope in ("both", "edit_only"):
                 card = self._shortcut_cards["edit_mode"].get(key)
                 if card is not None and hasattr(card, "contentLabel"):
-                    card.contentLabel.setText(tr(content))
+                    card.contentLabel.setText(self._shortcut_description(content))
             if scope == "split":
                 card_t = self._shortcut_cards["timing_mode"].get(key)
                 if card_t is not None and hasattr(card_t, "contentLabel"):
-                    card_t.contentLabel.setText(tr(tc) if tc else tr(content))
+                    card_t.contentLabel.setText(self._shortcut_description(tc or content))
                 card_e = self._shortcut_cards["edit_mode"].get(key)
                 if card_e is not None and hasattr(card_e, "contentLabel"):
-                    card_e.contentLabel.setText(tr(ec) if ec else tr(content))
+                    card_e.contentLabel.setText(self._shortcut_description(ec or content))
 
     def _on_shortcut_changed(self, changed_card: ShortcutSettingCard, new_value: str):
         """冲突检测，无冲突则通知外层保存。"""
@@ -607,7 +633,7 @@ class ShortcutSubInterface(SubSettingInterface):
                                     mode=mode_label,
                                     action=action_titles[action_key],
                                     trigger=trigger_label,
-                                    key=nk,
+                                    key=format_key_for_display(nk),
                                 ),
                                 orient=Qt.Orientation.Horizontal,
                                 isClosable=True,
@@ -623,7 +649,7 @@ class ShortcutSubInterface(SubSettingInterface):
         self._loading = True
         try:
             self._bindings = {"timing_mode": {}, "edit_mode": {}}
-            for key, _, _, _, dt, de, scope, *_ in self._SHORTCUT_ACTIONS:
+            for key, _, _, _, dt, de, scope, *_ in self._actions:
                 for mode, default in (("timing_mode", dt), ("edit_mode", de)):
                     if (mode == "edit_mode" and scope == "timing_only") or (
                         mode == "timing_mode" and scope == "edit_only"

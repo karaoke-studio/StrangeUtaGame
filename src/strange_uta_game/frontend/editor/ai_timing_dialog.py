@@ -82,6 +82,7 @@ from strange_uta_game.frontend.fluent_widgets import (
     FluentGroupBox,
     message_question,
 )
+from strange_uta_game.frontend.key_names import format_key_for_display
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
 DEFAULT_WAV2VEC2_MODEL_ID = "NextFire/mms-300m-ForcedAligner-karaoke-ja-Latn"
@@ -2198,11 +2199,12 @@ class AiTimingDialog(QDialog):
             # success 样式 + 首句明确「已写入工程、可关窗」：曾有用户把
             # 旧的警告样式 + 「尚未保存」开头误读为打轴未成功，追问
             # 是否必须 Ctrl+S 才能关窗
+            save_key = format_key_for_display("Ctrl+S")
             self.status_label.setText(
                 self.tr(
                     "完成：时间轴已写入工程，可直接关闭本窗口"
-                    "（Ctrl+S 保存落盘）"
-                )
+                    "（{save} 保存落盘）"
+                ).format(save=save_key)
             )
             self.eta_label.setText("")
             self.btn_run.setEnabled(False)
@@ -2210,10 +2212,10 @@ class AiTimingDialog(QDialog):
                 title=self.tr("AI 打轴成功"),
                 content=self.tr(
                     "时间轴已全部生成并写入当前工程，可直接关闭本窗口"
-                    "继续编辑。Ctrl+S 保存后落盘；如需恢复原时间轴，可在"
+                    "继续编辑。{save} 保存后落盘；如需恢复原时间轴，可在"
                     "工具栏撤销一次。结果仅供辅助，请人工校准；和声/重叠"
                     "人声段落务必人工复查。"
-                ),
+                ).format(save=save_key),
                 orient=Qt.Orientation.Horizontal,
                 isClosable=True,
                 position=InfoBarPosition.TOP,

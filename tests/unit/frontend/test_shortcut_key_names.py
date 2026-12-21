@@ -8,10 +8,14 @@ Windows 上 Qt 会把 ``Ctrl+Shift+3`` 解析成 Shift 后的符号键
 import sys
 
 import pytest
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
+from PyQt6.QtGui import QKeyEvent
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
-from strange_uta_game.frontend.key_names import shifted_digit_key_name
+from strange_uta_game.frontend.key_names import (
+    format_key_for_display,
+    shifted_digit_key_name,
+)
 from strange_uta_game.frontend.settings.cards import _KeyCaptureButton
 
 _CTRL_SHIFT = (
@@ -95,8 +99,7 @@ def test_insert_ruby_pause_shortcuts(key, playing, name):
     shift = Qt.KeyboardModifier.ShiftModifier
     assert _KeyCaptureButton._build_key_name(key, shift) == name
     assert EditorInterface._qt_key_to_name(None, key, shift) == name
-    editor = EditorInterface.__new__(EditorInterface)
-    assert editor._default_key_action(key, shift, playing=playing) == "insert_ruby_pause"
+    assert EditorInterface._default_key_action(name, playing=playing) == "insert_ruby_pause"
 
 
 def test_insert_ruby_pause_targets_current_checkpoint():
@@ -114,3 +117,84 @@ def test_insert_ruby_pause_targets_current_checkpoint():
     assert edits == [(0, 1, 1, "checkpoints")]
     assert sentence.characters[0].check_count == 1
     assert sentence.characters[1].ruby.parts[1].text == "^"
+
+
+def _check_mac_binding(monkeypatch, qtbot, key, modifiers, vk, expected):
+    button = _KeyCaptureButton("")
+    qtbot.addWidget(button)
+    button.click()
+    monkeypatch.setattr(sys, "platform", "darwin")
+    button.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, key, modifiers, 0, vk, 0))
+    button.keyReleaseEvent(QKeyEvent(QEvent.Type.KeyRelease, key, modifiers, 0, vk, 0))
+    assert button.get_key_with_trigger() == f"{expected}:short"
+    assert EditorInterface._qt_key_to_name(None, key, modifiers, vk, 0) == expected
+
+
+@pytest.mark.parametrize(("vk", "expected"), [(0x33, "BACKSPACE"), (0x75, "DELETE")])
+def test_mac_delete_keys_without_qt_key(monkeypatch, qtbot, vk, expected):
+    """Qt 未给出键名时，退格和向前删除仍应触发不同的编辑操作。"""
+    _check_mac_binding(
+        monkeypatch,
+        qtbot,
+        Qt.Key.Key_unknown,
+        Qt.KeyboardModifier.NoModifier,
+        vk,
+        expected,
+    )
+
+
+def test_mac_control_is_distinct_from_command_and_plain_keys(monkeypatch, qtbot):
+    control = Qt.KeyboardModifier.MetaModifier
+    command = Qt.KeyboardModifier.ControlModifier
+    _check_mac_binding(monkeypatch, qtbot, Qt.Key.Key_A, control, 0, "META+A")
+    _check_mac_binding(monkeypatch, qtbot, Qt.Key.Key_A, command, 0, "CTRL+A")
+    _check_mac_binding(
+        monkeypatch, qtbot, Qt.Key.Key_Z, control | command, 6, "CTRL+META+Z"
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "vk", "expected"),
+    [
+        (Qt.Key.Key_A, 0, "ALT+A"),
+        (Qt.Key.Key_Aring, 0, "ALT+A"),
+        (Qt.Key.Key_ssharp, 1, "ALT+S"),
+        (Qt.Key.Key_unknown, 0x2B, "ALT+COMMA"),
+    ],
+)
+def test_mac_option_bindings(monkeypatch, qtbot, key, vk, expected):
+    _check_mac_binding(
+        monkeypatch, qtbot, key, Qt.KeyboardModifier.AltModifier, vk, expected
+    )
+
+
+def test_mac_option_command_digit_uses_the_base_key(monkeypatch, qtbot):
+    modifiers = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ControlModifier
+    _check_mac_binding(
+        monkeypatch, qtbot, Qt.Key.Key_sterling, modifiers, 0x14, "CTRL+ALT+3"
+    )
+
+
+@pytest.mark.parametrize(
+    ("key", "mac", "win"),
+    [
+        ("CTRL+ALT+SHIFT+META+S", "⌃⌥⇧⌘S", "CTRL+ALT+SHIFT+META+S"),
+        ("Ctrl+Up", "⌘↑", "Ctrl+Up"),
+        ("CTRL+COMMA", "⌘,", "CTRL+,"),
+        ("ALT++", "⌥+", "ALT++"),
+        ("Backspace", "⌫", "Backspace"),
+        ("Delete", "⌦", "Delete"),
+    ],
+)
+def test_key_display_by_platform(key, mac, win):
+    assert format_key_for_display(key, platform="darwin") == mac
+    assert format_key_for_display(key, platform="win32") == win
+
+
+def test_shortcut_button_keeps_original_binding(qtbot, monkeypatch):
+    button = _KeyCaptureButton("")
+    qtbot.addWidget(button)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    button.set_key("CTRL+SHIFT+Z:long")
+    assert button.text() == "⇧⌘Z" + button.tr(" (长)")
+    assert button.get_key_with_trigger() == "CTRL+SHIFT+Z:long"

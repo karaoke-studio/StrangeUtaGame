@@ -87,7 +87,7 @@ from strange_uta_game.frontend.ui_motion import (
     DropHighlight,
     PrimaryActionButton as PrimaryPushButton,
 )
-from strange_uta_game.frontend.key_names import qt_key_to_name
+from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -342,10 +342,8 @@ class EditorInterface(QWidget):
         # 打轴按钮文字：保留按键名后缀
         if hasattr(self, "btn_tag") and self._settings_loaded:
             try:
-                actions = getattr(self, "_shortcut_actions_timing", {})
-                tag_key_raw = actions.get("tag_now", "Space") if actions else "Space"
-                tag_first = tag_key_raw.split(",")[0].split(":")[0].strip() if tag_key_raw else "Space"
-                self.btn_tag.setText(self.tr("打轴 ({key})").format(key=tag_first))
+                key = format_key_for_display(self._tag_now_button_key_name())
+                self.btn_tag.setText(self.tr("打轴 ({key})").format(key=key))
             except Exception:
                 pass
 
@@ -852,11 +850,13 @@ class EditorInterface(QWidget):
 
     @staticmethod
     def _mode_shortcut_defaults(mode_key: str) -> dict:
-        """按模式取默认键位，来源为快捷键设置页 _SHORTCUT_ACTIONS 表。
+        """按平台和模式取设置页默认键位。
 
         表中 default_timing / default_edit 两列是双模式默认键位的唯一真相源；
         打轴专属动作（delete_timestamp / tag_now 等）在编辑模式默认为空。
         """
+        import sys
+
         from strange_uta_game.frontend.settings.sub_interfaces.shortcut import (
             ShortcutSubInterface,
         )
@@ -864,7 +864,7 @@ class EditorInterface(QWidget):
         col = 4 if mode_key == "timing_mode" else 5
         return {
             row[0]: row[col]
-            for row in ShortcutSubInterface._SHORTCUT_ACTIONS
+            for row in ShortcutSubInterface.actions_for_platform(sys.platform)
             if len(row) > col
         }
 
@@ -1285,10 +1285,9 @@ class EditorInterface(QWidget):
         # 更新快捷键提示（#6：只保留 9 项核心）
         self._update_shortcut_hint(timing_actions, edit_actions)
         # #7：打轴按钮文字联动 shortcuts.timing_mode.tag_now
-        tag_key_raw = timing_actions.get("tag_now", "Space")
-        tag_first = tag_key_raw.split(",")[0].split(":")[0].strip() if tag_key_raw else "Space"
         if hasattr(self, "btn_tag"):
-            self.btn_tag.setText(self.tr("打轴 ({key})").format(key=tag_first))
+            key = format_key_for_display(self._tag_now_button_key_name())
+            self.btn_tag.setText(self.tr("打轴 ({key})").format(key=key))
         # #8：同步模式指示器（首次应用设置时刷新）
         self._update_mode_indicator()
         # 应用禁用单击跳转设置
@@ -1364,8 +1363,8 @@ class EditorInterface(QWidget):
                 first_key = key.split(",")[0].split(":")[0].strip()
                 if first_key:
                     # 用 [key] action 包裹键名，避免 "DPlay" 这类挤在一起难辨
-                    parts.append(f"[{first_key}] {label}")
-        parts.append(self.tr("Alt+→ 切换字内节奏点"))
+                    parts.append(f"[{format_key_for_display(first_key)}] {label}")
+        parts.append(self.tr("{right} 切换字内节奏点").format(right=format_key_for_display("Alt+→")))
         if hasattr(self, "lbl_shortcut_hint"):
             self.lbl_shortcut_hint.setText("  ".join(parts))
         # 缓存以便模式切换时再次调用（无需重读设置）
@@ -7126,9 +7125,7 @@ class EditorInterface(QWidget):
             playing = bool(
                 self._timing_service and self._timing_service.is_playing()
             )
-            action_short = self._default_key_action(
-                event.key(), event.modifiers(), playing=playing
-            )
+            action_short = self._default_key_action(key_upper, playing=playing)
 
         return (
             action_short == "toggle_word_join",
@@ -9441,7 +9438,7 @@ class EditorInterface(QWidget):
         action_long = self._key_map_long.get(key_upper)
         # Fallback to default key map only if settings not loaded yet
         if not self._settings_loaded and action_short is None and action_long is None:
-            action_short = self._default_key_action(key, modifiers, playing=playing)
+            action_short = self._default_key_action(key_upper, playing=playing)
 
         # tag_now / tag_now_extra 使用 press/release 语义，立即执行，不走长按检测
         if action_short in ("tag_now", "tag_now_extra") or action_long in ("tag_now", "tag_now_extra"):
@@ -9665,25 +9662,14 @@ class EditorInterface(QWidget):
     ) -> Optional[str]:
         return qt_key_to_name(key, modifiers, native_virtual_key, native_scan_code)
 
+    @classmethod
     def _default_key_action(
-        self,
-        key,
-        modifiers=Qt.KeyboardModifier.NoModifier,
-        *,
-        playing: bool = False,
+        cls, key_name: str, *, playing: bool = False
     ) -> Optional[str]:
-        """Return the current mode's default short-press action.
-
-        This path is used only before settings finish loading.  Build it from
-        the same per-mode defaults as the settings page so startup behavior
-        cannot drift from the shipped shortcut layout.
-        """
-        key_name = self._qt_key_to_name(key, modifiers)
-        if not key_name:
-            return None
+        """设置加载前，直接用已还原的键名查找当前模式的默认短按动作。"""
         mode_key = "timing_mode" if playing else "edit_mode"
         target = key_name.upper()
-        for action, raw in self._mode_shortcut_defaults(mode_key).items():
+        for action, raw in cls._mode_shortcut_defaults(mode_key).items():
             for binding in (raw or "").split(","):
                 binding = binding.strip()
                 if not binding:

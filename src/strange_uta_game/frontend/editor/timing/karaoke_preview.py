@@ -37,6 +37,7 @@ from strange_uta_game.backend.domain.graphemes import (
     truncate_graphemes,
 )
 from strange_uta_game.frontend.editor.trackpad import ScrollGesture, is_trackpad_scroll
+from strange_uta_game.frontend.key_names import format_key_for_display
 from strange_uta_game.frontend.perf_log import (
     log_elapsed,
     log_slow_method,
@@ -3900,7 +3901,9 @@ class KaraokePreview(QWidget):
             painter.setPen(theme.text_hint)
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter,
-                self.tr("请拖入sug项目或者歌词文件或ctrl+v粘贴剪贴板上的歌词文件")
+                self.tr("请拖入sug项目或者歌词文件或{paste}粘贴剪贴板上的歌词文件").format(
+                    paste=format_key_for_display("Ctrl+V")
+                )
             )
             painter.end()
             return

@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from strange_uta_game.frontend.settings.app_settings import (
+    SHORTCUT_DEFAULTS_MAC_REV,
     SHORTCUT_DEFAULTS_REV,
     AppSettings,
     SettingsProvider,
@@ -152,6 +153,7 @@ class TestSettingsProviderContract:
             "applied_dictionary_version": 999,
             # 已经完成快捷键默认值迁移（否则首次加载会写一次性标记）
             "shortcut_defaults_rev": SHORTCUT_DEFAULTS_REV,
+            "shortcut_defaults_mac_rev": SHORTCUT_DEFAULTS_MAC_REV,
         }
         s = AppSettings(provider=p)
         s.reload()

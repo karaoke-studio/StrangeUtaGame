@@ -99,15 +99,27 @@ def qt_key_to_name(
     native_scan_code: int = 0,
 ) -> str | None:
     """按配置格式组合修饰键和主键，无法识别主键时返回 None。"""
-    name = _KEY_NAMES.get(key)
     if Qt.Key.Key_A <= key <= Qt.Key.Key_Z or Qt.Key.Key_0 <= key <= Qt.Key.Key_9:
+        # Qt 已还原字母和数字时，保留当前键盘布局。
         name = chr(key)
-    if name is None:
-        name = shifted_digit_key_name(key, modifiers, native_virtual_key)
-    if name is None and native_virtual_key:
-        from strange_uta_game.frontend.macos_keymap import macos_vk_to_key_name
+    else:
+        name = _KEY_NAMES.get(key) or shifted_digit_key_name(
+            key, modifiers, native_virtual_key
+        )
+        if sys.platform == "darwin":
+            from strange_uta_game.frontend.macos_keymap import macos_vk_to_key_name
 
-        name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
+            # Option 可能把数字或字母变成符号，先用原生键码识别实际按键。
+            if modifiers & Qt.KeyboardModifier.AltModifier:
+                if native_virtual_key == 0 and key in (Qt.Key.Key_Aring, ord("å")):
+                    name = "A"
+                else:
+                    name = (
+                        macos_vk_to_key_name(native_virtual_key, native_scan_code)
+                        or name
+                    )
+            elif name is None:
+                name = macos_vk_to_key_name(native_virtual_key, native_scan_code)
     if name is None:
         return None
 
@@ -118,5 +130,47 @@ def qt_key_to_name(
         parts.append("ALT")
     if modifiers & Qt.KeyboardModifier.ShiftModifier:
         parts.append("SHIFT")
+    # Qt 把 Command 报为 Control，把物理 Control 报为 Meta。
+    if sys.platform == "darwin" and modifiers & Qt.KeyboardModifier.MetaModifier:
+        parts.append("META")
     parts.append(name)
     return "+".join(parts)
+
+
+_MAC_MODIFIERS = {"META": "⌃", "ALT": "⌥", "SHIFT": "⇧", "CTRL": "⌘"}
+_MAC_KEYS = {
+    "UP": "↑",
+    "DOWN": "↓",
+    "LEFT": "←",
+    "RIGHT": "→",
+    "BACKSPACE": "⌫",
+    "DELETE": "⌦",
+    "TAB": "⇥",
+    "ENTER": "↩",
+    "ESCAPE": "⎋",
+    "SPACE": "Space",
+    "HOME": "↖",
+    "END": "↘",
+    "PAGEUP": "⇞",
+    "PAGEDOWN": "⇟",
+    "COMMA": ",",
+}
+
+
+def format_key_for_display(key: str, *, platform: str | None = None) -> str:
+    """把单个键名或组合键格式化为界面标签，保留配置中的原始键名。"""
+    if (platform or sys.platform) != "darwin":
+        return key.replace("COMMA", ",")
+
+    modifiers = set()
+    key = key.upper()
+    while key:
+        modifier, _, rest = key.partition("+")
+        if modifier not in _MAC_MODIFIERS:
+            break
+        modifiers.add(modifier)
+        key = rest
+    prefix = "".join(
+        symbol for name, symbol in _MAC_MODIFIERS.items() if name in modifiers
+    )
+    return prefix + _MAC_KEYS.get(key, key)

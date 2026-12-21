@@ -12,6 +12,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QRect, QSize, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.key_names import format_key_for_display
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -1637,7 +1638,9 @@ class SetSingerByLineDialog(QDialog):
         layout = QVBoxLayout(self)
 
         # 提示标签
-        hint = CaptionLabel(self.tr("选择要设置演唱者的行：点击切换选择，Shift+点击范围选择，然后从下方选择演唱者，点击「应用」执行："))
+        hint = CaptionLabel(self.tr(
+            "选择要设置演唱者的行：点击切换选择，{shift}+点击范围选择，然后从下方选择演唱者，点击「应用」执行："
+        ).format(shift=format_key_for_display("Shift")))
         layout.addWidget(hint)
 
         # 行列表表格

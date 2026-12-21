@@ -75,9 +75,9 @@ def _ui_font_candidates(language_code: str) -> tuple[str, ...]:
 
     if sys.platform == "darwin":
         if is_japanese:
-            return ("Hiragino Sans", "Hiragino Kaku Gothic ProN", "YuGothic")
+            return (font_cache.system_general_family(), "Hiragino Sans", "Hiragino Kaku Gothic ProN", "YuGothic")
         if is_chinese:
-            return ("PingFang SC", "Heiti SC")
+            return (font_cache.system_general_family(), "PingFang SC", "Heiti SC")
         return ("SF Pro Text", "Helvetica Neue", "Arial")
 
     if is_japanese:

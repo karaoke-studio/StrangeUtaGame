@@ -5,12 +5,13 @@
 
 from __future__ import annotations
 
+import sys
 from typing import Optional
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent, QWheelEvent
 from strange_uta_game.frontend.font_utils import ui_font
-from strange_uta_game.frontend.key_names import qt_key_to_name
+from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
 from PyQt6.QtWidgets import QDialog, QFileDialog, QLabel, QVBoxLayout, QWidget
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
@@ -402,6 +403,16 @@ class _KeyCaptureButton(PushButton):
         self.setFont(ui_font(9))
         self.clicked.connect(self._start_listening)
 
+    def sizeHint(self) -> QSize:  # noqa: N802 - Qt virtual method
+        size = super().sizeHint()
+        if sys.platform == "darwin":
+            # 中文回退到苹方后行高更大，纯符号按钮会比“未设置”矮。
+            metrics = self.fontMetrics()
+            placeholder = metrics.size(0, self.tr("未设置")).height()
+            current = metrics.size(0, self.text()).height()
+            size.setHeight(size.height() + max(0, placeholder - current))
+        return size
+
     def _start_listening(self):
         self._listening = True
         self._original_key = self._captured_key
@@ -510,10 +521,7 @@ class _KeyCaptureButton(PushButton):
     def _update_display(self):
         if self._captured_key:
             suffix = self.tr(" (长)") if self._trigger_type == "long" else ""
-            # COMMA 是逗号键的内部占位名，显示时还原成字面 ","（组合键如
-            # "CTRL+COMMA" 也会正确显示为 "CTRL+,"）。
-            display_key = self._captured_key.replace("COMMA", ",")
-            self.setText(f"{display_key}{suffix}")
+            self.setText(f"{format_key_for_display(self._captured_key)}{suffix}")
         else:
             self.setText(self.tr("未设置"))
 

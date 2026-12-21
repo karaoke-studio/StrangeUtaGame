@@ -9,10 +9,11 @@ BACKSPACE 绑定 —— 编辑模式退格实际执行「删除时间戳」而�
 
 import json
 import re
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-from PyQt6.QtCore import Qt
+import pytest
 
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 from strange_uta_game.frontend.settings.app_settings import AppSettings
@@ -212,7 +213,7 @@ def test_shipped_config_matches_ui_table_defaults(tmp_path):
     editor_actions = set(_editor_action_names())
     for mode, col in (("timing_mode", 4), ("edit_mode", 5)):
         _, _, actions, _ = _build(settings, mode)
-        for row in ShortcutSubInterface._SHORTCUT_ACTIONS:
+        for row in ShortcutSubInterface.actions_for_platform(sys.platform):
             action, default = row[0], row[col]
             if action not in editor_actions:
                 continue
@@ -221,39 +222,15 @@ def test_shipped_config_matches_ui_table_defaults(tmp_path):
             )
 
 
-class _FallbackHarness:
-    """Call the pre-settings fallback without constructing a QWidget."""
-
-    _qt_key_to_name = EditorInterface._qt_key_to_name
-    _mode_shortcut_defaults = staticmethod(EditorInterface._mode_shortcut_defaults)
-
-
 def test_preload_fallback_uses_current_mode_defaults():
-    """预加载兜底必须与当前双模式默认键位一致，不得保留旧版 D=播放。"""
-    fallback = _FallbackHarness()
-
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_A, playing=False
-    ) == "play_pause"
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_D, playing=False
-    ) is None
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_Space, playing=False
-    ) == "add_checkpoint"
-
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_A, playing=True
-    ) == "play_pause"
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_D, playing=True
-    ) == "tag_now"
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_F, playing=True
-    ) == "tag_now"
-    assert EditorInterface._default_key_action(
-        fallback, Qt.Key.Key_Space, playing=True
-    ) == "tag_now_extra"
+    action = EditorInterface._default_key_action
+    assert action("A", playing=False) == "play_pause"
+    assert action("D", playing=False) is None
+    assert action("SPACE", playing=False) == "add_checkpoint"
+    assert action("A", playing=True) == "play_pause"
+    assert action("D", playing=True) == "tag_now"
+    assert action("F", playing=True) == "tag_now"
+    assert action("SPACE", playing=True) == "tag_now_extra"
 
 
 def test_restart_playback_shortcut_stops_before_playing():
@@ -371,3 +348,32 @@ def test_selected_checkpoints_menu_and_shortcut_clear_only_selected_chars(qapp):
             assert [ch.check_count for ch in sentence.characters] == [0, 2, 0]
     finally:
         bar.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("win32", ("CTRL+H", "CTRL+SHIFT+3", "CTRL+HOME", "CTRL+END")),
+        ("darwin", ("CTRL+SHIFT+H", "CTRL+ALT+3", "CTRL+UP", "CTRL+DOWN")),
+    ],
+)
+def test_platform_defaults_match_both_modes_and_do_not_collide(platform, expected):
+    actions = (
+        "bulk_change",
+        "analyze_rubies_selected",
+        "nav_first_line",
+        "nav_last_line",
+    )
+    rows = ShortcutSubInterface.actions_for_platform(platform)
+    for col in (4, 5):
+        defaults = {row[0]: row[col] for row in rows}
+        for action, key in zip(actions, expected):
+            assert defaults[action] == f"{key}:short"
+        assert defaults["redo"] == "CTRL+Y:short,CTRL+SHIFT+Z:short"
+        all_keys = [
+            key.upper()
+            for value in defaults.values()
+            for key in value.split(",")
+            if key
+        ]
+        assert len(all_keys) == len(set(all_keys))
