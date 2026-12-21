@@ -73,6 +73,27 @@ def windows_ui_fonts(qapp, monkeypatch):
     set_ui_language(localization.effective_code)
 
 
+def test_macos_system_font_precedes_cjk_fallbacks(qapp, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(font_utils, "sys", SimpleNamespace(platform="darwin"))
+        patch.setattr(font_cache, "system_general_family", lambda: "System UI")
+        patch.setattr(QFontDatabase, "families", lambda: [
+            "System UI", "PingFang SC", "Hiragino Sans", "Helvetica Neue"
+        ])
+        assert font_utils.ui_font_families("zh_CN") == ["System UI", "PingFang SC"]
+        assert font_utils.ui_font_families("ja_JP") == ["System UI", "Hiragino Sans"]
+        assert font_utils.ui_font_families("en_US") == ["Helvetica Neue", "System UI"]
+        try:
+            set_ui_font_override("Helvetica Neue")
+            assert font_utils.ui_font_families("zh_CN") == [
+                "Helvetica Neue", "System UI", "PingFang SC"
+            ]
+        finally:
+            set_ui_font_override("")
+    font_cache.invalidate()
+    set_ui_language(localization.effective_code)
+
+
 def test_ui_font_changes_with_language(qapp, windows_ui_fonts):
     set_ui_language("zh_CN")
     assert ui_font(10).families()[0] == "Microsoft YaHei UI"
