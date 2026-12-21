@@ -4,7 +4,7 @@
 - F2  SRT 对唱重叠行负时长钳制 + 末行音频时长收尾
 - F3  NicokaraWithRuby @Ruby 演唱者 per-char 过滤（不泄漏被过滤角色注音）
 - F5  NicokaraWithRuby 对未知演唱者 ID 与基础版同口径（归一化为默认演唱者）
-- F6  txt2ass 未打轴行不伪造 [00:00.00]、空行输出空行
+- F6  txt2ass 与 ASS 一致跳过未打轴行和空行
 - F7  损坏旧版 .sug 迁移抛 SugParseError 而非裸异常
 - F8  @Ruby 负相对时间戳不再钳成 [00:00:00]
 - F10 ASS 导出保留连词组尾部字符的注音
@@ -229,7 +229,7 @@ class TestNicokaraRubySingerFilter:
 
 class TestTxt2AssUntimedLines:
     def test_untimed_and_blank_lines(self, tmp_path):
-        """未打轴行输出纯文本、空白行输出空行，均不伪造 [00:00.00]。"""
+        """仅已打轴行生成 Dialogue。"""
         project = Project()
         singer = project.singers[0]
         project.add_sentence(Sentence.from_text("未打轴", singer.id))
@@ -239,20 +239,17 @@ class TestTxt2AssUntimedLines:
         project.add_sentence(timed)
 
         content = _export_to(str(tmp_path), ".txt", Txt2AssExporter(), project)
-        lines = content.splitlines()
-        assert "[00:00.00]" not in content, content
-        assert lines[-3:] == ["未打轴", "", "[00:12.34]测试歌词"], lines
+        assert "未打轴" not in content
+        assert content.count("Dialogue:") == 1
+        assert "测" in content
 
-    def test_untimed_whitespace_line_exports_empty(self, tmp_path):
-        """纯空白未打轴行输出真正的空行，而不是原样空白。"""
+    def test_untimed_only_keeps_skeleton(self, tmp_path):
         project = Project()
-        singer = project.singers[0]
-        project.add_sentence(Sentence.from_text("テスト", singer.id))
-        project.add_sentence(Sentence.from_text("　", singer.id))  # 全角空格行
+        project.add_sentence(Sentence.from_text("テスト", project.singers[0].id))
         content = _export_to(str(tmp_path), ".txt", Txt2AssExporter(), project)
-        lines = content.splitlines()
-        assert lines[-1] == "テスト", lines
-        assert lines[-2] == "", lines
+        assert "[Events]" in content
+        assert "Dialogue:" not in content
+        assert "テスト" not in content
 
 
 # ──────────────────────────────────────────────

@@ -172,31 +172,19 @@ class TestTXTExporter:
 class TestTxt2AssExporter:
     """测试 txt2ass 导出器"""
 
-    def test_export(self):
-        """测试 txt2ass 导出"""
+    def test_export(self, tmp_path):
         project = Project()
-        singer = project.singers[0]
-        sentence = Sentence.from_text("测试歌词", singer.id)
+        sentence = Sentence.from_text("测试歌词", project.singers[0].id)
         sentence.characters[0].add_timestamp(12345)
+        sentence.characters[1].add_timestamp(12845)
         project.add_sentence(sentence)
 
-        exporter = Txt2AssExporter()
-
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".txt", delete=False, encoding="utf-8"
-        ) as f:
-            temp_path = f.name
-
-        try:
-            exporter.export(project, temp_path)
-
-            with open(temp_path, "r", encoding="utf-8") as f:
-                content = f.read()
-
-            assert "# Format: [mm:ss.xx]Lyrics" in content
-            assert "[00:12.34]测试歌词" in content
-        finally:
-            os.unlink(temp_path)
+        Txt2AssExporter().export(project, str(tmp_path / "lyrics"))
+        ASSDirectExporter().export(project, str(tmp_path / "reference.ass"))
+        content = (tmp_path / "lyrics.txt").read_bytes()
+        assert content == (tmp_path / "reference.ass").read_bytes()
+        for marker in (b"[Script Info]", b"[V4+ Styles]", b"[Events]", b"Dialogue:"):
+            assert marker in content
 
 
 class TestASSDirectExporter:

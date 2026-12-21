@@ -1,7 +1,7 @@
 """txt2ass 与 ASS 字幕格式导出器。
 
 包含两类导出器：
-1. Txt2AssExporter: 给 txt2ass 工具用的简单 [mm:ss.xx]text 文本格式。
+1. Txt2AssExporter: 以 .txt 保存完整 ASS 内容。
 2. ASSDirectExporter: 直接生成 Aegisub 兼容的 .ass 卡拉OK字幕，
    支持 \\k 时长标签和 Aegisub 风格的注音 ({字|<かな})。
 
@@ -26,68 +26,6 @@ from typing import Dict, List, Optional, Tuple
 from strange_uta_game.messages import ui_text
 from .base import BaseExporter, ExportError
 from strange_uta_game.backend.domain import Project, Sentence
-
-
-class Txt2AssExporter(BaseExporter):
-    """txt2ass 格式导出器
-
-    导出 txt2ass 格式，用于配合外部 txt2ass 工具生成 ASS。
-    格式简单：每行 [mm:ss.xx]Lyrics
-    """
-
-    @property
-    def name(self) -> str:
-        return "txt2ass"
-
-    @property
-    def description(self) -> str:
-        return ui_text("用于生成 ASS 字幕的格式")
-
-    @property
-    def file_extension(self) -> str:
-        return ".txt"
-
-    @property
-    def file_filter(self) -> str:
-        return ui_text("txt2ass 文件 (*.txt)")
-
-    def export(self, project: Project, file_path: str) -> None:
-        """导出为 txt2ass 格式"""
-        self._validate_project(project)
-
-        lines: List[str] = []
-
-        # 标题信息（注释）
-        if project.metadata:
-            if project.metadata.title:
-                lines.append(f"# Title: {project.metadata.title}")
-            if project.metadata.artist:
-                lines.append(f"# Artist: {project.metadata.artist}")
-
-        lines.append("# Format: [mm:ss.xx]Lyrics")
-        lines.append("")
-
-        for sentence in project.sentences:
-            # 空行（用户排版意图）输出空行保留排版；不再因 line_text 为空被吞掉
-            lines.append(self._export_sentence(sentence))
-
-        try:
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write("\n".join(lines))
-        except Exception as e:
-            raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
-
-    def _export_sentence(self, sentence: Sentence) -> str:
-        """导出一行歌词
-
-        未打轴行不伪造 [00:00.00]（否则所有未打轴行重叠在时间轴 0:00
-        处）：有文本时输出纯文本；空白行输出空行保留用户排版。
-        """
-        if not sentence.has_timetags or sentence.global_timing_start_ms is None:
-            return sentence.text if sentence.text.strip() else ""
-
-        time_str = self._format_timestamp(sentence.global_timing_start_ms, "lrc")
-        return f"{time_str}{sentence.text}"
 
 
 # ──────────────────────────────────────────────
@@ -582,3 +520,23 @@ class ASSDirectExporter(BaseExporter):
         text = text.replace("\\", "\\\\")
         text = text.replace("{", "\\{").replace("}", "\\}")
         return text
+
+
+class Txt2AssExporter(ASSDirectExporter):
+    """以 .txt 保存完整 ASS 内容。"""
+
+    @property
+    def name(self) -> str:
+        return "txt2ass"
+
+    @property
+    def description(self) -> str:
+        return ui_text("用于生成 ASS 字幕的格式")
+
+    @property
+    def file_extension(self) -> str:
+        return ".txt"
+
+    @property
+    def file_filter(self) -> str:
+        return ui_text("txt2ass 文件 (*.txt)")
