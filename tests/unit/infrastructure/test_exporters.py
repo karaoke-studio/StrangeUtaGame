@@ -179,12 +179,13 @@ class TestTxt2AssExporter:
         sentence.characters[1].add_timestamp(12845)
         project.add_sentence(sentence)
 
-        Txt2AssExporter().export(project, str(tmp_path / "lyrics"))
-        ASSDirectExporter().export(project, str(tmp_path / "reference.ass"))
-        content = (tmp_path / "lyrics.txt").read_bytes()
-        assert content == (tmp_path / "reference.ass").read_bytes()
-        for marker in (b"[Script Info]", b"[V4+ Styles]", b"[Events]", b"Dialogue:"):
-            assert marker in content
+        exporter = get_exporter_by_name("txt2ass")
+        assert isinstance(exporter, Txt2AssExporter)
+        assert exporter.file_extension == ".kra" and "*.kra" in exporter.file_filter
+        exporter.export(project, str(tmp_path / "lyrics"))
+        assert (tmp_path / "lyrics.kra").read_bytes() == (
+            "[00:12:34]测[00:12:84]试歌词\r\n".encode("utf-8")
+        )
 
 
 class TestASSDirectExporter:

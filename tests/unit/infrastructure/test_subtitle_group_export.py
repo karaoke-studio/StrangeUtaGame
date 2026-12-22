@@ -54,7 +54,7 @@ def test_direct_export_filters_by_character_without_mutating(duet, tmp_path, exp
         assert "Vocal" + excluded.upper() not in text
         for reading in (("ゆう", "ほし") if included == "a" else ("あさ", "つき")):
             assert reading not in text
-        if exporter.name not in ("ASS", "txt2ass"):
+        if exporter.name != "ASS":
             assert ("青" if included == "a" else "赤") in text
         assert duet == original
 
@@ -68,9 +68,16 @@ def test_filtered_tail_does_not_use_midline_pause_as_line_end(duet, tmp_path, na
     assert result.success, result.error_message
     text = path.read_text(encoding="utf-8")
     # 末字属于 B。A 的最后一拍是 3000 + 全局偏移 75 + 软件补偿 55。
-    if name in ("ASS", "txt2ass"):
+    if name == "ASS":
         assert "0:00:00.93,0:00:03.83,Default,VocalA," in text
         assert r"{\k50}月|<つき" in text
+    elif name == "txt2ass":
+        assert text.splitlines() == [
+            "[00:01:13]朝[00:01:13]([00:01:13]あさ[00:01:83])[00:01:83]"
+            "[00:03:13]月[00:03:13]([00:03:13]つき[00:03:13])[00:03:13]",
+            "",
+            "青",
+        ]
     else:
         assert "00:03.13" in text
         assert "00:01.83" not in text

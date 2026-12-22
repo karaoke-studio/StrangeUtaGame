@@ -616,12 +616,110 @@ class LRCParser(LyricParser):
 
 
 class KRAParser(LRCParser):
-    """KRA 格式解析器
+    """识别 RhythmicaLyrics 的 txt2ass 用 KRA，普通 KRA 沿用 LRC 解析。
 
-    KRA 格式与 LRC 完全相同，只是文件扩展名不同。
+    [s]昨日[s]([s]きのう[e])[e] 中，括号两侧的同值标签只是注音边界。
+    最后的 [e] 同时是下一段的起点，或本段的释放点。
     """
 
-    pass
+    _TAG = re.compile(r"\[(\d{2,}:\d{2}:\d{2})\]")
+
+    @classmethod
+    def _segments(cls, line: str) -> Tuple[str, List[Tuple[str, str]]]:
+        """返回行首无轴文本，以及每个标签和紧随其后的原文（含空格）。"""
+        fields = cls._TAG.split(line)
+        return fields[0], list(zip(fields[1::2], fields[2::2]))
+
+    @staticmethod
+    def _has_ruby(segments: List[Tuple[str, str]], i: int) -> bool:
+        if i + 4 >= len(segments):
+            return False
+        start, base = segments[i]
+        return (
+            bool(base)
+            and segments[i + 1] == (start, "(")
+            and segments[i + 2][0] == start
+            and bool(segments[i + 2][1])
+            and segments[i + 3] == (segments[i + 4][0], ")")
+        )
+
+    @classmethod
+    def is_txt2ass(cls, content: str, *, kra_file: bool = False) -> bool:
+        """粘贴时只认完整注音结构；无注音的冒号时间轴需 .kra 扩展名消歧。"""
+        if not kra_file and "]([" not in content:
+            return False
+        if re.search(r"【sv\d+】|^@(?:Ruby\d*|Emoji)=", content, re.MULTILINE):
+            return False
+        for line in content.splitlines():
+            if "]([" in line:
+                _, segments = cls._segments(line)
+                if any(cls._has_ruby(segments, i) for i in range(len(segments))):
+                    return True
+        return bool(
+            kra_file
+            and cls._TAG.search(content)
+            and not cls.ENHANCED_TAG_PATTERN.search(content)
+            and not re.search(r"^\[[a-zA-Z]+:", content, re.MULTILINE)
+        )
+
+    def parse(self, content: str) -> List[ParsedLine]:
+        content = content.lstrip("\ufeff")
+        if not self.is_txt2ass(content, kra_file=True):
+            return super().parse(content)
+        return [
+            self._parse_txt2ass_line(line)
+            for line in content.splitlines()
+            if not self.ID_TAG_PATTERN.fullmatch(line)
+        ]
+
+    def _parse_txt2ass_line(self, line: str) -> ParsedLine:
+        from .inline_format import parse_timestamp
+
+        prefix, segments = self._segments(line)
+        if not segments:
+            return ParsedLine(text=prefix, timetags=[])
+
+        chars = list(prefix)
+        parsed = ParsedLine(text="", timetags=[], line_end_bind_last=True)
+        i = 0
+        while i < len(segments):
+            stamp, text = segments[i]
+            ms = parse_timestamp(stamp)
+            if not text:
+                # [s]あ[e][t]い 为句中停顿；行尾的孤立标签则结束整行。
+                if chars:
+                    if i + 1 == len(segments):
+                        parsed.line_end_ts = ms
+                    else:
+                        parsed.gap_pause_map[len(chars) - 1] = ms
+                i += 1
+                continue
+
+            index = len(chars)
+            chars.extend(text)
+            parsed.timetags.append((index, ms))
+            if self._has_ruby(segments, i):
+                parsed.ruby_map[index] = ([segments[i + 2][1]], len(text))
+                i += 4  # 保留右括号后的标签，交给下一轮消费。
+                # RL 在注音与下一拍之间有无轴文字时，会提前复制下一拍的
+                # 标签来闭合括号。例如 [e])[e]」[e] 的 」 没有独立节奏点。
+                end, suffix = segments[i]
+                if (
+                    suffix
+                    and i + 1 < len(segments)
+                    and segments[i + 1][0] == end
+                    and not self._has_ruby(segments, i)
+                ):
+                    chars.extend(suffix)
+                    i += 1
+            else:
+                i += 1
+
+        # 一个标签只产生一拍。连词尾字、英文词尾和标点仍可独立承载释放点。
+        parsed.text = "".join(chars)
+        starts = {index for index, _ in parsed.timetags}
+        parsed.check_count_map = {i: 0 for i in range(len(chars)) if i not in starts}
+        return parsed
 
 
 UTATEN_RUBY_MARKER = "[tool:utaten-ruby]"
@@ -743,11 +841,11 @@ class NicokaraParser:
         # 检查 @Ruby 或 @Emoji 元数据（编号可省略）
         if re.search(r"^@(Ruby\d*|Emoji)=", content, re.MULTILINE):
             return True
-        # 检查 [MM:SS:CC] 冒号分隔的时间戳（Nicokara 特有）
+        # 冒号时间戳也用于 txt2ass，完整的括号注音可将两者区分开。
         if re.search(r"\[\d{1,2}:\d{2}:\d{2}\]", content):
             # 排除内联格式 [N|MM:SS:CC]
             if not re.search(r"\[\d+\|\d{2}:\d{2}:\d{2}\]", content):
-                return True
+                return not KRAParser.is_txt2ass(content)
         return False
 
     def parse(self, content: str) -> NicokaraParseResult:

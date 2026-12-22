@@ -2788,8 +2788,8 @@ After installation you do not need to set Japanese as the display language or ad
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="539" />
-        <source>txt2ass 文件 (*.txt)</source>
-        <translation>txt2ass files (*.txt)</translation>
+        <source>txt2ass 文件 (*.kra)</source>
+        <translation>txt2ass files (*.kra)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="100" />

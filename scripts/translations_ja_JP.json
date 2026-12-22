@@ -2099,7 +2099,7 @@
   "导出范围内没有歌词行": "書き出し範囲に歌詞行がありません",
   "写入 TTML 文件失败: {exc}": "TTML ファイルに書き込めませんでした：{exc}",
   "用于生成 ASS 字幕的格式": "ASS 字幕の生成に使う形式",
-  "txt2ass 文件 (*.txt)": "txt2ass ファイル (*.txt)",
+  "txt2ass 文件 (*.kra)": "txt2ass ファイル (*.kra)",
   "ASS 字幕格式（Advanced SubStation Alpha）": "ASS 字幕形式（Advanced SubStation Alpha）",
   "ASS 字幕文件 (*.ass)": "ASS 字幕ファイル (*.ass)",
   "纯文本时间标签格式": "プレーンテキストのタイムタグ形式",

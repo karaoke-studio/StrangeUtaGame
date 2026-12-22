@@ -2013,7 +2013,7 @@
   "token 分区未覆盖全部 token：结束于 {expected_lo}，期望 {n}": "token partitions do not cover all tokens: end at {expected_lo}, expected {n}",
   "token 索引 {index} 超出范围": "token index {index} is out of range",
   "token_hi {token_hi} 越界（共 {n}）": "token_hi {token_hi} is out of range (of {n})",
-  "txt2ass 文件 (*.txt)": "txt2ass files (*.txt)",
+  "txt2ass 文件 (*.kra)": "txt2ass files (*.kra)",
   "worker 期望首条消息为 align": "worker expected the first message to be align",
   "worker 未收到任务指令": "worker received no task instruction",
   "{cand_url}: 下载校验失败": "{cand_url}: download verification failed",
