@@ -10,10 +10,10 @@ from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     sentences_to_inline_text,
 )
 
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 
 
-class InlineExporter(BaseExporter):
+class InlineExporter(FilteredProjectExporter):
     """RL 编辑模式格式导出器
 
     将项目导出为 RhythmicaLyrics 编辑模式的内联文本格式。
@@ -36,11 +36,8 @@ class InlineExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("RL 编辑模式文本 (*.txt)")
 
-    def export(self, project: Project, file_path: str) -> None:
+    def _write(self, project: Project, file_path: str) -> None:
         """导出为 RL 编辑模式格式"""
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
-
         try:
             content = sentences_to_inline_text(project.sentences)
             with open(file_path, "w", encoding="utf-8") as f:

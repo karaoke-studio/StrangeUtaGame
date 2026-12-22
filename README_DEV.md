@@ -50,7 +50,7 @@
 
 ### 📁 文件支持
 - **多格式导入**：LRC（逐行/逐字/增强型）、ASS、SRT、TXT、KRA、Nicokara
-- **多格式导出（11 种）**：LRC×3、KRA、TXT、SRT、txt2ass、ASS、Nicokara、Nicokara(带注音)、RL 内联
+- **多格式导出（14 种）** 包括 LRC×3、KRA、TXT、SRT、txt2ass、ASS、Nicokara、Nicokara（带注音）、RL 内联、春日向注音、Kirakara 和 TTML。所有导出器都接受 `singer_ids` 筛选单个文件的内容，导出页和快捷导出共用项目的 `axis_groups` 拆分文件。
 - **项目格式**：.sug JSON 格式（`CURRENT_VERSION="0.3.0"`），支持版本迁移
 - **自动保存 + 闪退恢复**：默认每 5 分钟落盘 `.sug.temp` 到 `.cache/`，启动检测并询问恢复
 

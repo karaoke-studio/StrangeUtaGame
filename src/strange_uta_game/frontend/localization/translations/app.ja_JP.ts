@@ -2276,49 +2276,49 @@
 <context>
     <name>AxisGroupDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="524" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="523" />
         <source>分组名不能为空</source>
         <translation>グループ名を空にすることはできません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="532" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="531" />
         <source>分组名不能重复</source>
         <translation>グループ名を重複させることはできません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="427" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="426" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="533" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="532" />
         <source>存在重复的分组名：{names}</source>
         <translation>重複するグループ名があります：{names}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="525" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="381" />
+        <source>所有导出格式共用分组。只有一组时保留原文件名，多组时每组导出一个文件，文件名追加「_组名」。
+同一演唱者可加入多组。组内不勾选任何人时，导出全部演唱者。</source>
+        <translation>すべての書き出し形式でグループ設定を共有します。1 グループなら元のファイル名を使い、複数ならファイル名に「_グループ名」を付けて個別に書き出します。
+同じ歌手を複数のグループに入れられます。誰も選ばない場合は全員が対象になります。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="524" />
         <source>每个分组都需要填写组名（按组导出时用作文件名后缀）。</source>
         <translation>各グループに名前を入力してください（グループ別書き出しでファイル名の接尾辞に使われます）。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="381" />
-        <source>每组对应一个轴文件：按组导出时文件名追加「_组名」，主分组的文件携带完整标签信息。
-同一演唱者可同时进入多组；不勾选任何演唱者的组 = 包含全部演唱者。</source>
-        <translation>各グループが 1 つの軸ファイルに対応します。グループ別書き出し時、ファイル名に「_グループ名」が付加され、メイングループのファイルには完全なタグ情報が含まれます。
-同じ歌手は複数のグループに同時に入れられます。歌手を 1 人もチェックしないグループは全員を含みます。</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="404" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="403" />
         <source>添加分组</source>
         <translation>グループを追加</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="425" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="424" />
         <source>确认</source>
         <translation>確認</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="488" />
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="487" />
         <source>轴{n}</source>
         <translation>トラック{n}</translation>
     </message>
@@ -2336,18 +2336,18 @@
         <translation> など計 {pending_units} か所</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="326" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="365" />
         <source> 等{total}行</source>
         <translation> など計 {total} 行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="408" />
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="409" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="447" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="448" />
         <source>...还有 {remaining} 个</source>
         <translation>…ほか {remaining} 件</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="382" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="421" />
         <source>...还有 {remaining} 个不匹配</source>
         <translation>…ほかに {remaining} 件の不一致があります</translation>
     </message>
@@ -2383,12 +2383,12 @@
         <translation>AMLL メタデータ {key_name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="128" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="66" />
         <source>ASS 字幕文件 (*.ass)</source>
         <translation>ASS 字幕ファイル (*.ass)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="120" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="58" />
         <source>ASS 字幕格式（Advanced SubStation Alpha）</source>
         <translation>ASS 字幕形式（Advanced SubStation Alpha）</translation>
     </message>
@@ -2505,7 +2505,7 @@
         <translation>JSON の解析に失敗しました: {error}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="235" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="220" />
         <source>KRA 卡拉 OK 文件 (*.kra)</source>
         <translation>KRA カラオケファイル (*.kra)</translation>
     </message>
@@ -2535,12 +2535,12 @@
         <translation>LRC (拡張)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="176" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="161" />
         <source>LRC (逐字)</source>
         <translation>LRC (字単位)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="148" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="133" />
         <source>LRC (逐行)</source>
         <translation>LRC (行単位)</translation>
     </message>
@@ -2550,12 +2550,12 @@
         <translation>LRC 歌詞ファイル (*.lrc)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="180" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="165" />
         <source>LRC 逐字格式，每个字符一个时间标签</source>
         <translation>文字単位の LRC 形式。各文字にタイムタグを 1 つ付けます</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="152" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="137" />
         <source>LRC 逐行格式，每行一个时间标签</source>
         <translation>行単位の LRC 形式。各行にタイムタグを 1 つ付けます</translation>
     </message>
@@ -2575,7 +2575,7 @@
         <translation>MMS_FA モデルの準備ができました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="408" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="392" />
         <source>Nicokara (带注音)</source>
         <translation>Nicokara (ルビ付き)</translation>
     </message>
@@ -2590,7 +2590,7 @@
         <translation>Nicokara の文字単位 LRC 形式（ニコカラメーカー用）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="412" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="396" />
         <source>Nicokara 逐字 LRC 格式（含 @Ruby 注音标签）</source>
         <translation>Nicokara の文字単位 LRC 形式（@Ruby タグ付き）</translation>
     </message>
@@ -2788,7 +2788,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>token_hi（{token_hi}）が範囲外です（全 {n} トークン）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="52" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="539" />
         <source>txt2ass 文件 (*.txt)</source>
         <translation>txt2ass ファイル (*.txt)</translation>
     </message>
@@ -2808,8 +2808,8 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>{cand_url}：ダウンロードしたファイルの検証に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="404" />
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="405" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="443" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="444" />
         <source>{label} 拆分=[{parts}]</source>
         <translation>{label} 分割=[{parts}]</translation>
     </message>
@@ -3004,13 +3004,12 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>TTML ファイルに書き込めませんでした：{exc}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="82" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="79" />
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="189" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="611" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/srt_exporter.py" line="88" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="78" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="152" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt_exporter.py" line="83" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/nicokara_exporter.py" line="595" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/srt_exporter.py" line="85" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="87" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt_exporter.py" line="80" />
         <source>写入文件失败: {e}</source>
         <translation>ファイルに書き込めませんでした：{e}</translation>
     </message>
@@ -3206,7 +3205,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>プロトコルメッセージに type フィールドがありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="227" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/lrc_exporter.py" line="212" />
         <source>卡拉 OK 专用格式（同 LRC）</source>
         <translation>カラオケ専用形式（LRC と同じ）</translation>
     </message>
@@ -3253,7 +3252,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>行 ID を空にすることはできません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="295" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="334" />
         <source>只有 {completed_lines}/{total_lines} 行完成打轴</source>
         <translation>タイミング設定が完了しているのは全 {total_lines} 行中 {completed_lines} 行です</translation>
     </message>
@@ -3540,32 +3539,33 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>歌詞を読み込めませんでした：{e}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_romaji_exporter.py" line="333" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_romaji_exporter.py" line="314" />
         <source>导出 Kirakara 格式失败: {exc}</source>
         <translation>Kirakara 形式で書き出せませんでした：{exc}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="49" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/inline_exporter.py" line="46" />
         <source>导出 RL 编辑模式格式失败: {e}</source>
         <translation>RL 編集モード形式で書き出せませんでした：{e}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="250" />
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="259" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="253" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="262" />
         <source>导出失败: {e}</source>
         <translation>書き出しに失敗しました：{e}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="240" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="243" />
         <source>导出完成</source>
         <translation>書き出しが完了しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="45" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/kasugamuki_exporter.py" line="43" />
         <source>导出春日向注音格式失败: {e}</source>
         <translation>春日向のルビ形式で書き出せませんでした：{e}</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="220" />
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/ttml_exporter.py" line="410" />
         <source>导出范围内没有歌词行</source>
         <translation>書き出し範囲に歌詞行がありません</translation>
@@ -3662,7 +3662,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>ベース環境の分割ファイル {number}/{total} </translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="181" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="184" />
         <source>开始导出为 {name} 格式...</source>
         <translation>{name} 形式で書き出しています…</translation>
     </message>
@@ -3939,8 +3939,8 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>プロジェクト未読み込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="324" />
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="326" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="363" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="365" />
         <source>未打轴行: </source>
         <translation>タイミング未設定の行：</translation>
     </message>
@@ -4004,7 +4004,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>不明なエラー</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="263" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="266" />
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="102" />
         <location filename="src/strange_uta_game/backend/application/project_service.py" line="133" />
         <source>未知错误: {e}</source>
@@ -4268,7 +4268,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>保存するプロジェクトがありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="287" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="326" />
         <source>没有时间标签，导出的歌词将没有时间信息</source>
         <translation>タイムタグがないため、出力される歌詞に時間情報は含まれません</translation>
     </message>
@@ -4366,7 +4366,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>既存の実行環境は CPU 版（torch {torch_ver}）です。この端末は CUDA の要件を満たすため、CUDA 版をダウンロードし直します。旧環境を手動で削除する必要はありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="44" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="531" />
         <source>用于生成 ASS 字幕的格式</source>
         <translation>ASS 字幕の生成に使う形式</translation>
     </message>
@@ -4436,7 +4436,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>{line} 行目に自動で読みを付けられませんでした：{error}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="318" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="357" />
         <source>第{line}行「{text}」</source>
         <translation>{line} 行目「{text}」</translation>
     </message>
@@ -4550,12 +4550,12 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>仮想環境の作成後に python.exe が見つかりませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="390" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="429" />
         <source>行 {line} 字符 '{char}': check_count={cc}</source>
         <translation>{line} 行目の文字「{char}」：check_count={cc}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="372" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="411" />
         <source>行 {line} 字符 '{char}': check_count={check_count} ruby_parts={count} 注音='{ruby}' 拆分=[{parts_str}]</source>
         <translation>{line} 行目の文字「{char}」：check_count={check_count}、ruby_parts={count}、ルビ='{ruby}'、分割=[{parts_str}]</translation>
     </message>
@@ -4785,8 +4785,8 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>プロジェクト ID を空にすることはできません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="278" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="72" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="317" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="109" />
         <source>项目为空</source>
         <translation>プロジェクトが空です</translation>
     </message>
@@ -4796,8 +4796,8 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>プロジェクトデータの解析に失敗しました: {error}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/backend/application/export_service.py" line="282" />
-        <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="75" />
+        <location filename="src/strange_uta_game/backend/application/export_service.py" line="321" />
+        <location filename="src/strange_uta_game/backend/infrastructure/exporters/base.py" line="112" />
         <source>项目没有歌词行</source>
         <translation>プロジェクトに歌詞行がありません</translation>
     </message>
@@ -6121,11 +6121,6 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>AIタイミングの初期化に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1361" />
-        <source>{right} 切换字内节奏点</source>
-        <translation>{right} 文字内のリズム点を切替</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6222" />
         <source>BPM 自动识别</source>
         <translation>BPM を自動検出</translation>
@@ -6166,6 +6161,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4467" />
         <source>{n} 处因缺时间戳、间隔无效或早于 0 秒而跳过。</source>
         <translation>タイムスタンプの欠落、無効な間隔、または 0 秒より前になるため、{n} 件をスキップしました。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1361" />
+        <source>{right} 切换字内节奏点</source>
+        <translation>{right} 文字内のリズム点を切替</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="5449" />
@@ -6619,15 +6619,9 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>常時スクロール</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9298" />
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9358" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9230" />
         <source>导出失败</source>
         <translation>書き出しに失敗しました</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9348" />
-        <source>导出成功</source>
-        <translation>書き出しました</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="346" />
@@ -6853,7 +6847,7 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>タイムスタンプ微調整</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9328" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9261" />
         <source>快捷导出</source>
         <translation>クイック書き出し</translation>
     </message>
@@ -7194,14 +7188,9 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>ガイド符は挿入されませんでした</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9299" />
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9231" />
         <source>未知的导出格式: {fmt}</source>
         <translation>未知の書き出し形式: {fmt}</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="9359" />
-        <source>未知错误</source>
-        <translation>不明なエラー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="3540" />
@@ -8222,145 +8211,145 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>ExportInterface</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1370" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1514" />
         <source>
 ...另 {n} 处</source>
         <translation>
 ...他 {n} 件</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="396" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="629" />
         <source>-&gt;每行行首都插入演唱者</source>
         <translation>-&gt;各行頭に歌手を挿入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1500" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="200" />
         <source>...另 {n} 个文件</source>
         <translation>...他 {n} 個のファイル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="528" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="757" />
         <source>LRC (增强型)</source>
         <translation>LRC (拡張)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="530" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="759" />
         <source>LRC (逐字)</source>
         <translation>LRC (字単位)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="529" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="758" />
         <source>LRC (逐行)</source>
         <translation>LRC (行単位)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="531" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="760" />
         <source>Nicokara (带注音)</source>
         <translation>Nicokara (ルビ付き)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="348" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="578" />
         <source>Nicokara 标签设置...</source>
         <translation>Nicokara タグ設定...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="532" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="761" />
         <source>RL 编辑模式</source>
         <translation>RL 編集モード</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="527" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="756" />
         <source>TTML（Beta）</source>
         <translation>TTML（ベータ版）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="409" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="642" />
         <source>为每位演唱者配置 @Emoji 分色标签，配置后自动写入 Nicokara 标签的自定义字段</source>
         <translation>歌手ごとに @Emoji 色分けタグを設定。設定後は Nicokara タグのカスタムフィールドに自動書き込み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="940" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1131" />
         <source>主·</source>
         <translation>メイン・</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1052" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1243" />
         <source>主分组</source>
         <translation>メイングループ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1376" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1520" />
         <source>仍有导唱待办未处理</source>
         <translation>ガイド符の未処理項目があります</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1506" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="201" />
         <source>以下文件已存在：
 {files}</source>
         <translation>以下のファイルが既に存在します：
 {files}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="378" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="608" />
         <source>修改分组...</source>
         <translation>グループを編集...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="939" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1130" />
         <source>全部</source>
         <translation>全員</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="942" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1133" />
         <source>共 {n} 组：{parts}</source>
         <translation>全 {n} グループ：{parts}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1626" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="225" />
         <source>准备中...</source>
         <translation>準備中...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="407" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="640" />
         <source>分色标签设置助手...</source>
         <translation>色分けタグ設定ヘルパー...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="334" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="564" />
         <source>分页设置助手...</source>
         <translation>ページ区切り設定...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="314" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="544" />
         <source>勾选时输出假名与罗马音双注音；不勾选时仅输出假名注音</source>
         <translation>有効にすると仮名とローマ字の両方のルビを出力し、無効にすると仮名ルビのみを出力します</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="609" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1382" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1510" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1525" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="205" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="839" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1428" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1526" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="203" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1652" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="439" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1656" />
         <source>取消导出</source>
         <translation>書き出しをキャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="608" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="838" />
         <source>启用</source>
         <translation>有効</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="602" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="832" />
         <source>启用 Kirakara 自动分页</source>
         <translation>Kirakara の自動ページ区切りを有効にする</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="603" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="833" />
         <source>启用本功能后，导出时将会把歌词中的空行视为分页并添加对应分页标签。
 请确认歌词中的空行位置无误。
 确定要继续启用吗？</source>
@@ -8369,300 +8358,310 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 有効にしますか？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="677" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="907" />
         <source>多 KRL 导出暂不支持自动分页</source>
         <translation>複数の KRL ファイルへの書き出しでは自動ページ区切りを利用できません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1477" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="164" />
         <source>多个分组的导出文件名相同：{filename}
 请修改轴分组名称后重试</source>
         <translation>複数のグループで出力ファイル名が重複しています：{filename}
 タイミンググループの名前を変更してからやり直してください。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1414" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1558" />
         <source>字符</source>
         <translation>文字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="218" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="430" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1674" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="448" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="662" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1653" />
         <source>导出</source>
         <translation>書き出し</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1729" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="290" />
         <source>导出失败</source>
         <translation>書き出しに失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1702" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="264" />
         <source>导出失败（成功 {n} / 失败 {m}）</source>
         <translation>書き出しに失敗しました（成功 {n} 件 / 失敗 {m} 件）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="356" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="586" />
         <source>导出字幕分组</source>
         <translation>字幕グループ書き出し</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1717" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="279" />
         <source>导出已取消，未写入任何文件</source>
         <translation>書き出しをキャンセルしました。ファイルは作成されていません。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1689" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="251" />
         <source>导出成功</source>
         <translation>書き出しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1390" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1534" />
         <source>导出提醒</source>
         <translation>書き出し通知</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1476" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="163" />
         <source>导出文件名冲突</source>
         <translation>出力ファイル名が重複しています</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="713" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="938" />
         <source>导出时，当演唱者发生变化，在字符前自动插入【@演唱者名】标签</source>
         <translation>エクスポート時に歌手が変わると、文字の前に【@歌手名】タグを自動挿入します</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="392" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="723" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="625" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="948" />
         <source>导出时，当演唱者发生变化，在字符前自动插入演唱者名称标签</source>
         <translation>書き出し時、歌手が切り替わった文字の前に歌手名タグを自動挿入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="312" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="542" />
         <source>导出罗马音</source>
         <translation>ローマ字を出力</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="249" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="479" />
         <source>导出设置</source>
         <translation>書き出し設定</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="221" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="451" />
         <source>将项目导出为多种歌词格式</source>
         <translation>プロジェクトをさまざまな歌詞形式で書き出し</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1716" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="278" />
         <source>已取消</source>
         <translation>キャンセル済み</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="381" />
-        <source>打开导出字幕分组编辑器：按组勾选演唱者（分色）、命名分组、指定主分组。存在 1 个以上分组时，导出将按组拆分为多个文件（文件名追加 _分组名）；主分组的文件携带完整标签信息</source>
-        <translation>字幕グループ書き出しエディタを開きます。グループごとに歌手（色分け）にチェックを入れ、グループ名を付け、メイングループを指定します。グループが 2 つ以上ある場合、書き出しはグループごとに複数ファイルへ分割されます（ファイル名に _グループ名 を追加）。メイングループのファイルに完全なタグ情報が含まれます</translation>
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="611" />
+        <source>所有格式共用此分组。单组只筛选演唱者，多组分别导出并在文件名后追加「_组名」。</source>
+        <translation>すべての形式でグループ設定を共有します。1 グループの場合は歌手の絞り込みのみ、複数の場合はファイル名に「_グループ名」を付けてグループごとに書き出します。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="444" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="676" />
         <source>把项目送往宿主的下一步；已配置导出字幕分组时，宿主按分组拆分多个轴</source>
         <translation>プロジェクトをホストの次ステップへ送ります。字幕グループが設定されている場合、ホストはグループごとに複数の軸へ分割します</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="710" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="935" />
         <source>插入【@演唱者名】标签</source>
         <translation>【@歌手名】タグを挿入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="390" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="720" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="623" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="945" />
         <source>插入【演唱者名】标签</source>
         <translation>【歌手名】タグを挿入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="791" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1003" />
         <source>数据刷新异常</source>
         <translation>データの更新に失敗しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="301" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="531" />
         <source>文件名（不含扩展名）</source>
         <translation>ファイル名（拡張子なし）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1505" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1520" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="204" />
         <source>文件已存在</source>
         <translation>ファイルが既に存在します</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1521" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="195" />
         <source>文件已存在：
 {filename}</source>
         <translation>ファイルが既に存在します：
 {filename}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1203" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1254" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1337" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1388" />
         <source>无演唱者</source>
         <translation>歌手なし</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1185" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1241" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1300" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1320" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1319" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1375" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1449" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1469" />
         <source>无项目</source>
         <translation>プロジェクトなし</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="533" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="762" />
         <source>春日向注音</source>
         <translation>春日向ルビ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1523" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="196" />
         <source>是否覆盖该文件？</source>
         <translation>このファイルを上書きしますか？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1508" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="202" />
         <source>是否覆盖这些文件？</source>
         <translation>これらのファイルを上書きしますか？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="951" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="995" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1142" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1186" />
         <source>未入组（不进入任何轴）：{names}</source>
         <translation>未所属（どの軸にも入りません）：{names}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="928" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="977" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1119" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1168" />
         <source>未分组：导出全部演唱者</source>
         <translation>未グループ：すべての歌手を書き出します</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="934" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1067" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1125" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1258" />
         <source>未知</source>
         <translation>不明</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1699" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="261" />
         <source>未知错误</source>
         <translation>不明なエラー</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1333" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1482" />
         <source>未选择格式</source>
         <translation>形式が選択されていません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="331" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="561" />
         <source>根据空行自动添加分页标签</source>
         <translation>空行に基づいてページ区切りタグを自動追加</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1626" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="225" />
         <source>正在导出</source>
         <translation>書き出しています</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="716" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="941" />
         <source>每一行开头都插入【@演唱者名】标签（需先启用演唱者标签）</source>
         <translation>各行の先頭に【@歌手名】タグを挿入します（歌手タグを先に有効にしてください）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="398" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="726" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="631" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="951" />
         <source>每一行开头都插入演唱者名称标签（需先启用「插入【演唱者名】标签」）</source>
         <translation>各行頭に歌手名タグを挿入（「【歌手名】タグを挿入」を先に有効化してください）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1413" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1557" />
         <source>注音按{mode}均分</source>
         <translation>ルビを{mode}で均等に分割</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="294" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="524" />
         <source>浏览...</source>
         <translation>参照...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1366" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="616" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1425" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1427" />
+        <source>清除分组</source>
+        <translation>グループを解除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1426" />
+        <source>确定清除本项目的所有字幕分组吗？清除后，每种格式都将导出一个包含全部演唱者的文件。</source>
+        <translation>このプロジェクトの字幕グループをすべて解除しますか？解除すると、どの形式でも全員の歌詞を 1 つのファイルに書き出します。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1510" />
         <source>第 {line} 行 第 {char} 字</source>
         <translation>{line} 行目 {char} 文字目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1381" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1525" />
         <source>继续导出</source>
         <translation>書き出しを続行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1509" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1524" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="205" />
         <source>覆盖</source>
         <translation>上書き</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1186" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1242" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1301" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1321" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1320" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1376" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1450" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1470" />
         <source>请先创建或打开项目</source>
         <translation>先にプロジェクトを作成または開いてください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1334" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1483" />
         <source>请选择导出格式</source>
         <translation>書き出し形式を選択してください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="318" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="548" />
         <source>跳转到设置</source>
         <translation>設定へ移動</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1466" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="157" />
         <source>轴{n}</source>
         <translation>トラック{n}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="285" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="515" />
         <source>输出路径</source>
         <translation>出力パス</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1377" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1521" />
         <source>还剩 {n} 个标记点未添加导唱符。</source>
         <translation>ガイド符が未追加のマーカーが {n} 件残っています。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="439" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="671" />
         <source>进入下一步</source>
         <translation>次のステップへ進む</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="234" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="464" />
         <source>选择导出格式</source>
         <translation>書き出し形式を選択</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1153" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1352" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1287" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1501" />
         <source>选择导出目录</source>
         <translation>書き出しディレクトリを選択</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="290" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="520" />
         <source>选择导出目录...</source>
         <translation>書き出しディレクトリを選択...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1204" />
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1255" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1338" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1389" />
         <source>项目中没有可用的演唱者</source>
         <translation>プロジェクトに利用可能な歌手がありません</translation>
     </message>
@@ -11536,49 +11535,49 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
 <context>
     <name>RubyMismatchDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="120" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="355" />
         <source>【不匹配列表】</source>
         <translation>【不一致リスト】</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="132" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="367" />
         <source>【按mora均分预览】</source>
         <translation>【モーラ単位で均等に分けた場合のプレビュー】</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="126" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="361" />
         <source>【按字符均分预览】</source>
         <translation>【文字均等分割プレビュー】</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="86" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="321" />
         <source>以下字符的注音分段数量与节奏点数量不匹配。
 可选择自动均分方案修复后继续导出，或忽略继续导出。</source>
         <translation>以下の文字では、ルビの区間数とリズム点の数が一致しません。
 均等に分け直してから書き出すか、そのまま書き出すかを選んでください。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="104" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="339" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="103" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="338" />
         <source>忽略并继续导出</source>
         <translation>無視して書き出しを続行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="102" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="337" />
         <source>按mora均分并导出</source>
         <translation>モーラ単位で均等に分けて書き出す</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="101" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="336" />
         <source>按字符均分并导出</source>
         <translation>文字均等分割で書き出し</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="79" />
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="314" />
         <source>注音分段不匹配</source>
         <translation>ルビの区切りが一致しません</translation>
     </message>
@@ -16754,11 +16753,6 @@ KS側の設定が優先されます。</translation>
         <translation>メイングループ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="213" />
-        <source>主分组的导出文件携带完整标签信息（标题/演唱者等）；其余组只带本组的 @Emoji 分色标签</source>
-        <translation>メイングループの書き出しファイルには完全なタグ情報（タイトル・歌手など）が含まれます。他のグループはそのグループの @Emoji 色分けタグのみを含みます</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="312" />
         <source>全不选</source>
         <translation>全選択解除</translation>
@@ -16778,6 +16772,11 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="201" />
         <source>删除该分组</source>
         <translation>このグループを削除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="213" />
+        <source>导出带注音的 Nicokara 时，主分组保留完整标签，其他组只保留本组的 @Emoji 和计时标签。</source>
+        <translation>ふりがな付きの Nicokara では、メイングループにすべてのタグを保存します。他のグループには各グループの @Emoji タグとタイミングタグのみを保存します。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/export/axis_group_dialog.py" line="226" />

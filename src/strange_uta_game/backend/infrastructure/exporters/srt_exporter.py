@@ -7,14 +7,14 @@ HH:MM:SS,mmm --> HH:MM:SS,mmm
 """
 
 from strange_uta_game.messages import ui_text
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 from strange_uta_game.backend.domain import Project
 
 # 无后续时间信息时的最小显示时长（毫秒），也用作结束时间的下限钳制
 _MIN_DISPLAY_MS = 5000
 
 
-class SRTExporter(BaseExporter):
+class SRTExporter(FilteredProjectExporter):
     """SRT 字幕格式导出器
 
     导出标准 SRT 字幕格式。
@@ -36,11 +36,8 @@ class SRTExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("SRT 字幕文件 (*.srt)")
 
-    def export(self, project: Project, file_path: str) -> None:
+    def _write(self, project: Project, file_path: str) -> None:
         """导出为 SRT 格式"""
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
-
         blocks = []
         index = 1
 

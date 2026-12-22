@@ -16,7 +16,7 @@ from collections import OrderedDict
 from typing import List, Optional, Dict, Any, Set, Tuple
 
 from strange_uta_game.messages import translate_noop, ui_text
-from .base import BaseExporter, ExportError
+from .base import BaseExporter, ExportError, get_default_singer_id, normalize_singer_id
 from strange_uta_game.backend.domain import Project, Sentence, Singer
 
 _NICOKARA_TS_RE = re.compile(r'\[\d+:\d+:\d+\]')
@@ -126,7 +126,7 @@ class NicokaraExporter(BaseExporter):
 
         output_lines: List[str] = []
         prev_singer_id: Optional[str] = None
-        default_singer_id = self._get_default_singer_id(project)
+        default_singer_id = get_default_singer_id(project)
         known_singer_ids: Set[str] = {s.id for s in project.singers}
 
         for i, sentence in enumerate(project.sentences):
@@ -187,28 +187,6 @@ class NicokaraExporter(BaseExporter):
                 f.write("\n".join(output_lines))
         except Exception as e:
             raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
-    @staticmethod
-    def _get_default_singer_id(project: Project) -> Optional[str]:
-        """获取项目的默认演唱者 ID"""
-        for singer in project.singers:
-            if singer.is_default:
-                return singer.id
-        if project.singers:
-            return project.singers[0].id
-        return None
-
-    @staticmethod
-    def _normalize_singer_id(
-        singer_id: Optional[str],
-        default_singer_id: Optional[str],
-        known_singer_ids: Optional[Set[str]] = None,
-    ) -> Optional[str]:
-        """将空/未知/? 演唱者 ID 或项目中不存在的 ID 归一化为默认演唱者"""
-        if not singer_id or singer_id in ("?", "未知"):
-            return default_singer_id
-        if known_singer_ids is not None and singer_id not in known_singer_ids:
-            return default_singer_id
-        return singer_id
 
     def _is_singer_block_only_whitespace(
         self,
@@ -227,7 +205,7 @@ class NicokaraExporter(BaseExporter):
         for j in range(start_idx, len(sentence.characters)):
             ch = sentence.characters[j]
             eff = ch.singer_id or sentence.singer_id
-            eff = self._normalize_singer_id(eff, default_singer_id, known_singer_ids)
+            eff = normalize_singer_id(eff, default_singer_id, known_singer_ids)
             if eff != singer_id:
                 break
             if singer_ids is not None and eff not in singer_ids:
@@ -248,12 +226,12 @@ class NicokaraExporter(BaseExporter):
 
         未知/空/?/项目中不存在的演唱者 ID 视为默认演唱者。
         """
-        eff = self._normalize_singer_id(sentence.singer_id, default_singer_id, known_singer_ids)
+        eff = normalize_singer_id(sentence.singer_id, default_singer_id, known_singer_ids)
         if eff in singer_ids:
             return True
         # per-char 级别检查
         for ch in sentence.characters:
-            eff_ch = self._normalize_singer_id(
+            eff_ch = normalize_singer_id(
                 ch.singer_id or sentence.singer_id, default_singer_id, known_singer_ids
             )
             if eff_ch in singer_ids:
@@ -276,6 +254,12 @@ class NicokaraExporter(BaseExporter):
             (行文本, 最后一个有效演唱者 ID)
         """
         if not sentence.has_timetags or not sentence.characters:
+            # 未打轴的混唱行同样要按字筛选，不能把其他声部的原文带入本组。
+            if singer_ids is not None:
+                filtered = self._filter_sentence(
+                    sentence, singer_ids, default_singer_id, known_singer_ids
+                )
+                return filtered.text if filtered else "", prev_singer_id
             return sentence.text, prev_singer_id
 
         # 行末无时间戳的空白无意义：从数据结构判定——自末字符向前，
@@ -304,7 +288,7 @@ class NicokaraExporter(BaseExporter):
             # 有效演唱者：优先使用 per-char，回退到行级别
             effective_singer = ch.singer_id or sentence.singer_id
             # 归一化未知/不存在演唱者为默认演唱者
-            effective_singer = self._normalize_singer_id(
+            effective_singer = normalize_singer_id(
                 effective_singer, default_singer_id, known_singer_ids
             )
 
@@ -362,7 +346,7 @@ class NicokaraExporter(BaseExporter):
                 and ch.is_sentence_end
                 and ch.global_sentence_end_ts is not None
             ):
-                eff = self._normalize_singer_id(
+                eff = normalize_singer_id(
                     ch.singer_id or sentence.singer_id, default_singer_id, known_singer_ids
                 )
                 if singer_ids is None or eff in singer_ids:
@@ -379,7 +363,7 @@ class NicokaraExporter(BaseExporter):
                 and last_char.global_sentence_end_ts is not None
             ):
                 # 演唱者过滤：只有该字符属于选定演唱者时才输出
-                eff = self._normalize_singer_id(
+                eff = normalize_singer_id(
                     last_char.singer_id or sentence.singer_id,
                     default_singer_id,
                     known_singer_ids,
@@ -471,7 +455,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
 
         output_lines: List[str] = []
         prev_singer_id: Optional[str] = None
-        default_singer_id = self._get_default_singer_id(project)
+        default_singer_id = get_default_singer_id(project)
         # 与基础版同口径：未知/不存在的演唱者 ID 归一化为默认演唱者
         known_singer_ids: Set[str] = {s.id for s in project.singers}
 
@@ -662,7 +646,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
         Returns:
             格式: ["漢字,読み[ts],pos1,pos2", ...]，调用方加 @RubyN= 前缀
         """
-        default_singer_id = self._get_default_singer_id(project)
+        default_singer_id = get_default_singer_id(project)
         result: List[str] = []
 
         for sent_idx, sentence in enumerate(project.sentences):
@@ -677,7 +661,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
             # per-char 演唱者过滤标记（与正文导出同一归一化口径）
             char_exported: List[bool] = [
                 singer_ids is None
-                or self._normalize_singer_id(
+                or normalize_singer_id(
                     ch.singer_id or sentence.singer_id,
                     default_singer_id,
                     known_singer_ids,

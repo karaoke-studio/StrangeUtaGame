@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING, Optional
@@ -509,9 +510,8 @@ class ExportTaskWorker(QObject):
     （避免中途异常留下截断的正式文件）；失败清理临时文件并记录。
     ``request_cancel()`` 在任务间生效（单个任务内部不可中断）。
 
-    临时文件名形如 ``<主名>.tmp<扩展名>``（如 song.tmp.lrc）：导出器的
-    ``_ensure_extension`` 会把非目标扩展名的末段替换为格式扩展名，
-    临时文件必须以正式扩展名收尾才不会被导出器改写路径。
+    临时文件保留正式扩展名，以免导出器改写路径。同目录独占创建，
+    避免「主唱」的临时文件覆盖「主唱.tmp」组的成品。
     """
 
     progress = pyqtSignal(str, int, int)  # (阶段文字, 当前完成数, 总数)
@@ -557,8 +557,12 @@ class ExportTaskWorker(QObject):
                 target = job["file_path"]
                 target_path = Path(target)
                 ext = job.get("ext") or target_path.suffix
-                tmp_path = str(target_path.with_name(f"{target_path.stem}.tmp{ext}"))
+                tmp_path = None
                 try:
+                    fd, tmp_path = tempfile.mkstemp(
+                        dir=target_path.parent, prefix=".sug-export-", suffix=ext
+                    )
+                    os.close(fd)
                     result = self._export_service.export(
                         project, job["format_name"], tmp_path, **job["kwargs"]
                     )
@@ -574,7 +578,8 @@ class ExportTaskWorker(QObject):
                         _silent_unlink(tmp_path)
                         failed.append((target, result.error_message or ""))
                 except Exception as e:  # noqa: BLE001  # 单任务失败不拖垮整批
-                    _silent_unlink(tmp_path)
+                    if tmp_path is not None:
+                        _silent_unlink(tmp_path)
                     failed.append((target, f"{type(e).__name__}: {e}"))
                 self.progress.emit(self.tr("导出中"), done + 1, total)
             self.finished.emit(

@@ -1,6 +1,6 @@
-"""standalone 导出 × 轴分组拆分测试。
+"""导出页和快捷导出的字幕分组拆分测试。
 
-覆盖导出页「轴分组设置...」写回后，普通「导出」按钮的按组拆分行为：
+覆盖导出页「修改分组...」写回后，普通「导出」按钮的按组拆分行为：
 - 多组：按组导出多个文件，文件名追加 ``_分组名``；
 - 每组文件按该组演唱者过滤内容；
 - @Emoji 标签按该组实际演唱者的触发词过滤；
@@ -8,22 +8,30 @@
   只带本组 @Emoji（计时字段保留）。
 """
 
+from copy import deepcopy
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import QFileDialog, QWidget
 
 from strange_uta_game.backend.domain import (
     Project,
+    Ruby,
+    RubyPart,
     Singer,
     Sentence,
-    Character,
     AxisGroup,
 )
+from strange_uta_game.backend.infrastructure.exporters import get_all_exporters
 from strange_uta_game.backend.infrastructure.parsers.ttml_parser import (
     TTMLParser,
 )
-from strange_uta_game.frontend.export.export_interface import ExportInterface
+from strange_uta_game.frontend.export.export_interface import (
+    ExportInterface,
+    build_axis_tag_data,
+)
 from strange_uta_game.frontend.settings.settings_interface import AppSettings
 
 FMT_NICOKARA_RUBY = "Nicokara (带注音)"
@@ -47,13 +55,14 @@ def _drain_export(page, qapp, timeout_s: float = 30.0) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _restore_nicokara_tags():
-    """本文件会改写 AppSettings 的 nicokara_tags；会话级隔离目录不隔离
-    单个测试，必须还原，避免泄漏给同会话后续的 exporter 测试。"""
+def _restore_export_settings():
+    """测试后还原默认格式、输出目录和 Nicokara 标签。"""
     settings = AppSettings()
     original = settings.get("nicokara_tags")
+    export_settings = deepcopy(settings.get("export"))
     yield
     settings.set("nicokara_tags", original if original is not None else {})
+    settings.set("export", export_settings)
     settings.save()
 
 
@@ -80,8 +89,6 @@ def _make_page(qapp, tmp_path) -> tuple:
 
     page = ExportInterface()
     page.set_project(project)
-    page._refresh_axis_group_summary()
-    page._store = None
     page.line_output.setText(str(tmp_path))
     page.line_filename.setText("song")
 
@@ -259,28 +266,62 @@ class TestAxisGroupStandaloneExport:
         assert "@Emoji=【A】" in text1 and "@Emoji=【B】" in text1
         assert "@Title=曲名" in text1 and "@Custom=通用装饰" in text1
 
-    def test_non_singer_format_ignores_axis_groups(self, qapp, tmp_path):
-        """不支持演唱者过滤的格式（LRC）忽略轴分组，导出单文件。"""
+    @pytest.mark.parametrize(
+        "exporter", get_all_exporters(), ids=lambda exporter: type(exporter).__name__
+    )
+    def test_every_format_splits_lines_and_mixed_singers(self, qapp, tmp_path, exporter):
+        """每个注册格式都要实际落盘，按行与按字指定的演唱者均生效。"""
         page, project, (a, b) = _make_page(qapp, tmp_path)
+        duet = _timed_sentence("春夏秋", a)
+        duet.characters[1].singer_id = b
+        project.add_sentence(duet)
         project.set_axis_groups(
             [
                 AxisGroup(name="轴1", singer_ids=[a]),
                 AxisGroup(name="轴2", singer_ids=[b]),
             ]
         )
-        for i in range(page.format_list.count()):
-            item = page.format_list.item(i)
-            if item.data(Qt.ItemDataRole.UserRole) and "LRC" in item.data(
-                Qt.ItemDataRole.UserRole
-            ):
-                page.format_list.setCurrentRow(i)
-                break
+        _select_format(page, exporter.name)
 
         page._on_export()
         _drain_export(page, qapp)
 
-        files = sorted(p.name for p in tmp_path.glob("song*.lrc"))
-        assert files == ["song.lrc"]
+        files = sorted(tmp_path.glob("song*"))
+        assert [p.name for p in files] == [
+            "song_轴1" + exporter.file_extension, "song_轴2" + exporter.file_extension
+        ]
+        first, second = (p.read_text(encoding="utf-8-sig") for p in files)
+        for char in "あいう春秋":
+            assert char in first and char not in second
+        for char in "えお夏":
+            assert char in second and char not in first
+        assert project.sentences[-1].text == "春夏秋"
+        page.deleteLater()
+
+    @pytest.mark.parametrize("select_all", [False, True])
+    def test_single_group_keeps_filename_and_filters_srt(self, qapp, tmp_path, select_all):
+        page, project, (_, b) = _make_page(qapp, tmp_path)
+        project.set_axis_groups([AxisGroup("独唱", [] if select_all else [b])])
+        _select_format(page, "SRT")
+        page._on_export()
+        _drain_export(page, qapp)
+
+        target = tmp_path / "song.srt"
+        assert list(tmp_path.iterdir()) == [target]
+        text = target.read_text(encoding="utf-8-sig")
+        assert "えお" in text and ("あいう" in text) == select_all
+        page.deleteLater()
+
+    def test_group_with_tmp_suffix_keeps_both_outputs(self, qapp, tmp_path):
+        page, project, (a, b) = _make_page(qapp, tmp_path)
+        project.set_axis_groups([AxisGroup("主唱.tmp", [a]), AxisGroup("主唱", [b])])
+        _select_format(page, "TXT")
+        page._on_export()
+        _drain_export(page, qapp)
+
+        assert "あいう" in (tmp_path / "song_主唱.tmp.txt").read_text(encoding="utf-8")
+        assert "えお" in (tmp_path / "song_主唱.txt").read_text(encoding="utf-8")
+        page.deleteLater()
 
     def test_duplicate_sanitized_group_filenames_abort_export(self, qapp, tmp_path):
         """不同分组名 sanitize 后撞名 → 导出前中止，不写任何文件（H10）。"""
@@ -329,18 +370,17 @@ class TestAxisGroupStandaloneExport:
         _drain_export(page, qapp)
 
         assert not (tmp_path / "song_轴1.lrc").exists()
-        assert not (tmp_path / "song_轴1.tmp.lrc").exists(), "失败后临时文件应被清理"
+        assert not list(tmp_path.glob(".sug-export-*")), "失败后临时文件应被清理"
         assert (tmp_path / "song_轴2.lrc").is_file(), "其余任务应继续完成"
         assert page._exporting is False
 
     def test_emoji_trigger_matching_supports_bare_name(self, qapp):
         """触发词按【名】或裸名匹配（手写 custom 行可能不带括号）。"""
-        page, project, (a, _b) = _make_page(qapp, Path("X:/nonexistent-tmp"))
+        _page, project, (a, _b) = _make_page(qapp, Path("X:/nonexistent-tmp"))
         group = AxisGroup(name="轴1", singer_ids=[a])
-        page._project = project
 
         # 带括号触发词：本组演唱者 A 的行保留
-        data = page._build_axis_tag_data(group, is_primary=False)
+        data = build_axis_tag_data(project, group, is_primary=False)
         assert data["custom"] == ["@Emoji=【A】,透明画像1x1.png,,Zoom=1,NoDecor"]
 
         # 裸名触发词同样匹配
@@ -351,7 +391,7 @@ class TestAxisGroupStandaloneExport:
             "@Emoji=B,透明画像1x1.png,,Zoom=1",
         ]
         settings.save()
-        data = page._build_axis_tag_data(group, is_primary=False)
+        data = build_axis_tag_data(project, group, is_primary=False)
         assert data["custom"] == ["@Emoji=A,透明画像1x1.png,,Zoom=1"]
 
 
@@ -362,6 +402,151 @@ def _select_format(page, name: str) -> None:
             page.format_list.setCurrentRow(i)
             return
     pytest.fail(f"找不到格式 {name}")
+
+
+@pytest.mark.parametrize("embedded", [False, True])
+def test_group_editor_and_summary_shared_by_all_formats(qtbot, monkeypatch, embedded):
+    from strange_uta_game.frontend.export.axis_group_dialog import AxisGroupDialog
+
+    page = ExportInterface(embedded=embedded)
+    qtbot.addWidget(page)
+    project = Project(singers=[Singer(name="A", is_default=True), Singer(name="B")])
+    a, b = (s.id for s in project.singers)
+    project.add_sentence(_timed_sentence("甲", a))
+    project.add_sentence(_timed_sentence("乙", b))
+    page.set_project(project)
+    _select_format(page, "SRT")
+    page.resize(1050, 740)
+    page.show()
+    assert page._btn_axis_groups.isVisible()
+    assert not page._btn_clear_groups.isVisible()
+
+    def edit(dialog):
+        dialog._cards[0].edit_name.setText("独唱")
+        dialog._cards[0].checkboxes[1].setChecked(True)
+        dialog._on_accept()
+        return dialog.result()
+
+    monkeypatch.setattr(AxisGroupDialog, "exec", edit)
+    page._btn_axis_groups.click()
+    assert project.axis_groups == [AxisGroup("独唱", [b], is_primary=True)]
+    for exporter in get_all_exporters():
+        _select_format(page, exporter.name)
+        assert page._singer_group.isVisible()
+        assert page._btn_axis_groups.isVisible()
+        assert page._btn_clear_groups.isVisible()
+        assert "独唱（B）" in page._axis_summary_label.text()
+        is_nico = exporter.name.startswith("Nicokara")
+        is_kira = exporter.name == "Kirakara"
+        assert page._chk_insert_singer_tags.isVisible() == (is_nico or is_kira)
+        assert page._chk_insert_singer_each_line.isVisible() == (is_nico or is_kira)
+        assert page._btn_emoji_config.isVisible() == is_nico
+        assert page.btn_tags.isVisible() == is_nico
+        assert page._romaji_option_row.isVisible() == is_kira
+        assert page._pagination_option_row.isVisible() == is_kira
+
+    page.set_project(Project())
+    assert page._axis_summary_label.text().startswith("未分组")
+    assert not page._btn_clear_groups.isVisible()
+
+
+def test_clear_groups_restores_unfiltered_export(qapp, tmp_path, monkeypatch):
+    from strange_uta_game.frontend.export import export_interface
+
+    page, project, (a, b) = _make_page(qapp, tmp_path)
+    dirty = []
+    page._store = SimpleNamespace(mark_dirty=lambda: dirty.append(True))
+    project.set_axis_groups([AxisGroup("主", [a]), AxisGroup("副", [b])])
+    _select_format(page, "TXT")
+    answers = iter([False, True])
+    monkeypatch.setattr(export_interface, "message_question", lambda *args, **kw: next(answers))
+    page._btn_clear_groups.click()
+    assert len(project.axis_groups) == 2 and not dirty
+    page._btn_clear_groups.click()
+    assert not project.axis_groups and dirty == [True]
+    assert page._btn_clear_groups.isHidden()
+    assert "未分组" in page._axis_summary_label.text()
+    page._on_export()
+    _drain_export(page, qapp)
+    result = (tmp_path / "song.txt").read_text(encoding="utf-8")
+    assert "あいう" in result and "えお" in result
+    page.deleteLater()
+
+
+def test_export_preflight_only_repairs_selected_singers(qapp, tmp_path, monkeypatch):
+    from strange_uta_game.frontend.export import export_interface
+
+    page, project, (a, b) = _make_page(qapp, tmp_path)
+    project.set_axis_groups([AxisGroup("副歌", [b])])
+    _select_format(page, "TXT")
+    first, second = project.sentences[0].characters[:2]
+    second.singer_id = b
+    first.needs_guide = True
+    for char in [first, second]:
+        char.ruby = Ruby(parts=[RubyPart(text="ふ"), RubyPart(text="り")])
+
+    def split(dialog):
+        preview = dialog._preview.toPlainText()
+        assert "い" in preview and "あ" not in preview
+        dialog.btn_char.click()
+        return dialog.result()
+
+    monkeypatch.setattr(export_interface.RubyMismatchDialog, "exec", split)
+    monkeypatch.setattr(
+        export_interface, "message_question",
+        lambda *a, **kw: pytest.fail("组外的导唱待办不应触发提示"),
+    )
+    page._on_export()
+    _drain_export(page, qapp)
+    assert (tmp_path / "song.txt").is_file()
+    assert [p.text for p in first.ruby.parts] == ["ふ", "り"]
+    assert [p.text for p in second.ruby.parts] == ["ふり"]
+    page.deleteLater()
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_quick_export_uses_actual_group_paths(qtbot, tmp_path, monkeypatch, cancel):
+    from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+    from strange_uta_game.frontend.export import export_interface
+
+    editor = QWidget()
+    qtbot.addWidget(editor)
+    editor._project = Project(singers=[Singer(name="A"), Singer(name="B")])
+    a, b = (s.id for s in editor._project.singers)
+    editor._project.add_sentence(_timed_sentence("甲", a))
+    editor._project.add_sentence(_timed_sentence("乙", b))
+    editor._project.set_axis_groups([AxisGroup("主", [a]), AxisGroup("副", [b])])
+    editor._prompt_if_needs_guide_pending = lambda: True
+    editor._file_loader = SimpleNamespace(_notify_main_window_frameless_refresh=lambda: None)
+    AppSettings().set("export.default_format", "SRT")
+    AppSettings().save()
+    base = tmp_path / "song.v2.srt"
+    first, second = tmp_path / "song.v2_主.srt", tmp_path / "song.v2_副.srt"
+    for path in (base, first, second):
+        path.write_text("OLD", encoding="utf-8")
+
+    def save_as(*args, **kwargs):
+        assert kwargs["options"] & QFileDialog.Option.DontConfirmOverwrite
+        return str(base), ""
+
+    prompts = []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", save_as)
+    monkeypatch.setattr(
+        export_interface, "message_question",
+        lambda *args, **kwargs: prompts.append(args[2]) or not cancel,
+    )
+    EditorInterface._on_quick_export(editor)
+    qtbot.waitUntil(lambda: not getattr(editor, "_quick_export_running", False))
+    assert len(prompts) == 1
+    assert first.name in prompts[0] and second.name in prompts[0]
+    assert base.name not in prompts[0] and base.read_text(encoding="utf-8") == "OLD"
+    text1, text2 = (p.read_text(encoding="utf-8") for p in (first, second))
+    if cancel:
+        assert text1 == text2 == "OLD"
+    else:
+        assert "甲" in text1 and "乙" not in text1
+        assert "乙" in text2 and "甲" not in text2
+        assert AppSettings().get("export.last_export_dir") == str(tmp_path)
 
 
 class TestTtmlAxisGroupExport:

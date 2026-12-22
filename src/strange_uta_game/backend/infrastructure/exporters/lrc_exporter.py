@@ -18,13 +18,13 @@ LRC 格式是通用歌词格式：
    不为它单独生成时间标签。
 """
 
-from typing import List, Optional
+from typing import List
 from strange_uta_game.messages import translate_noop, ui_text
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 from strange_uta_game.backend.domain import Project, Sentence
 
 
-class LRCExporter(BaseExporter):
+class LRCExporter(FilteredProjectExporter):
     """LRC 增强型格式导出器
 
     导出增强型 LRC 歌词格式（逐字时间标签使用尖括号）。
@@ -48,11 +48,8 @@ class LRCExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("LRC 歌词文件 (*.lrc)")
 
-    def export(self, project: Project, file_path: str) -> None:
+    def _write(self, project: Project, file_path: str) -> None:
         """导出为 LRC 格式"""
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
-
         lines = []
 
         # 元数据标签
@@ -80,18 +77,6 @@ class LRCExporter(BaseExporter):
                 f.write("\n".join(lines))
         except Exception as e:
             raise ExportError(ui_text("写入文件失败: {e}").format(e=e))
-
-    # ── 辅助：定位停顿点拖音时间戳 ──
-
-    def _find_sentence_end_ts(self, sentence: Sentence) -> Optional[int]:
-        """取本行最后一个标记为 is_sentence_end 的字符的 global_sentence_end_ts。
-
-        若没有任何 sentence_end 标记，回退到 None（由调用方决定是否兜底）。
-        """
-        for ch in reversed(sentence.characters):
-            if ch.is_sentence_end and ch.global_sentence_end_ts is not None:
-                return ch.global_sentence_end_ts
-        return None
 
     def _export_sentence(self, sentence: Sentence) -> str:
         """导出一行歌词（增强型格式）

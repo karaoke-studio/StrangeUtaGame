@@ -40,16 +40,16 @@
 
   <main class="content">
     <h1>📤 导出格式详解</h1>
-    <p class="subtitle">打完轴，导出成你需要的格式。SUG 支持 11 种主流卡拉 OK / 字幕格式。</p>
+    <p class="subtitle">14 种歌词和字幕格式都可以按演唱者分组导出。</p>
 
     <h2>🚪 <span class="em">如何导出</span></h2>
     <ol class="steps">
       <li><span class="st-title">切到「导出」界面</span>侧边栏点击「导出」。</li>
-      <li><span class="st-title">选择格式</span>从下方 11 种格式里挑一个。</li>
-      <li><span class="st-title">配置选项</span>如演唱者过滤、是否插入【演唱者名】标签等（视格式而定）。</li>
+      <li><span class="st-title">选择格式</span>从左侧列表中选择需要的格式。</li>
+      <li><span class="st-title">配置选项</span>需要分声部时，在右侧「导出字幕分组」中点击「修改分组...」。</li>
       <li><span class="st-title">导出文件</span>选择保存位置完成导出。</li>
       <li><span class="st-title">下次一键快导</span>之后按 <kbd>Ctrl</kbd><span class="kbd-plus">+</span><kbd>E</kbd>
-        即可用<b>上次的格式与目录</b>快速导出。</li>
+        可按默认格式与当前项目的字幕分组快速导出。</li>
     </ol>
 
     <div class="shot">
@@ -58,20 +58,23 @@
       <div class="hint">（此处留空，待补：导出界面全貌）</div>
     </div>
 
-    <h2>📋 <span class="em">11 种格式一览</span></h2>
+    <h2>📋 <span class="em">14 种格式一览</span></h2>
     <table class="tbl">
       <tr><th>格式</th><th>类型</th><th>典型用途</th></tr>
       <tr><td><b>LRC · 增强型</b></td><td>逐字歌词</td><td>支持逐字时间的增强 LRC，现代播放器卡拉 OK</td></tr>
       <tr><td><b>LRC · 逐行</b></td><td>逐行歌词</td><td>最通用的 LRC，每行一个时间戳</td></tr>
       <tr><td><b>LRC · 逐字</b></td><td>逐字歌词</td><td>每个字独立时间戳的 LRC</td></tr>
       <tr><td><b>KRA</b></td><td>卡拉 OK</td><td>Karaoke 字幕格式</td></tr>
-      <tr><td><b>TXT</b></td><td>纯文本</td><td>无时间，仅歌词文本</td></tr>
+      <tr><td><b>TXT</b></td><td>纯文本</td><td>包含行号、时间、歌词和节奏点统计</td></tr>
       <tr><td><b>SRT</b></td><td>字幕</td><td>通用视频字幕，播放器 / 剪辑软件通吃</td></tr>
       <tr><td><b>txt2ass</b></td><td>ASS 模板</td><td>以 .txt 保存与 ASS 导出一致的脚本信息、样式和字幕事件。</td></tr>
       <tr><td><b>ASS</b></td><td>高级字幕</td><td>交给 <b>Aegisub</b> 做样式与卡拉 OK 特效</td></tr>
       <tr><td><b>Nicokara</b></td><td>卡拉 OK</td><td>NicokaraMaker 工作流</td></tr>
       <tr><td><b>Nicokara（带注音）</b></td><td>卡拉 OK</td><td>含 furigana 的 Nicokara</td></tr>
       <tr><td><b>RL 编辑模式 / 内联</b></td><td>RL 文本</td><td>RhythmicaLyrics 编辑模式内联文本，回传 RL</td></tr>
+      <tr><td><b>春日向注音</b></td><td>单注音文本</td><td>保留假名读音和时间标签</td></tr>
+      <tr><td><b>Kirakara</b></td><td>KRL 歌词</td><td>可选罗马音和演唱者标签，单文件时可按空行自动分页</td></tr>
+      <tr><td><b>TTML（Beta）</b></td><td>逐词歌词</td><td>翻译、音译和和声与主行同组时合并，分组时可单独导出</td></tr>
     </table>
 
     <h2>🎯 <span class="em">该选哪个格式？</span></h2>
@@ -89,9 +92,15 @@
       <p>所有导出器都读取已应用全局偏移后的时间戳，<b>预览看到的就是导出得到的</b>，不存在「导出后整体偏一截」的问题。</p>
     </div>
 
-    <h2>🎤 <span class="em">演唱者相关导出选项</span></h2>
-    <p>导出时可<b>按演唱者过滤</b>（只列当前实际使用的演唱者）。详见
-    <a href="singers.html">演唱者管理 → 导出时的演唱者处理</a>。</p>
+    <h2 id="groups">🎤 <span class="em">导出字幕分组</span></h2>
+    <p>在「修改分组...」中为每组命名并勾选演唱者。分组随项目保存，切换格式或按 <kbd>Ctrl</kbd>+<kbd>E</kbd> 时仍然生效。</p>
+    <ul>
+      <li><b>未分组</b>时导出全部演唱者。点击「清除分组」并确认即可恢复此状态。</li>
+      <li><b>一组</b>时只导出组内歌词，文件名保持不变。</li>
+      <li><b>多组</b>时在扩展名前追加 <code>_组名</code>。例如将 <code>歌曲.srt</code> 分成「主唱」和「和声」两组，会生成 <code>歌曲_主唱.srt</code> 和 <code>歌曲_和声.srt</code>。</li>
+    </ul>
+    <p>同一演唱者可以加入多组。同一行有多人轮唱时，每个文件只保留组内演唱者的字。<b>组内不勾选任何人表示导出全部演唱者。</b></p>
+    <p>导出 Nicokara（带注音）时，星标主分组保留标题、歌手等信息。每组都保留计时标签和本组的 <code>@Emoji</code> 分色标签。</p>
 
     <h2>🏷️ <span class="em">Nicokara：标签设置 + 演唱者名 + 分色助手</span></h2>
     <p>当导出格式选为 <b>Nicokara</b> / <b>Nicokara（带注音）</b> 时，会多出三个相关入口。它们是配套使用的，
@@ -118,7 +127,7 @@
       <li><b>前/后画像</b>：演唱者的图标图片名（仅取文件名）；纯分色无图标时常用一张透明 1×1 占位图。</li>
       <li><b>选项</b>：<code>Zoom=n%</code> 缩放、<code>Fix</code> 原图尺寸、<code>NoDecor</code> 不加文字装饰、
         <code>ForceWipeDecor</code> 强制擦除装饰、<code>MarginLeft/Right/Bottom</code>（余白，可负）。</li>
-      <li>演唱者列表<b>跟随导出过滤器</b>的勾选（没勾就用全部演唱者）；可「将首行参数复制到其他行」批量套用。</li>
+      <li>助手列出项目中所有已启用的演唱者，可「将首行参数复制到其他行」批量套用。按组导出时自动筛选对应的标签。</li>
     </ul>
     <pre><code>典型「无图标纯分色」写法：
 @Emoji=【ハル】,透明画像1x1.png,,Zoom=1,NoDecor,MarginRight=-170</code></pre>

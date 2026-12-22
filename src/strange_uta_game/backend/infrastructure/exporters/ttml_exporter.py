@@ -31,7 +31,7 @@ from strange_uta_game.backend.domain import (
     Sentence,
 )
 
-from .base import BaseExporter, ExportError
+from .base import BaseExporter, ExportError, get_default_singer_id
 from ..parsers.ttml_parser import (
     AMLL_NS,
     ITUNES_NS,
@@ -312,7 +312,7 @@ class TTMLExporter(BaseExporter):
             compensation_ms: 副轴-only 项目的时间补偿兜底（主行字符已由
                 ExportService 预先写入 global_timestamps 时无需重复叠加）。
         """
-        file_path = self._ensure_extension(file_path)
+        file_path = self.ensure_extension(file_path)
         content = self.export_to_text(
             project,
             singer_ids=singer_ids,
@@ -457,7 +457,8 @@ class TTMLExporter(BaseExporter):
     def _used_singer_ids(sentences: Sequence[Sentence]) -> Set[str]:
         used: Set[str] = set()
         for sentence in sentences:
-            if sentence.singer_id:
+            # 排版空行保留，但不能把空行的组外演唱者重新加入 agent 表。
+            if sentence.characters and sentence.singer_id:
                 used.add(sentence.singer_id)
             for char in sentence.characters:
                 singer_id = char.singer_id or sentence.singer_id
@@ -475,9 +476,8 @@ class TTMLExporter(BaseExporter):
             ``[(sentence, merged_aux_sentences), ...]``。主行若带同组内的
             副轴行，副轴放进第二项；父行不在本组的副轴行单独成行。
         """
-        default_singer_id = (
-            project.singers[0].id if project.singers else ""
-        )
+        default_singer_id = get_default_singer_id(project)
+        known_singer_ids = {singer.id for singer in project.singers}
         # 按行索引而非 Sentence.id 建计划：旧 .sug / 拼接可能带重复 id，
         # 用 dict 会让后一句覆盖前一句并直接丢歌词。
         main_for_index: List[Optional[Sentence]] = [None] * len(
@@ -491,21 +491,12 @@ class TTMLExporter(BaseExporter):
                     aux_indices.add(index)
                 continue
             main: Optional[Sentence] = sentence
-            if singer_ids is not None and sentence.characters:
-                kept = [
-                    char
-                    for char in sentence.characters
-                    if (char.singer_id or sentence.singer_id) in singer_ids
-                ]
-                if not kept:
-                    continue
-                singer_id = kept[0].singer_id or sentence.singer_id
-                main = Sentence(
-                    id=sentence.id,
-                    singer_id=singer_id or default_singer_id,
-                    characters=kept,
-                    song_part=sentence.song_part,
+            if singer_ids is not None:
+                main = cls._filter_sentence(
+                    sentence, singer_ids, default_singer_id, known_singer_ids
                 )
+                if main is None:
+                    continue
             main_for_index[index] = main
             main_indices_by_id.setdefault(sentence.id, index)
 

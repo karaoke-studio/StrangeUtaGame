@@ -7,11 +7,11 @@
 
 from typing import List, Optional
 from strange_uta_game.messages import ui_text
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 from strange_uta_game.backend.domain import Project, Sentence
 
 
-class TXTExporter(BaseExporter):
+class TXTExporter(FilteredProjectExporter):
     """TXT 格式导出器
 
     导出为纯文本格式，每行包含时间戳和歌词。
@@ -43,11 +43,8 @@ class TXTExporter(BaseExporter):
         self.include_checkpoints = include_checkpoints
         self.include_rubies = include_rubies
 
-    def export(self, project: Project, file_path: str) -> None:
+    def _write(self, project: Project, file_path: str) -> None:
         """导出为 TXT 格式"""
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
-
         lines = []
 
         # 标题

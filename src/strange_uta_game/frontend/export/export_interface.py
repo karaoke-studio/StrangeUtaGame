@@ -1,7 +1,6 @@
 """导出界面。
 
-提供多格式导出功能，支持 LRC/KRA/TXT/ASS/Nicokara。
-Nicokara 格式支持导出字幕分组（按演唱者分色拆分多轴）和演唱者标签插入。
+所有格式共用项目的导出字幕分组。Nicokara 和 Kirakara 另支持演唱者标签插入。
 """
 
 from PyQt6.QtWidgets import (
@@ -16,7 +15,7 @@ from PyQt6.QtWidgets import (
     QListWidgetItem,
     QDialog,
 )
-from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from qfluentwidgets import (
     LineEdit,
@@ -35,7 +34,7 @@ from qfluentwidgets import (
     setCustomStyleSheet,
 )
 
-from typing import Optional, Dict
+from typing import Callable, Optional, Dict
 from pathlib import Path
 from copy import deepcopy
 import html
@@ -50,6 +49,10 @@ from strange_uta_game.backend.infrastructure.audio.video_converter import (
     audio_display_stem,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
+from strange_uta_game.backend.infrastructure.exporters.base import (
+    get_default_singer_id,
+    normalize_singer_id,
+)
 from strange_uta_game.backend.infrastructure.exporters.kasugamuki_romaji_exporter import (
     KirakaraExporter,
     KirakaraPage,
@@ -71,6 +74,236 @@ from strange_uta_game.frontend.fluent_widgets import (
     message_question,
 )
 from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend import task_runner
+from strange_uta_game.frontend.workers import ExportTaskWorker
+
+
+def _tr(source: str) -> str:
+    return QCoreApplication.translate("ExportInterface", source)
+
+
+# @Emoji / @EmojiN= 行（触发词 = 等号后第一个逗号前的字段，如 【演唱者名】）
+_EMOJI_LINE_RE = re.compile(r"^@Emoji\d*=", re.IGNORECASE)
+
+
+def _emoji_trigger(line: str) -> Optional[str]:
+    """解析 @Emoji 行的触发词；非 @Emoji 行返回 None。"""
+    text = line.strip()
+    if not _EMOJI_LINE_RE.match(text):
+        return None
+    rest = text[text.index("=") + 1:]
+    comma = rest.find(",")
+    return (rest if comma < 0 else rest[:comma]).strip()
+
+
+def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool) -> dict:
+    """按轴分组构造 Nicokara 标签快照（tag_data）。
+
+    - **所有组**：custom 中的 @Emoji 行按「本组实际使用的演唱者」解析
+      触发词——只保留触发词（【演唱者名】或裸名）能对应到本组演唱者
+      的行，其余 @Emoji 行剔除（其他轴的颜色标签对本轴无效）。
+      **组内未勾选演唱者 = 全部演唱者**（保留全部能对上号的 @Emoji）。
+    - **主分组**：携带完整标签信息（@Title/@Artist/@Album/@TaggingBy +
+      非 @Emoji 的 custom 行原样保留）。
+    - **非主分组**：剔除信息性标签（title/artist/album/tagging_by）与
+      非 @Emoji 的 custom 行，只留本组 @Emoji；计时字段
+      （offset/head_offset/silence_ms）保持原样——缺了会破坏时间轴。
+    """
+    tags = deepcopy(AppSettings().get("nicokara_tags") or {})
+
+    name_by_id = {s.id: s.name for s in project.singers}
+    # 空 = 全部：触发词集合取全体演唱者
+    group_singer_ids = group.singer_ids or list(name_by_id.keys())
+    triggers = set()
+    for sid in group_singer_ids:
+        singer_name = name_by_id.get(sid)
+        if singer_name:
+            triggers.add(f"【{singer_name}】")
+            triggers.add(singer_name)
+
+    kept: list = []
+    for line in tags.get("custom", []) or []:
+        if not line:
+            continue
+        trigger = _emoji_trigger(line)
+        if trigger is not None:
+            if trigger in triggers:
+                kept.append(line)
+        elif is_primary:
+            kept.append(line)
+    tags["custom"] = kept
+
+    if not is_primary:
+        for key in ("title", "artist", "album", "tagging_by"):
+            tags.pop(key, None)
+    return tags
+
+
+def prepare_export_jobs(
+    parent: QWidget, project: Project, format_name: str, target: Path
+) -> list[dict]:
+    """导出页和快捷导出共用文件计划。重名或取消覆盖时不启动任何任务。"""
+    groups = project.axis_groups
+    primary = project.primary_axis_group()
+    settings = AppSettings()
+    offset_ms = settings.get("export.offset_ms", 0)
+    compensation_ms = settings.get("export.software_compensation_ms", 0)
+    jobs = []
+    targets = set()
+    existing = []
+    for index, group in enumerate(groups or [None], 1):
+        path = target
+        if group is not None and len(groups) > 1:
+            suffix = sanitize_export_basename(group.name or _tr("轴{n}").format(n=index))
+            path = target.with_name(f"{target.stem}_{suffix}{target.suffix}")
+
+        # 组名清理后可能重名。Path 在 Windows 上也能识别仅大小写不同的文件。
+        if path in targets:
+            InfoBar.error(
+                title=_tr("导出文件名冲突"),
+                content=_tr(
+                    "多个分组的导出文件名相同：{filename}\n请修改轴分组名称后重试"
+                ).format(filename=path.name),
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP,
+                duration=8000,
+                parent=parent,
+            )
+            return []
+        targets.add(path)
+        if path.exists():
+            existing.append(path.name)
+
+        # 未配置分组和组内未勾选演唱者都导出全部内容。
+        kwargs: dict = {
+            "singer_ids": set(group.singer_ids) if group and group.singer_ids else None,
+            "offset_ms": offset_ms,
+            "software_compensation_ms": compensation_ms,
+        }
+        if group is not None and format_name == "Nicokara (带注音)":
+            kwargs["tag_data"] = build_axis_tag_data(project, group, group is primary)
+        jobs.append({
+            "file_path": str(path),
+            "format_name": format_name,
+            "ext": path.suffix,
+            "kwargs": kwargs,
+        })
+
+    if existing:
+        if len(jobs) == 1:
+            prompt = _tr("文件已存在：\n{filename}").format(filename=existing[0])
+            prompt += "\n\n" + _tr("是否覆盖该文件？")
+        else:
+            preview = "\n".join(existing[:10])
+            if len(existing) > 10:
+                preview += "\n" + _tr("...另 {n} 个文件").format(n=len(existing) - 10)
+            prompt = _tr("以下文件已存在：\n{files}").format(files=preview)
+            prompt += "\n\n" + _tr("是否覆盖这些文件？")
+        if not message_question(
+            parent, _tr("文件已存在"), prompt,
+            yes_text=_tr("覆盖"), no_text=_tr("取消"),
+        ):
+            return []
+    return jobs
+
+
+def run_export_jobs(
+    parent: QWidget,
+    worker: ExportTaskWorker,
+    *,
+    on_exported: Callable[[], None],
+    on_done: Callable[[], None],
+) -> task_runner.TaskRelay:
+    """导出页及快捷导出通过同一后台任务逐组原子写入并汇总结果。"""
+    from qfluentwidgets import StateToolTip
+
+    # 副本由 ExportTaskWorker 在导出线程内制作（大项目 deepcopy 不卡
+    # UI 线程），导出期间 UI 继续编辑不影响导出内容
+
+    green = _theme.status_complete.name()
+    state_tooltip = StateToolTip(_tr("正在导出"), _tr("准备中..."), parent)
+    state_tooltip.setStyleSheet(f"""
+        StateToolTip {{
+            background-color: {green};
+            border: 1px solid {green};
+            border-radius: 8px;
+        }}
+        StateToolTip QLabel {{
+            color: white;
+        }}
+    """)
+    state_tooltip.move(state_tooltip.getSuitablePos())
+    state_tooltip.show()
+
+    def _on_progress(phase: str, current: int, total: int) -> None:
+        state_tooltip.setContent(f"{phase} {current}/{total}")
+
+    def _on_finished(result: dict) -> None:
+        state_tooltip.setState(True)
+        exported = result.get("exported", [])
+        failed = result.get("failed", [])
+        cancelled = result.get("cancelled", False)
+
+        if exported:
+            on_exported()
+            InfoBar.success(
+                title=_tr("导出成功"),
+                content="\n".join(exported),
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP,
+                duration=5000,
+                parent=parent,
+            )
+        if failed:
+            detail = "\n".join(
+                f"{Path(path).name}: {msg or _tr('未知错误')}"
+                for path, msg in failed
+            )
+            title = _tr("导出失败（成功 {n} / 失败 {m}）").format(
+                n=len(exported), m=len(failed)
+            )
+            InfoBar.error(
+                title=title,
+                content=detail,
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP,
+                duration=8000,
+                parent=parent,
+            )
+        elif cancelled and not exported:
+            InfoBar.info(
+                title=_tr("已取消"),
+                content=_tr("导出已取消，未写入任何文件"),
+                orient=Qt.Orientation.Horizontal,
+                isClosable=True,
+                position=InfoBarPosition.TOP,
+                duration=3000,
+                parent=parent,
+            )
+
+    def _on_error(err: str) -> None:
+        state_tooltip.setState(True)
+        InfoBar.error(
+            title=_tr("导出失败"),
+            content=err,
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP,
+            duration=8000,
+            parent=parent,
+        )
+
+    return task_runner.start_task(
+        parent,
+        worker,
+        on_progress=_on_progress,
+        on_finished=_on_finished,
+        on_error=_on_error,
+        on_done=on_done,
+    )
 
 
 class RubyMismatchDialog(QDialog):
@@ -154,6 +387,7 @@ class ExportInterface(QWidget):
         super().__init__(parent)
         self._embedded = bool(embedded)
         self._project: Optional[Project] = None
+        self._store = None
         self._export_service = ExportService()
         # 后台导出任务状态：导出移出 UI 线程执行，期间「导出」按钮转为取消入口
         self._exporting = False
@@ -203,12 +437,6 @@ class ExportInterface(QWidget):
             # 导出中整页重建：新按钮文字须反映「取消导出」态而非默认「导出」
             if getattr(self, "_exporting", False) and hasattr(self, "btn_export"):
                 self.btn_export.setText(self.tr("取消导出"))
-            # 重新填充导出字幕分组摘要（_init_ui 不负责，仅在 set_store 时被调）
-            if hasattr(self, "_store") and self._store is not None:
-                try:
-                    self._refresh_axis_group_summary()
-                except Exception:
-                    pass
         super().changeEvent(event)
 
     def _init_ui(self):
@@ -353,7 +581,7 @@ class ExportInterface(QWidget):
         self.btn_tags.hide()
         self._settings_layout.addWidget(self.btn_tags)
 
-        # 导出字幕分组（Nicokara / Kirakara 格式显示）——原「演唱者过滤」升级：
+        # 所有格式共用项目的导出字幕分组。
         # 默认小窗显示分组行（每组一行胶囊卡片），点「修改分组...」弹出大对话框编辑。
         self._singer_group = FluentGroupBox(self.tr("导出字幕分组"))
         singer_group_layout = self._singer_group.contentLayout
@@ -381,13 +609,16 @@ class ExportInterface(QWidget):
         self._btn_axis_groups.setIcon(FIF.EDIT)
         self._btn_axis_groups.setToolTip(
             self.tr(
-                "打开导出字幕分组编辑器：按组勾选演唱者（分色）、命名分组、"
-                "指定主分组。存在 1 个以上分组时，导出将按组拆分为多个文件"
-                "（文件名追加 _分组名）；主分组的文件携带完整标签信息"
+                "所有格式共用此分组。单组只筛选演唱者，多组分别导出并在文件名后追加「_组名」。"
             )
         )
         self._btn_axis_groups.clicked.connect(self._on_axis_groups)
-        singer_group_layout.addWidget(self._btn_axis_groups)
+        self._btn_clear_groups = TransparentPushButton(self.tr("清除分组"), self)
+        self._btn_clear_groups.clicked.connect(self._on_clear_axis_groups)
+        group_actions = QHBoxLayout()
+        group_actions.addWidget(self._btn_axis_groups, 1)
+        group_actions.addWidget(self._btn_clear_groups)
+        singer_group_layout.addLayout(group_actions)
 
         self._chk_insert_singer_tags = CheckBox(self.tr("插入【演唱者名】标签"))
         self._chk_insert_singer_tags.setToolTip(
@@ -416,7 +647,6 @@ class ExportInterface(QWidget):
         # TTML 的翻译/音译/和声已作为辅助角色 Singer 进入轴分组，不再提供
         # 单独的“TTML 辅助轨”勾选。
 
-        self._singer_group.hide()
         self._settings_layout.addWidget(self._singer_group)
         self._settings_layout.addWidget(self._chk_insert_singer_tags)
         self._settings_layout.addWidget(self._chk_insert_singer_each_line)
@@ -458,12 +688,9 @@ class ExportInterface(QWidget):
 
         layout.addLayout(content, 1)
 
-        # 所有控件创建完毕后再填充格式列表（_populate_formats 会访问 btn_tags 等控件）
-        self._populate_formats()
-
-        # 刷新 QListWidget 和标题标签样式（二者不在 qfluentwidgets 管理中）。
-        # 主题信号在 __init__ 中只连接一次；语言切换重建后在这里立即刷新新控件。
+        # 先应用列表样式，再让 QListWidget 按实际行高排版。
         self._update_theme_style()
+        self._populate_formats()
 
     def _update_theme_style(self) -> None:
         """主题变化时刷新不受 qfluentwidgets 管理的控件样式。
@@ -480,7 +707,7 @@ class ExportInterface(QWidget):
         border = _theme.border_primary.name()
         hover  = _theme.bg_hover.name()
         sel    = _theme.bg_selected.name()
-        # 选中行始终用白字（bg_selected 是深蓝色，深浅模式下均与白字对比度最佳）
+        # 浅色主题的选中背景为浅蓝色，文字应沿用深色前景。
         self.format_list.setStyleSheet(f"""
             QListWidget {{
                 background-color: {bg};
@@ -496,7 +723,7 @@ class ExportInterface(QWidget):
             }}
             QListWidget::item:selected {{
                 background-color: {sel};
-                color: #ffffff;
+                color: {text};
             }}
             QListWidget::item:hover:!selected {{
                 background-color: {hover};
@@ -693,16 +920,11 @@ class ExportInterface(QWidget):
             name = current.data(Qt.ItemDataRole.UserRole)
             is_nicokara = "nicokara" in name.lower()
             is_kirakara = name.lower() == "kirakara"
-            is_ttml = name.lower() == "ttml"
-            # TTML 也支持按轴分组导出（每个演唱者一个 .ttml）；但不支持
-            # Nicokara 的【演唱者名】行内标签与 @Emoji 配置。
-            has_singer_options = is_nicokara or is_kirakara or is_ttml
             self.btn_tags.setVisible(is_nicokara)
             self._romaji_option_row.setVisible(is_kirakara)
             self._chk_auto_pagination.setVisible(is_kirakara)
             self.btn_kirakara_pages.setVisible(is_kirakara)
             self._pagination_option_row.setVisible(is_kirakara)
-            self._singer_group.setVisible(has_singer_options)
             self._chk_insert_singer_tags.setVisible(is_nicokara or is_kirakara)
             self._chk_insert_singer_each_line.setVisible(
                 is_nicokara or is_kirakara
@@ -728,9 +950,7 @@ class ExportInterface(QWidget):
                 self._chk_insert_singer_each_line.setToolTip(
                     self.tr("每一行开头都插入演唱者名称标签（需先启用「插入【演唱者名】标签」）")
                 )
-            if has_singer_options:
-                self._refresh_axis_group_summary()
-            self._update_settings_geometry()
+            self._refresh_axis_group_summary()
 
     def _update_settings_geometry(self) -> None:
         """让动态显隐/增删的设置项立即更新外层滚动区域的内容高度。"""
@@ -746,17 +966,7 @@ class ExportInterface(QWidget):
             self._kirakara_page_scope = None
             self._chk_auto_pagination.setChecked(False)
         self._project = project
-        self._update_auto_pagination_availability()
-
-    def _get_export_offset(self) -> int:
-        """从设置中获取导出时间偏移（毫秒）。"""
-        settings = AppSettings()
-        return settings.get("export.offset_ms", 0)
-
-    def _get_software_compensation(self) -> int:
-        """从设置中获取软件导出补偿（毫秒）。"""
-        settings = AppSettings()
-        return settings.get("export.software_compensation_ms", 0)
+        self._refresh_axis_group_summary()
 
     def set_store(self, store):
         """接入 ProjectStore 统一数据中心。"""
@@ -774,14 +984,13 @@ class ExportInterface(QWidget):
                 self._sync_default_filename()
                 # 切换项目才清除用户上次的浏览选择
                 self._sync_default_output_dir(reset_user_choice=True)
-                self._refresh_axis_group_summary()
             elif change_type == "audio":
                 # 音频变更即刻反映到默认文件名（无需等待"创建项目"）
                 self._sync_default_filename()
                 self._sync_default_output_dir()
             elif change_type == "singers":
-                if self._store and self._store.project:
-                    self.set_project(self._store.project)
+                self.set_project(self._store.project)
+            elif change_type == "lyrics":
                 self._refresh_axis_group_summary()
             elif change_type == "settings":
                 self._sync_default_format()
@@ -871,34 +1080,16 @@ class ExportInterface(QWidget):
 
         used_singer_ids = set()
         known_singer_ids = {s.id for s in self._project.singers}
-        # 查找默认演唱者 ID（用于归一化未知演唱者）
-        default_singer_id = None
-        for s in self._project.singers:
-            if s.is_default:
-                default_singer_id = s.id
-                break
-        if default_singer_id is None and self._project.singers:
-            default_singer_id = self._project.singers[0].id
-
-        for sentence in getattr(self._project, "sentences", []) or []:
-            # 行级别演唱者
-            sentence_singer = getattr(sentence, "singer_id", None)
-            if sentence_singer:
-                if sentence_singer in known_singer_ids:
-                    used_singer_ids.add(sentence_singer)
-                elif default_singer_id:
-                    # 未知演唱者视为默认演唱者
-                    used_singer_ids.add(default_singer_id)
-            elif default_singer_id:
-                used_singer_ids.add(default_singer_id)
-            # per-char 级别演唱者
-            for character in getattr(sentence, "characters", []) or []:
-                singer_id = getattr(character, "singer_id", None)
-                if singer_id:
-                    if singer_id in known_singer_ids:
-                        used_singer_ids.add(singer_id)
-                    elif singer_id in ("?", "未知") and default_singer_id:
-                        used_singer_ids.add(default_singer_id)
+        default_id = get_default_singer_id(self._project)
+        for sentence in self._project.sentences:
+            used_singer_ids.add(
+                normalize_singer_id(sentence.singer_id, default_id, known_singer_ids)
+            )
+            for char in sentence.characters:
+                if char.singer_id:
+                    used_singer_ids.add(
+                        normalize_singer_id(char.singer_id, default_id, known_singer_ids)
+                    )
 
         return [
             s
@@ -919,13 +1110,10 @@ class ExportInterface(QWidget):
             return
 
         self._update_auto_pagination_availability()
-        used_singers = self._get_used_singers()
+        groups = getattr(self._project, "axis_groups", None) or []
+        self._btn_clear_groups.setVisible(bool(groups))
+        used_singers = self._get_used_singers() if groups else []
         used = {s.id: s.name for s in used_singers}
-        groups = (
-            list(getattr(self._project, "axis_groups", None) or [])
-            if self._project
-            else []
-        )
 
         if not groups:
             text = self.tr("未分组：导出全部演唱者")
@@ -956,7 +1144,7 @@ class ExportInterface(QWidget):
                 )
         self._axis_summary_label.setText(text)
         self._render_axis_group_rows(used_singers, groups, used)
-        if self._chk_auto_pagination.isChecked():
+        if self._chk_auto_pagination.isChecked() and not self._pagination_option_row.isHidden():
             self._prepare_kirakara_pages()
         self._update_settings_geometry()
 
@@ -1088,63 +1276,6 @@ class ExportInterface(QWidget):
         if not self._project:
             return {}
         return {s.id: s.name for s in self._project.singers}
-
-    # @Emoji / @EmojiN= 行（触发词 = 等号后第一个逗号前的字段，如 【演唱者名】）
-    _EMOJI_LINE_RE = re.compile(r"^@Emoji\d*=", re.IGNORECASE)
-
-    @classmethod
-    def _emoji_trigger(cls, line: str) -> Optional[str]:
-        """解析 @Emoji 行的触发词；非 @Emoji 行返回 None。"""
-        text = line.strip()
-        if not cls._EMOJI_LINE_RE.match(text):
-            return None
-        rest = text[text.index("=") + 1:]
-        comma = rest.find(",")
-        return (rest if comma < 0 else rest[:comma]).strip()
-
-    def _build_axis_tag_data(self, group: AxisGroup, is_primary: bool) -> dict:
-        """按轴分组构造 Nicokara 标签快照（tag_data）。
-
-        - **所有组**：custom 中的 @Emoji 行按「本组实际使用的演唱者」解析
-          触发词——只保留触发词（【演唱者名】或裸名）能对应到本组演唱者
-          的行，其余 @Emoji 行剔除（其他轴的颜色标签对本轴无效）。
-          **组内未勾选演唱者 = 全部演唱者**（保留全部能对上号的 @Emoji）。
-        - **主分组**：携带完整标签信息（@Title/@Artist/@Album/@TaggingBy +
-          非 @Emoji 的 custom 行原样保留）。
-        - **非主分组**：剔除信息性标签（title/artist/album/tagging_by）与
-          非 @Emoji 的 custom 行，只留本组 @Emoji；计时字段
-          （offset/head_offset/silence_ms）保持原样——缺了会破坏时间轴。
-        """
-        tags = deepcopy(AppSettings().get("nicokara_tags") or {})
-        if not self._project:
-            return tags
-
-        name_by_id = {s.id: s.name for s in self._project.singers}
-        # 空 = 全部：触发词集合取全体演唱者
-        group_singer_ids = group.singer_ids or list(name_by_id.keys())
-        triggers = set()
-        for sid in group_singer_ids:
-            singer_name = name_by_id.get(sid)
-            if singer_name:
-                triggers.add(f"【{singer_name}】")
-                triggers.add(singer_name)
-
-        kept: list = []
-        for line in tags.get("custom", []) or []:
-            if not line:
-                continue
-            trigger = self._emoji_trigger(line)
-            if trigger is not None:
-                if trigger in triggers:
-                    kept.append(line)
-            elif is_primary:
-                kept.append(line)
-        tags["custom"] = kept
-
-        if not is_primary:
-            for key in ("title", "artist", "album", "tagging_by"):
-                tags.pop(key, None)
-        return tags
 
     def _on_browse(self):
         # 优先用导出专用目录（默认导出目录 > 项目/音频/歌词），回退到 last_export_dir
@@ -1283,12 +1414,27 @@ class ExportInterface(QWidget):
     def _on_axis_groups(self):
         """「修改分组...」：编辑并写回项目的导出字幕分组，刷新小窗摘要。"""
         groups = self._open_axis_group_dialog()
-        if groups is None:
+        if groups is not None:
+            self._set_axis_groups(groups)
+
+    def _on_clear_axis_groups(self) -> None:
+        if not self._project or not self._project.axis_groups:
+            return
+        if message_question(
+            self,
+            self.tr("清除分组"),
+            self.tr("确定清除本项目的所有字幕分组吗？清除后，每种格式都将导出一个包含全部演唱者的文件。"),
+            yes_text=self.tr("清除分组"),
+            no_text=self.tr("取消"),
+        ):
+            self._set_axis_groups([])
+
+    def _set_axis_groups(self, groups: list[AxisGroup]) -> None:
+        if self._project is None:
             return
         self._project.set_axis_groups(groups)
-        store = getattr(self, "_store", None)
-        if store is not None:
-            store.mark_dirty()
+        if self._store is not None:
+            self._store.mark_dirty()
         self._refresh_axis_group_summary()
 
     def _on_export_to_next(self):
@@ -1358,12 +1504,7 @@ class ExportInterface(QWidget):
             self.line_output.setText(output_dir)
 
         # 导出前提示：仍有未补的"导唱待办"标记时让用户确认
-        needs_guide_marks: list[tuple[int, int]] = [
-            (line_idx, char_idx)
-            for line_idx, s in enumerate(self._project.sentences)
-            for char_idx, c in enumerate(s.characters)
-            if c.needs_guide
-        ]
+        scope, needs_guide_marks = self._export_service.prepare_group_validation(self._project)
         if needs_guide_marks:
             preview_lines = [
                 self.tr("第 {line} 行 第 {char} 字").format(line=l + 1, char=c + 1)
@@ -1387,7 +1528,7 @@ class ExportInterface(QWidget):
                 return
 
         # 导出前验证
-        warnings = self._export_service.validate_before_export(self._project)
+        warnings = self._export_service.validate_before_export(scope)
         if warnings:
             InfoBar.warning(
                 title=self.tr("导出提醒"),
@@ -1400,9 +1541,9 @@ class ExportInterface(QWidget):
             )
 
         # 校验 rubyPart 数量与 checkCount 是否匹配
-        ruby_mismatches = self._export_service.validate_ruby_parts(self._project)
+        ruby_mismatches = self._export_service.validate_ruby_parts(scope)
         if ruby_mismatches:
-            detail = self._export_service.get_ruby_mismatch_detail(self._project)
+            detail = self._export_service.get_ruby_mismatch_detail(scope)
             dialog = RubyMismatchDialog(detail, self)
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
@@ -1410,7 +1551,7 @@ class ExportInterface(QWidget):
             if action in ("char", "mora"):
                 # 均分会改写字符的 ruby.parts：先快照再应用，登记为可撤销命令
                 before_sentences = deepcopy(self._project.sentences)
-                self._export_service.apply_ruby_parts_split(self._project, action)
+                self._export_service.apply_ruby_parts_split(scope, action)
                 self._push_sentences_undo(
                     before_sentences,
                     self.tr("注音按{mode}均分").format(
@@ -1426,9 +1567,6 @@ class ExportInterface(QWidget):
                 return
 
         name = selected.data(Qt.ItemDataRole.UserRole)
-        romaji_options = RomajiOptions.from_mapping(
-            AppSettings().get("auto_check", {})
-        )
         # 获取扩展名
         formats = self._export_service.get_available_formats()
         ext = ""
@@ -1446,92 +1584,11 @@ class ExportInterface(QWidget):
         if base_name != requested_base_name:
             self.line_filename.setText(base_name)
 
-        # 轴分组拆分导出：对支持演唱者过滤的格式（Nicokara / Kirakara /
-        # TTML）生效。存在 1 个以上分组时按组导出多个文件，文件名追加
-        # 「_分组名」；单个分组 = 按该组过滤的正常导出（不加后缀）。
-        name_lower = name.lower()
-        has_singer_options = (
-            "nicokara" in name_lower
-            or name_lower == "kirakara"
-            or name_lower == "ttml"
+        jobs = prepare_export_jobs(
+            self, self._project, name, Path(output_dir) / (base_name + ext)
         )
-        axis_groups = (
-            list(getattr(self._project, "axis_groups", None) or [])
-            if has_singer_options
-            else []
-        )
-
-        if axis_groups:
-            primary = self._project.primary_axis_group()
-            multi = len(axis_groups) > 1
-            export_jobs = []
-            for idx, group in enumerate(axis_groups):
-                gname = sanitize_export_basename(group.name or self.tr("轴{n}").format(n=idx + 1))
-                filename = base_name + (f"_{gname}" if multi else "") + ext
-                export_jobs.append((filename, group, group is primary))
-
-            # 撞名校验：不同分组名 sanitize 后可能得到相同文件名（如 "A/B"
-            # 与 "A_B"），后导出的会静默覆盖先导出的 —— 撞名直接中止提示。
-            seen_names: list[str] = []
-            for filename, _group, _is_primary in export_jobs:
-                if filename in seen_names:
-                    InfoBar.error(
-                        title=self.tr("导出文件名冲突"),
-                        content=self.tr(
-                            "多个分组的导出文件名相同：{filename}\n"
-                            "请修改轴分组名称后重试"
-                        ).format(filename=filename),
-                        orient=Qt.Orientation.Horizontal,
-                        isClosable=True,
-                        position=InfoBarPosition.TOP,
-                        duration=8000,
-                        parent=self,
-                    )
-                    return
-                seen_names.append(filename)
-
-            # 覆盖确认：合并为一次弹出——先收集全部已存在的目标文件再
-            # 统一询问，取消则整体中止（逐一弹窗会在多组时连弹多次）。
-            existing_files = [
-                filename
-                for filename, _group, _is_primary in export_jobs
-                if (Path(output_dir) / filename).exists()
-            ]
-            if existing_files:
-                preview = "\n".join(existing_files[:10])
-                if len(existing_files) > 10:
-                    preview += "\n" + self.tr("...另 {n} 个文件").format(
-                        n=len(existing_files) - 10
-                    )
-                if not message_question(
-                    self,
-                    self.tr("文件已存在"),
-                    self.tr("以下文件已存在：\n{files}").format(files=preview)
-                    + "\n\n"
-                    + self.tr("是否覆盖这些文件？"),
-                    yes_text=self.tr("覆盖"),
-                    no_text=self.tr("取消"),
-                ):
-                    return
-        else:
-            export_jobs = [(base_name + ext, None, False)]
-            # 检查文件是否已存在
-            filepath = str(Path(output_dir) / (base_name + ext))
-            if Path(filepath).exists():
-                if not message_question(
-                    self,
-                    self.tr("文件已存在"),
-                    self.tr("文件已存在：\n{filename}").format(filename=base_name + ext)
-                    + "\n\n"
-                    + self.tr("是否覆盖该文件？"),
-                    yes_text=self.tr("覆盖"),
-                    no_text=self.tr("取消"),
-                ):
-                    return
-
-        # 统一后台执行：UI 线程只做预检查与任务编排，逐任务写临时文件成功后
-        # os.replace 原子替换（H3）。
-        self._start_export_jobs(name, ext, export_jobs, romaji_options=romaji_options)
+        if jobs:
+            self._start_export_jobs(name, jobs)
 
     def _push_sentences_undo(self, before_sentences, description: str) -> None:
         """把注音均分等 sentences 结构变更登记为可撤销命令。
@@ -1560,215 +1617,48 @@ class ExportInterface(QWidget):
         )
         command_manager.execute(command)
 
-    def _start_export_jobs(
-        self,
-        format_name: str,
-        ext: str,
-        export_jobs: list,
-        romaji_options=None,
-    ) -> None:
-        """后台线程执行导出任务（H3：不阻塞 UI + 临时文件原子落盘 + 取消）。
-
-        export_jobs: [(filename, AxisGroup | None, is_primary)]。导出中再次
-        点击「导出」按钮转为取消请求（任务间生效）；逐任务先写同目录临时
-        文件，成功后 os.replace 覆盖目标，失败清理临时文件并汇总成功 N / 失败 M。
-        romaji_options: 上游罗马音转换选项，None 时由导出服务按默认行为处理。
-        """
-        from PyQt6.QtCore import QThread
-        from qfluentwidgets import StateToolTip
-
-        from strange_uta_game.frontend.workers import ExportTaskWorker
-
-        output_dir = self.line_output.text()
-        singer_map = self._get_singer_map()
-        if (
-            format_name.lower() == "kirakara"
-            and len(export_jobs) == 1
-            and self._chk_auto_pagination.isChecked()
-        ):
-            self._prepare_kirakara_pages()
-        jobs = []
-        for filename, group, is_primary in export_jobs:
-            auto_pagination = (
-                format_name.lower() == "kirakara"
-                and len(export_jobs) == 1
-                and self._chk_auto_pagination.isChecked()
+    def _start_export_jobs(self, format_name: str, jobs: list) -> None:
+        """补充当前格式的专用选项，逐组在后台导出。"""
+        options = {}
+        if format_name.startswith("Nicokara") or format_name == "Kirakara":
+            options.update(
+                insert_singer_tags=self._chk_insert_singer_tags.isChecked(),
+                insert_singer_each_line=self._chk_insert_singer_each_line.isChecked(),
+                singer_map=self._get_singer_map(),
             )
-            jobs.append({
-                "file_path": str(Path(output_dir) / filename),
-                "format_name": format_name,
-                "ext": ext,
-                "kwargs": {
-                    "offset_ms": self._get_export_offset(),
-                    # group=None = 未配置分组，导出全部演唱者、不按组过滤标签
-                    "singer_ids": (
-                        set(group.singer_ids) or None
-                    ) if group is not None else None,
-                    "insert_singer_tags": self._chk_insert_singer_tags.isChecked(),
-                    "insert_singer_each_line": self._chk_insert_singer_each_line.isChecked(),
-                    "singer_map": singer_map,
-                    "export_romaji": self._chk_export_romaji.isChecked(),
-                    "romaji_options": romaji_options,
-                    "kirakara_auto_pagination": auto_pagination,
-                    "kirakara_page_overrides": (
-                        dict(self._kirakara_page_overrides) if auto_pagination else None
-                    ),
-                    "software_compensation_ms": self._get_software_compensation(),
-                    "tag_data": (
-                        self._build_axis_tag_data(group, is_primary)
-                        if group is not None
-                        else None
-                    ),
-                },
-            })
+        if format_name == "Kirakara":
+            auto_pagination = len(jobs) == 1 and self._chk_auto_pagination.isChecked()
+            if auto_pagination:
+                self._prepare_kirakara_pages()
+            options.update(
+                export_romaji=self._chk_export_romaji.isChecked(),
+                romaji_options=RomajiOptions.from_mapping(AppSettings().get("auto_check", {})),
+                kirakara_auto_pagination=auto_pagination,
+                kirakara_page_overrides=(
+                    dict(self._kirakara_page_overrides) if auto_pagination else None
+                ),
+            )
+        for job in jobs:
+            job["kwargs"].update(options)
 
-        # 副本由 ExportTaskWorker 在导出线程内制作（大项目 deepcopy 不卡
-        # UI 线程），导出期间 UI 继续编辑不影响导出内容
-
-        green = _theme.status_complete.name()
-        state_tooltip = StateToolTip(self.tr("正在导出"), self.tr("准备中..."), self)
-        state_tooltip.setStyleSheet(f"""
-            StateToolTip {{
-                background-color: {green};
-                border: 1px solid {green};
-                border-radius: 8px;
-            }}
-            StateToolTip QLabel {{
-                color: white;
-            }}
-        """)
-        state_tooltip.move(state_tooltip.getSuitablePos())
-        state_tooltip.show()
-
-        worker = ExportTaskWorker(self._project, self._export_service, jobs)
-        # 不以页面为父：导出进行中页面被销毁时，父子关系会导致
-        # "QThread: Destroyed while thread is still running"；引用由
-        # _export_thread/_cleanup 管理，thread.finished 链接 deleteLater
-        thread = QThread()
-        worker.moveToThread(thread)
-        self._exporting = True
-        self._export_worker = worker
-        self._export_thread = thread
-        # 导出按钮转为取消入口
-        btn = getattr(self, "btn_export", None)
-        if btn is not None:
-            btn.setText(self.tr("取消导出"))
-
-        def _on_progress(phase: str, current: int, total: int) -> None:
-            state_tooltip.setContent(f"{phase} {current}/{total}")
+        def _remember_format() -> None:
+            settings = AppSettings()
+            settings.set("export.default_format", format_name)
+            settings.save()
 
         def _cleanup() -> None:
-            # 无父 QThread 的 C++ 对象由 Python 引用保活：必须先 quit+wait
-            # 让线程真正停止，再清引用（worker 的销毁由已连接的
-            # thread.finished → worker.deleteLater 链在线程收尾时完成，
-            # 这里不再重复 deleteLater——线程已停止时会因对象已被删除
-            # 抛 RuntimeError）。若先清引用，最后一个 Python 引用归零会
-            # 立即析构仍在运行的 QThread → qFatal（"QThread: Destroyed
-            # while thread is still running"）→ 导出文件已落盘但进程闪退。
-            thread = self._export_thread
-            if thread is not None:
-                thread.quit()
-                thread.wait()
-                self._export_thread = None
+            self._export_thread = None
             self._export_worker = None
             self._exporting = False
-            btn = getattr(self, "btn_export", None)
-            if btn is not None:
-                btn.setText(self.tr("导出"))
+            self.btn_export.setText(self.tr("导出"))
 
-        def _on_finished(result: dict) -> None:
-            state_tooltip.setState(True)
-            _cleanup()
-            exported = result.get("exported", [])
-            failed = result.get("failed", [])
-            cancelled = result.get("cancelled", False)
-
-            if exported:
-                # 将本次使用的格式持久化为默认导出格式
-                settings = AppSettings()
-                settings.set("export.default_format", format_name)
-                settings.save()
-                InfoBar.success(
-                    title=self.tr("导出成功"),
-                    content="\n".join(exported),
-                    orient=Qt.Orientation.Horizontal,
-                    isClosable=True,
-                    position=InfoBarPosition.TOP,
-                    duration=5000,
-                    parent=self,
-                )
-            if failed:
-                detail = "\n".join(
-                    f"{Path(path).name}: {msg or self.tr('未知错误')}"
-                    for path, msg in failed
-                )
-                title = self.tr("导出失败（成功 {n} / 失败 {m}）").format(
-                    n=len(exported), m=len(failed)
-                )
-                InfoBar.error(
-                    title=title,
-                    content=detail,
-                    orient=Qt.Orientation.Horizontal,
-                    isClosable=True,
-                    position=InfoBarPosition.TOP,
-                    duration=8000,
-                    parent=self,
-                )
-            elif cancelled and not exported:
-                InfoBar.info(
-                    title=self.tr("已取消"),
-                    content=self.tr("导出已取消，未写入任何文件"),
-                    orient=Qt.Orientation.Horizontal,
-                    isClosable=True,
-                    position=InfoBarPosition.TOP,
-                    duration=3000,
-                    parent=self,
-                )
-
-        def _on_error(err: str) -> None:
-            state_tooltip.setState(True)
-            _cleanup()
-            InfoBar.error(
-                title=self.tr("导出失败"),
-                content=err,
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=8000,
-                parent=self,
-            )
-
-        thread.started.connect(worker.run)
-        worker.progress.connect(_on_progress)
-        worker.finished.connect(_on_finished)
-        worker.error.connect(_on_error)
-        worker.finished.connect(thread.quit)
-        worker.error.connect(thread.quit)
-        thread.finished.connect(worker.deleteLater)
-        thread.finished.connect(thread.deleteLater)
-
-        # 退出收尾（仅挂接一次）：导出进行中退出应用时取消并等待线程
-        # 结束——无父 QThread 在解释器关闭阶段被销毁时若仍在运行会触发
-        # qFatal（与 task_runner 的 aboutToQuit 收尾同型）
-        if not getattr(self, "_export_quit_hooked", False):
-            self._export_quit_hooked = True
-            from PyQt6.QtCore import QCoreApplication
-
-            app = QCoreApplication.instance()
-            if app is not None:
-                app.aboutToQuit.connect(self._shutdown_export_on_quit)
-
-        thread.start()
-
-    def _shutdown_export_on_quit(self) -> None:
-        """应用退出收尾：取消并等待导出线程结束（仅退出路径允许 wait）。"""
-        worker = getattr(self, "_export_worker", None)
-        if worker is not None:
-            worker.request_cancel()
-        thread = getattr(self, "_export_thread", None)
-        if thread is not None:
-            thread.quit()
-            thread.wait(3000)
+        self._exporting = True
+        self.btn_export.setText(self.tr("取消导出"))
+        self._export_worker = ExportTaskWorker(self._project, self._export_service, jobs)
+        relay = run_export_jobs(
+            self, self._export_worker, on_exported=_remember_format, on_done=_cleanup
+        )
+        self._export_thread = relay.worker_thread
 
     def _on_export_cancel_requested(self) -> None:
         """请求取消当前导出（在任务边界生效，正在写盘的当前任务会完成）。"""

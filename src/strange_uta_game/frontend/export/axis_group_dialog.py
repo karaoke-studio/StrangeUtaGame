@@ -10,7 +10,7 @@
   全部演唱者**（沿用过滤器「不勾选则导出全部」的口径）；
 - 每组必须有组名且不重复（standalone 按组导出时组名用作文件名后缀
   ``_组名``，为空/重复会撞文件名，确认时校验拦截）；
-- 必须且只能有一个「主分组」：主分组的导出文件携带完整标签信息
+- 必须且只能有一个「主分组」：导出带注音的 Nicokara 时，主分组携带完整标签信息
   （@Title 等元数据 + 非歌手 custom 标签），其余组只带本组实际演唱者
   的 @Emoji 触发词标签。
 
@@ -210,7 +210,7 @@ class _AxisGroupCard(SimpleCardWidget):
         # autoExclusive 只在同一父控件内生效，卡片各自独立父控件）
         self.radio_primary = RadioButton(self.tr("主分组"))
         self.radio_primary.setToolTip(
-            self.tr("主分组的导出文件携带完整标签信息（标题/演唱者等）；其余组只带本组的 @Emoji 分色标签")
+            self.tr("导出带注音的 Nicokara 时，主分组保留完整标签，其他组只保留本组的 @Emoji 和计时标签。")
         )
         self.radio_primary.setChecked(is_primary)
         self.radio_primary.toggled.connect(
@@ -379,9 +379,8 @@ class AxisGroupDialog(QDialog):
 
         # 标题由窗口标题栏承载，不再重复
         desc = CaptionLabel(self.tr(
-            "每组对应一个轴文件：按组导出时文件名追加「_组名」，"
-            "主分组的文件携带完整标签信息。\n"
-            "同一演唱者可同时进入多组；不勾选任何演唱者的组 = 包含全部演唱者。"
+            "所有导出格式共用分组。只有一组时保留原文件名，多组时每组导出一个文件，文件名追加「_组名」。\n"
+            "同一演唱者可加入多组。组内不勾选任何人时，导出全部演唱者。"
         ))
         desc.setWordWrap(True)
         layout.addWidget(desc)

@@ -24,7 +24,7 @@
 
 from typing import Dict, List, Optional, Tuple
 from strange_uta_game.messages import ui_text
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 from strange_uta_game.backend.domain import Project, Sentence
 
 
@@ -42,7 +42,7 @@ _POST_ROLL_MS = 200
 _FALLBACK_TAIL_MS = 500
 
 
-class ASSDirectExporter(BaseExporter):
+class ASSDirectExporter(FilteredProjectExporter):
     """ASS 字幕直接导出器
 
     直接生成 Aegisub 兼容的 ASS 卡拉OK字幕。
@@ -65,11 +65,8 @@ class ASSDirectExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("ASS 字幕文件 (*.ass)")
 
-    def export(self, project: Project, file_path: str) -> None:
+    def _write(self, project: Project, file_path: str) -> None:
         """导出为 ASS 格式"""
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
-
         lines: List[str] = []
 
         # ASS 文件头
@@ -175,12 +172,12 @@ class ASSDirectExporter(BaseExporter):
         """计算本行的结束时间（毫秒）。
 
         优先级：
-        1. 最后一个 is_sentence_end 字符的 global_sentence_end_ts
+        1. 最后一拍之后的 global_sentence_end_ts
         2. 行内最晚全局时间戳 + 兜底拖音
         """
-        for ch in reversed(sentence.characters):
-            if ch.is_sentence_end and ch.global_sentence_end_ts is not None:
-                return ch.global_sentence_end_ts
+        release_ms = self._find_sentence_end_ts(sentence)
+        if release_ms is not None:
+            return release_ms
 
         end = sentence.global_timing_end_ms
         if end is None:

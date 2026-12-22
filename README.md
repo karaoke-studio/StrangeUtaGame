@@ -111,7 +111,7 @@
 <tr>
 <td align="center" width="50%">
   <a href="assets/shot-export.png"><img src="assets/shot-export.png" width="100%" alt="导出 · Export" /></a><br/>
-  <sub><b>导出 · 13 种歌词格式</b><br/>LRC×3 / KRA / TXT / SRT / txt2ass / ASS / Nicokara×2 / RL / 春日向注音 / Kirakara</sub>
+  <sub><b>导出 · 14 种歌词格式均可按演唱者分组</b><br/>LRC×3 / KRA / TXT / SRT / txt2ass / ASS / Nicokara×2 / RL / 春日向注音 / Kirakara / TTML</sub>
 </td>
 <td align="center" width="50%">
   <a href="assets/shot-settings.png"><img src="assets/shot-settings.png" width="100%" alt="设置 · Settings" /></a><br/>
@@ -156,9 +156,9 @@
 <tr>
   <td align="center">📤</td>
   <td>
-    <b>13 种歌词格式导出 / Thirteen export formats</b><br/>
-    <sub><b>LRC</b>（增强型 / 逐行 / 逐字）· <b>KRA</b> · <b>TXT</b> · <b>SRT</b> · <b>txt2ass</b> · <b>ASS</b> · <b>Nicokara</b> · <b>Nicokara（带注音）</b> · <b>RL 编辑模式</b> · <b>春日向注音</b> · <b>Kirakara</b> —— Aegisub、NicokaraMaker、RhythmicaLyrics 工作流无缝衔接；KRL 文件也可直接导入。<br/>
-    LRC (enhanced / per-line / per-word), KRA, TXT, SRT, txt2ass, ASS, Nicokara, Nicokara-with-furigana, RL edit-mode, Kasugamuki and Kirakara. KRL files can also be imported directly.</sub>
+    <b>14 种歌词格式导出 / Fourteen export formats</b><br/>
+    <sub><b>LRC</b>（增强型 / 逐行 / 逐字）· <b>KRA</b> · <b>TXT</b> · <b>SRT</b> · <b>txt2ass</b> · <b>ASS</b> · <b>Nicokara</b> · <b>Nicokara（带注音）</b> · <b>RL 编辑模式</b> · <b>春日向注音</b> · <b>Kirakara</b> · <b>TTML（Beta）</b>。所有格式都支持按演唱者分组导出，KRL 文件也可直接导入。<br/>
+    LRC (enhanced / per-line / per-word), KRA, TXT, SRT, txt2ass, ASS, Nicokara, Nicokara with furigana, RL edit mode, Kasugamuki, Kirakara and TTML (Beta). All formats support separate files for singer groups. KRL files can also be imported directly.</sub>
   </td>
 </tr>
 <tr>
@@ -295,6 +295,7 @@
 | Karaoke 预览横向滚动 / Horizontal preview scrolling | **Karaoke 预览区域** | 内容超宽时自动显示横向滚动条；也可按住 <kbd>Alt</kbd> 滚动鼠标滚轮。 |
 | 最近打开的项目 / Recent projects | **打轴界面 → 文件管理 → 最近打开的文件** | 最多显示 10 条记录，可在同一菜单中清空。 |
 | F2 注音快捷编辑 / Quick ruby editor | **设置 → 快捷键 → 字符与行编辑 → 注音编辑窗口** | 默认 <kbd>F2</kbd>；可选择迷你浮窗或经典大窗口。 |
+| 导出字幕分组 / Export subtitle groups | **导出 → 导出字幕分组 → 修改分组…** | 所有格式与 <kbd>Ctrl</kbd>+<kbd>E</kbd> 共用项目分组。单组保留原文件名，多组逐组追加 `_组名`。组内不勾选任何人表示包含全部演唱者。点击「清除分组」恢复单文件导出全部演唱者。 |
 | Kirakara 导入与导出 / Kirakara import & export | 导入用 **打轴界面 → 文件管理 → 加载歌词**，导出用 **导出 → 导出格式 → Kirakara** | 支持带 `config` 配置块的 KRL；默认导出格式可在 **设置 → 导出 → 默认导出格式** 中修改。 |
 | TTML / AMLL TTML（Beta）导入与导出 / TTML import & export | 导入用 **打轴界面 → 文件管理 → 加载歌词**，导出用 **导出 → 导出格式 → TTML** | 支持逐词轴、ruby、`ttm:agent`、`itunes:song-part`（段落标记，按连续行分组，不是演唱者）；翻译/音译/和声会变成独立歌词行 + 角色 Singer，导出 TTML 时按轴分组决定是否合并回主行 `x-*` span。导入时会提示 SUG 无法修改、导出将丢弃的内容（可勾选“不再提示”）。 |
 

@@ -8,10 +8,10 @@ from strange_uta_game.backend.domain import Project
 from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
     sentences_to_kasugamuki,
 )
-from .base import BaseExporter, ExportError
+from .base import ExportError, FilteredProjectExporter
 
 
-class KasugamukiExporter(BaseExporter):
+class KasugamukiExporter(FilteredProjectExporter):
     """春日向注音导出器
 
     将项目导出为春日向单注音格式文本。
@@ -34,9 +34,7 @@ class KasugamukiExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("春日向注音文本 (*.txt)")
 
-    def export(self, project: Project, file_path: str) -> None:
-        self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
+    def _write(self, project: Project, file_path: str) -> None:
         try:
             content = sentences_to_kasugamuki(project.sentences)
             with open(file_path, "w", encoding="utf-8") as f:

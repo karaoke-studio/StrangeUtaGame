@@ -17,7 +17,7 @@ from strange_uta_game.backend.infrastructure.parsers.kasugamuki_format import (
     sentences_to_kasugamuki_romaji,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
-from .base import BaseExporter, ExportError
+from .base import BaseExporter, ExportError, get_default_singer_id, normalize_singer_id
 
 
 KirakaraPageKey = Tuple[Tuple[str, str, Tuple[str, ...]], ...]
@@ -125,25 +125,6 @@ class KirakaraExporter(BaseExporter):
     def file_filter(self) -> str:
         return ui_text("Kirakara 注音文件 (*.krl)")
 
-    @staticmethod
-    def _default_singer_id(project: Project) -> Optional[str]:
-        for singer in project.singers:
-            if singer.is_default:
-                return singer.id
-        return project.singers[0].id if project.singers else None
-
-    @staticmethod
-    def _normalize_singer_id(
-        singer_id: Optional[str],
-        default_singer_id: Optional[str],
-        known_singer_ids: Set[str],
-    ) -> Optional[str]:
-        if not singer_id or singer_id in ("?", "未知"):
-            return default_singer_id
-        if singer_id not in known_singer_ids:
-            return default_singer_id
-        return singer_id
-
     def _effective_singer_id(
         self,
         sentence: Sentence,
@@ -151,7 +132,7 @@ class KirakaraExporter(BaseExporter):
         default_singer_id: Optional[str],
         known_singer_ids: Set[str],
     ) -> Optional[str]:
-        return self._normalize_singer_id(
+        return normalize_singer_id(
             char.singer_id or sentence.singer_id,
             default_singer_id,
             known_singer_ids,
@@ -189,7 +170,7 @@ class KirakaraExporter(BaseExporter):
         """返回仅用于导出的副本，不修改打开中的项目。"""
         result: List[Sentence] = []
         previous_singer_id: Optional[str] = None
-        default_singer_id = self._default_singer_id(project)
+        default_singer_id = get_default_singer_id(project)
         known_singer_ids = {singer.id for singer in project.singers}
 
         for source in project.sentences:
@@ -290,7 +271,7 @@ class KirakaraExporter(BaseExporter):
         page_overrides: Optional[Mapping[KirakaraPageKey, str]] = None,
     ) -> None:
         self._validate_project(project)
-        file_path = self._ensure_extension(file_path)
+        file_path = self.ensure_extension(file_path)
         try:
             if auto_pagination:
                 # 必须先筛选并归一化导出副本，再按空行计算页内实际行数。

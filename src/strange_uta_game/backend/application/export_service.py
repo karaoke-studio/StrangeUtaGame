@@ -3,6 +3,7 @@
 提供统一的项目导出功能。
 """
 
+from copy import copy, deepcopy
 import re
 from typing import Any, Optional, Callable, List, Set, Dict
 from dataclasses import dataclass
@@ -15,6 +16,10 @@ from strange_uta_game.backend.infrastructure.exporters import (
     ExportError,
     get_exporter_by_name,
     get_all_exporters,
+)
+from strange_uta_game.backend.infrastructure.exporters.base import (
+    get_default_singer_id,
+    normalize_singer_id,
 )
 from strange_uta_game.backend.infrastructure.parsers.romaji import RomajiOptions
 
@@ -132,8 +137,7 @@ class ExportService:
             file_path: 导出文件路径
             offset_ms: 已弃用。全局偏移由前端通过 Character.set_offset() 预先写入
                        global_timestamps，本参数保留只为向后兼容，不会被使用。
-            singer_ids: 要输出的演唱者/角色 ID 集合（None=全部，仅
-                       Nicokara/Kirakara/TTML 有效）
+            singer_ids: 本文件要输出的演唱者/角色 ID 集合（所有格式，None=全部）
             insert_singer_tags: 是否在演唱者切换处插入【演唱者名】标签
             insert_singer_each_line: 是否在每行行首插入演唱者名称标签
             singer_map: singer_id → 演唱者显示名的映射
@@ -160,8 +164,7 @@ class ExportService:
 
             # 应用软件导出补偿
             if software_compensation_ms != 0:
-                import copy
-                project = copy.deepcopy(project)
+                project = deepcopy(project)
                 for sentence in project.sentences:
                     for ch in sentence.characters:
                         if ch.global_timestamps:
@@ -180,7 +183,7 @@ class ExportService:
                 label = ui_text(exporter.name)
                 self._progress_callback(0, ui_text("开始导出为 {name} 格式...").format(name=label))
 
-            # 执行导出（Nicokara 格式传递演唱者参数）
+            # 所有格式接收本组演唱者。标签、分页、辅助轨等选项按格式传递。
             from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
                 NicokaraExporter,
                 NicokaraWithRubyExporter,
@@ -233,7 +236,7 @@ class ExportService:
                     compensation_ms=software_compensation_ms,
                 )
             else:
-                exporter.export(project, file_path)
+                exporter.export(project, file_path, singer_ids=singer_ids)
 
             # 报告完成
             if self._progress_callback:
@@ -262,6 +265,42 @@ class ExportService:
                 success=False,
                 error_message=ui_text("未知错误: {e}").format(e=e),
             )
+
+    @staticmethod
+    def prepare_group_validation(project: Project) -> tuple[Project, list[tuple[int, int]]]:
+        """只检查本次实际导出的字，返回校验视图及导唱待办的原始行、字位置。
+
+        保留行号及原字符引用，以便按用户选择修正组内注音。任一组未勾选
+        演唱者时，该文件含全部歌词，故仍检查整个项目。
+        """
+        groups = project.axis_groups
+        if not groups or any(not group.singer_ids for group in groups):
+            return project, [
+                (row, col)
+                for row, sentence in enumerate(project.sentences)
+                for col, char in enumerate(sentence.characters)
+                if char.needs_guide
+            ]
+
+        selected = project.assigned_axis_singer_ids()
+        default_id = get_default_singer_id(project)
+        known = {s.id for s in project.singers}
+        scope = copy(project)
+        scope.sentences = []
+        marks = []
+        for row, sentence in enumerate(project.sentences):
+            line = copy(sentence)
+            line.characters = []
+            for col, char in enumerate(sentence.characters):
+                singer_id = normalize_singer_id(
+                    char.singer_id or sentence.singer_id, default_id, known
+                )
+                if singer_id in selected:
+                    line.characters.append(char)
+                    if char.needs_guide:
+                        marks.append((row, col))
+            scope.sentences.append(line)
+        return scope, marks
 
     def validate_before_export(self, project: Project) -> List[str]:
         """验证项目是否可以导出

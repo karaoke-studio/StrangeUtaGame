@@ -9180,12 +9180,7 @@ class EditorInterface(QWidget):
         """
         if not self._project:
             return True
-        marks: list[tuple[int, int]] = [
-            (line_idx, char_idx)
-            for line_idx, s in enumerate(self._project.sentences)
-            for char_idx, c in enumerate(s.characters)
-            if c.needs_guide
-        ]
+        _, marks = ExportService.prepare_group_validation(self._project)
         if not marks:
             return True
         preview = [
@@ -9205,7 +9200,9 @@ class EditorInterface(QWidget):
         )
 
     def _on_quick_export(self):
-        """快捷导出：使用默认导出格式弹出保存对话框并导出。"""
+        """按默认格式及当前项目的字幕分组快捷导出。"""
+        if getattr(self, "_quick_export_running", False):
+            return
         if not self._project:
             InfoBar.warning(
                 title=self.tr("无项目"),
@@ -9259,47 +9256,40 @@ class EditorInterface(QWidget):
             suggested_dir = settings.get("export.last_export_dir", "")
         suggested_path = str(Path(suggested_dir) / (base_name + ext)) if suggested_dir else base_name + ext
 
+        # 多组时用户选择的是基础文件名，覆盖确认必须针对最终的各组文件。
         file_path, _ = QFileDialog.getSaveFileName(
-            self, self.tr("快捷导出"), suggested_path, file_filter
+            self, self.tr("快捷导出"), suggested_path, file_filter,
+            options=QFileDialog.Option.DontConfirmOverwrite,
         )
         if not file_path:
             return
 
-        if not Path(file_path).suffix:
-            file_path += ext
-
-        export_service = ExportService()
-        result = export_service.export(
-            self._project,
-            format_name,
-            file_path,
-            offset_ms=settings.get("export.offset_ms", 0),
-            software_compensation_ms=settings.get("export.software_compensation_ms", 0),
+        from strange_uta_game.frontend.export.export_interface import (
+            prepare_export_jobs,
+            run_export_jobs,
         )
-        if result.success:
-            settings.set("export.last_export_dir", str(Path(file_path).parent))
-            settings.save()
-            InfoBar.success(
-                title=self.tr("导出成功"),
-                content=result.file_path,
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=5000,
-                parent=self,
-            )
-        else:
-            InfoBar.error(
-                title=self.tr("导出失败"),
-                content=result.error_message or self.tr("未知错误"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=5000,
-                parent=self,
-            )
+        from strange_uta_game.frontend.workers import ExportTaskWorker
 
-        self._file_loader._notify_main_window_frameless_refresh()
+        target = Path(exporter.ensure_extension(file_path))
+        jobs = prepare_export_jobs(self, self._project, exporter.name, target)
+        if not jobs:
+            return
+
+        def _remember_dir() -> None:
+            settings.set("export.last_export_dir", str(target.parent))
+            settings.save()
+
+        def _done() -> None:
+            self._quick_export_running = False
+            self._file_loader._notify_main_window_frameless_refresh()
+
+        self._quick_export_running = True
+        run_export_jobs(
+            self,
+            ExportTaskWorker(self._project, ExportService(), jobs),
+            on_exported=_remember_dir,
+            on_done=_done,
+        )
 
     def _on_long_press_timeout(self):
         """长按定时器超时，执行 long 动作。"""
