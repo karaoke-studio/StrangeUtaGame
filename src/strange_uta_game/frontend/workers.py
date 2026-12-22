@@ -723,6 +723,7 @@ class LyricParseWorker(QObject):
                 self._default_singer_id,
                 self._project_singers,
                 software_compensation_ms=self._software_compensation_ms,
+                file_suffix=Path(self._file_path).suffix if self._file_path else "",
                 auto_check_flags=self._auto_check_flags,
                 user_dict=self._user_dict,
                 annotate_katakana_with_english=self._annotate_katakana_with_english,

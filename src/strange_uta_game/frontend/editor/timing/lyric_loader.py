@@ -24,6 +24,7 @@ from strange_uta_game.backend.domain import (
     Singer,
 )
 from strange_uta_game.backend.infrastructure.parsers.lyric_parser import (
+    KRAParser,
     LRCParser,
     NicokaraParser,
     UtatenRubyParser,
@@ -396,8 +397,8 @@ def detect_lyric_format(content: str) -> str:
     """检测歌词内容的格式。
 
     Returns:
-        格式名称: "sug", "ttml", "utaten", "krl", "inline", "nicokara",
-        "ass", "srt", "lrc", "text"
+        格式名称: "sug", "ttml", "utaten", "krl", "txt2ass", "annotated",
+        "inline", "nicokara", "ass", "srt", "lrc", "text"
     """
     # SUG/JSON 格式检测（最高优先级，避免误解析）
     if is_sug_content(content):
@@ -413,6 +414,8 @@ def detect_lyric_format(content: str) -> str:
     # but KRL checkpoints omit inline's leading N| count and may add >romaji.
     if is_kasugamuki_content(content):
         return "krl"
+    if KRAParser.is_txt2ass(content):
+        return "txt2ass"
     # 带内联时间戳的注音文本格式（|| 分隔符）优先于内联格式检测
     if _ANNOTATED_PATTERN.search(content):
         return "annotated"
@@ -436,6 +439,7 @@ def parse_lyric_content(
     project_singers: Optional[List[Singer]] = None,
     software_compensation_ms: int = 0,
     *,
+    file_suffix: str = "",
     setting_iface=None,
     auto_check_flags: Optional[dict] = None,
     user_dict: Optional[list] = None,
@@ -452,6 +456,7 @@ def parse_lyric_content(
         project_singers: 当前项目的演唱者快照，只用于匹配，不修改其中的对象
         reuse_ttml_placeholder: 项目为空时，允许 TTML 首位主唱使用默认占位 ID
         software_compensation_ms: 软件导出补偿（毫秒），导入时减去此值
+        file_suffix: 文件扩展名，区分无注音的 txt2ass KRA 与 Nicokara 时间轴
 
     Returns:
         (sentences, is_nicokara, new_singers, metadata):
@@ -496,6 +501,23 @@ def parse_lyric_content(
     # SUG 项目文件格式：抛出异常，由调用方处理为项目加载
     if fmt == "sug":
         raise ValueError("__SUG_PROJECT__")
+
+    if fmt == "txt2ass" or (
+        file_suffix.lower() == ".kra"
+        and fmt in ("nicokara", "text")
+        and KRAParser.is_txt2ass(content, kra_file=True)
+    ):
+        parsed_lines = KRAParser().parse(content)
+        sentences = _apply_compensation(parse_to_sentences(parsed_lines, default_singer_id))
+        for sentence in sentences:
+            for ch in sentence.characters:
+                # 释放点及软件补偿在注音之后生效，同步派生时间供预览、再次导出。
+                ch.set_offset(0)
+                ch.push_to_ruby()
+        return sentences, False, [], {
+            "format": "txt2ass",
+            "prompt_ruby_choice": any(line.ruby_map for line in parsed_lines),
+        }
 
     if fmt == "utaten":
         if progress_cb:
