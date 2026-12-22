@@ -188,6 +188,25 @@ class TestTxt2AssExporter:
         )
 
 
+def test_ass_text_matches_ass(tmp_path):
+    from strange_uta_game.backend.infrastructure.exporters import get_exporter_by_extension
+
+    project = Project()
+    sentence = Sentence.from_text("测试", project.singers[0].id)
+    sentence.characters[0].add_timestamp(12345)
+    sentence.characters[1].add_timestamp(12845)
+    project.add_sentence(sentence)
+    exporter = get_exporter_by_name("ASS 骨架（TXT）")
+    assert "*.txt" in exporter.file_filter
+    exporter.export(project, str(tmp_path / "lyrics"))
+    ASSDirectExporter().export(project, str(tmp_path / "reference.ass"))
+    content = (tmp_path / "lyrics.txt").read_bytes()
+    assert content == (tmp_path / "reference.ass").read_bytes()
+    assert b"Dialogue:" in content
+    assert get_exporter_by_extension(".txt").name == "TXT"
+    assert get_exporter_by_extension(".kra").name == "KRA"
+
+
 class TestASSDirectExporter:
     """测试 ASS 直接导出器"""
 

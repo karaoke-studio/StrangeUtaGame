@@ -521,6 +521,22 @@ class ASSDirectExporter(FilteredProjectExporter):
         return text
 
 
+class ASSTextExporter(ASSDirectExporter):
+    """将完整 ASS 脚本保存为文本，沿用 ASS 的分组和时间处理。"""
+
+    @property
+    def name(self) -> str:
+        return "ASS 骨架（TXT）"
+
+    @property
+    def file_extension(self) -> str:
+        return ".txt"
+
+    @property
+    def file_filter(self) -> str:
+        return ui_text("TXT 文本文件 (*.txt)")
+
+
 class Txt2AssExporter(FilteredProjectExporter):
     """RhythmicaLyrics 的「txt2ass 向けカラオケタグ」。"""
 

@@ -54,12 +54,14 @@ def test_direct_export_filters_by_character_without_mutating(duet, tmp_path, exp
         assert "Vocal" + excluded.upper() not in text
         for reading in (("ゆう", "ほし") if included == "a" else ("あさ", "つき")):
             assert reading not in text
-        if exporter.name != "ASS":
+        if exporter.name in ("ASS", "ASS 骨架（TXT）"):
+            assert ("青" if included == "a" else "赤") not in text
+        else:
             assert ("青" if included == "a" else "赤") in text
         assert duet == original
 
 
-@pytest.mark.parametrize("name", ["LRC", "LRC (逐字)", "KRA", "ASS", "txt2ass"])
+@pytest.mark.parametrize("name", ["LRC", "LRC (逐字)", "KRA", "ASS", "ASS 骨架（TXT）", "txt2ass"])
 def test_filtered_tail_does_not_use_midline_pause_as_line_end(duet, tmp_path, name):
     path = tmp_path / ("group" + get_exporter_by_name(name).file_extension)
     result = ExportService().export(
@@ -68,7 +70,7 @@ def test_filtered_tail_does_not_use_midline_pause_as_line_end(duet, tmp_path, na
     assert result.success, result.error_message
     text = path.read_text(encoding="utf-8")
     # 末字属于 B。A 的最后一拍是 3000 + 全局偏移 75 + 软件补偿 55。
-    if name == "ASS":
+    if name in ("ASS", "ASS 骨架（TXT）"):
         assert "0:00:00.93,0:00:03.83,Default,VocalA," in text
         assert r"{\k50}月|<つき" in text
     elif name == "txt2ass":

@@ -8210,6 +8210,11 @@ Zoom defaults to 100% (subtitle size); Zoom allows 10%~500%; Fix keeps original 
 <context>
     <name>ExportInterface</name>
     <message>
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="757" />
+        <source>ASS 骨架（TXT）</source>
+        <translation>ASS Skeleton (TXT)</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1514" />
         <source>
 ...另 {n} 处</source>
@@ -8667,6 +8672,11 @@ Rename the timing groups and retry</translation>
 </context>
 <context>
     <name>ExportSubInterface</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="44" />
+        <source>ASS 骨架（TXT）</source>
+        <translation>ASS Skeleton (TXT)</translation>
+    </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="41" />
         <source>LRC (增强型)</source>

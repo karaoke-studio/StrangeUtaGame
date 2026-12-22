@@ -8211,6 +8211,11 @@
 <context>
     <name>ExportInterface</name>
     <message>
+        <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="757" />
+        <source>ASS 骨架（TXT）</source>
+        <translation>ASS 骨架（TXT）</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="1514" />
         <source>
 ...另 {n} 处</source>
@@ -8668,6 +8673,11 @@
 </context>
 <context>
     <name>ExportSubInterface</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="44" />
+        <source>ASS 骨架（TXT）</source>
+        <translation>ASS 骨架（TXT）</translation>
+    </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="41" />
         <source>LRC (增强型)</source>

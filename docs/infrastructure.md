@@ -135,6 +135,7 @@
     - **KRA Exporter**：同 LRC 增强型，不同扩展名。
     - **SRT Exporter**：标准 SRT 字幕格式（序号 + 时间戳 + 文本）。
     - **TXT Exporter**：纯文本打轴数据。使用 `ch.global_timestamps`。
+    - **ASS 骨架（TXT）**：复用 ASS 导出器，以 `.txt` 保存完全相同的脚本。
     - **txt2ass Exporter**：输出 RhythmicaLyrics 的 txt2ass 用 `.kra`，使用厘秒时间标签和括号注音。导入时按重复的起止标签识别注音，普通 KRA 仍按 LRC 解析。
     - **ASS Exporter**：直接生成包含 Ruby 支持和样式信息的 ASS 字幕。
         - **Nicokara Exporter（含带注音变体）**：符合ニコカラメーカー规范。使用 `ch.global_timestamps`，支持停顿点时间戳（非行尾停顿点字符后插入额外时间戳）。

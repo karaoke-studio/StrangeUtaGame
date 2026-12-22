@@ -12,7 +12,7 @@ from .lrc_exporter import KRAExporter, LRCExporter, LRCLineExporter, LRCWordExpo
 from .nicokara_exporter import NicokaraExporter, NicokaraWithRubyExporter
 from .srt_exporter import SRTExporter
 from .ttml_exporter import TTMLExporter
-from .txt2ass_exporter import ASSDirectExporter, Txt2AssExporter
+from .txt2ass_exporter import ASSDirectExporter, ASSTextExporter, Txt2AssExporter
 from .txt_exporter import TXTExporter
 
 # 所有可用的导出器
@@ -32,6 +32,7 @@ ALL_EXPORTERS = [
     KirakaraExporter,
     # 新增交换格式放在末尾：既有格式的顺序/行为保持不变。
     TTMLExporter,
+    ASSTextExporter,
 ]
 
 
@@ -108,6 +109,7 @@ __all__ = [
     "KasugamukiRomajiExporter",
     "KirakaraExporter",
     "TTMLExporter",
+    "ASSTextExporter",
     "ALL_EXPORTERS",
     "get_exporter_by_name",
     "get_exporter_by_extension",
