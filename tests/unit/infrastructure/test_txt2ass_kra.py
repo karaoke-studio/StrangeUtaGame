@@ -1,10 +1,14 @@
 """RhythmicaLyrics 的 txt2ass 用 KRA。例子使用独立编写的短句。"""
 
+from copy import deepcopy
+
 import pytest
 
 from strange_uta_game.backend.application.project_import_service import (
     ProjectImportService,
 )
+from strange_uta_game.backend.domain import Project, Ruby, RubyPart, Sentence
+from strange_uta_game.backend.infrastructure.exporters import Txt2AssExporter
 from strange_uta_game.backend.infrastructure.parsers.lyric_parser import (
     KRAParser,
     LyricParserFactory,
@@ -88,3 +92,53 @@ def test_ordinary_enhanced_kra_still_uses_lrc_rules():
     (line,) = parse_to_sentences(KRAParser().parse(text), "solo")
     assert line.text == "花火"
     assert [ch.all_timestamps for ch in line.characters] == [[900], [1900, 2900]]
+
+
+def test_export_combines_linked_ruby_and_shares_the_next_tag(tmp_path):
+    project = Project()
+    sentence = Sentence.from_text("昨日花", project.singers[0].id)
+    head, tail, flower = sentence.characters
+    head.linked_to_next = True
+    head.set_check_count(3)
+    head.set_ruby(Ruby(parts=[RubyPart(text=s) for s in ("き", "^", "の")]))
+    for ms in (0, 250, 400):
+        head.add_timestamp(ms)
+    tail.set_ruby(Ruby(parts=[RubyPart(text="う")]))
+    tail.add_timestamp(850)
+    flower.set_ruby(Ruby(parts=[RubyPart(text="はな")]))
+    flower.add_timestamp(1250)
+    flower.set_sentence_end_ts(2500)
+    project.add_sentence(sentence)
+    before = deepcopy(project)
+
+    path = tmp_path / "linked.kra"
+    Txt2AssExporter().export(project, str(path))
+    expected = _YESTERDAY + _FLOWER.removeprefix("[00:01:25]") + "\r\n"
+    assert path.read_bytes() == expected.encode()
+    assert project == before
+
+
+def test_roundtrip_preserves_pause_and_untimed_punctuation(tmp_path):
+    source = _YESTERDAY + "[00:01:50]と[00:02:00]\r\n\r\n" + _FLOWER + "」[00:02:50]\r\n"
+    project = Project()
+    for sentence in parse_to_sentences(KRAParser().parse(source), project.singers[0].id):
+        project.add_sentence(sentence)
+    path = tmp_path / "roundtrip.kra"
+    Txt2AssExporter().export(project, str(path))
+    assert path.read_bytes() == source.encode()
+
+
+@pytest.mark.parametrize(("next_ms", "end"), [(2500, "00:02:50"), (800, "00:01:25")])
+def test_unreleased_ruby_can_borrow_next_line_without_going_backwards(tmp_path, next_ms, end):
+    project = Project()
+    flower = Sentence.from_text("花", project.singers[0].id)
+    flower.characters[0].add_timestamp(1250)
+    flower.characters[0].set_ruby(Ruby(parts=[RubyPart(text="はな")]))
+    following = Sentence.from_text("が", project.singers[0].id)
+    following.characters[0].add_timestamp(next_ms)
+    project.add_sentence(flower)
+    project.add_sentence(following)
+
+    path = tmp_path / "overlap.kra"
+    Txt2AssExporter().export(project, str(path))
+    assert path.read_text(encoding="utf-8").splitlines()[0] == _FLOWER.replace("00:02:50", end)

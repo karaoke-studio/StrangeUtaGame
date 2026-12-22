@@ -1,11 +1,11 @@
 """txt2ass 与 ASS 字幕格式导出器。
 
 包含两类导出器：
-1. Txt2AssExporter: 以 .txt 保存完整 ASS 内容。
+1. Txt2AssExporter: 输出 RhythmicaLyrics 的 txt2ass 用 .kra 时间标签。
 2. ASSDirectExporter: 直接生成 Aegisub 兼容的 .ass 卡拉OK字幕，
    支持 \\k 时长标签和 Aegisub 风格的注音 ({字|<かな})。
 
-设计原则（参考 entities.py 重构后契约）：
+ASSDirectExporter 的设计原则：
 1. 时间永远从 char.global_timestamps / char.global_sentence_end_ts 取，
    领域层已经把偏移量算好，导出器不再二次叠加。
 2. 每个字符在 Dialogue 文本里只出现一次。多 checkpoint 字符的额外
@@ -26,6 +26,8 @@ from typing import Dict, List, Optional, Tuple
 from strange_uta_game.messages import ui_text
 from .base import ExportError, FilteredProjectExporter
 from strange_uta_game.backend.domain import Project, Sentence
+from strange_uta_game.backend.domain.models import strip_ruby_pause_chars
+from strange_uta_game.backend.infrastructure.parsers.inline_format import format_timestamp
 
 
 # ──────────────────────────────────────────────
@@ -519,8 +521,8 @@ class ASSDirectExporter(FilteredProjectExporter):
         return text
 
 
-class Txt2AssExporter(ASSDirectExporter):
-    """以 .txt 保存完整 ASS 内容。"""
+class Txt2AssExporter(FilteredProjectExporter):
+    """RhythmicaLyrics 的「txt2ass 向けカラオケタグ」。"""
 
     @property
     def name(self) -> str:
@@ -532,8 +534,67 @@ class Txt2AssExporter(ASSDirectExporter):
 
     @property
     def file_extension(self) -> str:
-        return ".txt"
+        return ".kra"
 
     @property
     def file_filter(self) -> str:
-        return ui_text("txt2ass 文件 (*.txt)")
+        return ui_text("txt2ass 文件 (*.kra)")
+
+    def _write(self, project: Project, file_path: str) -> None:
+        # RL 用右侧最近的时间标签闭合注音。倒序收集，避免逐字向后搜索。
+        lines = []
+        next_start = None
+        for sentence in reversed(project.sentences):
+            start = sentence.global_timing_start_ms
+            if start is None:
+                lines.append(sentence.text)
+                continue
+            lines.append(self._export_sentence(sentence, next_start))
+            next_start = start
+        try:
+            with open(file_path, "w", encoding="utf-8", newline="\r\n") as file:
+                for line in reversed(lines):
+                    file.write(line + "\n")
+        except OSError as exc:
+            raise ExportError(ui_text("写入文件失败: {e}").format(e=exc)) from exc
+
+    @staticmethod
+    def _export_sentence(sentence: Sentence, next_start: Optional[int]) -> str:
+        """[s]昨日[s]([s]きのう[e])[e]。连词和注音内部不能插时间标签。"""
+        parts = []
+        adjacent = False  # 跨行、隔着无轴字时，不能借用下一段的标签。
+        for word in reversed(sentence.words):
+            chars = word.characters
+            start = next(
+                (ch.global_timestamps[0] for ch in chars if ch.global_timestamps), None
+            )
+            tail = chars[-1]
+            if tail.is_sentence_end and tail.global_sentence_end_ts is not None:
+                next_start = tail.global_sentence_end_ts
+                parts.append(f"[{format_timestamp(next_start)}]")
+                adjacent = True
+
+            reading = strip_ruby_pause_chars(word.ruby_text)
+            if reading and start is None:
+                # RL 对有读音、无起点的字借用右侧标签，不凭空补零。
+                start = next_start
+            if start is None:
+                parts.append(word.text)
+                adjacent = False
+                continue
+
+            tag = f"[{format_timestamp(start)}]"
+            text = tag + word.text
+            if reading:
+                # 缺少后续轴点，或跨行借到对唱中更早的时间时，以自身起点闭合。
+                end = next_start if next_start is not None else start
+                if not adjacent:
+                    end = max(start, end)
+                close = f"[{format_timestamp(end)}]"
+                text += f"{tag}({tag}{reading}{close})"
+                if not adjacent:
+                    text += close
+            parts.append(text)
+            next_start = start
+            adjacent = True
+        return "".join(reversed(parts))

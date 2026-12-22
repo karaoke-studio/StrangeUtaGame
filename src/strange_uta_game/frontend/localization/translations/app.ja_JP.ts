@@ -2789,8 +2789,8 @@ Windows Update から数十 MB をダウンロードします。インターネ�
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/infrastructure/exporters/txt2ass_exporter.py" line="539" />
-        <source>txt2ass 文件 (*.txt)</source>
-        <translation>txt2ass ファイル (*.txt)</translation>
+        <source>txt2ass 文件 (*.kra)</source>
+        <translation>txt2ass ファイル (*.kra)</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/__main__.py" line="100" />
