@@ -11,6 +11,7 @@ import ctypes
 import os
 import platform
 import sys
+import sysconfig
 import threading
 import time
 from pathlib import Path
@@ -36,6 +37,7 @@ from .sample_registry import invalidate_all_bass_samples
 # 运行库目录布局（src/strange_uta_game/bass/）：
 #   bass.dll / bass_fx.dll     Windows 32 位（现状保留）
 #   x64/                       Windows 64 位（现状保留）
+#   windows_arm64/             Windows ARM64（官方 arm64 包，格式插件比 x64 少，见 _windows_bass_dir）
 #   macos/                     macOS 官方 universal dylib（arm64 部分带 ad-hoc 签名）
 #   linux_x64/ linux_x86/      Linux x86_64 / i386（官方 x86_64 / x86 包）
 #   linux_arm64/ linux_armhf/  Linux aarch64 / armv7 32 位硬浮点（官方 aarch64 / armhf 包）
@@ -69,8 +71,23 @@ if _ARCH_TAG in _ARCH_BITS and _ARCH_BITS[_ARCH_TAG] != (64 if _IS_64BIT else 32
     )
 
 
+def _windows_bass_dir(root: Path) -> Path:
+    """按解释器（而不是机器）的架构选 Windows 运行库目录。
+
+    ARM64 电脑也能运行 x64 程序，这时 platform.machine() 仍可能报 ARM64，而
+    x64 进程加载不了 ARM64 的 DLL，所以看 Python 自己是哪种构建。
+    官方没有 ARM64 版的 AAC / ALAC / WMA / AC3 插件，这些格式由 BASS 交给系统
+    的 Media Foundation 解码。
+    """
+    if sysconfig.get_platform() == "win-arm64":
+        return root / "windows_arm64"
+    if _IS_64BIT and (root / "x64").exists():
+        return root / "x64"
+    return root
+
+
 if sys.platform == "win32":
-    _BASS_DIR = _BASS_ROOT / "x64" if _IS_64BIT and (_BASS_ROOT / "x64").exists() else _BASS_ROOT
+    _BASS_DIR = _windows_bass_dir(_BASS_ROOT)
 elif sys.platform == "darwin":
     # mac：官方 dylib 为 universal（arm64+x64 同一文件），默认共用 macos/；
     # 若按架构分目录（macos_arm64/macos_x64）则优先使用。
@@ -332,7 +349,7 @@ def _load_all_bass_plugins() -> None:
     不影响核心 mp3/wav/ogg。
     """
     if sys.platform == "win32":
-        # 仅枚举当前架构目录（x64）；root 下多为 32 位 DLL，在 64 位进程加载会失败。
+        # 仅枚举当前架构目录（x64 / windows_arm64）；root 下多为 32 位 DLL，在 64 位进程加载会失败。
         # 跳过核心库与非解码 addon（basswasapi 是输出插件，不能当解码插件加载）。
         skip = {"bass.dll", "bass_fx.dll", "basswasapi.dll"}
         try:

@@ -24,6 +24,7 @@ from strange_uta_game.backend.infrastructure.audio.base import (
 pytestmark = pytest.mark.skipif(not bass_available, reason="BASS 运行库不可用")
 
 if bass_available:
+    from strange_uta_game.backend.infrastructure.audio import bass_engine
     from strange_uta_game.backend.infrastructure.audio.bass_engine import (
         BassEngine,
         _bass,
@@ -49,6 +50,28 @@ def tiny_wav(tmp_path) -> str:
     p = tmp_path / "tone.wav"
     sf.write(str(p), (np.sin(2 * np.pi * 440 * t) * 0.2).astype(np.float32), sr)
     return str(p)
+
+
+# ═══════════════════════ Windows 运行库目录 ═══════════════════════
+
+
+@pytest.mark.parametrize(
+    ("python_platform", "folder", "machine"),
+    [("win-arm64", "windows_arm64", 0xAA64), ("win-amd64", "x64", 0x8664)],
+)
+def test_windows_bass_folder_follows_the_interpreter(
+    monkeypatch, python_platform, folder, machine
+):
+    """ARM64 电脑上的 x64 程序仍用 x64 库；目录里的 DLL 都要是对应架构。"""
+    monkeypatch.setattr(bass_engine.sysconfig, "get_platform", lambda: python_platform)
+    monkeypatch.setattr(bass_engine.platform, "machine", lambda: "ARM64")
+    chosen = bass_engine._windows_bass_dir(bass_engine._BASS_ROOT)
+    assert chosen.name == folder
+    libraries = {path.name: path.read_bytes() for path in chosen.glob("*.dll")}
+    assert {"bass.dll", "bass_fx.dll", "bassflac.dll"} <= libraries.keys()
+    for name, data in libraries.items():
+        header = int.from_bytes(data[60:64], "little")
+        assert int.from_bytes(data[header + 4 : header + 6], "little") == machine, name
 
 
 # ═══════════════════════ D6 bass_engine._recover_device_sync ═══════════════════════
