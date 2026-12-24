@@ -1126,8 +1126,6 @@ class FileLoader:
             raise ValueError(self.tr("打轴编辑器尚未准备好"))
         if self._lyric_thread is not None or self._loading_thread is not None:
             raise ValueError(self.tr("正在加载工程或歌词，请稍后再试"))
-        if editor.is_ruby_analysis_in_progress():
-            raise ValueError(self.tr("请等待当前注音分析完成后再试"))
         target = store.project
         if mode == "append" and target is None:
             raise ValueError(self.tr("请先创建或打开一个项目"))
@@ -1145,6 +1143,7 @@ class FileLoader:
             split_by_singer=split_by_singer,
         )
         revision = store.edit_revision
+        auto_epoch = getattr(editor, "_auto_ruby_epoch_delta", 0)
 
         def finish(success, message, ids):
             # 宿主可以在完成槽内发起下一批导入。先释放本次占用，避免清掉下一批的标记。
@@ -1152,10 +1151,17 @@ class FileLoader:
             on_finished(success, message, ids)
 
         def install(tracks, singers):
+            # 前一条主轴的自动注音写回会递增一次编辑代数，它是 SUG 自己的
+            # 后台结果，不是用户修改；扣除这些已知写入后再判断是否过期。
+            applied_auto = (
+                getattr(editor, "_auto_ruby_epoch_delta", 0) - auto_epoch
+            )
+            expected_revision = (revision[0], revision[1] + max(0, applied_auto))
             if (
                 store.project is not target or self._project is not target
-                or store.edit_revision != revision or editor.has_pending_track_edits()
-                or editor.is_ruby_analysis_in_progress() or self._loading_thread is not None
+                or store.edit_revision != expected_revision
+                or editor.has_pending_track_edits()
+                or self._loading_thread is not None
             ):
                 finish(False, self.tr("工程已切换或内容已修改，已取消本次歌词轴导入"), [])
                 return
@@ -1172,6 +1178,14 @@ class FileLoader:
                 return
             finish(True, self.tr("已导入 {n} 条歌词轴").format(n=len(tracks)),
                    [t.id for t in tracks])
+            # 与普通歌词导入一致，原文主轴在装入后异步自动注音。译文与其他轴
+            # 不当作原文分析；分析绑定主轴 ID，宿主在完成槽里继续追加轴也不会
+            # 把注音写错轴或丢掉。
+            if (
+                main is not None and tracks and not sip.isdeleted(editor)
+                and editor._project is project
+            ):
+                editor._auto_analyze_imported_main(tracks[0].id)
 
         self._lyric_thread = task_runner.start_task(
             editor, worker, on_finished=install, on_error=lambda error: finish(False, error, []),

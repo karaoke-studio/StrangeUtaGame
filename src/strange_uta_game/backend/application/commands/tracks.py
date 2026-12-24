@@ -101,15 +101,26 @@ class TrackLayoutCommand(Command):
 
 
 class TrackRowsCommand(Command):
-    """批量修改多条轴的行，按轴 ID 一起撤销和重做。"""
+    """批量修改多条轴的行，按轴 ID 一起撤销和重做。
 
-    def __init__(self, project: Project, description: str, before: dict):
+    ``after`` 可由后台任务显式传入计算结果；省略时取提交命令时的当前行。
+    """
+
+    def __init__(
+        self,
+        project: Project,
+        description: str,
+        before: dict,
+        after: dict | None = None,
+    ):
         self.project = project
         self._description = description
         self.before = before
-        self.after = {
-            tid: deepcopy(project.track_by_id(tid).sentences) for tid in before
-        }
+        self.after = (
+            after
+            if after is not None
+            else {tid: deepcopy(project.track_by_id(tid).sentences) for tid in before}
+        )
 
     @property
     def description(self) -> str:

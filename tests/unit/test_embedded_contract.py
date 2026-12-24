@@ -1506,6 +1506,156 @@ class TestHostLyricTrackImport:
         assert [t.id for t in reopened.tracks] == ids
         assert row_times(reopened.tracks[1].sentences[1]) == (2000, None)
 
+    def test_only_main_source_triggers_auto_ruby(self, qtbot, sug, monkeypatch):
+        editor = sug.editorInterface
+        calls = []
+        monkeypatch.setattr(
+            editor,
+            "_auto_analyze_rubies",
+            lambda **kwargs: calls.append(
+                (kwargs, editor._import_auto_ruby_track_id)
+            ),
+        )
+
+        ids, _ = self.submit(
+            qtbot,
+            sug,
+            "中文原文",
+            translation="中文译文",
+            extra_tracks={"读音": "よみ"},
+        )
+        assert calls == [(
+            {"only_noruby": True, "auto_detect_chinese": True},
+            ids[0],
+        )]
+        assert editor._import_auto_ruby_track_id is None
+
+        # 只追加译文或其他辅助轴时不把译文当作原文自动注音。
+        self.submit(qtbot, sug, translation="追加译文", mode="append")
+        self.submit(qtbot, sug, extra_tracks={"读音续": "よみ"}, mode="append")
+        assert len(calls) == 1
+
+        # append 传入原文同样分析这次新增的原文轴，而不是仍留在旧轴上。
+        added, _ = self.submit(qtbot, sug, "追加原文", mode="append")
+        assert calls[-1][1] == added[0]
+        assert len(calls) == 2
+        replaced, _ = self.submit(qtbot, sug, "替换后的原文", mode="replace")
+        assert calls[-1] == (
+            {"only_noruby": True, "auto_detect_chinese": True},
+            replaced[0],
+        )
+        assert len(calls) == 3
+
+    def test_auto_ruby_lands_on_main_after_next_append(self, qtbot, sug, monkeypatch):
+        from threading import Event, get_ident
+
+        from strange_uta_game.backend.domain.models import Ruby, RubyPart
+        from strange_uta_game.frontend.workers import RubyAnalyzeWorker
+
+        started = Event()
+        release = Event()
+        runs = []
+
+        def delayed(worker):
+            runs.append((
+                worker._project.active_track_id,
+                get_ident(),
+                [sentence.text for sentence in worker._project.sentences],
+            ))
+            started.set()
+            if not release.wait(10):
+                worker.error.emit("timeout")
+                return
+            for sentence in worker._project.sentences:
+                for char in sentence.characters:
+                    char.set_ruby(Ruby([RubyPart("テスト")]))
+            worker.finished.emit(worker._project, 0)
+
+        monkeypatch.setattr(RubyAnalyzeWorker, "run", delayed)
+        editor = sug.editorInterface
+        ids, _ = self.submit(qtbot, sug, "中文歌词", translation="中文译文")
+        main_id, translation_id = ids
+        qtbot.waitUntil(started.is_set, timeout=5000)
+        assert runs == [(main_id, runs[0][1], ["中文歌词"])]
+        assert runs[0][1] != get_ident()
+
+        # 自动注音还在后台时宿主继续追加一条轴：新轴进入编辑状态。
+        appended, _ = self.submit(qtbot, sug, translation="追加译文", mode="append")
+        project = sug._store.project
+        assert project.active_track_id == appended[0]
+        assert runs and len(runs) == 1  # 译文不触发自动注音
+        assert all(
+            char.ruby is None
+            for char in project.track_by_id(main_id).sentences[0].characters
+        )
+
+        release.set()
+        qtbot.waitUntil(
+            lambda: not editor.is_ruby_analysis_in_progress(), timeout=5000
+        )
+        main = project.track_by_id(main_id)
+        assert main.sentences[0].characters[0].ruby.text == "テスト"
+        assert project.active_track_id == appended[0]
+        assert all(char.ruby is None for char in project.sentences[0].characters)
+        assert project.track_by_id(translation_id).sentences[0].characters[0].ruby is None
+
+        # 与普通导入的自动注音一致：独立撤销/重做，只改原主轴，不切走编辑轴。
+        editor._on_undo()
+        assert all(
+            char.ruby is None
+            for char in project.track_by_id(main_id).sentences[0].characters
+        )
+        assert project.active_track_id == appended[0]
+        editor._on_redo()
+        assert project.track_by_id(main_id).sentences[0].characters[0].ruby.text == "テスト"
+        assert project.active_track_id == appended[0]
+
+    def test_next_main_waits_for_running_auto_ruby(self, qtbot, sug, monkeypatch):
+        from threading import Event
+
+        from strange_uta_game.backend.domain.models import Ruby, RubyPart
+        from strange_uta_game.frontend.workers import RubyAnalyzeWorker
+
+        first_started = Event()
+        release_first = Event()
+        runs = []
+
+        def delayed(worker):
+            text = worker._project.sentences[0].text
+            runs.append((worker._project.active_track_id, text))
+            if text == "中文甲":
+                first_started.set()
+                if not release_first.wait(10):
+                    worker.error.emit("timeout")
+                    return
+            for sentence in worker._project.sentences:
+                for char in sentence.characters:
+                    char.set_ruby(Ruby([RubyPart("テスト")]))
+            worker.finished.emit(worker._project, 0)
+
+        monkeypatch.setattr(RubyAnalyzeWorker, "run", delayed)
+        editor = sug.editorInterface
+        first_ids, _ = self.submit(qtbot, sug, "中文甲", translation="译文甲")
+        qtbot.waitUntil(first_started.is_set, timeout=5000)
+        assert runs == [(first_ids[0], "中文甲")]
+
+        # 上一条原文仍在注音时追加新的原文轴：保留新轴，等旧任务结束后再分析它，
+        # 而不是把两个任务并行写回或把后一条的请求吞掉。
+        second_ids, _ = self.submit(qtbot, sug, "中文乙", mode="append")
+        assert runs == [(first_ids[0], "中文甲")]
+        assert sug._store.project.active_track_id == second_ids[0]
+        release_first.set()
+        qtbot.waitUntil(
+            lambda: not editor.is_ruby_analysis_in_progress()
+            and len(runs) == 2,
+            timeout=5000,
+        )
+        project = sug._store.project
+        assert [track_id for track_id, _ in runs] == [first_ids[0], second_ids[0]]
+        assert project.track_by_id(first_ids[0]).sentences[0].characters[0].ruby.text == "テスト"
+        assert project.track_by_id(second_ids[0]).sentences[0].characters[0].ruby.text == "テスト"
+        assert project.active_track_id == second_ids[0]
+
     def test_grouping_is_scoped_to_each_track(self, qtbot, sug):
         rows = [
             dict(text=word, singer=name, start_ms=i * 1200, end_ms=i * 1200 + 900)
@@ -1617,6 +1767,10 @@ class TestHostLyricTrackImport:
         assert "中文翻译" in reason and "1" in reason
         assert sug._store.project is None
         self.submit(qtbot, sug, "应保留", translation="保留译文")
+        qtbot.waitUntil(
+            lambda: not sug.editorInterface.is_ruby_analysis_in_progress(),
+            timeout=15000,
+        )
         p = sug._store.project
         before = SugProjectParser.serialize(p)
         history = sug._command_manager.get_undo_stack_descriptions()
@@ -1655,6 +1809,10 @@ class TestHostLyricTrackImport:
         qtbot.waitUntil(lambda: len(finished) == 2, timeout=6000)
         assert accepted == [True]
         assert all(ok and len(ids) == 1 for ok, ids in finished)
+        qtbot.waitUntil(
+            lambda: not sug.editorInterface.is_ruby_analysis_in_progress(),
+            timeout=15000,
+        )
         project = sug._store.project
         assert [item[1][0] for item in finished] == [t.id for t in project.tracks]
         assert project.tracks[0].sentences[0].text == "修改前"

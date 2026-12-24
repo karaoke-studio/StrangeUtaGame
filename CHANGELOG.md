@@ -18,6 +18,7 @@
 - **停顿点标记的兜底默认值统一为 ● / ○**：不再因入口不同而显示不同符号
 
 ### 嵌入契约
+- 修复宿主通过 `import_lyric_tracks(main=...)` 批量建轴时，原文主轴漏触发自动注音的问题；`translation`、`extra_tracks` 与仅追加译文的调用不自动注音，后台分析完成后按轴 ID 写回主轴，不随宿主继续追加其他轴而丢失
 - 快捷键迁移会一次性写入 `shortcut_defaults_rev`（顶层整数）；宿主按白名单复制设置时须保留该键与两个注音快捷键键，否则每次加载都会重新判断迁移
 - 新增设置键 `import.singer_preset_replace_placeholder`（布尔，默认 `true`）与 `auto_chorus` 命名空间（`begin_chars` / `end_chars` / `target_name`）；宿主按白名单复制设置时需带上，否则这些设置在宿主环境中只在本次会话内生效
 

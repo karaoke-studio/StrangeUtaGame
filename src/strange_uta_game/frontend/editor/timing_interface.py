@@ -177,6 +177,12 @@ class EditorInterface(QWidget):
         self._project: Optional[Project] = None
         self._store = None
         self._pending_import_ruby = None
+        # 宿主导入 main 时指定本次自动注音的目标轴；只在下发调用期间有效。
+        self._import_auto_ruby_track_id = None
+        # 自动注音写回工程累计递增的编辑代数。宿主在解析后续歌词轴期间，
+        # 前一条主轴的自动注音可能先完成并通知 store（含撤销栈状态变化）；
+        # 这份已知变化不应被当作宿主解析期间的用户编辑而取消后续导入。
+        self._auto_ruby_epoch_delta = 0
         self._timing_service: Optional[TimingService] = None
         self._audio_file_path: Optional[str] = None
         self._audio_loading = False
@@ -7570,12 +7576,37 @@ class EditorInterface(QWidget):
 
     def _start_ruby_task(
         self, worker, tooltip, cleanup, on_finished, on_error, *, waiting_message="",
+        target_track_id=None,
     ):
-        """仅对提交时的歌词应用分析结果，切换项目或重新导入后只做收尾。"""
+        """仅对提交时的歌词应用分析结果，切换项目或重新导入后只做收尾。
+
+        传入 ``target_track_id`` 时把结果绑定到该轴；宿主在分析期间追加其他轴
+        不会让已经算好的主轴注音丢失。省略时保持对当前编辑轴的原行为。
+        """
         from .timing import task_runner
 
         project = self._project
-        sentences = project.sentences
+        if target_track_id is None:
+            sentences = project.sentences
+
+            def is_current():
+                return self._project is project and project.sentences is sentences
+        else:
+            try:
+                target_track = project.track_by_id(target_track_id)
+            except Exception:
+                target_track = None
+            sentences = target_track.sentences if target_track is not None else None
+
+            def is_current():
+                if self._project is not project or target_track is None:
+                    return False
+                try:
+                    return (
+                        project.track_by_id(target_track_id).sentences is sentences
+                    )
+                except Exception:
+                    return False
 
         if waiting_message:
             from PyQt6 import sip
@@ -7591,7 +7622,7 @@ class EditorInterface(QWidget):
             tooltip.setContent(f"{phase} {current}/{total}")
 
         def deliver(callback, *args):
-            if self._project is project and project.sentences is sentences:
+            if is_current():
                 callback(*args)
             else:
                 tooltip.setState(True)
@@ -7602,14 +7633,22 @@ class EditorInterface(QWidget):
 
             # 保留单任务互斥。旧任务结束后，只补跑最近一次导入的自动注音。
             if self._pending_import_ruby and not self._ruby_analysis_in_progress():
-                target, lines, only_noruby, update_checkpoints = self._pending_import_ruby
+                target, track_id, lines, only_noruby, update_checkpoints = (
+                    self._pending_import_ruby
+                )
                 self._pending_import_ruby = None
-                if self._project is target and target.sentences is lines:
-                    self._auto_analyze_rubies(
-                        only_noruby=only_noruby,
-                        auto_detect_chinese=True,
-                        update_checkpoints=update_checkpoints,
-                    )
+                if self._project is target:
+                    try:
+                        current = target.track_by_id(track_id).sentences is lines
+                    except Exception:
+                        current = False
+                    if current:
+                        self._auto_analyze_rubies(
+                            only_noruby=only_noruby,
+                            auto_detect_chinese=True,
+                            update_checkpoints=update_checkpoints,
+                            target_track_id=track_id,
+                        )
 
         task_runner.start_task(
             self, worker,
@@ -10442,12 +10481,14 @@ class EditorInterface(QWidget):
             auto_check_flags.get("korean_annotation_style", "katakana")
         )
 
-    def _auto_analyze_rubies(self, only_noruby: bool = False, auto_detect_chinese: bool = False,
-                             update_checkpoints: bool = True):
+    def _auto_analyze_rubies(
+        self, only_noruby: bool = False, auto_detect_chinese: bool = False,
+        update_checkpoints: bool = True, *, target_track_id: str | None = None,
+    ):
         """执行注音分析（核心逻辑，供多处复用）。
 
         分析在后台 QThread 中进行，不阻塞 UI。分析结果通过信号回调到主线程，
-        再手动构建 SentenceSnapshotCommand 纳入 undo/redo 栈。
+        再手动构建撤销命令纳入 undo/redo 栈。
 
         Args:
             only_noruby: True=仅分析未注音字符，False=全部重新分析
@@ -10456,13 +10497,24 @@ class EditorInterface(QWidget):
                 注音意图，应传 False，避免纯汉字日文行被误判为中文。
             update_checkpoints: True=分析后重算节奏点（默认）；
                 False=只刷注音、保留现有节奏点不动。
+            target_track_id: 只分析指定轴，省略时为当前编辑轴。宿主多轴导入
+                在后台分析期间可能继续追加其他轴，结果仍按轴 ID 写回原轴。
         """
-        if not self._project:
+        project = self._project
+        if not project:
             return
+        if target_track_id is None:
+            target_track_id = getattr(self, "_import_auto_ruby_track_id", None)
+        track_id = target_track_id or project.active_track_id
+        try:
+            target_track = project.track_by_id(track_id)
+        except Exception:
+            return
+        sentences = target_track.sentences
         if self._ruby_analysis_in_progress():
             if auto_detect_chinese:
                 self._pending_import_ruby = (
-                    self._project, self._project.sentences, only_noruby, update_checkpoints,
+                    project, track_id, sentences, only_noruby, update_checkpoints,
                 )
             return
 
@@ -10487,7 +10539,7 @@ class EditorInterface(QWidget):
         # 视为明确需要注音，不再检测中文（避免纯汉字日文行被误判）。
         main_text = "".join(
             s.text
-            for s in self._project.sentences
+            for s in sentences
             if not getattr(s, "aux_role", "")
         )
         chinese_mode = (
@@ -10550,7 +10602,7 @@ class EditorInterface(QWidget):
         else:
             lines = [
                 s.text
-                for s in self._project.sentences
+                for s in sentences
                 if not getattr(s, "aux_role", "")
             ]
             analyzer = app_settings.build_ruby_analyzer(
@@ -10566,12 +10618,14 @@ class EditorInterface(QWidget):
             )
 
         # 在主线程提前快照 before 状态和光标位置（worker 运行期间不能读 self._project）
-        before_sentences = deepcopy(self._project.sentences)
+        before_sentences = deepcopy(sentences)
         undo_pos = (self._current_line_idx, self.preview._current_char_idx)
         focus_line_idx = self._current_line_idx
         focus_char_idx = self.preview._current_char_idx
 
-        project_copy = deepcopy(self._project)
+        project_copy = deepcopy(project)
+        # RubyAnalyzeWorker 只处理工程当前编辑轴，分析副本指向本次目标轴。
+        project_copy.active_track_id = track_id
 
         green = theme.status_complete.name()
         state_tooltip = StateToolTip(self.tr("正在分析注音"), self.tr("准备中..."), self)
@@ -10601,6 +10655,8 @@ class EditorInterface(QWidget):
         def _on_finished(analyzed_project, deleted_count: int) -> None:
             state_tooltip.setState(True)
             _cleanup()
+            store = getattr(self, "_store", None)
+            epoch_before = store.edit_revision[1] if store is not None else None
 
             # LLM 注音失败时已回退本地引擎，提示用户。
             if getattr(analyzer, "llm_failed", False):
@@ -10614,30 +10670,72 @@ class EditorInterface(QWidget):
                     parent=self,
                 )
 
-            after_sentences = analyzed_project.sentences
+            after_sentences = analyzed_project.track_by_id(track_id).sentences
+            target_is_active = self._project.active_track_id == track_id
             command_manager = (
                 self._timing_service.command_manager if self._timing_service else None
             )
             if command_manager is not None:
-                command = SentenceSnapshotCommand(
-                    self._project,
-                    before_sentences,
-                    after_sentences,
-                    _tr("注音分析"),
-                )
-                command.undo_position = undo_pos
-                command.redo_position = (focus_line_idx, focus_char_idx)
+                if target_is_active:
+                    command = SentenceSnapshotCommand(
+                        self._project,
+                        before_sentences,
+                        after_sentences,
+                        _tr("注音分析"),
+                    )
+                    command.undo_position = undo_pos
+                    command.redo_position = (focus_line_idx, focus_char_idx)
+                else:
+                    from strange_uta_game.backend.application.commands.tracks import (
+                        TrackRowsCommand,
+                    )
+                    command = TrackRowsCommand(
+                        self._project,
+                        _tr("注音分析"),
+                        {track_id: before_sentences},
+                        after={track_id: after_sentences},
+                    )
                 command_manager.execute(command)
-            else:
+            elif target_is_active:
                 self._project.sentences = deepcopy(after_sentences)
+            else:
+                from strange_uta_game.backend.application.commands.tracks import (
+                    TrackRowsCommand,
+                )
+                TrackRowsCommand(
+                    self._project,
+                    _tr("注音分析"),
+                    {track_id: before_sentences},
+                    after={track_id: after_sentences},
+                ).execute()
 
-            self._sync_after_structure_change(
-                change_type="rubies",
-                focus_line_idx=focus_line_idx,
-                focus_char_idx=focus_char_idx,
-                checkpoint_idx=None,
-                move_cp=False,
-            )
+            if target_is_active:
+                self._sync_after_structure_change(
+                    change_type="rubies",
+                    focus_line_idx=focus_line_idx,
+                    focus_char_idx=focus_char_idx,
+                    checkpoint_idx=None,
+                    move_cp=False,
+                )
+            else:
+                # 分析期间宿主已把编辑焦点切到新追加的轴：只刷新原轴及其参考显示，
+                # 不移动当前轴的光标、选区或播放位置。
+                self._reapply_global_offset(all_tracks=True)
+                self.preview.refresh_reference_tracks()
+                self.refresh_lyric_display()
+                self._update_time_tags_display()
+                self._update_status()
+                self._update_line_info()
+                if self._store:
+                    self._store.notify("rubies")
+
+            if (
+                store is not None and self._store is store
+                and epoch_before is not None
+            ):
+                self._auto_ruby_epoch_delta += max(
+                    0, store.edit_revision[1] - epoch_before
+                )
 
             if deleted_count > 0:
                 InfoBar.success(
@@ -10676,7 +10774,16 @@ class EditorInterface(QWidget):
         self._start_ruby_task(
             worker, state_tooltip, _cleanup, _on_finished, _on_error,
             waiting_message=self.tr("正在等待 LLM 返回…（整首歌词一次性发送，请稍候）"),
+            target_track_id=track_id,
         )
+
+    def _auto_analyze_imported_main(self, track_id: str) -> None:
+        """宿主原文主轴装入后，用与普通歌词导入相同的参数触发自动注音。"""
+        self._import_auto_ruby_track_id = track_id
+        try:
+            self._auto_analyze_rubies(only_noruby=True, auto_detect_chinese=True)
+        finally:
+            self._import_auto_ruby_track_id = None
 
     def _on_analyze_rubies(self, update_checkpoints: bool = True):
         """工具栏「注音分析」— 弹三选项对话框
