@@ -434,6 +434,17 @@ class TimingService:
         self._notify_checkpoint_moved()
         return True
 
+    def _nearest_checkpoint_idx(self, target: tuple[int, int, int]) -> int:
+        """离 target 最近的 checkpoint 索引：同一行优先，再看其它行；都是向前优先。"""
+        keys = self._global_checkpoint_keys
+        after = bisect_right(keys, target)
+        before = after - 1
+        if before >= 0 and keys[before][0] == target[0]:
+            return before
+        if after < len(keys) and keys[after][0] == target[0]:
+            return after
+        return max(0, before)
+
     def move_to_checkpoint(
         self,
         line_idx: int,
@@ -450,8 +461,9 @@ class TimingService:
             line_idx: 行索引
             char_idx: 字符索引
             checkpoint_idx: checkpoint 索引（默认 0）
-            prefer_backward: 若为 True，优先向前（向文件开头方向）查找；
-                找不到再向后查找。默认 False（向后查找）。
+            prefer_backward: 若为 True，先在目标行内查找（向前优先，再向后），
+                该行没有 checkpoint 时才到其它行查找（同样向前优先）。
+                默认 False（向后查找）。
 
         Returns:
             是否成功移动
@@ -464,9 +476,7 @@ class TimingService:
         best_idx = self._global_checkpoint_index.get(target)
         keys = self._global_checkpoint_keys
         if best_idx is None and prefer_backward:
-            # 优先向前查找：找最后一个 pos_key <= target；找不到再向后。
-            insert_at = bisect_right(keys, target) - 1
-            best_idx = insert_at if insert_at >= 0 else (0 if keys else None)
+            best_idx = self._nearest_checkpoint_idx(target)
         elif best_idx is None:
             # 默认行为：向后查找第一个 pos_key >= target。
             insert_at = bisect_left(keys, target)
