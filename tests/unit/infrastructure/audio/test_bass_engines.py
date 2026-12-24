@@ -10,6 +10,7 @@ from __future__ import annotations
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -24,7 +25,7 @@ from strange_uta_game.backend.infrastructure.audio.base import (
 pytestmark = pytest.mark.skipif(not bass_available, reason="BASS 运行库不可用")
 
 if bass_available:
-    from strange_uta_game.backend.infrastructure.audio import bass_engine
+    from strange_uta_game.backend.infrastructure.audio import bass_engine, video_converter
     from strange_uta_game.backend.infrastructure.audio.bass_engine import (
         BassEngine,
         _bass,
@@ -72,6 +73,15 @@ def test_windows_bass_folder_follows_the_interpreter(
     for name, data in libraries.items():
         header = int.from_bytes(data[60:64], "little")
         assert int.from_bytes(data[header + 4 : header + 6], "little") == machine, name
+
+
+def test_ac3_without_a_bass_plugin_goes_through_ffmpeg(monkeypatch, tmp_path):
+    """Windows ARM64 没有 bass_ac3，soundfile 也读不了 AC3，只能由 FFmpeg 转换。"""
+    source, converted = tmp_path / "song.AC3", str(tmp_path / "song.mp3")
+    source.write_bytes(b"ac3")
+    monkeypatch.setattr(video_converter, "extract_audio", lambda path, **_kwargs: converted)
+    engine = SimpleNamespace(_playback_path=None)
+    assert bass_engine.BassEngine._convert_for_bass(engine, str(source)) == converted
 
 
 # ═══════════════════════ D6 bass_engine._recover_device_sync ═══════════════════════

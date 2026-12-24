@@ -545,7 +545,8 @@ class BassEngine(IAudioEngine):
         try:
             from .video_converter import VIDEO_EXTENSIONS, extract_audio
 
-            if Path(file_path).suffix.lower() in VIDEO_EXTENSIONS:
+            # AC3：官方没有 Windows ARM64 版 bass_ac3，soundfile 也不认这种格式。
+            if Path(file_path).suffix.lower() in {*VIDEO_EXTENSIONS, ".ac3"}:
                 # keep_path：此刻 _playback_path 仍是正在播放的旧源文件，
                 # 提取管线的旧命名/TTL 清理须跳过它，避免删掉使用中的音频。
                 return extract_audio(
