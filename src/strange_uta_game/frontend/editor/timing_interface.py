@@ -7010,7 +7010,7 @@ class EditorInterface(QWidget):
 
         若字符无 checkpoint（check_count=0 且非停顿点），保持视觉焦点在
         该字符上，方便用户通过 F4 添加节奏点；内部打轴位置仍移到最近的
-        下一个有效 checkpoint，确保按空格时能正确赋时间戳。
+        有效 checkpoint（本行优先），确保按空格时能正确赋时间戳。
         """
         # #9: 单一 set_current_position 入口，避免 timing_service 回调在
         # 同帧内反复覆盖 _scroll_center_line 造成空白行抖动。仅当字符无
@@ -7042,7 +7042,7 @@ class EditorInterface(QWidget):
             return
 
         # 无 checkpoint 分支也触发 timing_service 移动（便于随后空格赋时间戳）
-        # 优先向前查找最近的CP，找不到再向后找。
+        # 先在本行查找最近的CP（向前优先），本行没有再找其它行。
         # 抑制 _apply_checkpoint_position 的居中滚动：用户操作的是 focus 域，
         # 视口应留在被点击字符所在行，不跳到 cp 所在行。
         if self._timing_service:

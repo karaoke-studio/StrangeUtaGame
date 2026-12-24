@@ -224,6 +224,24 @@ def test_sentence_end_zero_check_count_released_writes(service):
     assert c_end.sentence_end_ts == 4500
 
 
+def test_move_to_checkpoint_prefers_same_line_before_previous_line(service):
+    project = Project()
+    singer_id = project.singers[0].id
+    for counts in ((1, 1), (0, 0, 1), (0, 0)):
+        project.sentences.append(Sentence(
+            singer_id=singer_id,
+            characters=[Character(char="あ", check_count=n, singer_id=singer_id) for n in counts],
+        ))
+    service.set_project(project)
+
+    def nearest(line_idx, char_idx):
+        assert service.move_to_checkpoint(line_idx, char_idx, prefer_backward=True)
+        pos = service.get_current_position()
+        return pos.line_idx, pos.char_idx
+
+    assert nearest(1, 0) == (1, 2)  # 本行后面有节奏点，不跳回上一行
+    assert nearest(2, 1) == (1, 2)  # 整行没有节奏点，才找前面的行
+
 def test_move_to_checkpoint_uses_index_for_exact_and_fallback(service):
     project, sentence, c1, c2 = _make_project_normal_then_sentence_end()
     service.set_project(project)
