@@ -3088,10 +3088,6 @@ class KaraokePreview(QWidget):
             if char_rect.contains(click_x, click_y):
                 target_line_idx = line_idx
                 target_char_idx = char_idx
-                # 上游评审：改走 char_selected 信号会触发完整选中副作用，
-                # 保持既有直写行为（菜单目标行本就单独解析，不依赖 current）
-                self._current_line_idx = line_idx
-                self._current_char_idx = char_idx
                 break
         else:
             # 未命中字符 hitbox：先试最近 hitbox（行内空白区域），
@@ -3118,23 +3114,29 @@ class KaraokePreview(QWidget):
         if target_line_idx < 0 or target_line_idx >= len(self._project.sentences):
             return
 
+        # 上游评审：改走 char_selected 信号会触发完整选中副作用，这里只切换当前行，
+        # 打轴位置不动。
+        self.line_clicked.emit(target_line_idx)
+
         sentence = self._project.sentences[target_line_idx]
         if target_char_idx < 0:
             target_char_idx = 0
         if sentence.characters and target_char_idx >= len(sentence.characters):
             target_char_idx = len(sentence.characters) - 1
 
-        # 右键落在跨字符选区之外：收起旧选区，把焦点移到目标字符，
+        self._current_line_idx = target_line_idx
+        self._current_char_idx = target_char_idx
+
+        # 右键落在选区之外：收起旧选区，把焦点移到目标字符，
         # 菜单按常规单字/单段选区语义工作（与常见 UI 行为一致）。
-        if self.is_extended_selection() and not self.selection_contains(
-            target_line_idx, target_char_idx
-        ):
+        if not self.selection_contains(target_line_idx, target_char_idx):
             self.clear_extended_selection()
             self._focus_line_idx = target_line_idx
             self._focus_char_idx = target_char_idx
             self._focus_line_range_end = target_line_idx
             self._focus_char_range_end = target_char_idx
             self._focus_explicit = False
+        self.update()
 
         extended = self.is_extended_selection()
         ext_ranges = self.get_selected_char_ranges() if extended else []

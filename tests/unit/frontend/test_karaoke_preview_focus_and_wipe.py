@@ -135,11 +135,11 @@ class TestFocusPositionFastPath:
 
 
 # ═══════════════════════════════════════════════
-# B4：右键菜单不再直写 current 域
+# B4：右键选中目标字，但不走单击的完整链路
 # ═══════════════════════════════════════════════
 
 
-class TestContextMenuKeepsDirectWrite:
+class TestContextMenuTarget:
     def _make_preview_with_hitbox(self, qapp):
         preview = preview_module.KaraokePreview()
         preview.set_project(_two_line_project())
@@ -147,9 +147,8 @@ class TestContextMenuKeepsDirectWrite:
         preview._char_hitboxes = [(QRect(0, 0, 10, 10), 1, 2)]
         return preview
 
-    def test_hit_char_direct_writes_current_domain(self, qapp):
-        """上游评审：右键保持既有直写行为——改走 char_selected 会触发
-        完整选中副作用（居中/重绘），需另行回归后才可切换。"""
+    def test_right_click_selects_char_without_moving_timing(self, qapp):
+        """右键选中目标字并切换当前行；不发 char_selected，打轴位置不动。"""
         preview = self._make_preview_with_hitbox(qapp)
         selected = []
         lines = []
@@ -158,11 +157,10 @@ class TestContextMenuKeepsDirectWrite:
 
         preview._show_context_menu(QPoint(100, 100), 5, 5)
 
-        # current 域被直写为命中字符
+        assert preview.get_normalized_selection() == (1, 2, 1, 2)
         assert (preview._current_line_idx, preview._current_char_idx) == (1, 2)
-        # 不经 char_selected / line_clicked 链路
+        assert lines == [1]
         assert selected == []
-        assert lines == []
         preview.close()
 
     def test_menu_target_still_uses_hit_char(self, qapp, monkeypatch):
