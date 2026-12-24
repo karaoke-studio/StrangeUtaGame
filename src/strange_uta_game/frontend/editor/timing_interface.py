@@ -3854,7 +3854,6 @@ class EditorInterface(QWidget):
             return
 
         line_idx = self._current_line_idx
-        char_idx = self.preview._current_char_idx
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return
 
@@ -3901,21 +3900,12 @@ class EditorInterface(QWidget):
             dlg.exec()
             return
 
-        sentence = self._project.sentences[line_idx]
-        if char_idx < 0 or char_idx >= len(sentence.characters):
+        ranges = self._collect_selected_char_ranges()
+        if not ranges:
             return
+        line_idx, start_idx, end_idx = ranges[0]
 
-        start_idx = char_idx
-        end_idx = char_idx
-        if (
-            self.preview._focus_line_idx == line_idx
-            and self.preview._focus_char_idx >= 0
-            and self.preview._focus_char_range_end >= 0
-        ):
-            start_idx = min(self.preview._focus_char_idx, self.preview._focus_char_range_end)
-            end_idx = max(self.preview._focus_char_idx, self.preview._focus_char_range_end)
-
-        chars = sentence.characters[start_idx:end_idx + 1]
+        chars = self._project.sentences[line_idx].characters[start_idx:end_idx + 1]
         char_text = "".join(c.char for c in chars)
 
         singer_ids = set()
