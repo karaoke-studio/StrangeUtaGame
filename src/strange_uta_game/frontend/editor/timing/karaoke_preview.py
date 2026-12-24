@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right, insort
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache, partial
 import math
@@ -82,16 +83,63 @@ def _draw_split_text(
         painter.drawText(x, baseline, ch)
         return
     for i, color in enumerate(colors):
-        y0 = y_top + int(i * total_h / n)
-        y1 = y_top + int((i + 1) * total_h / n) + 1  # +1 防止浮点精度产生空隙
-        painter.save()
-        painter.setClipRect(
-            QRect(-32768, y0, 65536, y1 - y0),
-            Qt.ClipOperation.IntersectClip,
-        )
+        # 行墨水盒只决定色带分界。首尾色带覆盖字形越出测量范围的部分。
+        band = painter.window()
+        if i:
+            band.setTop(y_top + i * total_h // n)
+        if i + 1 < n:
+            # QRect 包含下边界，下一带的起点只属于下一种颜色。
+            band.setBottom(y_top + (i + 1) * total_h // n - 1)
+        _draw_text_region(painter, x, baseline, ch, color, band)
+
+
+def _draw_text_region(
+    painter: QPainter, x: int, baseline: int, text: str, color: QColor, region: QRect
+) -> None:
+    if not region.isValid():
+        return
+    painter.save()
+    try:
+        painter.setClipRect(region, Qt.ClipOperation.IntersectClip)
         painter.setPen(color)
-        painter.drawText(x, baseline, ch)
+        painter.drawText(x, baseline, text)
+    finally:
         painter.restore()
+
+
+def _draw_wipe(
+    painter: QPainter,
+    ratio: float,
+    ink_x: float,
+    ink_width: float,
+    draw_base: Callable[[], None],
+    draw_highlight: Callable[[], None],
+    *,
+    snap: Callable[[float], int] = int,
+) -> None:
+    """墨水边界只用于计算走字位置。两侧分别绘制，避免底色透过抗锯齿边缘。"""
+    if ratio >= 1.0:
+        draw_highlight()
+        return
+    width = snap(ink_width * ratio)
+    if width <= 0:
+        draw_base()
+        return
+
+    # 字形的实际像素可能伸出取整后的墨水盒，外沿只受原有视口限制。
+    split_x = snap(ink_x) + width
+    left = painter.window()
+    right = painter.window()
+    left.setRight(split_x - 1)
+    right.setLeft(split_x)
+    for clip, draw in ((left, draw_highlight), (right, draw_base)):
+        if clip.isValid():
+            painter.save()
+            try:
+                painter.setClipRect(clip, Qt.ClipOperation.IntersectClip)
+                draw()
+            finally:
+                painter.restore()
 
 
 def _anchor_ratio(anchors: list[int], current_time: int) -> float:
@@ -191,6 +239,20 @@ def _char_wipe_ratio(layout: dict, pos: int, time_ms: int) -> float:
     if time_ms < start or end <= start:
         return 0.0
     return min(1.0, (time_ms - start) / (end - start))
+
+
+def _linear_ruby_ratio(
+    windows: dict[int, tuple[int, int]], first: int, last: int, current_time: int
+) -> float:
+    """没有分段锚点时，注音从首字开始唱到末字结束。"""
+    if first not in windows or last not in windows:
+        return 0.0
+    start, end = windows[first][0], windows[last][1]
+    if current_time >= end:
+        return 1.0
+    if current_time <= start:
+        return 0.0
+    return (current_time - start) / (end - start)
 
 
 def _piecewise_wipe_ratio(
@@ -359,44 +421,39 @@ def _draw_ruby_timing_base(
     foreground: QColor,
     max_alpha: float,
 ) -> None:
-    """绘制注音的静态打轴状态，不参与也不改变后续走字逻辑。
-
-    当前行全串先以主题黑/白的 30% 不透明度绘制，再把已有 checkpoint 时间戳的
-    mora 用 100% 重绘。非当前行以其原有 past/future 灰度对应的 ``max_alpha``
-    为上限，按相同比例缩放为 ``30% * max_alpha / max_alpha``。调用方仍在此层
-    之上执行原有 singer-color wipe。
-    """
+    """未走字的注音按打轴状态使用 30% 或 100% 的行不透明度。"""
     max_alpha = max(0.0, min(1.0, max_alpha))
     untimed_color = QColor(foreground)
     untimed_color.setAlphaF(_RUBY_UNTIMED_ALPHA * max_alpha)
-    painter.setPen(untimed_color)
-    painter.drawText(x, baseline, text)
-
     if not timed_spans:
+        painter.setPen(untimed_color)
+        painter.drawText(x, baseline, text)
         return
 
-    text_advance = fm.horizontalAdvance(text)
-    ink_rect = fm.tightBoundingRect(text)
-    ink_left = ink_rect.left()
-    ink_right = ink_rect.right() + 1
-    clip_top = baseline - fm.ascent() - 2
-    clip_height = fm.height() + 4
     timed_color = QColor(foreground)
     timed_color.setAlphaF(max_alpha)
-    painter.setPen(timed_color)
-    for start, end in timed_spans:
-        # 首尾区间把侧 bearing 一并纳入，避免最外沿抗锯齿仍残留 30% 底色。
-        clip_left = min(start, ink_left) if start <= 0 else start
-        clip_right = max(end, ink_right) if end >= text_advance else end
-        if clip_right <= clip_left:
-            continue
-        painter.save()
-        painter.setClipRect(
-            QRect(x + clip_left, clip_top, clip_right - clip_left, clip_height),
-            Qt.ClipOperation.IntersectClip,
-        )
+    advance = fm.horizontalAdvance(text)
+    if len(timed_spans) == 1 and timed_spans[0] == (0, advance):
+        painter.setPen(timed_color)
         painter.drawText(x, baseline, text)
-        painter.restore()
+        return
+
+    # 按整串注音的排版位置区分已打轴和未打轴部分，避免重复叠加透明度。
+    remaining = painter.window()
+    for start, end in timed_spans:
+        if start > 0:
+            gap = QRect(remaining)
+            gap.setRight(x + start - 1)
+            _draw_text_region(painter, x, baseline, text, untimed_color, gap)
+            remaining.setLeft(x + start)
+        if end >= advance:
+            _draw_text_region(painter, x, baseline, text, timed_color, remaining)
+            return
+        timed = QRect(remaining)
+        timed.setRight(x + end - 1)
+        _draw_text_region(painter, x, baseline, text, timed_color, timed)
+        remaining.setLeft(x + end)
+    _draw_text_region(painter, x, baseline, text, untimed_color, remaining)
 
 
 def _draw_ruby_base(
@@ -4198,23 +4255,23 @@ class KaraokePreview(QWidget):
                         painter.drawText(round(rx), base - fm.ascent() - 2, ruby)
                         painter.setFont(self._font_reference)
                 ratio = _char_wipe_ratio(layout, i, current_time)
-                if ratio < 1:
+                if ratio <= 0:
                     painter.drawText(draw_x, base, ch.char)
-                if ratio > 0:
-                    sid = ch.singer_id or row.singer_id
-                    if sid not in colors:
-                        owner = self._project.get_singer(sid) or self._project.get_default_singer()
-                        colors[sid] = [QColor(c) for c in owner.get_all_colors()]
-                    if ratio < 1:
-                        painter.save()
-                        x1 = draw_x + layout["char_ink_offsets"][i]
-                        painter.setClipRect(QRect(round(x1), base - fm.ascent(),
-                                                  round(layout["char_ink_widths"][i] * ratio),
-                                                  fm.height()), Qt.ClipOperation.IntersectClip)
-                    _draw_split_text(painter, draw_x, base, ch.char, colors[sid],
-                                     int(ink_top), int(ink_bottom))
-                    if ratio < 1:
-                        painter.restore()
+                    continue
+                sid = ch.singer_id or row.singer_id
+                if sid not in colors:
+                    owner = self._project.get_singer(sid) or self._project.get_default_singer()
+                    colors[sid] = [QColor(c) for c in owner.get_all_colors()]
+                _draw_wipe(
+                    painter, ratio, draw_x + layout["char_ink_offsets"][i],
+                    layout["char_ink_widths"][i],
+                    partial(painter.drawText, draw_x, base, ch.char),
+                    partial(
+                        _draw_split_text, painter, draw_x, base, ch.char,
+                        colors[sid], int(ink_top), int(ink_bottom),
+                    ),
+                    snap=round,
+                )
         painter.restore()
 
     @log_slow_method(
@@ -4536,110 +4593,62 @@ class KaraokePreview(QWidget):
                     char_colors = [QColor(c) for c in owner.get_all_colors()]
                     singer_colors[ch_obj.singer_id] = char_colors
 
-                # Ruby — 连词组合并绘制 / 单字独立绘制
-                if char_pos in _linked_non_leader:
-                    pass  # Ruby 由组 leader 统一绘制
-                elif char_pos in _linked_leader_groups:
-                    # 连词组 leader：收集组内所有 ruby 合并绘制
-                    _grp = _linked_leader_groups[char_pos]
-                    _grp_rubies: list = []
-                    for _gci in _grp:
-                        _r = line.characters[_gci].ruby
-                        if _r:
-                            _grp_rubies.append(_r)
-                    if _grp_rubies:
-                        _merged = "".join(r.text for r in _grp_rubies)
-                        _grp_w = sum(char_widths[g] for g in _grp)
-                        ruby_text_w = self._ruby_advance(_merged)
-                        ruby_x = curr_x + (_grp_w - ruby_text_w) // 2
-                        ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
-                        # Ruby 整串墨水边界（合并后整体墨水盒；普通注音为
-                        # tightBoundingRect 像素口径，IPA 为矢量轮廓）：
-                        # wipe 按墨水起止点裁剪，不再扫过 ruby 首尾的透明侧 bearings。
-                        _r_ink_off, _r_ink_w, _r_ink_top, _r_ink_bottom = _group_ruby_ink.get(
-                            char_pos, (0, ruby_text_w, -fm_ruby.ascent(), fm_ruby.descent())
+                # 连词组的注音由首字合并绘制。
+                _grp = _linked_leader_groups.get(char_pos)
+                ruby_text = None
+                if _grp:
+                    parts = [r.text for i in _grp if (r := line.characters[i].ruby)]
+                    if parts:
+                        ruby_text = "".join(parts)
+                elif ch_obj.ruby and char_pos not in _linked_non_leader:
+                    ruby_text = ch_obj.ruby.text
+
+                if ruby_text is not None:
+                    if _grp:
+                        span_width = sum(char_widths[i] for i in _grp)
+                        ruby_ink = _group_ruby_ink
+                        timed_spans = _group_ruby_timed_spans
+                        segments = _group_ruby_wipe.get(char_pos)
+                        ruby_ratio = (
+                            _piecewise_wipe_ratio(segments, current_time)
+                            if segments else
+                            _linear_ruby_ratio(char_wipe_times, _grp[0], _grp[-1], current_time)
                         )
-                        _r_ink_x = ruby_x + _r_ink_off
-                        painter.setFont(font_ruby)
-                        _rh_colors = char_colors
-                        # Ruby 分色边界：基于该 ruby 串的实际墨水范围
-                        _rh_ink_top = int(ruby_y + _r_ink_top)
-                        _rh_ink_bottom = int(ruby_y + _r_ink_bottom) + 1
-                        # 注音状态接入打轴指引总开关；关闭时恢复旧版纯基色。
-                        # 后面的 singer-color wipe 保持既有实现，原样叠在此底层之上。
-                        _draw_ruby_base(
-                            painter,
-                            int(ruby_x),
-                            ruby_y,
-                            _merged,
-                            _group_ruby_timed_spans.get(char_pos, []),
-                            fm_ruby,
-                            _ruby_foreground,
-                            _ruby_max_alpha,
+                    else:
+                        span_width = char_w
+                        ruby_ink = _char_ruby_ink
+                        timed_spans = _char_ruby_timed_spans
+                        anchors = _char_part_anchors.get(char_pos)
+                        if anchors and ch_obj.ruby:
+                            widths = [self._ruby_advance(part.text) for part in ch_obj.ruby.parts]
+                            ruby_ratio = _anchor_part_ratio(anchors, current_time, widths)
+                        else:
+                            ruby_ratio = _linear_ruby_ratio(
+                                char_wipe_times, char_pos, char_pos, current_time
+                            )
+
+                    ruby_text_w = self._ruby_advance(ruby_text)
+                    ruby_x = curr_x + (span_width - ruby_text_w) // 2
+                    ink_offset, _r_ink_w, ink_top, ink_bottom = ruby_ink.get(
+                        char_pos, (0, ruby_text_w, -fm_ruby.ascent(), fm_ruby.descent())
+                    )
+                    _r_ink_x = ruby_x + ink_offset
+                    painter.setFont(font_ruby)
+                    _draw_wipe(
+                        painter, ruby_ratio, _r_ink_x, _r_ink_w,
+                        partial(
+                            _draw_ruby_base, painter, int(ruby_x), ruby_y, ruby_text,
+                            timed_spans.get(char_pos, []), fm_ruby, _ruby_foreground, _ruby_max_alpha,
                             guide_enabled=self._preview_guide_enabled,
                             fallback_color=base_color,
-                        )
-                        # Wipe — 连词组 ruby 与原字符逻辑一致：按各成员/各 part 的
-                        # 时间轴分段，空 part 不推进、段间空隙保持，墨水边缘走字（非匀速）。
-                        # 缺分段数据时回退为整段线性（组首 wipe 始 → 组尾 wipe 终）。
-                        _segs = _group_ruby_wipe.get(char_pos)
-                        if _segs:
-                            _rr = _piecewise_wipe_ratio(_segs, current_time)
-                            if _rr >= 1.0:
-                                _draw_split_text(
-                                    painter, int(ruby_x), ruby_y, _merged,
-                                    _rh_colors, _rh_ink_top, _rh_ink_bottom,
-                                )
-                            elif _rr > 0 and _r_ink_w > 0:
-                                painter.save()
-                                _rww = int(_r_ink_w * _rr)
-                                painter.setClipRect(
-                                    QRect(
-                                        int(_r_ink_x),
-                                        int(ruby_y + _r_ink_top) - 2,
-                                        _rww,
-                                        int(_r_ink_bottom - _r_ink_top) + 4,
-                                    )
-                                )
-                                _draw_split_text(
-                                    painter, int(ruby_x), ruby_y, _merged,
-                                    _rh_colors, _rh_ink_top, _rh_ink_bottom,
-                                )
-                                painter.restore()
-                        else:
-                            _fw = char_wipe_times.get(_grp[0])
-                            _lw = char_wipe_times.get(_grp[-1])
-                            _rs = _fw[0] if _fw else None
-                            _re = _lw[1] if _lw else None
-                            if _rs is not None and _re is not None:
-                                if current_time >= _re:
-                                    _draw_split_text(
-                                        painter, int(ruby_x), ruby_y, _merged,
-                                        _rh_colors, _rh_ink_top, _rh_ink_bottom,
-                                    )
-                                elif current_time >= _rs:
-                                    _rd = _re - _rs
-                                    _rr = (
-                                        min(1.0, (current_time - _rs) / _rd)
-                                        if _rd > 0
-                                        else 1.0
-                                    )
-                                    if _rr > 0 and _r_ink_w > 0:
-                                        painter.save()
-                                        _rww = int(_r_ink_w * _rr)
-                                        painter.setClipRect(
-                                            QRect(
-                                                int(_r_ink_x),
-                                                int(ruby_y + _r_ink_top) - 2,
-                                                _rww,
-                                                int(_r_ink_bottom - _r_ink_top) + 4,
-                                            )
-                                        )
-                                        _draw_split_text(
-                                            painter, int(ruby_x), ruby_y, _merged,
-                                            _rh_colors, _rh_ink_top, _rh_ink_bottom,
-                                        )
-                                        painter.restore()
+                        ),
+                        partial(
+                            _draw_split_text, painter, int(ruby_x), ruby_y, ruby_text,
+                            char_colors, int(ruby_y + ink_top), int(ruby_y + ink_bottom) + 1,
+                        ),
+                    )
+
+                    if _grp:
                         # 连词框：Ruby 拼接串实际总宽 vs 字符组墨水宽度取更宽者
                         # （历史方法1/方法2 逻辑，保留原口径）。方法2 的字符墨水
                         # 取**格子左缘 + 墨水偏移**、_cum 累计格子宽——格子宽已含
@@ -4688,117 +4697,6 @@ class KaraokePreview(QWidget):
                             _frame_x, _frame_y, _frame_w, _frame_h, 2, 2,
                         )
                         painter.restore()
-                else:
-                    ruby = line.characters[char_pos].ruby
-                    if ruby:
-                        # 单字符 ruby（per-char 模型）
-                        _ruby_disp = ruby.text
-                        ruby_text_w = self._ruby_advance(_ruby_disp)
-                        ruby_x = curr_x + (char_w - ruby_text_w) // 2
-                        ruby_y = int(y_center - main_fm.ascent() - self._ruby_spacing)
-                        # Ruby 文本整串墨水边界（普通注音 tight 像素口径，
-                        # IPA 矢量轮廓含上下附加符）
-                        _r_ink_off, _r_ink_w, _r_ink_top, _r_ink_bottom = _char_ruby_ink.get(
-                            char_pos,
-                            (0, ruby_text_w, -fm_ruby.ascent(), fm_ruby.descent()),
-                        )
-                        _r_ink_x = ruby_x + _r_ink_off
-                        painter.setFont(font_ruby)
-                        ruby_highlight_colors = char_colors
-                        # Ruby 分色边界：基于该 ruby 串的实际墨水范围
-                        _ruby_ink_top = int(ruby_y + _r_ink_top)
-                        _ruby_ink_bottom = int(ruby_y + _r_ink_bottom) + 1
-                        # 注音状态接入打轴指引总开关；关闭时恢复旧版纯基色。
-                        # 后面的 singer-color wipe 保持既有实现，原样叠在此底层之上。
-                        _draw_ruby_base(
-                            painter,
-                            int(ruby_x),
-                            ruby_y,
-                            _ruby_disp,
-                            _char_ruby_timed_spans.get(char_pos, []),
-                            fm_ruby,
-                            _ruby_foreground,
-                            _ruby_max_alpha,
-                            guide_enabled=self._preview_guide_enabled,
-                            fallback_color=base_color,
-                        )
-                        # Wipe — 优先用 part 锚点轴分段；缺锚点回退旧整段线性
-                        _r_anchors = _char_part_anchors.get(char_pos)
-                        if _r_anchors is not None and len(_r_anchors) >= 2:
-                            _i, _sr, _n = _anchor_segment(_r_anchors, current_time)
-                            if _n > 0:
-                                # 计算整体进度比例 _ratio ∈ [0,1]，再乘 ink 宽度。
-                                # parts 数与段数 N 匹配则按 part 实际 advance 占比，否则等分。
-                                _parts = ruby.parts if ruby.parts else []
-                                if len(_parts) == _n and _n > 0:
-                                    _part_ws = [
-                                        self._ruby_advance(p.text)
-                                        for p in _parts
-                                    ]
-                                    _total_pw = sum(_part_ws)
-                                    if _total_pw > 0:
-                                        _cum = sum(_part_ws[:_i])
-                                        _local = _part_ws[_i] * _sr
-                                        _ratio = (_cum + _local) / _total_pw
-                                    else:
-                                        _ratio = (_i + _sr) / _n
-                                else:
-                                    _ratio = (_i + _sr) / _n
-                                r_wipe_w = int(_r_ink_w * _ratio) if _r_ink_w > 0 else 0
-                                if _ratio >= 1.0:
-                                    _draw_split_text(
-                                        painter, int(ruby_x), ruby_y, _ruby_disp,
-                                        ruby_highlight_colors, _ruby_ink_top, _ruby_ink_bottom,
-                                    )
-                                elif r_wipe_w > 0:
-                                    painter.save()
-                                    painter.setClipRect(
-                                        QRect(
-                                            int(_r_ink_x),
-                                            int(ruby_y + _r_ink_top) - 2,
-                                            r_wipe_w,
-                                            int(_r_ink_bottom - _r_ink_top) + 4,
-                                        )
-                                    )
-                                    _draw_split_text(
-                                        painter, int(ruby_x), ruby_y, _ruby_disp,
-                                        ruby_highlight_colors, _ruby_ink_top, _ruby_ink_bottom,
-                                    )
-                                    painter.restore()
-                        else:
-                            ruby_wipe_st = char_wipe_times.get(char_pos)
-                            ruby_st = ruby_wipe_st[0] if ruby_wipe_st else None
-                            if ruby_st is not None:
-                                ruby_wipe_et = char_wipe_times.get(char_pos)
-                                ruby_et = ruby_wipe_et[1] if ruby_wipe_et else ruby_st + 300
-                                if current_time >= ruby_et:
-                                    _draw_split_text(
-                                        painter, int(ruby_x), ruby_y, _ruby_disp,
-                                        ruby_highlight_colors, _ruby_ink_top, _ruby_ink_bottom,
-                                    )
-                                elif current_time >= ruby_st:
-                                    r_dur = ruby_et - ruby_st
-                                    r_ratio = (
-                                        min(1.0, (current_time - ruby_st) / r_dur)
-                                        if r_dur > 0
-                                        else 1.0
-                                    )
-                                    if r_ratio > 0 and _r_ink_w > 0:
-                                        painter.save()
-                                        r_wipe_w = int(_r_ink_w * r_ratio)
-                                        painter.setClipRect(
-                                            QRect(
-                                                int(_r_ink_x),
-                                                int(ruby_y + _r_ink_top) - 2,
-                                                r_wipe_w,
-                                                int(_r_ink_bottom - _r_ink_top) + 4,
-                                            )
-                                        )
-                                        _draw_split_text(
-                                            painter, int(ruby_x), ruby_y, _ruby_disp,
-                                            ruby_highlight_colors, _ruby_ink_top, _ruby_ink_bottom,
-                                        )
-                                        painter.restore()
 
                 # 主文字 — 基于 checkpoint 的逐字 wipe
                 painter.setFont(main_font)
@@ -4821,80 +4719,34 @@ class KaraokePreview(QWidget):
                 else:
                     char_draw_x = curr_x + (char_w - char_text_w) // 2
 
-                # 走字预览指引：命中时把"未走字部分的底色"换成走字后分色 × 不透明度
-                # （上一个=0.8 / 正在=0.5 / 下一个=0.2）。底色之上 wipe 照常叠加——
-                # 能 wipe 的字走字后色会盖住底色自然走字，打完检查时一切正常，无需拦截。
-                _g_alpha = guide_alpha.get(char_pos)
-
-                if char_pos in char_wipe_times:
-                    wipe_ratio = _char_wipe_ratio(_rd, char_pos, current_time)
-
-                    if wipe_ratio >= 1.0:
-                        # 已唱完 → 全高亮（支持分色）
-                        _draw_split_text(
-                            painter, int(char_draw_x), int(y_center),
-                            ch, char_colors, _line_ink_top, _line_ink_bottom,
-                        )
-                    elif wipe_ratio > 0.0:
-                        # 正在唱 → wipe 渐变。底色优先用指引过渡色（命中时）。
-                        if _g_alpha is not None:
-                            _draw_split_text(
-                                painter, int(char_draw_x), int(y_center),
-                                ch, _guide_colors(char_colors, _g_alpha),
-                                _line_ink_top, _line_ink_bottom,
-                            )
-                        else:
-                            painter.setPen(base_color)
-                            painter.drawText(int(char_draw_x), int(y_center), ch)
-
-                        # 按字形墨水（ink）边界裁剪，而非 advance box：
-                        # - 起点 = char_draw_x + ink_left（字形真正起墨像素列）
-                        # - 终点 = 起点 + ink_width × ratio（字形墨水终止像素列）
-                        # 这样 wipe 不会扫过字符左右两侧的透明侧 bearings；
-                        # 停顿点扩展区（_esw）只用于放置 marker，不再参与 wipe。
-                        ink_w = _char_ink_widths[char_pos]
-                        if ink_w > 0:
-                            ink_off = _char_ink_offsets[char_pos]
-                            painter.save()
-                            wipe_w = int(ink_w * wipe_ratio)
-                            # 垂直裁剪用行墨水包络（叠加附加符可能超出字体盒）
-                            clip_rect = QRect(
-                                int(char_draw_x + ink_off),
-                                _line_ink_top - 5,
-                                wipe_w,
-                                (_line_ink_bottom - _line_ink_top) + 10,
-                            )
-                            painter.setClipRect(clip_rect)
-                            # _draw_split_text 内部用 IntersectClip，与 wipe clip 正确叠加
-                            _draw_split_text(
-                                painter, int(char_draw_x), int(y_center),
-                                ch, char_colors, _line_ink_top, _line_ink_bottom,
-                            )
-                            painter.restore()
-                        # ink_w == 0（半角/全角空格/NBSP/Tab 等零宽空白）：
-                        # 没有可见墨水，跳过 clip 绘制，wipe 期间保持 base_color 即可。
-                    else:
-                        # 未唱 → 基色（命中指引时改用过渡色）
-                        if _g_alpha is not None:
-                            _draw_split_text(
-                                painter, int(char_draw_x), int(y_center),
-                                ch, _guide_colors(char_colors, _g_alpha),
-                                _line_ink_top, _line_ink_bottom,
-                            )
-                        else:
-                            painter.setPen(base_color)
-                            painter.drawText(int(char_draw_x), int(y_center), ch)
+                wipe_ratio = _char_wipe_ratio(_rd, char_pos, current_time)
+                draw_x = int(char_draw_x)
+                if wipe_ratio >= 1.0:
+                    _draw_split_text(
+                        painter, draw_x, y_center, ch, char_colors, _line_ink_top, _line_ink_bottom,
+                    )
                 else:
-                    # 不在任何字符组内 → 基色（命中指引时改用过渡色）
-                    if _g_alpha is not None:
-                        _draw_split_text(
-                            painter, int(char_draw_x), int(y_center),
-                            ch, _guide_colors(char_colors, _g_alpha),
-                            _line_ink_top, _line_ink_bottom,
+                    # 打轴指引只改变未走字部分的颜色。
+                    alpha = guide_alpha.get(char_pos)
+                    if alpha is not None:
+                        draw_base = partial(
+                            _draw_split_text, painter, draw_x, y_center, ch,
+                            _guide_colors(char_colors, alpha), _line_ink_top, _line_ink_bottom,
                         )
                     else:
                         painter.setPen(base_color)
-                        painter.drawText(int(char_draw_x), int(y_center), ch)
+                        draw_base = partial(painter.drawText, draw_x, y_center, ch)
+                    if wipe_ratio > 0:
+                        _draw_wipe(
+                            painter, wipe_ratio, char_draw_x + _char_ink_offsets[char_pos],
+                            _char_ink_widths[char_pos], draw_base,
+                            partial(
+                                _draw_split_text, painter, draw_x, y_center, ch,
+                                char_colors, _line_ink_top, _line_ink_bottom,
+                            ),
+                        )
+                    else:
+                        draw_base()
 
                 # 导唱待办标记：在字符本体左上角叠加半透明红色 ✚
                 # 不参与 wipe / 不参与布局，仅做视觉提示；红色取主题 accent_warning + alpha=128
