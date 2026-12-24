@@ -269,6 +269,45 @@ class TestLineSwitchPointsDirty:
         preview.close()
 
 
+def test_partial_wipe_keeps_sung_and_unsung_pixels_separate(qapp):
+    """走字时，分界线两侧的笔画和抗锯齿边缘应分别与唱完、未唱时一致。"""
+    from PyQt6.QtGui import QImage
+
+    project = Project()
+    singer = project.get_default_singer()
+    sentence = _sentence("O", [1000], singer.id)
+    sentence.characters[0].set_sentence_end_ts(2000)
+    project.add_sentence(sentence)
+    preview = preview_module.KaraokePreview()
+    preview.resize(240, 400)
+    preview.set_project(project)
+
+    def frame(ms):
+        preview.set_current_time_ms(ms)
+        image = QImage(preview.size() * 2, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(2)
+        preview.render(image)
+        return image
+
+    before, during, after = (frame(ms) for ms in (1000, 1500, 2000))
+    # 同色分成三带后，字形完整度和透明度都应与单色一致。
+    singer.color_mode = "split"
+    singer.split_colors = [singer.color, singer.color]
+    split_frame = frame(1500)
+    preview.close()
+    assert split_frame == during
+    sung, unsung = [], []
+    for x in range(during.width()):
+        column = QRect(x, 0, 1, during.height())
+        pixels = during.copy(column)
+        if pixels != before.copy(column):
+            sung.append(x)
+        if pixels != after.copy(column):
+            unsung.append(x)
+    assert sung and unsung
+    assert sung[-1] < unsung[0]
+
+
 def test_preview_bold_keeps_primary_and_default_fallback(qapp):
     from PyQt6.QtGui import QFont
     from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY
