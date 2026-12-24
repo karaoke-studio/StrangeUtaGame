@@ -7297,7 +7297,6 @@ class EditorInterface(QWidget):
             self._validate_line_timestamps(previous_line_idx)
 
         self.preview.set_focus_position(line_idx, char_idx)
-        self._current_line_idx = line_idx
         if self._timing_service:
             self._suppress_cp_cursor_move = True
             try:
@@ -7311,6 +7310,7 @@ class EditorInterface(QWidget):
             self.preview.scroll_current_line_to_center()
         else:
             self.preview.set_current_position(line_idx, char_idx)
+        self._current_line_idx = line_idx
 
         self._update_line_info()
         self._update_time_tags_display()
@@ -7547,7 +7547,12 @@ class EditorInterface(QWidget):
 
         if move_cp and self._timing_service and sentence.characters:
             target_cp = checkpoint_idx if checkpoint_idx is not None else 0
-            self._timing_service.move_to_checkpoint(line_idx, char_idx, target_cp, prefer_backward=True)
+            # cp 可能落到其它行，放大的行仍留在编辑的字上
+            self._suppress_cp_cursor_move = True
+            try:
+                self._timing_service.move_to_checkpoint(line_idx, char_idx, target_cp, prefer_backward=True)
+            finally:
+                self._suppress_cp_cursor_move = False
 
         # current 必须在 set_focus_position 触发 selection_changed/状态栏之前更新；
         # 但 move_to_checkpoint 回调仍要看到旧 current，以校验离开行的冗余时间戳。
@@ -8653,6 +8658,9 @@ class EditorInterface(QWidget):
                 if self._timing_service:
                     self._timing_service.move_to_checkpoint(0, 0, 0)
 
+        # CP 可能挪到了其它行，放大的行仍留在双击的字上
+        self._current_line_idx = line_idx
+        self.preview.set_current_position(line_idx, char_idx)
         self._update_line_info()
 
     def _on_seek_to_checkpoint(self, line_idx: int, char_idx: int, cp_idx: int):
