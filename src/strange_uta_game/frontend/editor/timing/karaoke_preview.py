@@ -82,15 +82,27 @@ def _draw_split_text(
         painter.drawText(x, baseline, ch)
         return
     for i, color in enumerate(colors):
-        y0 = y_top + int(i * total_h / n)
-        y1 = y_top + int((i + 1) * total_h / n) + 1  # +1 防止浮点精度产生空隙
-        painter.save()
-        painter.setClipRect(
-            QRect(-32768, y0, 65536, y1 - y0),
-            Qt.ClipOperation.IntersectClip,
-        )
+        # 行墨水盒只决定色带分界。首尾色带覆盖字形越出测量范围的部分。
+        band = painter.window()
+        if i:
+            band.setTop(y_top + i * total_h // n)
+        if i + 1 < n:
+            # QRect 包含下边界，下一带的起点只属于下一种颜色。
+            band.setBottom(y_top + (i + 1) * total_h // n - 1)
+        _draw_text_region(painter, x, baseline, ch, color, band)
+
+
+def _draw_text_region(
+    painter: QPainter, x: int, baseline: int, text: str, color: QColor, region: QRect
+) -> None:
+    if not region.isValid():
+        return
+    painter.save()
+    try:
+        painter.setClipRect(region, Qt.ClipOperation.IntersectClip)
         painter.setPen(color)
-        painter.drawText(x, baseline, ch)
+        painter.drawText(x, baseline, text)
+    finally:
         painter.restore()
 
 
