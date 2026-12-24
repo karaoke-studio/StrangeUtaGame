@@ -371,44 +371,39 @@ def _draw_ruby_timing_base(
     foreground: QColor,
     max_alpha: float,
 ) -> None:
-    """绘制注音的静态打轴状态，不参与也不改变后续走字逻辑。
-
-    当前行全串先以主题黑/白的 30% 不透明度绘制，再把已有 checkpoint 时间戳的
-    mora 用 100% 重绘。非当前行以其原有 past/future 灰度对应的 ``max_alpha``
-    为上限，按相同比例缩放为 ``30% * max_alpha / max_alpha``。调用方仍在此层
-    之上执行原有 singer-color wipe。
-    """
+    """未走字的注音按打轴状态使用 30% 或 100% 的行不透明度。"""
     max_alpha = max(0.0, min(1.0, max_alpha))
     untimed_color = QColor(foreground)
     untimed_color.setAlphaF(_RUBY_UNTIMED_ALPHA * max_alpha)
-    painter.setPen(untimed_color)
-    painter.drawText(x, baseline, text)
-
     if not timed_spans:
+        painter.setPen(untimed_color)
+        painter.drawText(x, baseline, text)
         return
 
-    text_advance = fm.horizontalAdvance(text)
-    ink_rect = fm.tightBoundingRect(text)
-    ink_left = ink_rect.left()
-    ink_right = ink_rect.right() + 1
-    clip_top = baseline - fm.ascent() - 2
-    clip_height = fm.height() + 4
     timed_color = QColor(foreground)
     timed_color.setAlphaF(max_alpha)
-    painter.setPen(timed_color)
-    for start, end in timed_spans:
-        # 首尾区间把侧 bearing 一并纳入，避免最外沿抗锯齿仍残留 30% 底色。
-        clip_left = min(start, ink_left) if start <= 0 else start
-        clip_right = max(end, ink_right) if end >= text_advance else end
-        if clip_right <= clip_left:
-            continue
-        painter.save()
-        painter.setClipRect(
-            QRect(x + clip_left, clip_top, clip_right - clip_left, clip_height),
-            Qt.ClipOperation.IntersectClip,
-        )
+    advance = fm.horizontalAdvance(text)
+    if len(timed_spans) == 1 and timed_spans[0] == (0, advance):
+        painter.setPen(timed_color)
         painter.drawText(x, baseline, text)
-        painter.restore()
+        return
+
+    # 按整串注音的排版位置区分已打轴和未打轴部分，避免重复叠加透明度。
+    remaining = painter.window()
+    for start, end in timed_spans:
+        if start > 0:
+            gap = QRect(remaining)
+            gap.setRight(x + start - 1)
+            _draw_text_region(painter, x, baseline, text, untimed_color, gap)
+            remaining.setLeft(x + start)
+        if end >= advance:
+            _draw_text_region(painter, x, baseline, text, timed_color, remaining)
+            return
+        timed = QRect(remaining)
+        timed.setRight(x + end - 1)
+        _draw_text_region(painter, x, baseline, text, timed_color, timed)
+        remaining.setLeft(x + end)
+    _draw_text_region(painter, x, baseline, text, untimed_color, remaining)
 
 
 def _draw_ruby_base(

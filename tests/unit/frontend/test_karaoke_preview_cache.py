@@ -198,48 +198,38 @@ def test_ruby_focus_alpha_follows_existing_line_gray(
 
 
 def test_ruby_timing_base_scales_both_states_with_focus_limit(qapp):
-    class RecordingPainter:
-        def __init__(self):
-            self.pens = []
-            self.draw_count = 0
+    """已打轴和未打轴的注音应分别符合当前行的 100% 和 30% 不透明度。"""
+    from PyQt6.QtGui import QColor, QFontMetrics, QPainter
 
-        def setPen(self, color):
-            self.pens.append(preview_module.QColor(color))
-
-        def drawText(self, *args):
-            self.draw_count += 1
-
-        def save(self):
-            pass
-
-        def setClipRect(self, *args):
-            pass
-
-        def restore(self):
-            pass
-
-    preview = preview_module.KaraokePreview()
-    fm = preview._fm_ruby
-    foreground = preview_module.QColor("#FFFFFF")
-    painter = RecordingPainter()
+    font = qapp.font()
+    font.setPixelSize(28)
+    fm = QFontMetrics(font)
     text = "はな"
+    split = fm.horizontalAdvance("は")
+    foreground = QColor("#FFFFFF")
 
-    preview_module._draw_ruby_timing_base(
-        painter,
-        0,
-        fm.ascent() + 2,
-        text,
-        [(0, fm.horizontalAdvance("は"))],
-        fm,
-        foreground,
-        0.40,
-    )
+    def render(alpha=None):
+        image = QImage(120, 72, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(0)
+        painter = QPainter(image)
+        painter.setFont(font)
+        if alpha is None:
+            preview_module._draw_ruby_timing_base(
+                painter, 8, 48, text, [(0, split)], fm, foreground, 0.40,
+            )
+        else:
+            color = QColor(foreground)
+            color.setAlphaF(alpha)
+            painter.setPen(color)
+            painter.drawText(8, 48, text)
+        painter.end()
+        return image
 
-    assert painter.pens[0].name() == foreground.name()
-    assert painter.pens[0].alphaF() == pytest.approx(0.12, abs=0.01)
-    assert painter.pens[1].name() == foreground.name()
-    assert painter.pens[1].alphaF() == pytest.approx(0.40, abs=0.01)
-    assert painter.draw_count == 2
+    actual = render()
+    left = QRect(0, 0, 8 + split, actual.height())
+    right = QRect(8 + split, 0, actual.width() - 8 - split, actual.height())
+    assert actual.copy(left) == render(0.40).copy(left)
+    assert actual.copy(right) == render(0.12).copy(right)
 
 
 def test_ruby_base_restores_plain_color_when_preview_guide_is_disabled(qapp):
