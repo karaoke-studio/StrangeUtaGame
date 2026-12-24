@@ -19,6 +19,7 @@ def test_selection_prompts_once_before_analysis(monkeypatch, update_checkpoints,
         tr = staticmethod(str)
         _choose_ruby_scope = timing_interface.EditorInterface._choose_ruby_scope
         _on_analyze_rubies_selected = timing_interface.EditorInterface._on_analyze_rubies_selected
+        _collect_selected_char_ranges = timing_interface.EditorInterface._collect_selected_char_ranges
         _preview_has_extended_selection = staticmethod(lambda: False)
 
     editor = Editor()

@@ -3860,7 +3860,6 @@ class EditorInterface(QWidget):
             return
 
         line_idx = self._current_line_idx
-        char_idx = self.preview._current_char_idx
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return
 
@@ -3907,21 +3906,12 @@ class EditorInterface(QWidget):
             dlg.exec()
             return
 
-        sentence = self._project.sentences[line_idx]
-        if char_idx < 0 or char_idx >= len(sentence.characters):
+        ranges = self._collect_selected_char_ranges()
+        if not ranges:
             return
+        line_idx, start_idx, end_idx = ranges[0]
 
-        start_idx = char_idx
-        end_idx = char_idx
-        if (
-            self.preview._focus_line_idx == line_idx
-            and self.preview._focus_char_idx >= 0
-            and self.preview._focus_char_range_end >= 0
-        ):
-            start_idx = min(self.preview._focus_char_idx, self.preview._focus_char_range_end)
-            end_idx = max(self.preview._focus_char_idx, self.preview._focus_char_range_end)
-
-        chars = sentence.characters[start_idx:end_idx + 1]
+        chars = self._project.sentences[line_idx].characters[start_idx:end_idx + 1]
         char_text = "".join(c.char for c in chars)
 
         singer_ids = set()
@@ -5188,15 +5178,12 @@ class EditorInterface(QWidget):
             return ranges
 
         line_idx = self._current_line_idx
-        char_idx = self.preview._current_char_idx
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return []
-        sentence = self._project.sentences[line_idx]
-        if char_idx < 0 or char_idx >= len(sentence.characters):
-            return []
+        last_idx = len(self._project.sentences[line_idx].characters) - 1
 
-        start_idx = char_idx
-        end_idx = char_idx
+        # 选中无节奏点的字符时，_current_char_idx 是最近节奏点的字符序号，
+        # 可能属于其它行；当前行有选区时只看选区。
         if (
             self.preview._focus_line_idx == line_idx
             and self.preview._focus_char_idx >= 0
@@ -5204,6 +5191,11 @@ class EditorInterface(QWidget):
         ):
             start_idx = min(self.preview._focus_char_idx, self.preview._focus_char_range_end)
             end_idx = max(self.preview._focus_char_idx, self.preview._focus_char_range_end)
+            end_idx = min(end_idx, last_idx)
+        else:
+            start_idx = end_idx = self.preview._current_char_idx
+        if start_idx < 0 or start_idx > end_idx or end_idx > last_idx:
+            return []
         ranges.append((line_idx, start_idx, end_idx))
         return ranges
 
@@ -11513,12 +11505,8 @@ class EditorInterface(QWidget):
                 submit(specs)
             return
 
-        line_idx = self._current_line_idx
-        char_idx = self.preview._current_char_idx
-        if line_idx < 0 or line_idx >= len(self._project.sentences):
-            return
-        sentence = self._project.sentences[line_idx]
-        if char_idx < 0 or char_idx >= len(sentence.characters):
+        ranges = self._collect_selected_char_ranges()
+        if not ranges:
             InfoBar.warning(
                 title=self.tr("未选中字符"),
                 content=self.tr("请先选择要分析的字符"),
@@ -11530,20 +11518,7 @@ class EditorInterface(QWidget):
             )
             return
 
-        start_idx = char_idx
-        end_idx = char_idx
-        if (
-            self.preview._focus_line_idx == line_idx
-            and self.preview._focus_char_idx >= 0
-            and self.preview._focus_char_range_end >= 0
-        ):
-            start_idx = min(
-                self.preview._focus_char_idx, self.preview._focus_char_range_end
-            )
-            end_idx = max(
-                self.preview._focus_char_idx, self.preview._focus_char_range_end
-            )
-        submit([(line_idx, set(range(start_idx, end_idx + 1)))])
+        submit([(line_idx, set(range(start, end + 1))) for line_idx, start, end in ranges])
 
     def _on_analyze_rubies_selected_no_cp(self):
         """工具栏「注音分析所选字符（不更新节奏点）」— 只刷注音、保留节奏点。"""
