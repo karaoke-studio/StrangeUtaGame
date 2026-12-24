@@ -65,8 +65,8 @@ def test_line_and_guide_previews_keep_last_visible_character(qapp):
     assert prefix + "..." in _candidate_location_text(project, candidate)
     editor = SimpleNamespace(
         _project=project,
-        _current_line_idx=0,
-        preview=SimpleNamespace(_current_char_idx=30),
+        _timing_position=lambda: (0, 30),
+        preview=SimpleNamespace(),
         _preview_has_extended_selection=lambda: False,
         lbl_line_info=Mock(),
         tr=str,

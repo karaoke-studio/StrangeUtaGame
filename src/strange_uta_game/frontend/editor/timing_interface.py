@@ -5182,8 +5182,7 @@ class EditorInterface(QWidget):
             return []
         last_idx = len(self._project.sentences[line_idx].characters) - 1
 
-        # 选中无节奏点的字符时，_current_char_idx 是最近节奏点的字符序号，
-        # 可能属于其它行；当前行有选区时只看选区。
+        # 当前行有选区时只看选区。
         if (
             self.preview._focus_line_idx == line_idx
             and self.preview._focus_char_idx >= 0
@@ -6886,9 +6885,8 @@ class EditorInterface(QWidget):
         - focus 域 (`preview._focus_*`)：用户视觉/操作真理，由点击/拖选/纯←→/打轴驱动，
           不被 cp 自动跳跃污染。字符级操作的优先来源。
         - current 域 (`self._current_line_idx` + `preview._current_char_idx`)：
-          后台 TimingService 反馈的合法 cp 位置，会被 cp 跳跃污染。打轴模式
-          (TimingService.is_playing()) 下字符级操作目标 — 因为打轴时 TimingService
-          自动推进，focus 是用户上次点的位置，可能不是当前正在打的字符。
+          放大显示的行和该行的字符，跟随用户最后的操作和打轴推进。打轴位置
+          （选中的节奏点）可能在其它行，用 `_timing_position()` 读取。
 
         Returns:
             (line_idx, char_idx)：目标字符。无 focus 时回退 current；
@@ -7056,8 +7054,6 @@ class EditorInterface(QWidget):
             finally:
                 self._suppress_cp_cursor_move = False
             self._current_line_idx = line_idx
-            pos = self._timing_service.get_current_position()
-            self.preview._current_char_idx = pos.char_idx
 
         self._update_line_info()
 
@@ -7310,8 +7306,7 @@ class EditorInterface(QWidget):
                 )
             finally:
                 self._suppress_cp_cursor_move = False
-            pos = self._timing_service.get_current_position()
-            self.preview._current_char_idx = pos.char_idx
+            self.preview._current_char_idx = char_idx
             self.preview._current_line_idx = line_idx
             self.preview.scroll_current_line_to_center()
         else:
@@ -8393,8 +8388,7 @@ class EditorInterface(QWidget):
         finally:
             self._suppress_cp_cursor_move = False
         self._current_line_idx = new_line
-        pos = self._timing_service.get_current_position()
-        self.preview._current_char_idx = pos.char_idx
+        self.preview._current_char_idx = new_char
         self.preview._current_line_idx = new_line
         self.preview.scroll_current_line_to_center()
         self._update_line_info()
@@ -8473,8 +8467,7 @@ class EditorInterface(QWidget):
         finally:
             self._suppress_cp_cursor_move = False
         self._current_line_idx = new_line
-        pos = self._timing_service.get_current_position()
-        self.preview._current_char_idx = pos.char_idx
+        self.preview._current_char_idx = new_char
         self.preview._current_line_idx = new_line
         self.preview.scroll_current_line_to_center()
         self._update_line_info()
@@ -9231,9 +9224,7 @@ class EditorInterface(QWidget):
                     "clear_timestamps", self.preview.get_selected_char_ranges()
                 )
             elif self._project:
-                line_idx = self._current_line_idx
-                char_idx = self.preview._current_char_idx
-                self._on_delete_timestamp_requested(line_idx, char_idx)
+                self._on_delete_timestamp_requested(*self._timing_position())
         elif action == "bulk_change":
             self._on_bulk_change()
         elif action == "modify_char":
@@ -10234,6 +10225,10 @@ class EditorInterface(QWidget):
         - _sync_after_structure_change（结构编辑后）
         - _on_char_selected 无 cp 分支的直接 set_current_position
         """
+        if self._project is not None and cp_idx is not None:
+            ch = self._project.sentences[line_idx].get_character(char_idx)
+            if ch is None or cp_idx >= ch.total_timing_points:
+                cp_idx = None  # 该字没有这个 cp（如新插入的空格）
         self.preview._current_checkpoint_idx = cp_idx
         if self._project is None or cp_idx is None:
             # cp_idx=None 时不清 project 选中态：保持旧选中直到下次有效切换。
@@ -10275,17 +10270,23 @@ class EditorInterface(QWidget):
             parent=self,
         )
 
+    def _timing_position(self) -> tuple[int, int]:
+        """选中的节奏点所在的 (line_idx, char_idx)；没有选中时回退 current 域。"""
+        return self.preview.timing_position() or (
+            self._current_line_idx, self.preview._current_char_idx
+        )
+
     def _update_line_info(self):
         if self._project and self._project.sentences:
             total = len(self._project.sentences)
-            idx = min(self._current_line_idx, total - 1)
+            idx, char_idx = self._timing_position()
+            idx = min(idx, total - 1)
             sentence = self._project.sentences[idx]
             preview = "".join(c.char for c in sentence.characters[:30])
             if len(sentence.characters) > 30:
                 preview += "..."
-            # 显示选中字符的时间戳信息
+            # 显示打轴位置所在字符的时间戳信息
             char_info = ""
-            char_idx = self.preview._current_char_idx
             if 0 <= char_idx < len(sentence.characters):
                 ch = sentence.characters[char_idx]
                 total_chars = len(sentence.characters)

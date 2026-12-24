@@ -233,10 +233,10 @@ class TrackBar(QFrame):
     def save_cursor(self):
         p, preview = self.project, self.editor.preview
         if p and p.active_track_id == self._shown_id:
-            p.active_track.cursor = (
+            p.active_track.cursor = p.get_selected_checkpoint() or (
                 max(0, preview._current_line_idx),
                 max(0, preview._current_char_idx),
-                max(0, preview._current_checkpoint_idx or 0),
+                0,
             )
 
     def _changed(self, idx):

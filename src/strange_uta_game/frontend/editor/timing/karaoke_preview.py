@@ -1222,8 +1222,25 @@ class KaraokePreview(QWidget):
             self._warm_nearby_cache(budget=2)
         self.request_repaint()
 
+    @staticmethod
+    def _timing_char_in_line(sentence) -> int:
+        """选中的节奏点在该行的字符序号；不在该行时返回 -1。"""
+        for char_idx, ch in enumerate(sentence.characters):
+            cp_idx = ch.selected_checkpoint_idx
+            if cp_idx is not None:
+                return char_idx if cp_idx < ch.total_timing_points else -1
+        return -1
+
+    def timing_position(self) -> Optional[tuple[int, int]]:
+        """选中的节奏点所在的 (line_idx, char_idx)；没有时返回 None。"""
+        for line_idx, sentence in enumerate(self._project.sentences if self._project else ()):
+            char_idx = self._timing_char_in_line(sentence)
+            if char_idx >= 0:
+                return line_idx, char_idx
+        return None
+
     def set_current_position(self, line_idx: int, char_idx: int = 0):
-        """更新当前打轴位置（行+字符），并居中滚动。"""
+        """更新当前行（放大显示的行）和该行的字符，并居中滚动。"""
         if line_idx == self._current_line_idx:
             self._current_char_idx = char_idx
             self.request_repaint()
@@ -3040,7 +3057,7 @@ class KaraokePreview(QWidget):
         防止期间有状态漂移。
 
         例外：当 focus 落在无 checkpoint 字符（cc=0 且非停顿点）时跳过同步，
-        保持 _on_char_selected 中已正确设置的 current 域（指向最近有效 cp）。
+        current 域已由 _on_char_selected 设置。
         """
         self._click_snapshot = None
         self._click_timer.stop()
@@ -4096,8 +4113,8 @@ class KaraokePreview(QWidget):
     def _compute_guide_alpha(self, characters, cursor_idx: int) -> dict:
         """走字预览指引：返回 ``char_pos -> 不透明度(alphaF)`` 映射。
 
-        以打轴光标 ``cursor_idx``（``_current_char_idx``）为锚，而非时间戳分布——
-        "用户正在打哪个字"的唯一真相来源是光标，回跳/seek/跳着打都能正确跟随。
+        以选中的节奏点所在字 ``cursor_idx`` 为锚，而非时间戳分布——
+        "用户正在打哪个字"的唯一真相来源是打轴位置，回跳/seek/跳着打都能正确跟随。
 
         分群：每个 ``check_count > 0`` 的字符开启一个新字群，其后紧邻的
         ``check_count == 0``（无 cc，不单独打轴）字符并入该字群——即"上一个打的字
@@ -4492,7 +4509,8 @@ class KaraokePreview(QWidget):
                 _rect_height = int(line_height)
                 _rect_top = int(round(y_center_f - _rect_height / 2))
 
-            show_current = is_current and not self._hide_hitbox_highlights
+            # 粉色高亮、指示线和走字指引都跟随选中的节奏点，与哪一行放大无关。
+            timing_char = self._timing_char_in_line(line)
             selected_range = range(0)
             if show_selection and _norm_sel is not None:
                 start_line, start_char, end_line, end_char = _norm_sel
@@ -4546,18 +4564,14 @@ class KaraokePreview(QWidget):
                 base_color, _ruby_foreground, theme.karaoke_bg
             )
 
-            # 走字预览指引：仅在「设置开启 + 播放中 + 打轴光标所在行」时，对本行
-            # 以光标 _current_char_idx 为锚，计算"上一个/正在/下一个"字群的过渡不透明度。
-            # 锚定 _current_line_idx（打轴光标行）而非 effective_current（视觉高亮行），
-            # 两者在播放/自动滚动挂起等状态下可能不一致。
+            # 走字预览指引：仅在「设置开启 + 播放中 + 选中的节奏点所在行」时，对本行
+            # 以该节奏点所在字为锚，计算"上一个/正在/下一个"字群的过渡不透明度。
             if (
                 self._preview_guide_enabled
                 and self._is_playing
-                and idx == self._current_line_idx
+                and timing_char >= 0
             ):
-                guide_alpha = self._compute_guide_alpha(
-                    line.characters, self._current_char_idx
-                )
+                guide_alpha = self._compute_guide_alpha(line.characters, timing_char)
             else:
                 guide_alpha = {}
 
@@ -4569,7 +4583,7 @@ class KaraokePreview(QWidget):
             visible = range(first, bisect_right(xs, clip.right() + overhang))
             for char_pos in visible:
                 char_rect = row.char_hits[char_pos][0]
-                if show_current and char_pos == self._current_char_idx:
+                if char_pos == timing_char and not self._hide_hitbox_highlights:
                     painter.fillRect(char_rect.adjusted(-1, 0, 1, 0), theme.karaoke_highlight_bg)
 
                 selected = (
@@ -4773,7 +4787,7 @@ class KaraokePreview(QWidget):
                 # y 偏移随主字号 descent 比例缩放，但与 marker 视觉顶端保持至少
                 # 2 px 间距（cp_spacing - 2），避免大字号下 AA 让指示线色彩
                 # 渗入 marker 顶端 stroke（典型现象：▯/▮ 顶端横划被指示线高亮色淹没）。
-                if is_current and char_pos == self._current_char_idx:
+                if char_pos == timing_char:
                     _esw = _end_sentence_w.get(char_pos, 0)
                     _ind_off_natural = max(2, main_fm.descent() // 3)
                     _ind_off = min(_ind_off_natural, max(2, self._cp_spacing - 2))
