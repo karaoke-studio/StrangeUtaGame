@@ -3,6 +3,7 @@
 管理演唱者的配置和分配。
 """
 
+from copy import deepcopy
 from typing import Optional, List, Callable
 from dataclasses import dataclass
 
@@ -100,6 +101,18 @@ class SingerService:
             default=0,
         )
         return max_number + 1
+
+    def prepare_imported_singers(self, singers: list[Singer]) -> list[Singer]:
+        """保留导入轴使用的演唱者 ID 和样式，按目标工程分配后台编号和顺序。"""
+        if not singers:
+            return []
+        additions = deepcopy(singers)
+        next_number = self._get_next_backend_number()
+        for index, singer in enumerate(additions):
+            singer.is_default = False
+            singer.backend_number = next_number + index
+            singer.display_priority = len(self._project.singers) + index
+        return additions
 
     def remove_singer(self, singer_id: str, transfer_to: str = None) -> bool:
         """删除演唱者

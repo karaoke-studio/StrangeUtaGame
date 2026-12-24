@@ -15,6 +15,18 @@ from strange_uta_game.backend.application.commands.base import Command
 from strange_uta_game.backend.domain import Project, Sentence, Singer
 
 
+class SingerAssignments:
+    """演唱者转移会同时修改所有编辑轴的行、字符和导出分组。"""
+
+    def __init__(self, project: Project):
+        self.content = {t.id: deepcopy((t.sentences, t.axis_groups)) for t in project.tracks}
+
+    def restore(self, project: Project) -> None:
+        for track in project.tracks:
+            if track.id in self.content:
+                track.sentences, track.axis_groups = deepcopy(self.content[track.id])
+
+
 class SingersSnapshotCommand(Command):
     """基于 ``project.singers`` 前后快照的演唱者操作撤销命令。
 
@@ -30,8 +42,8 @@ class SingersSnapshotCommand(Command):
         before_singers: List[Singer],
         after_singers: List[Singer],
         description: str,
-        before_sentences: Optional[List[Sentence]] = None,
-        after_sentences: Optional[List[Sentence]] = None,
+        before_sentences: Optional[List[Sentence] | SingerAssignments] = None,
+        after_sentences: Optional[List[Sentence] | SingerAssignments] = None,
     ):
         self._project = project
         self._before_singers = before_singers
@@ -40,9 +52,11 @@ class SingersSnapshotCommand(Command):
         self._after_sentences = after_sentences
         self._description = description
 
-    def _apply(self, singers: List[Singer], sentences: Optional[List[Sentence]]) -> None:
+    def _apply(self, singers: List[Singer], sentences: Optional[List[Sentence] | SingerAssignments]) -> None:
         self._project.singers = deepcopy(singers)
-        if sentences is not None:
+        if isinstance(sentences, SingerAssignments):
+            sentences.restore(self._project)
+        elif sentences is not None:
             self._project.sentences = deepcopy(sentences)
         self._project._update_timestamp()
 

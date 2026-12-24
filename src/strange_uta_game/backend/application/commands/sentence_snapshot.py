@@ -28,6 +28,10 @@ class SentenceSnapshotCommand(Command):
         description: str,
     ):
         self._project = project
+        if any(s.template_start_ms is not None or s.template_end_ms is not None
+               for s in before_sentences):
+            from ..lyric_tracks import fill_template
+            fill_template(before_sentences, after_sentences, by_id=True)
         self._before_sentences = before_sentences
         self._after_sentences = after_sentences
         self._description = description

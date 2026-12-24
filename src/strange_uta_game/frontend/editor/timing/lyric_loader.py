@@ -446,6 +446,7 @@ def parse_lyric_content(
     annotate_katakana_with_english: bool = False,
     skip_settings_sync: bool = False,
     reuse_ttml_placeholder: bool = False,
+    preserve_lrc_gaps: bool = False,
     progress_cb=None,
 ) -> Tuple[List[Sentence], bool, List[Singer], dict]:
     """解析歌词内容，返回解析后的句子列表。
@@ -455,6 +456,7 @@ def parse_lyric_content(
         default_singer_id: 默认演唱者 ID
         project_singers: 当前项目的演唱者快照，只用于匹配，不修改其中的对象
         reuse_ttml_placeholder: 项目为空时，允许 TTML 首位主唱使用默认占位 ID
+        preserve_lrc_gaps: 保留 LRC 显式空行和仅含时间标签的占位行，供多轴按行号对齐
         software_compensation_ms: 软件导出补偿（毫秒），导入时减去此值
         file_suffix: 文件扩展名，区分无注音的 txt2ass KRA 与 Nicokara 时间轴
 
@@ -482,6 +484,14 @@ def parse_lyric_content(
                 sentence.aux_end = max(
                     0, sentence.aux_end - software_compensation_ms
                 )
+            if sentence.template_start_ms is not None:
+                sentence.template_start_ms = max(
+                    0, sentence.template_start_ms - software_compensation_ms
+                )
+            if sentence.template_end_ms is not None:
+                sentence.template_end_ms = max(
+                    0, sentence.template_end_ms - software_compensation_ms
+                )
             for ch in sentence.characters:
                 if ch.timestamps:
                     ch.timestamps = [
@@ -492,6 +502,9 @@ def parse_lyric_content(
                     ch.sentence_end_ts = max(
                         0, ch.sentence_end_ts - software_compensation_ms
                     )
+                # 同步预览和导出读取的派生时间，包含没有全局偏移的工程。
+                ch.set_offset(ch._global_offset_ms)
+                ch.push_to_ruby()
         return sentences
 
     fmt = detect_lyric_format(content)
@@ -828,8 +841,12 @@ def parse_lyric_content(
         if progress_cb:
             progress_cb(QCoreApplication.translate("LyricLoader", "正在解析 LRC 格式..."))
         lrc_parser = LRCParser()
-        parsed_lines = lrc_parser.parse(content)
+        parsed_lines = lrc_parser.parse(content, preserve_empty_lines=preserve_lrc_gaps)
         sentences = parse_to_sentences(parsed_lines, default_singer_id)
+        if preserve_lrc_gaps:
+            for parsed, row in zip(parsed_lines, sentences):
+                if not parsed.text and parsed.timetags:
+                    row.template_start_ms = parsed.timetags[0][1]
         return _apply_compensation(sentences), False, [], {}
 
     # 纯文本：按行分割，保留空行作为空 Sentence（维持用户排版）。

@@ -438,6 +438,11 @@ class RemoveSingerCommand(Command):
     def execute(self) -> None:
         self._singer = self.project.get_singer(self.singer_id)
         if self._singer:
+            self._groups = {t.id: deepcopy(t.axis_groups) for t in self.project.tracks}
+            self._other_rows = {
+                t.id: deepcopy(t.sentences) for t in self.project.tracks
+                if t.id != self.project.active_track_id
+            }
             # 记录删除前状态，undo 按位还原句子顺序与逐字 singer_id
             self._sentences = [
                 (i, s)
@@ -460,6 +465,10 @@ class RemoveSingerCommand(Command):
     def undo(self) -> None:
         if self._singer:
             self.project.add_singer(self._singer)
+            for track in self.project.tracks:
+                track.axis_groups = self._groups[track.id]
+                if track.id in self._other_rows:
+                    track.sentences = self._other_rows[track.id]
             for idx, sentence in self._sentences:
                 # 还原句级 singer_id（级联删除场景原值即本演唱者）
                 sentence.singer_id = self.singer_id

@@ -93,6 +93,8 @@ class ProjectStore(QObject):
     data_changed = pyqtSignal(str)  # change_type
 
     # 手动保存生命周期信号
+    commit_pending_edits = pyqtSignal()  # 主动保存或切换项目时提交预览内尚未失焦的输入
+    before_serialize = pyqtSignal()   # 同步当前编辑轴的游标等视图状态
     save_started = pyqtSignal(str)    # save_path（线程启动前同步触发）
     save_progress = pyqtSignal(str)   # stage description（来自 worker 线程）
     save_finished = pyqtSignal(str)   # saved_path
@@ -421,6 +423,11 @@ class ProjectStore(QObject):
     def dirty(self) -> bool:
         return self._dirty
 
+    @property
+    def edit_revision(self) -> tuple[int, int]:
+        """异步导入提交时核对项目和内容版本。保存清除 dirty 不会回退版本。"""
+        return self._load_count, self._edit_epoch
+
     # ── 项目生命周期 ─────────────────────────────
 
     def load_project(
@@ -522,6 +529,7 @@ class ProjectStore(QObject):
         if not target:
             return False
 
+        self.commit_pending_edits.emit()
         # 捕获当前版本号：若保存期间 load_project 被调用（项目被替换），
         # 回调中版本号不匹配时不覆盖新项目的 _save_path。
         load_count_at_save = self._load_count
@@ -567,6 +575,7 @@ class ProjectStore(QObject):
         # dict 不引用 domain 对象，后台写盘期间 UI 继续编辑不影响快照内容。
         if not is_background:
             self.save_progress.emit(self.tr("正在序列化项目数据..."))
+        self.before_serialize.emit()
         data = SugProjectParser.serialize(
             self._project,
             nicokara_tags=self._get_nicokara_tags_for_save(),
@@ -756,6 +765,8 @@ class ProjectStore(QObject):
         """同步保存到 .sug.temp，仅用于强制退出兜底。"""
         if not self._project:
             return
+        self.commit_pending_edits.emit()
+        self.before_serialize.emit()
         _temp_dir().mkdir(parents=True, exist_ok=True)
         temp_path = str(self.get_temp_path())
         try:

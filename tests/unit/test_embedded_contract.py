@@ -1388,3 +1388,436 @@ def test_idle_tabs_can_be_opened_mid_build_without_saving_unvisited_values(qtbot
         assert settings.stackedWidget.currentWidget() is page
     assert settings.dictionaryInterface._llm_model_edit.text() == "preserve me"
     assert not settings._prepared
+
+
+class TestHostLyricTrackImport:
+    """检索页只传文本或普通行数据，宿主无需拼装 SUG 工程或访问编辑器内部。"""
+
+    @pytest.fixture
+    def sug(self, qapp, qtbot, monkeypatch, tmp_path, reset_default_provider):
+        from unittest.mock import MagicMock
+        from PyQt6.QtCore import Qt
+        from PyQt6.QtWidgets import QVBoxLayout, QWidget
+        from strange_uta_game.frontend import main_window
+        from strange_uta_game.frontend.editor.timing_interface import EditorInterface
+        from strange_uta_game.frontend.main_window import MainWindow
+
+        monkeypatch.setenv("SUG_CACHE_DIR", str(tmp_path / "cache"))
+        monkeypatch.setenv("SUG_LOGS_DIR", str(tmp_path / "logs"))
+        engine = MagicMock()
+        engine.is_playing.return_value = False
+        engine.get_position_ms.return_value = (
+            engine.get_display_position_ms.return_value
+        ) = 0
+        engine.get_duration_ms.return_value = 0
+        monkeypatch.setattr(
+            main_window, "set_visibility_override", lambda visible: None
+        )
+        monkeypatch.setattr(MainWindow, "_make_audio_engine", lambda self: engine)
+        for method in (
+            "_setup_default_output_device_monitor",
+            "_apply_audio_engine_setting",
+            "_clear_llm_logs",
+            "_schedule_network_dict_auto_update",
+        ):
+            monkeypatch.setattr(MainWindow, method, lambda self: None)
+        monkeypatch.setattr(EditorInterface, "_init_keysound", lambda self: None)
+        host = QWidget()
+        host.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+        qtbot.addWidget(host)
+        host.resize(1380, 850)
+        page = MainWindow.for_embedding(host, settings_provider=MockProvider())
+        QVBoxLayout(host).addWidget(page)
+        host.show()
+        page.show()
+        qapp.processEvents()
+        try:
+            yield page
+        finally:
+            page.close()
+
+    @staticmethod
+    def submit(qtbot, sug, *args, success=True, **kwargs):
+        with qtbot.waitSignal(sug.lyric_tracks_import_finished, timeout=6000) as signal:
+            assert sug.import_lyric_tracks(*args, **kwargs), (
+                sug.last_lyric_tracks_import_error
+            )
+        ok, message, ids = signal.args
+        assert ok is success, message
+        assert bool(ids) is success
+        assert sug.editorInterface._file_loader._lyric_thread is None
+        return ids, message
+
+    def test_search_text_translation_and_round_trip(self, qtbot, sug, tmp_path):
+        from strange_uta_game.backend.application.lyric_tracks import row_times
+        from strange_uta_game.backend.infrastructure.persistence.sug_io import (
+            SugProjectParser,
+        )
+
+        original = (
+            "[00:00.000]<00:00.000>風<00:00.200>の<00:00.400>中<00:00.600>で<00:00.920>\n"
+            "[00:02.000]君の声が\n[00:04.000]遠く響く"
+        )
+        ids, _ = self.submit(
+            qtbot,
+            sug,
+            original,
+            translation=["在风之中", None, "远远回响"],
+            extra_tracks={"读音": "  かぜの　なかで  \r\nきみのこえが"},
+            copy_translation_times=True,
+        )
+        snapshot = sug.export_to_next_payload()
+        project = snapshot["project"]
+        a, b, c = project.tracks
+        assert ids == [a.id, b.id, c.id]
+        assert [a.name, b.name, c.name] == ["主轴", "中文翻译", "读音"]
+        assert project.active_track_id == project.primary_track_id == a.id
+        assert [ch.timestamps for ch in a.sentences[0].characters] == [
+            [0],
+            [200],
+            [400],
+            [600],
+        ]
+        assert [row.text for row in b.sentences] == ["在风之中", "", "远远回响"]
+        assert [row_times(row) for row in b.sentences] == [
+            (0, 920),
+            (2000, None),
+            (4000, None),
+        ]
+        assert [row.text for row in c.sentences] == [
+            "  かぜの　なかで  ",
+            "きみのこえが",
+        ]
+        assert row_times(c.sentences[0]) == (None, None)
+        assert [x["track_id"] for x in snapshot["track_plan"]["outputs"]] == ids
+        assert (
+            sug.editorInterface.track_bar.tabs.count() == 3
+            and sug.has_unsaved_changes()
+        )
+        assert sug._timing_service.can_undo()
+        sug.editorInterface._on_undo()
+        assert len(sug._store.project.tracks) == 1 and not sug._store.project.sentences
+        sug.editorInterface._on_redo()
+        assert [t.id for t in sug._store.project.tracks] == ids
+        path = str(tmp_path / "handoff.sug")
+        with qtbot.waitSignal(sug.project_save_finished, timeout=6000):
+            assert sug._store.save(path)
+        reopened = SugProjectParser.load(path)
+        assert [t.id for t in reopened.tracks] == ids
+        assert row_times(reopened.tracks[1].sentences[1]) == (2000, None)
+
+    def test_grouping_is_scoped_to_each_track(self, qtbot, sug):
+        rows = [
+            dict(text=word, singer=name, start_ms=i * 1200, end_ms=i * 1200 + 900)
+            for i, (word, name) in enumerate(
+                zip(("日", "月", "星"), ("主歌", "和声1", "和声2"))
+            )
+        ]
+        ids, _ = self.submit(
+            qtbot,
+            sug,
+            rows,
+            main_name="A",
+            extra_tracks={"B": rows},
+            split_by_singer=True,
+        )
+        payload = sug.export_to_next_payload()
+        outputs = payload["track_plan"]["outputs"]
+        assert len(ids) == 2 and len(outputs) == 6
+        singers = payload["project"].singers
+        assert [s.backend_number for s in singers] == [1, 2, 3, 4]
+        assert [s.name for s in singers[1:]] == ["主歌", "和声1", "和声2"]
+        assert [o["name"] for o in outputs] == [
+            "A_主歌",
+            "A_和声1",
+            "A_和声2",
+            "B_主歌",
+            "B_和声1",
+            "B_和声2",
+        ]
+        assert len({o["group_id"] for o in outputs}) == 6
+        assert outputs[0]["is_primary"] and sum(o["is_primary"] for o in outputs) == 1
+        assert [o["singer_ids"] for o in outputs[:3]] == [
+            o["singer_ids"] for o in outputs[3:]
+        ]
+        sug.editorInterface._on_undo()
+        assert len(sug._store.project.singers) == 1
+        sug.editorInterface._on_redo()
+        assert sug.export_to_next_payload()["track_plan"] == payload["track_plan"]
+
+    def test_append_to_existing_primary_and_explicit_replace(self, qtbot, sug):
+        from strange_uta_game.backend.application.lyric_tracks import row_times
+
+        ids, _ = self.submit(
+            qtbot,
+            sug,
+            [dict(text="主", start_ms=0, end_ms=850), dict(text="歌", start_ms=1250)],
+            translation="[01:30.00]独立",
+        )
+        editor, store = sug.editorInterface, sug._store
+        p = store.project
+        p.metadata.title = "同一首歌"
+        store.restore_media_path("original.mp4")
+        editor.track_bar.select(ids[1])
+        assert not sug.import_lyric_tracks("不能静默覆盖")
+        assert sug.last_lyric_tracks_import_error
+        engine = sug._audio_engine
+        engine.reset_mock()
+        added, _ = self.submit(
+            qtbot,
+            sug,
+            translation=["补译", dict(text="已有", start_ms=1880)],
+            mode="append",
+            copy_translation_times=True,
+            switch_to_editor=False,
+        )
+        assert p is store.project
+        assert p.primary_track_id == ids[0] and p.active_track_id == added[0]
+        assert p.active_track.name == "中文翻译 (2)"
+        assert row_times(p.sentences[0]) == (0, 850)
+        assert row_times(p.sentences[1]) == (1880, None)
+        assert row_times(p.tracks[1].sentences[0]) == (90000, None)
+        assert (
+            p.metadata.title == "同一首歌"
+            and store.original_media_path == "original.mp4"
+        )
+        replaced, _ = self.submit(
+            qtbot, sug, "新的原文", translation=" ", mode="replace"
+        )
+        assert (
+            len(p.tracks) == 1
+            and p.active_track_id == p.primary_track_id == replaced[0]
+        )
+        assert store.original_media_path == "original.mp4"
+        editor._on_undo()
+        assert [t.id for t in p.tracks] == ids + added
+        assert p.active_track_id == added[0] and p.primary_track_id == ids[0]
+        engine.load.assert_not_called()
+        engine.stop.assert_not_called()
+        engine.seek.assert_not_called()
+
+    def test_atomic_rejection_cannot_erase_previous_content(self, qtbot, sug):
+        from strange_uta_game.backend.infrastructure.persistence.sug_io import (
+            SugProjectParser,
+        )
+
+        assert not sug.import_lyric_tracks()
+        assert not sug.import_lyric_tracks(
+            "原文", translation="译词", extra_tracks={"中文翻译": "冲突"}
+        )
+        assert not sug.import_lyric_tracks("错误模式", mode="unknown")
+        assert sug._store.project is None
+        _, reason = self.submit(
+            qtbot,
+            sug,
+            "原文",
+            translation=[{"text": "乱序", "start_ms": 100, "end_ms": 20}],
+            success=False,
+        )
+        assert "中文翻译" in reason and "1" in reason
+        assert sug._store.project is None
+        self.submit(qtbot, sug, "应保留", translation="保留译文")
+        p = sug._store.project
+        before = SugProjectParser.serialize(p)
+        history = sug._command_manager.get_undo_stack_descriptions()
+        _, reason = self.submit(
+            qtbot,
+            sug,
+            [dict(text="新歌", singer="新歌手")],
+            extra_tracks={"分轴": [{"text": "坏数据", "start_ms": True}]},
+            mode="replace",
+            success=False,
+        )
+        assert "分轴" in reason and SugProjectParser.serialize(p) == before
+        assert sug._command_manager.get_undo_stack_descriptions() == history
+
+    def test_busy_payload_snapshot_and_sequential_host_calls(self, qtbot, sug):
+        rows = [{"text": "修改前", "start_ms": 0, "end_ms": 900}]
+        finished = []
+        accepted = []
+
+        def again(ok, message, ids):
+            finished.append((ok, ids))
+            if len(finished) == 1:
+                accepted.append(
+                    sug.import_lyric_tracks(
+                        translation=[None],
+                        copy_translation_times=True,
+                        mode="append",
+                    )
+                )
+
+        sug.lyric_tracks_import_finished.connect(again)
+        assert sug.import_lyric_tracks(main=rows)
+        rows[0]["text"] = "修改后"
+        assert not sug.import_lyric_tracks(main="已忙")
+        assert sug.last_lyric_tracks_import_error and not finished
+        qtbot.waitUntil(lambda: len(finished) == 2, timeout=6000)
+        assert accepted == [True]
+        assert all(ok and len(ids) == 1 for ok, ids in finished)
+        project = sug._store.project
+        assert [item[1][0] for item in finished] == [t.id for t in project.tracks]
+        assert project.tracks[0].sentences[0].text == "修改前"
+        blank = project.tracks[1].sentences[0]
+        assert (
+            blank.text == ""
+            and blank.template_start_ms == 0
+            and blank.template_end_ms == 900
+        )
+        sug.editorInterface._write_track_rows(0, ["后来补的翻译"])
+        row = project.tracks[1].sentences[0]
+        assert (
+            row.characters[0].timestamps == [0]
+            and row.characters[-1].sentence_end_ts == 900
+        )
+
+    @pytest.mark.parametrize("switch", [False, True])
+    def test_late_batch_cannot_override_edits_or_project(self, qtbot, sug, switch):
+        from strange_uta_game.backend.domain import Project, Sentence
+
+        self.submit(qtbot, sug, "原来的歌词")
+        with qtbot.waitSignal(sug.lyric_tracks_import_finished, timeout=6000) as signal:
+            assert sug.import_lyric_tracks(
+                "迟到的歌词", translation="迟到的翻译", mode="replace"
+            )
+            if switch:
+                project = Project()
+                sug._store.load_project(project)
+            else:
+                project = sug._store.project
+            project.sentences = [
+                Sentence.from_text("保留这次编辑", project.singers[0].id)
+            ]
+            sug._store.notify("lyrics")
+        ok, _, ids = signal.args
+        assert not ok and not ids
+        assert sug._store.project is project and len(project.tracks) == 1
+        assert project.sentences[0].text == "保留这次编辑"
+        assert sug.editorInterface._file_loader._lyric_thread is None
+
+    def test_hidden_axes_guard_and_project_with_audio(self, qtbot, sug):
+        from strange_uta_game.backend.domain import Project, Sentence, LyricTrack
+
+        p = Project(global_offset_ms=-80)
+        store = sug._store
+        store.load_project(p)
+        store.restore_media_path("source.mp4")
+        sug.editorInterface.preview._global_offset_ms = -80
+        engine = sug._audio_engine
+        engine.reset_mock()
+        self.submit(qtbot, sug, "[00:01.000]主歌", translation="第一行\n\n最后一行")
+        assert p is store.project and store.original_media_path == "source.mp4"
+        assert p.tracks[0].sentences[0].characters[0].global_timestamps == [920]
+        assert all(
+            not c.timestamps for row in p.tracks[1].sentences for c in row.characters
+        )
+        engine.load.assert_not_called()
+        engine.stop.assert_not_called()
+        engine.seek.assert_not_called()
+        sug.editorInterface._on_undo()
+        hidden = LyricTrack(
+            name="未显示的轴",
+            visible=False,
+            sentences=[Sentence.from_text("隐藏", p.singers[0].id)],
+        )
+        p.tracks.append(hidden)
+        assert not p.sentences and not sug.import_lyric_tracks("不应覆盖隐藏歌词")
+        assert p.tracks[1] is hidden
+
+    def test_lrc_gaps_do_not_shift_translations(self, qtbot, sug):
+        from strange_uta_game.backend.application.lyric_tracks import row_times
+        from strange_uta_game.frontend.editor.timing.lyric_loader import (
+            parse_lyric_content,
+        )
+
+        translation = (
+            "[ti:演示]\r\n[00:00.000]一\r\n[00:01.100]\r\n\r\n[00:03.000]四\r\n"
+        )
+        self.submit(qtbot, sug, "A\nB\nC\nD", translation=translation)
+        p = sug._store.project
+        original, translated = p.tracks
+        assert [r.text for r in original.sentences] == list("ABCD")
+        assert [r.text for r in translated.sentences] == ["一", "", "", "四"]
+        assert [row_times(r) for r in translated.sentences] == [
+            (0, None),
+            (1100, None),
+            (None, None),
+            (3000, None),
+        ]
+        single, *_ = parse_lyric_content(translation, p.singers[0].id)
+        assert [r.text for r in single] == ["一", "四"]
+
+    def test_timestamps_only_create_a_fillable_translation(self, qtbot, sug):
+        from strange_uta_game.backend.application.lyric_tracks import row_times
+
+        self.submit(qtbot, sug, "A\nB")
+        self.submit(qtbot, sug, translation="[00:00.000]\n[00:02.000]", mode="append")
+        p = sug._store.project
+        assert [row_times(r) for r in p.sentences] == [(0, None), (2000, None)]
+        sug.editorInterface._write_track_rows(0, ["甲", "乙"])
+        assert [r.text for r in p.sentences] == ["甲", "乙"]
+        assert [row_times(r) for r in p.sentences] == [(0, None), (2000, None)]
+
+    def test_audio_loaded_before_first_project(self, qtbot, sug, tmp_path):
+        store = sug._store
+        assert store.project is None
+        audio = str(tmp_path / "decoded.wav")
+        media = str(tmp_path / "original.mp4")
+        sug.editorInterface._audio_file_path = audio
+        store.restore_media_path(media)
+        store.set_audio_path(audio)
+        engine = sug._audio_engine
+        engine.get_duration_ms.return_value = 42000
+        engine.reset_mock()
+        self.submit(qtbot, sug, "原文", translation="译文", switch_to_editor=False)
+        assert store.audio_path == audio and store.original_media_path == media
+        assert sug.editorInterface._audio_file_path == audio
+        assert store.project.audio_duration_ms == 42000
+        engine.load.assert_not_called()
+        engine.stop.assert_not_called()
+        engine.seek.assert_not_called()
+
+    def test_install_error_releases_import_slot(self, qtbot, sug, monkeypatch):
+        self.submit(qtbot, sug, "未修改的主轴")
+        bar = sug.editorInterface.track_bar
+
+        def reject(*args, **kwargs):
+            raise RuntimeError("无法安装")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(bar, "install_tracks", reject)
+            ids, reason = self.submit(
+                qtbot, sug, translation="失败", mode="append", success=False
+            )
+            assert not ids and "无法安装" in reason
+        self.submit(qtbot, sug, translation="译文", mode="append")
+        assert [t.sentences[0].text for t in sug._store.project.tracks] == [
+            "未修改的主轴",
+            "译文",
+        ]
+
+    def test_lrc_compensation_and_explicit_row_times(self, qtbot, sug):
+        from strange_uta_game.backend.application.lyric_tracks import row_times
+        from strange_uta_game.backend.domain import Project
+
+        settings = AppSettings()
+        settings.set("export.software_compensation_ms", 120)
+        settings.save()
+        sug._store.load_project(Project(global_offset_ms=0))
+        self.submit(
+            qtbot,
+            sug,
+            "[00:01.000]<00:01.000>花<00:01.500>\n[00:02.000]月",
+            translation="[00:01.100]花儿\n[00:02.200]",
+            extra_tracks={"分轴": [{"text": "独立", "start_ms": 1000, "end_ms": 1500}]},
+            copy_translation_times=True,
+        )
+        main, translation, extra = sug._store.project.tracks
+        ch = main.sentences[0].characters[0]
+        assert row_times(main.sentences[0]) == (880, 1380)
+        assert ch.global_timestamps == [880] and ch.global_sentence_end_ts == 1380
+        assert [row_times(r) for r in translation.sentences] == [
+            (980, 1380),
+            (2080, None),
+        ]
+        assert row_times(extra.sentences[0]) == (1000, 1500)

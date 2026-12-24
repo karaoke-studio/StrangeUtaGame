@@ -14,7 +14,7 @@ import os
 from typing import Dict, Any, List, Optional, Tuple
 from pathlib import Path
 from datetime import datetime
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from strange_uta_game.messages import ui_text
 from strange_uta_game.backend.domain import (
@@ -22,6 +22,7 @@ from strange_uta_game.backend.domain import (
     ProjectMetadata,
     Singer,
     AxisGroup,
+    LyricTrack,
     Sentence,
     Character,
     Ruby,
@@ -80,7 +81,8 @@ class SugMigrator:
     处理不同版本之间的数据迁移。
     """
 
-    CURRENT_VERSION = "0.3.0" # 实际已更新至0.3.2，但是没有更改数据因此不更改
+    CURRENT_VERSION = "0.4.0"
+    SINGLE_TRACK_VERSION = "0.3.0"
 
     @classmethod
     def migrate(cls, data: Dict[str, Any], from_version: str) -> Dict[str, Any]:
@@ -93,7 +95,7 @@ class SugMigrator:
         Returns:
             迁移后的数据（当前版本格式字典）
         """
-        if from_version == cls.CURRENT_VERSION:
+        if from_version == cls.CURRENT_VERSION or "tracks" in data:
             return data
 
         if from_version == "1.0":
@@ -451,19 +453,37 @@ class SugProjectParser:
             "singers": [
                 SugProjectParser._singer_to_dict(s) for s in project.singers
             ],
-            "sentences": [],
         }
         placeholder_texts = pause_char_variants(get_ruby_pause_char()) | {""}
-        result["sentences"] = [
-            SugProjectParser._sentence_to_dict(s, placeholder_texts)
-            for s in project.sentences
-        ]
+
+        def track_content(track: LyricTrack) -> dict:
+            content = {"sentences": [
+                SugProjectParser._sentence_to_dict(s, placeholder_texts)
+                for s in track.sentences
+            ]}
+            if track.axis_groups:
+                content["axis_groups"] = [g.to_dict() for g in track.axis_groups]
+            return content
+
+        if len(project.tracks) == 1:
+            # 单轴维持原文件结构，旧版工具仍可直接读取整首歌。
+            track = project.active_track
+            result.update(track_content(track))
+            result.update(version=SugMigrator.SINGLE_TRACK_VERSION,
+                          track_id=track.id, track_name=track.name)
+        else:
+            result["tracks"] = [
+                dict(id=t.id, name=t.name, **track_content(t)) for t in project.tracks
+            ]
+            result["primary_track_id"] = project.primary_track_id
+        result["editor_state"] = {
+            "active_track_id": project.active_track_id,
+            "visible_track_ids": [t.id for t in project.tracks if t.visible],
+            "cursors": {t.id: list(t.cursor) for t in project.tracks},
+        }
         # 仅当global_offset_ms有值时才写入（兼容性考虑）
         if project.global_offset_ms is not None:
             result["global_offset_ms"] = project.global_offset_ms
-        # 轴分组：仅在已配置时写入（旧版 SUG 无此键，读取侧按缺省空处理）
-        if project.axis_groups:
-            result["axis_groups"] = [g.to_dict() for g in project.axis_groups]
         if nicokara_tags:
             result["nicokara_tags"] = nicokara_tags
         if media_path:
@@ -565,6 +585,10 @@ class SugProjectParser:
                 data["aux_end"] = int(sentence.aux_end)
         if sentence.song_part:
             data["song_part"] = sentence.song_part
+        if sentence.template_start_ms is not None:
+            data["template_start_ms"] = sentence.template_start_ms
+        if sentence.template_end_ms is not None:
+            data["template_end_ms"] = sentence.template_end_ms
         return data
 
     # ==================== 反序列化 (Dict → Project) ====================
@@ -630,29 +654,66 @@ class SugProjectParser:
         # 可写性探测（临时文件试写等文件系统 IO），逐句调用在大项目
         # （数千行）上会放大为秒级延迟并加剧与 UI 线程的 GIL 争抢。
         pause_char = get_ruby_pause_char()
-        sentences = []
-        for sentence_data in data.get("sentences", []):
-            sentence = SugProjectParser._dict_to_sentence(sentence_data, pause_char)
-            sentences.append(sentence)
+        project_id = data.get("id") or str(uuid4())
+        state = data.get("editor_state") or {}
+        visible = state.get("visible_track_ids")
+        legacy = "tracks" not in data
+        if legacy:
+            # 旧文件在首次另存之前也需要稳定的重载身份。
+            raw_tracks = [{
+                "id": data.get("track_id") or str(uuid5(NAMESPACE_URL, f"sug:{project_id}:main")),
+                "name": data.get("track_name") or "主轴",
+                "sentences": data.get("sentences", []),
+                "axis_groups": data.get("axis_groups", []),
+            }]
+        else:
+            raw_tracks = data["tracks"]
+            if not isinstance(raw_tracks, list) or not raw_tracks:
+                raise SugParseError(ui_text("歌词轴列表无效"))
+        tracks = []
+        for raw in raw_tracks:
+            if not isinstance(raw, dict) or not isinstance(raw.get("sentences"), list):
+                raise SugParseError(ui_text("歌词轴内容无效"))
+            tid = raw.get("id")
+            if not isinstance(tid, str) or not tid.strip():
+                raise SugParseError(ui_text("歌词轴缺少 ID"))
+            groups = []
+            for idx, item in enumerate(raw.get("axis_groups") or []):
+                if not legacy and (not isinstance(item, dict) or not item.get("id")):
+                    raise SugParseError(ui_text("演唱者分组缺少 ID"))
+                group = AxisGroup.from_dict(item)
+                if legacy and not (isinstance(item, dict) and item.get("id")):
+                    group.id = str(uuid5(NAMESPACE_URL, f"sug:{tid}:group:{idx}"))
+                groups.append(group)
+            cursor = (state.get("cursors") or {}).get(tid)
+            if not (isinstance(cursor, list) and len(cursor) == 3
+                    and all(isinstance(n, int) and n >= 0 for n in cursor)):
+                cursor = [0, 0, 0]
+            tracks.append(LyricTrack(
+                id=tid, name=str(raw.get("name") or f"轴{len(tracks) + 1}"),
+                visible=visible is None or tid in visible,
+                cursor=(cursor[0], cursor[1], cursor[2]),
+                axis_groups=groups,
+                sentences=[
+                    SugProjectParser._dict_to_sentence(row, pause_char)
+                    for row in raw["sentences"]
+                ],
+            ))
 
         # 创建项目
         # 检查global_offset_ms字段是否存在（兼容旧版.sug）
         global_offset_raw = data.get("global_offset_ms")
         global_offset_ms = int(global_offset_raw) if global_offset_raw is not None else None
 
-        # 轴分组（可选字段；旧版 .sug 缺省为空 = 未分轴）
-        axis_groups = [
-            AxisGroup.from_dict(g) for g in data.get("axis_groups", []) or []
-        ]
-
         project = Project(
-            id=data.get("id") or str(uuid4()),
+            id=project_id,
             singers=singers,
-            sentences=sentences,
+            tracks=tracks,
+            active_track_id=state.get("active_track_id", ""),
+            primary_track_id=data.get("primary_track_id", ""),
             metadata=metadata,
             audio_duration_ms=int(data.get("audio_duration_ms", 0)),
             global_offset_ms=global_offset_ms,
-            axis_groups=axis_groups,
         )
 
         return project
@@ -772,6 +833,8 @@ class SugProjectParser:
                 int(data["aux_end"]) if data.get("aux_end") is not None else None
             ),
             song_part=str(data.get("song_part", "") or ""),
+            template_start_ms=data.get("template_start_ms"),
+            template_end_ms=data.get("template_end_ms"),
         )
 
         # 字素簇自愈：旧版按码点切分的存档里，孤立附加符残段（['ɛ','̃']）

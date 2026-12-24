@@ -113,6 +113,8 @@ from .timing import (
     _SentenceSnapshotCommand,
 )
 from .timing.file_loader import classify_supported_file
+from .timing.track_bar import TrackBar
+from .timing.track_input import TrackLineInput
 
 __all__ = [
     "EditorInterface",
@@ -173,6 +175,7 @@ class EditorInterface(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project: Optional[Project] = None
+        self._store = None
         self._pending_import_ruby = None
         self._timing_service: Optional[TimingService] = None
         self._audio_file_path: Optional[str] = None
@@ -612,6 +615,10 @@ class EditorInterface(QWidget):
 
         # 4) 歌词预览（占主要空间）
         self.preview = KaraokePreview(self)
+        self.track_bar = TrackBar(self)
+        self.track_input = TrackLineInput(self)
+        self.preview.track_char_clicked.connect(self.track_bar.select)
+        self.toolbar.copy_track_times_clicked.connect(self.track_bar.copy_times)
         self.preview._c_class_action_guard = self._allow_c_class_action
         # 预览默认 minimumHeight（声谱模式让位后可恢复的原值）
         self._preview_default_min_h = self.preview.minimumHeight()
@@ -794,6 +801,11 @@ class EditorInterface(QWidget):
         self._store = store
         self._save_tooltip = None
         store.data_changed.connect(self._on_data_changed)
+        if hasattr(store, "commit_pending_edits"):
+            store.commit_pending_edits.connect(self.track_input.commit)
+            store.commit_pending_edits.connect(self.track_bar.commit_name)
+        if hasattr(store, "before_serialize"):
+            store.before_serialize.connect(self.track_bar.save_cursor)
         # 手动保存（工具栏保存/另存为、Ctrl+S 等）成功后记入最近项目；
         # 编辑器与主窗口共享同一 store，这里一次连接覆盖全部保存入口。
         store.save_finished.connect(self._file_loader._on_store_saved)
@@ -1231,7 +1243,7 @@ class EditorInterface(QWidget):
         # 将偏移量写入所有字符的渲染/导出时间戳
         if self._project:
             self._project.global_offset_ms = render_offset
-            for sentence in self._project.sentences:
+            for sentence in self._project.iter_all_sentences():
                 for ch in sentence.characters:
                     # 旧版 .sug 升级 / 第三方导入可能在 timestamps 中混入
                     # 非 int（None / 字符串），ch.set_offset 内部的算术会抛
@@ -1394,7 +1406,7 @@ class EditorInterface(QWidget):
             self._project.global_offset_ms = offset_ms
         # 更新所有字符的偏移时间戳（单个脏字符不能阻断整次更新）
         if self._project:
-            for sentence in self._project.sentences:
+            for sentence in self._project.iter_all_sentences():
                 for ch in sentence.characters:
                     try:
                         ch.set_offset(offset_ms)
@@ -1415,6 +1427,8 @@ class EditorInterface(QWidget):
     def set_project(self, project: Project):
         previous_project = self._project
         self._project = project
+        if hasattr(self, "track_bar"):
+            self.track_bar.refresh()
         # 项目替换后，之前捕获的“调整所选字符原始时间戳”选区不再有效
         self._adjust_ts_selected_ranges = []
         self._adjust_ts_selected_shape = None
@@ -1464,7 +1478,7 @@ class EditorInterface(QWidget):
             self._store.notify("settings")
 
         # 先应用偏移到所有字符，再设置到preview（预渲染缓存会使用global_timestamps）
-        for sentence in project.sentences:
+        for sentence in project.iter_all_sentences():
             for ch in sentence.characters:
                 ch.set_offset(offset)
         # 更新预览和工具栏
@@ -1498,6 +1512,62 @@ class EditorInterface(QWidget):
         # 音频再导入歌词”的工作流。
         if previous_project is not None and not preserve_audio:
             self._clear_audio_state()
+        if len(project.tracks) > 1 or project.active_track.cursor != (0, 0, 0):
+            self._refresh_track_view(follow=False, restore=True)
+
+    def has_pending_track_edits(self):
+        return self.track_input.has_draft() or (
+            self.track_bar.edit.isVisible() and self.track_bar.edit.isModified()
+        )
+
+    def _refresh_track_view(self, *, follow=False, clicked=False, restore=False):
+        """切换编辑上下文。保留播放引擎、媒体、波形视窗、循环区间和命令栈。"""
+        project = self._project
+        if not project:
+            return
+        preview = self.preview
+        center = preview._scroll_center_line
+        self.track_bar.refresh()
+        self.timeline.clear_tag_selection()
+        self._adjust_ts_selected_ranges = []
+        self._adjust_ts_selected_shape = None
+        auto_dialog = getattr(self, "_auto_guide_dialog", None)
+        if auto_dialog is not None:
+            auto_dialog.close()
+        self._reapply_global_offset(all_tracks=True)
+        preview.set_project(project)
+        line, char, cp = project.active_track.cursor
+        if follow and preview._is_playing:
+            playing_line = preview._find_line_for_time(preview._current_time_ms)
+            if playing_line is not None:
+                line, char, cp = playing_line, 0, 0
+        line = max(0, min(line, len(project.sentences) - 1))
+        chars = project.sentences[line].characters if project.sentences else []
+        char = max(0, min(char, len(chars) - 1))
+        cp = max(0, min(cp, chars[char].total_timing_points - 1)) if chars else 0
+        self._current_line_idx = 0
+        preview._current_line_idx = preview._current_char_idx = 0
+        preview._current_checkpoint_idx = None
+        project.active_track.cursor = (line, char, cp)
+        if self._timing_service:
+            self._timing_service.set_project(project)
+        self._current_line_idx = line
+        preview.set_current_position(line, char)
+        if chars:
+            preview.set_focus_position(line, char)
+            self._update_selected_checkpoint(line, char, cp)
+        if clicked:
+            preview._suspend_auto_scroll()
+        if restore or follow:
+            center = line
+        preview._scroll_to_line(max(0, min(center, preview._preview_rows() - 1)))
+        preview._update_horizontal_scrollbar_range()
+        self._update_time_tags_display()
+        self._update_status()
+        self._update_line_info()
+        if self._store:
+            self._store.data_changed.emit("tracks")
+        self.setFocus()
 
     def release_resources(self):
         """释放音频资源"""
@@ -1968,6 +2038,28 @@ class EditorInterface(QWidget):
             parent=self,
         )
 
+    def _write_track_rows(
+        self, first: int, lines: list[str], *, advance: bool = False, split: bool = False
+    ) -> bool:
+        """空行输入和模板粘贴共用一次可撤销的操作。"""
+        from strange_uta_game.backend.application.lyric_tracks import fill_blank_rows
+
+        if not self._project or not lines or self._reject_during_ruby_analysis():
+            return False
+        rows = fill_blank_rows(self._project, first, lines, advance=advance)
+        cmd = SentenceSnapshotCommand(
+            self._project, deepcopy(self._project.sentences), rows, self.tr("按行粘贴歌词")
+        )
+        focus = first + len(lines) if advance else first + int(split)
+        cmd.undo_position = (min(first, max(0, len(self._project.sentences) - 1)), 0)
+        cmd.redo_position = (focus, 0)
+        if self._timing_service and self._timing_service.command_manager:
+            self._timing_service.command_manager.execute(cmd)
+        else:
+            cmd.execute()
+        self._sync_after_structure_change(focus_line_idx=focus, focus_char_idx=0)
+        return True
+
     def _paste_chars_at_cursor(self, clipboard_text: str) -> None:
         """在当前光标处插入字符（Ctrl+V，已有歌词时）。
 
@@ -2004,6 +2096,12 @@ class EditorInterface(QWidget):
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return
         sentence = self._project.sentences[line_idx]
+
+        if clipboard_text and len(getattr(self._project, "tracks", ())) > 1:
+            from strange_uta_game.backend.application.lyric_tracks import is_blank_row
+            if is_blank_row(sentence):
+                self._write_track_rows(line_idx, clipboard_text.splitlines())
+                return
 
         buffer = getattr(self, "_char_clipboard", None)
         buffer_text = getattr(self, "_char_clipboard_text", None)
@@ -2871,8 +2969,12 @@ class EditorInterface(QWidget):
 
     def _on_undo(self):
         if self._timing_service and self._timing_service.can_undo():
+            if getattr(self, "track_bar", None):
+                self.track_bar.save_cursor()
             self._timing_service.undo()
             cmd = self._timing_service.command_manager.get_last_undone_command()
+            if getattr(self, "track_bar", None) and self._sync_track_history(cmd):
+                return
             if isinstance(cmd, SentenceSnapshotCommand) and cmd.undo_position:
                 self._sync_after_structure_change(
                     change_type="lyrics",
@@ -2895,8 +2997,12 @@ class EditorInterface(QWidget):
 
     def _on_redo(self):
         if self._timing_service and self._timing_service.can_redo():
+            if getattr(self, "track_bar", None):
+                self.track_bar.save_cursor()
             self._timing_service.redo()
             cmd = self._timing_service.command_manager.get_last_redone_command()
+            if getattr(self, "track_bar", None) and self._sync_track_history(cmd):
+                return
             if isinstance(cmd, SentenceSnapshotCommand) and cmd.redo_position:
                 self._sync_after_structure_change(
                     change_type="lyrics",
@@ -2914,6 +3020,20 @@ class EditorInterface(QWidget):
                 self._apply_checkpoint_position(self._timing_service.get_current_position())
                 self._update_status()
             self._sync_focus_from_timing_service()
+
+    def _sync_track_history(self, cmd):
+        from strange_uta_game.backend.application.commands.tracks import (
+            ReplaceTrackLyrics, TrackGroupsCommand, TrackLayoutCommand, TrackRowsCommand,
+        )
+        if not self._project:
+            return False
+        layout = isinstance(cmd, (TrackLayoutCommand, TrackGroupsCommand, TrackRowsCommand))
+        if layout or self.track_bar._shown_id != self._project.active_track_id:
+            self.track_bar._solo = None
+            self._refresh_track_view(restore=True)
+        if self._store and (getattr(cmd, "added_singers", None) or isinstance(cmd, ReplaceTrackLyrics)):
+            self._store.notify("singers")
+        return layout
 
     def _sync_focus_from_timing_service(self):
         """将 TimingService 当前位置同步到 focus 域。"""
@@ -7375,7 +7495,7 @@ class EditorInterface(QWidget):
             else:
                 self._timing_service.rebuild_global_checkpoints()
 
-    def _reapply_global_offset(self) -> None:
+    def _reapply_global_offset(self, *, all_tracks=False) -> None:
         """将当前全局偏移重新应用到所有字符。
 
         结构编辑（修改字符、插入导唱符等）会创建新的 Character 对象，
@@ -7386,9 +7506,11 @@ class EditorInterface(QWidget):
             return
         offset = self.preview._global_offset_ms
         self._project.global_offset_ms = offset
-        for sentence in self._project.sentences:
+        rows = self._project.iter_all_sentences() if all_tracks else self._project.sentences
+        for sentence in rows:
             for ch in sentence.characters:
-                ch.set_offset(offset)
+                if not all_tracks or ch._global_offset_ms != offset:
+                    ch.set_offset(offset)
 
     def _sync_after_structure_change(
         self,
@@ -7662,6 +7784,14 @@ class EditorInterface(QWidget):
             return
         self._collapse_extended_selection_for_action(self.tr("断行"))
         line_idx, char_idx = self._resolve_target_char()
+        if len(getattr(self._project, "tracks", ())) > 1:
+            from strange_uta_game.backend.application.lyric_tracks import is_blank_row
+            if not 0 <= line_idx < len(self._project.sentences):
+                self.track_input.begin()
+                return
+            if is_blank_row(self._project.sentences[line_idx]):
+                self.track_input.begin(line_idx)
+                return
         if line_idx < 0 or line_idx >= len(self._project.sentences):
             return
         sentence = self._project.sentences[line_idx]
@@ -9180,12 +9310,13 @@ class EditorInterface(QWidget):
         """
         if not self._project:
             return True
-        _, marks = ExportService.prepare_group_validation(self._project)
+        _, marks = ExportService.prepare_track_validation(self._project)
         if not marks:
             return True
         preview = [
-            self.tr("第 {line} 行 第 {char} 字").format(line=l + 1, char=c + 1)
-            for l, c in marks[:10]
+            (f"「{name}」" if name else "")
+            + self.tr("第 {line} 行 第 {char} 字").format(line=row + 1, char=col + 1)
+            for name, row, col in marks[:10]
         ]
         extra = self.tr("\n...另 {n} 处").format(n=len(marks) - 10) if len(marks) > 10 else ""
         return message_question(

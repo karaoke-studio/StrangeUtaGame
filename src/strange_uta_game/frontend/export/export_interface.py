@@ -41,6 +41,9 @@ import html
 import re
 
 from strange_uta_game.backend.domain import Project, AxisGroup
+from strange_uta_game.backend.application.track_output import group_singer_ids, output_sources
+from strange_uta_game.backend.application.lyric_tracks import used_singers
+from .track_panel import TrackExportPanel
 from strange_uta_game.backend.application.export_service import (
     ExportService,
     sanitize_export_basename,
@@ -96,7 +99,7 @@ def _emoji_trigger(line: str) -> Optional[str]:
     return (rest if comma < 0 else rest[:comma]).strip()
 
 
-def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool) -> dict:
+def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool, *, used_ids=None) -> dict:
     """按轴分组构造 Nicokara 标签快照（tag_data）。
 
     - **所有组**：custom 中的 @Emoji 行按「本组实际使用的演唱者」解析
@@ -113,9 +116,11 @@ def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool) ->
 
     name_by_id = {s.id: s.name for s in project.singers}
     # 空 = 全部：触发词集合取全体演唱者
-    group_singer_ids = group.singer_ids or list(name_by_id.keys())
+    member_ids = group.singer_ids or list(name_by_id.keys())
     triggers = set()
-    for sid in group_singer_ids:
+    for sid in member_ids:
+        if used_ids is not None and sid not in used_ids:
+            continue
         singer_name = name_by_id.get(sid)
         if singer_name:
             triggers.add(f"【{singer_name}】")
@@ -140,20 +145,25 @@ def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool) ->
 
 
 def prepare_export_jobs(
-    parent: QWidget, project: Project, format_name: str, target: Path
+    parent: QWidget, project: Project, format_name: str, target: Path, *,
+    track_ids=None, combine=None,
 ) -> list[dict]:
     """导出页和快捷导出共用文件计划。重名或取消覆盖时不启动任何任务。"""
-    groups = project.axis_groups
-    primary = project.primary_axis_group()
+    outputs = output_sources(project, track_ids)
+    multi = len(project.tracks) > 1
     settings = AppSettings()
     offset_ms = settings.get("export.offset_ms", 0)
     compensation_ms = settings.get("export.software_compensation_ms", 0)
     jobs = []
     targets = set()
     existing = []
-    for index, group in enumerate(groups or [None], 1):
+    for index, output in enumerate(outputs[:1] if combine else outputs, 1):
+        track, group = output.track, output.group
         path = target
-        if group is not None and len(groups) > 1:
+        if multi and not combine:
+            suffix = sanitize_export_basename(output.name)
+            path = target.with_name(f"{target.stem}_{suffix}{target.suffix}")
+        elif group is not None and len(outputs) > 1:
             suffix = sanitize_export_basename(group.name or _tr("轴{n}").format(n=index))
             path = target.with_name(f"{target.stem}_{suffix}{target.suffix}")
 
@@ -175,15 +185,21 @@ def prepare_export_jobs(
         if path.exists():
             existing.append(path.name)
 
-        # 未配置分组和组内未勾选演唱者都导出全部内容。
+        # 未分组导出整轴，空组按启用演唱者展开。显式名单过滤后无人匹配仍为空。
+        member_ids = group_singer_ids(project, group)
         kwargs: dict = {
-            "singer_ids": set(group.singer_ids) if group and group.singer_ids else None,
+            "singer_ids": set(member_ids) if member_ids is not None else None,
             "offset_ms": offset_ms,
             "software_compensation_ms": compensation_ms,
         }
-        if group is not None and format_name == "Nicokara (带注音)":
-            kwargs["tag_data"] = build_axis_tag_data(project, group, group is primary)
+        if format_name == "Nicokara (带注音)" and not combine and (group is not None or multi):
+            used = {s.id for s in used_singers(project, track)} if multi else None
+            kwargs["tag_data"] = build_axis_tag_data(
+                project, group or AxisGroup(), output.primary, used_ids=used,
+            )
         jobs.append({
+            "track_id": track.id,
+            "combine": combine,
             "file_path": str(path),
             "format_name": format_name,
             "ext": path.suffix,
@@ -586,6 +602,8 @@ class ExportInterface(QWidget):
         self._singer_group = FluentGroupBox(self.tr("导出字幕分组"))
         singer_group_layout = self._singer_group.contentLayout
         singer_group_layout.setSpacing(8)
+        self.track_panel = TrackExportPanel(self)
+        singer_group_layout.addWidget(self.track_panel)
 
         # 分组摘要的纯文本载体（语义口径，供测试与读屏），视觉呈现由下方
         # 分组行承担，故保持隐藏、不进布局。
@@ -853,21 +871,27 @@ class ExportInterface(QWidget):
                 and self._project is not None
             )
 
+    def _pagination_project(self):
+        """手工分页只适用于一个输出文件，使用勾选的轴。"""
+        if len(getattr(self._project, "tracks", ())) <= 1:
+            return self._project
+        ids = self.track_panel.ids
+        return self._project.for_track(ids[0]) if ids and len(ids) == 1 else None
+
     def _prepare_kirakara_pages(self) -> list[KirakaraPage]:
-        groups = list(getattr(self._project, "axis_groups", None) or [])
-        if self._project is None or len(groups) > 1:
+        view = self._pagination_project()
+        groups = list(getattr(view, "axis_groups", None) or [])
+        if view is None or len(groups) > 1:
             self._kirakara_pages = []
             self._kirakara_page_overrides.clear()
             self._kirakara_page_scope = None
             return []
-        scope = (
-            tuple(sorted(groups[0].singer_ids))
-            if groups and groups[0].singer_ids else None
-        )
+        singers = set(group_singer_ids(view, groups[0])) if groups else None
+        scope = (view.active_track_id, *sorted(singers or ()))
         if scope != self._kirakara_page_scope:
             self._kirakara_page_overrides.clear()
         pages = KirakaraExporter().prepare_pages(
-            self._project, singer_ids=set(scope) if scope else None
+            view, singer_ids=singers
         )
         self._kirakara_page_scope = scope
         self._kirakara_pages = pages
@@ -903,7 +927,10 @@ class ExportInterface(QWidget):
         dialog.deleteLater()
 
     def _update_auto_pagination_availability(self) -> bool:
-        available = len(getattr(self._project, "axis_groups", None) or []) <= 1
+        view = self._pagination_project()
+        available = self._project is None or (
+            view is not None and len(getattr(view, "axis_groups", None) or []) <= 1
+        )
         self._chk_auto_pagination.setEnabled(available)
         self._chk_auto_pagination.setToolTip(
             "" if available else self.tr("多 KRL 导出暂不支持自动分页")
@@ -992,7 +1019,7 @@ class ExportInterface(QWidget):
                 self._sync_default_output_dir()
             elif change_type == "singers":
                 self.set_project(self._store.project)
-            elif change_type == "lyrics":
+            elif change_type in ("lyrics", "tracks"):
                 self._refresh_axis_group_summary()
             elif change_type == "settings":
                 self._sync_default_format()
@@ -1111,6 +1138,17 @@ class ExportInterface(QWidget):
         if not hasattr(self, "_axis_summary_label"):
             return
 
+        multi = len(getattr(self._project, "tracks", ())) > 1
+        self._axis_chips_widget.setVisible(not multi)
+        self._btn_axis_groups.setVisible(not multi)
+        self.track_panel.setVisible(multi)
+        if multi:
+            self._btn_clear_groups.hide()
+            self.track_panel.refresh(self._project)
+            self._update_auto_pagination_availability()
+            self._update_settings_geometry()
+            return
+        self.track_panel.reset()
         self._update_auto_pagination_availability()
         groups = getattr(self._project, "axis_groups", None) or []
         self._btn_clear_groups.setVisible(bool(groups))
@@ -1367,7 +1405,7 @@ class ExportInterface(QWidget):
             if self._store:
                 self._store.mark_dirty()
 
-    def _open_axis_group_dialog(self) -> Optional[list]:
+    def _open_axis_group_dialog(self, track=None) -> Optional[list]:
         """打开导出字幕分组对话框；确认返回分组列表，取消/校验失败返回 None。
 
         初始状态：项目已保存过分组则恢复编辑；否则给出一张空分组卡片。
@@ -1384,8 +1422,8 @@ class ExportInterface(QWidget):
             )
             return None
 
-        used_singers = self._get_used_singers()
-        if not used_singers:
+        candidates = self._get_used_singers() if track is None else used_singers(self._project, track)
+        if not candidates:
             InfoBar.warning(
                 title=self.tr("无演唱者"),
                 content=self.tr("项目中没有可用的演唱者"),
@@ -1401,11 +1439,15 @@ class ExportInterface(QWidget):
             AxisGroupDialog,
         )
 
-        initial = list(getattr(self._project, "axis_groups", None) or [])
+        initial = list(getattr(track or self._project, "axis_groups", None) or [])
         if not initial:
             initial = [AxisGroup(name="", singer_ids=[])]
+        if track is not None:
+            # 复制的分组可能含本轴暂时未使用的歌手，不能在确认时悄悄丢失引用。
+            ids = {sid for g in initial for sid in g.singer_ids} | {s.id for s in candidates}
+            candidates = [s for s in self._project.singers if s.id in ids]
         dialog = AxisGroupDialog(
-            [(s.id, s.name, s.color) for s in used_singers],
+            [(s.id, s.name, s.color) for s in candidates],
             initial_groups=initial,
             parent=self,
         )
@@ -1434,17 +1476,35 @@ class ExportInterface(QWidget):
     def _set_axis_groups(self, groups: list[AxisGroup]) -> None:
         if self._project is None:
             return
-        self._project.set_axis_groups(groups)
-        if self._store is not None:
-            self._store.mark_dirty()
+        self._commit_groups({self._project.active_track_id: groups})
+
+    def _shared_history(self):
+        """嵌入时 window() 是宿主，沿父链获取 SUG 自己的撤销栈。"""
+        widget = self
+        while widget is not None:
+            timing = getattr(widget, "_timing_service", None)
+            if timing is not None:
+                return getattr(timing, "command_manager", None)
+            widget = widget.parentWidget()
+        return None
+
+    def _commit_groups(self, groups, primary_id=""):
+        from strange_uta_game.backend.application.commands.tracks import TrackGroupsCommand
+
+        command = TrackGroupsCommand(self._project, self.tr("修改歌词轴输出设置"), groups, primary_id)
+        history = self._shared_history()
+        if history is not None:
+            history.execute(command)
+        else:
+            command.execute()
+            if self._store is not None:
+                self._store.mark_dirty()
         self._refresh_axis_group_summary()
 
     def _on_export_to_next(self):
         """嵌入式「进入下一步」：直接发信号。
 
-        分组编辑统一在导出页「导出字幕分组」小窗完成；本方法不再弹窗、
-        也不改写分组——宿主随后的 ``export_to_next_payload()`` 读取当前
-        ``project.axis_groups``（空 = 单轴）。
+        宿主随后调用 ``export_to_next_payload()`` 读取全部歌词轴和各自的分组。
         """
         if not self._project:
             InfoBar.warning(
@@ -1491,6 +1551,16 @@ class ExportInterface(QWidget):
             )
             return
 
+        ids = self.track_panel.ids
+        combine = self.track_panel.combination()
+        error = ""
+        if ids == []:
+            error = self.tr("请至少勾选一条歌词轴")
+        elif combine and combine["mode"] == "ttml" and list(combine["roles"].values()).count("main") != 1:
+            error = self.tr("TTML 组合导出需要指定一条主歌词轴")
+        if error:
+            InfoBar.warning(title=self.tr("请检查导出设置"), content=error, parent=self)
+            return
         self._update_auto_pagination_availability()
         output_dir = self.line_output.text()
         if not output_dir:
@@ -1506,11 +1576,12 @@ class ExportInterface(QWidget):
             self.line_output.setText(output_dir)
 
         # 导出前提示：仍有未补的"导唱待办"标记时让用户确认
-        scope, needs_guide_marks = self._export_service.prepare_group_validation(self._project)
+        scopes, needs_guide_marks = self._export_service.prepare_track_validation(self._project, ids)
         if needs_guide_marks:
             preview_lines = [
-                self.tr("第 {line} 行 第 {char} 字").format(line=l + 1, char=c + 1)
-                for l, c in needs_guide_marks[:10]
+                (f"「{name}」" if name else "")
+                + self.tr("第 {line} 行 第 {char} 字").format(line=row + 1, char=col + 1)
+                for name, row, col in needs_guide_marks[:10]
             ]
             extra = (
                 self.tr("\n...另 {n} 处").format(n=len(needs_guide_marks) - 10)
@@ -1530,7 +1601,10 @@ class ExportInterface(QWidget):
                 return
 
         # 导出前验证
-        warnings = self._export_service.validate_before_export(scope)
+        warnings = [
+            (f"「{name}」" if name else "") + warning
+            for name, scope in scopes for warning in self._export_service.validate_before_export(scope)
+        ]
         if warnings:
             InfoBar.warning(
                 title=self.tr("导出提醒"),
@@ -1543,17 +1617,28 @@ class ExportInterface(QWidget):
             )
 
         # 校验 rubyPart 数量与 checkCount 是否匹配
-        ruby_mismatches = self._export_service.validate_ruby_parts(scope)
-        if ruby_mismatches:
-            detail = self._export_service.get_ruby_mismatch_detail(scope)
+        affected = [(name, scope) for name, scope in scopes if self._export_service.validate_ruby_parts(scope)]
+        if affected:
+            detail = {"total": 0, "mismatches": [], "mismatch_lines": [],
+                      "char_preview_lines": [], "mora_preview_lines": []}
+            for name, scope in affected:
+                part = self._export_service.get_ruby_mismatch_detail(scope)
+                detail["total"] += part["total"]
+                detail["mismatches"].extend(part["mismatches"])
+                for key in ("mismatch_lines", "char_preview_lines", "mora_preview_lines"):
+                    detail[key].extend((f"「{name}」" if name else "") + line for line in part[key])
             dialog = RubyMismatchDialog(detail, self)
             if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
             action = dialog.get_action()
             if action in ("char", "mora"):
                 # 均分会改写字符的 ruby.parts：先快照再应用，登记为可撤销命令
-                before_sentences = deepcopy(self._project.sentences)
-                self._export_service.apply_ruby_parts_split(scope, action)
+                before_sentences = {
+                    scope.active_track_id: deepcopy(self._project.track_by_id(scope.active_track_id).sentences)
+                    for _, scope in affected
+                }
+                for _, scope in affected:
+                    self._export_service.apply_ruby_parts_split(scope, action)
                 self._push_sentences_undo(
                     before_sentences,
                     self.tr("注音按{mode}均分").format(
@@ -1587,7 +1672,8 @@ class ExportInterface(QWidget):
             self.line_filename.setText(base_name)
 
         jobs = prepare_export_jobs(
-            self, self._project, name, Path(output_dir) / (base_name + ext)
+            self, self._project, name, Path(output_dir) / (base_name + ext),
+            track_ids=ids, combine=combine,
         )
         if jobs:
             self._start_export_jobs(name, jobs)
@@ -1600,23 +1686,13 @@ class ExportInterface(QWidget):
         """
         if not self._project:
             return
-        timing_service = getattr(self.window(), "_timing_service", None)
-        command_manager = (
-            getattr(timing_service, "command_manager", None) if timing_service else None
-        )
+        command_manager = self._shared_history()
         if command_manager is None:
             return
 
-        from strange_uta_game.backend.application.commands import (
-            SentenceSnapshotCommand,
-        )
+        from strange_uta_game.backend.application.commands.tracks import TrackRowsCommand
 
-        command = SentenceSnapshotCommand(
-            self._project,
-            before_sentences,
-            deepcopy(self._project.sentences),
-            description,
-        )
+        command = TrackRowsCommand(self._project, description, before_sentences)
         command_manager.execute(command)
 
     def _start_export_jobs(self, format_name: str, jobs: list) -> None:

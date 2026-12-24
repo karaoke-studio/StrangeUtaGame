@@ -6,15 +6,16 @@
 
 from __future__ import annotations
 
-import json
+from copy import deepcopy
 from pathlib import Path
 
 import soundfile as sf  # noqa: F401  用于 sndfile probe
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from strange_uta_game.backend.domain.models import get_ruby_pause_char
+from strange_uta_game.backend.application.lyric_tracks import import_tracks
+from strange_uta_game.backend.domain import Project, Sentence
 from strange_uta_game.backend.infrastructure.persistence.sug_io import (
-    SugMigrator,
+    SugParseError,
     SugProjectParser,
 )
 from strange_uta_game.frontend.editor.timing.sug_concat_dialog import SugEntry
@@ -291,7 +292,8 @@ class SugConcatWorker(QObject):
 
     def _concat(self) -> None:
         total = len(self._entries)
-        all_sentences = []
+        project = None
+        row_offset = 0
         accumulated_time_ms = 0
 
         for idx, entry in enumerate(self._entries):
@@ -306,56 +308,48 @@ class SugConcatWorker(QObject):
                 continue
 
             try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-            except Exception:
+                source = SugProjectParser.load(file_path)
+            except SugParseError:
                 continue
-
-            version = data.get("version", "1.0")
-            if version != SugMigrator.CURRENT_VERSION:
-                try:
-                    data = SugMigrator.migrate(data, version)
-                except Exception:
-                    continue
-
-            sentences_data = data.get("sentences", [])
-            # 停顿符循环外取一次传入（_dict_to_sentence 直调默认会逐句触发
-            # 设置读取，见 sug_io._dict_to_project 的同类说明）
-            pause_char = get_ruby_pause_char()
-            for sentence_data in sentences_data:
-                sentence = SugProjectParser._dict_to_sentence(sentence_data, pause_char)
-                all_sentences.append(sentence)
-
-            # 先撤销该 SUG 自身的偏移，还原到绝对音频时间轴
-            # （global_offset_ms 会被引擎在显示时加上，所以存储时反扣）
-            per_offset = entry.offset_ms
-            newly_added = all_sentences[-len(sentences_data):]
-            if per_offset != 0:
-                for sentence in newly_added:
-                    sentence.shift_times(-per_offset)
-
-            # 再应用累计时间偏移（从前序 SUG 的时长 + 间隔累加）
-            if accumulated_time_ms > 0:
-                for sentence in newly_added:
-                    sentence.shift_times(accumulated_time_ms)
-
+            # 一首歌占用的行数取其最长轴，保证下一首在所有轴中从同一行开始。
+            length = max(len(t.sentences) for t in source.tracks)
+            if project is None:
+                project = Project(singers=deepcopy(source.singers))
+                project.metadata.title = self._output_name
+                project.global_offset_ms = self._uniform_offset or None
+                project.tracks.clear()
+            tracks, additions = import_tracks(
+                project, source, [t.id for t in source.tracks],
+                shift_ms=accumulated_time_ms - entry.offset_ms,
+            )
+            project.singers.extend(additions)
+            default_id = project.get_default_singer().id
+            first_song = not project.tracks
+            for i, track in enumerate(tracks):
+                if i >= len(project.tracks):
+                    track.cursor = (0, 0, 0)
+                    track.sentences[:0] = [Sentence(default_id) for _ in range(row_offset)]
+                    project.tracks.append(track)
+                    if first_song and source.tracks[i].id == source.primary_track_id:
+                        project.primary_track_id = track.id
+                else:
+                    target = project.tracks[i]
+                    target.sentences.extend(track.sentences)
+                    # 曲目间设置不一致时整轴输出，避免首曲分组过滤掉后面的歌手。
+                    if target.axis_groups != track.axis_groups:
+                        target.axis_groups = []
+            row_offset += length
+            for track in project.tracks:
+                track.sentences.extend(
+                    Sentence(default_id) for _ in range(row_offset - len(track.sentences))
+                )
             accumulated_time_ms += entry.duration_ms + entry.gap_ms
 
-        if not all_sentences:
+        if not project or not row_offset:
             self.error.emit(self.tr("未能从任何 SUG 文件中读取到有效歌词数据。"))
             return
 
         self.progress.emit(self.tr("创建项目..."), total, total)
 
-        from strange_uta_game.backend.application import ProjectService
-
-        project = ProjectService().create_project()
-        project.metadata.title = self._output_name
-        project.sentences.clear()
-        for s in all_sentences:
-            project.sentences.append(s)
-
-        if self._uniform_offset != 0:
-            project.global_offset_ms = self._uniform_offset
-
+        project.normalize_tracks()
         self.finished.emit(project, total)

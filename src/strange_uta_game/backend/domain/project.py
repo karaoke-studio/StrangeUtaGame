@@ -3,6 +3,7 @@
 Project 作为聚合根，管理所有句子和演唱者的一致性。
 """
 
+from copy import copy
 from dataclasses import dataclass, field
 from typing import List, Optional, Dict, Any, Tuple
 from uuid import uuid4
@@ -66,6 +67,23 @@ class ProjectMetadata:
 
 
 @dataclass
+class LyricTrack:
+    """一条独立的歌词编辑轴。时间和角色均使用工程坐标。"""
+
+    name: str = "主轴"
+    id: str = field(default_factory=lambda: str(uuid4()))
+    sentences: List[Sentence] = field(default_factory=list)
+    axis_groups: List[AxisGroup] = field(default_factory=list)
+    visible: bool = True
+    cursor: Tuple[int, int, int] = (0, 0, 0)
+
+    def normalize_groups(self) -> None:
+        first = next((g for g in self.axis_groups if g.is_primary), None)
+        for i, group in enumerate(self.axis_groups):
+            group.is_primary = group is first if first else i == 0
+
+
+@dataclass(init=False)
 class Project:
     """项目聚合根
 
@@ -85,16 +103,41 @@ class Project:
         4. 不存储音频路径 — 音频由用户每次使用时单独选择
     """
 
-    id: str = field(default_factory=lambda: str(uuid4()))
-    sentences: List[Sentence] = field(default_factory=list)
-    singers: List[Singer] = field(default_factory=list)
-    metadata: ProjectMetadata = field(default_factory=ProjectMetadata)
-    audio_duration_ms: int = 0
-    global_offset_ms: Optional[int] = None
-    # 分色分轴计划（嵌入式「进入下一步」用）。空列表 = 未分轴（单轴）。
-    axis_groups: List[AxisGroup] = field(default_factory=list)
+    id: str
+    singers: List[Singer]
+    metadata: ProjectMetadata
+    audio_duration_ms: int
+    global_offset_ms: Optional[int]
+    tracks: List[LyricTrack]
+    primary_track_id: str
+    active_track_id: str
 
-    def __post_init__(self) -> None:
+    def __init__(
+        self, id: Optional[str] = None, sentences: Optional[List[Sentence]] = None,
+        singers: Optional[List[Singer]] = None, metadata: Optional[ProjectMetadata] = None,
+        audio_duration_ms: int = 0, global_offset_ms: Optional[int] = None,
+        axis_groups: Optional[List[AxisGroup]] = None, *,
+        tracks: Optional[List[LyricTrack]] = None, primary_track_id: str = "",
+        active_track_id: str = "",
+    ):
+        # 保留原构造参数及顺序。sentences / axis_groups 始终指向编辑轴，
+        # 包括整体赋值、deepcopy 和撤销，避免维护第二份歌词。
+        self.id = str(uuid4()) if id is None else id
+        self.singers = singers if singers is not None else []
+        self.metadata = metadata if metadata is not None else ProjectMetadata()
+        self.audio_duration_ms = audio_duration_ms
+        self.global_offset_ms = global_offset_ms
+        if tracks is None:
+            tracks = [LyricTrack(
+                sentences=sentences if sentences is not None else [],
+                axis_groups=axis_groups if axis_groups is not None else [],
+            )]
+        elif sentences is not None or axis_groups is not None:
+            raise ValidationError(ui_text("多轴工程请在各轴内指定歌词和分组"))
+        self.tracks = tracks
+        self.primary_track_id = primary_track_id
+        self.active_track_id = active_track_id
+        self.normalize_tracks()
         if not self.id:
             raise ValidationError(ui_text("项目ID不能为空"))
 
@@ -115,7 +158,69 @@ class Project:
         if len(default_singers) > 1:
             raise ValidationError(ui_text("只能有一个默认演唱者"))
 
-        self._normalize_axis_groups()
+    def normalize_tracks(self) -> None:
+        ids = {track.id for track in self.tracks}
+        if not ids or not all(ids) or len(ids) != len(self.tracks):
+            raise ValidationError(ui_text("歌词轴为空或轴 ID 重复"))
+        for track in self.tracks:
+            group_ids = {group.id for group in track.axis_groups}
+            if not all(group_ids) or len(group_ids) != len(track.axis_groups):
+                raise ValidationError(ui_text("分组 ID 为空或重复"))
+            track.normalize_groups()
+        if self.primary_track_id not in ids:
+            self.primary_track_id = self.tracks[0].id
+        if self.active_track_id not in ids:
+            self.active_track_id = self.primary_track_id
+        self.active_track.visible = True
+
+    def track_by_id(self, track_id: str) -> LyricTrack:
+        for track in self.tracks:
+            if track.id == track_id:
+                return track
+        raise DomainError(ui_text("歌词轴不存在"))
+
+    @property
+    def active_track(self) -> LyricTrack:
+        return self.track_by_id(self.active_track_id)
+
+    def select_track(self, track_id: str) -> None:
+        track = self.track_by_id(track_id)
+        track.visible = True
+        self.active_track_id = track.id
+
+    @property
+    def sentences(self) -> List[Sentence]:
+        return self.active_track.sentences
+
+    @sentences.setter
+    def sentences(self, value: List[Sentence]) -> None:
+        self.active_track.sentences = value
+
+    @property
+    def axis_groups(self) -> List[AxisGroup]:
+        return self.active_track.axis_groups
+
+    @axis_groups.setter
+    def axis_groups(self, value: List[AxisGroup]) -> None:
+        self.active_track.axis_groups = value
+
+    def iter_all_sentences(self):
+        for track in self.tracks:
+            yield from track.sentences
+
+    def __copy__(self) -> "Project":
+        # 旧的导出校验会在浅拷贝上替换 sentences，不能反写原轴。
+        view = type(self).__new__(type(self))
+        view.__dict__ = self.__dict__.copy()
+        view.tracks = [copy(t) for t in self.tracks]
+        return view
+
+    def for_track(self, track_id: str) -> "Project":
+        """只读单轴视图。供渲染和导出器复用，写操作前由调用方深拷贝。"""
+        view = copy(self)
+        view.tracks = [view.track_by_id(track_id)]
+        view.active_track_id = view.primary_track_id = track_id
+        return view
 
     # ── 兼容别名 ──
 
@@ -170,15 +275,16 @@ class Project:
             if not target:
                 raise DomainError(ui_text("目标演唱者 {transfer_to} 不存在").format(transfer_to=transfer_to))
 
-            for sentence in self.sentences:
+            for sentence in self.iter_all_sentences():
                 if sentence.singer_id == singer_id:
                     sentence.singer_id = transfer_to
                 for ch in sentence.characters:
                     if ch.singer_id == singer_id:
                         ch.singer_id = transfer_to
         else:
-            self.sentences = [s for s in self.sentences if s.singer_id != singer_id]
-            for sentence in self.sentences:
+            for track in self.tracks:
+                track.sentences = [s for s in track.sentences if s.singer_id != singer_id]
+            for sentence in self.iter_all_sentences():
                 for ch in sentence.characters:
                     if ch.singer_id == singer_id:
                         ch.singer_id = sentence.singer_id
@@ -187,17 +293,15 @@ class Project:
         # 演唱者被删除后，轴分组里的引用同步清理。注意区分两种"空组"：
         # - 本来就空（= 全部演唱者口径）→ 保留原样；
         # - 显式勾选被清空 → 整组丢弃（不能悄悄升级成"全部"）。
-        cleaned: List[AxisGroup] = []
-        for group in self.axis_groups:
-            had_singers = bool(group.singer_ids)
-            group.singer_ids = [
-                sid for sid in group.singer_ids if sid != singer_id
-            ]
-            if had_singers and not group.singer_ids:
-                continue
-            cleaned.append(group)
-        self.axis_groups = cleaned
-        self._normalize_axis_groups()
+        for track in self.tracks:
+            cleaned: List[AxisGroup] = []
+            for group in track.axis_groups:
+                had_singers = bool(group.singer_ids)
+                group.singer_ids = [sid for sid in group.singer_ids if sid != singer_id]
+                if not had_singers or group.singer_ids:
+                    cleaned.append(group)
+            track.axis_groups = cleaned
+            track.normalize_groups()
         self._update_timestamp()
 
     def get_singer(self, singer_id: str) -> Optional[Singer]:
@@ -279,16 +383,7 @@ class Project:
         无主分组时提升首组；多主分组时只保留第一个，其余降级。空分组
         列表不需要主分组（= 单轴）。
         """
-        if not self.axis_groups:
-            return
-        primary_seen = False
-        for group in self.axis_groups:
-            if group.is_primary and not primary_seen:
-                primary_seen = True
-            else:
-                group.is_primary = False
-        if not primary_seen:
-            self.axis_groups[0].is_primary = True
+        self.active_track.normalize_groups()
 
     def primary_axis_group(self) -> Optional[AxisGroup]:
         """主分组；无分组返回 None（= 单轴）。"""
@@ -683,7 +778,7 @@ class Project:
             errors.append(ui_text("必须有一个默认演唱者"))
 
         singer_ids = {s.id for s in self.singers}
-        for sentence in self.sentences:
+        for sentence in self.iter_all_sentences():
             if sentence.singer_id not in singer_ids:
                 errors.append(
                     ui_text("句子 {sentence} 的 singer_id {singer} 无效").format(

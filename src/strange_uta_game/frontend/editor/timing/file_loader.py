@@ -107,6 +107,8 @@ class FileLoader:
         self._audio_kept_for_open = False
         # 在途歌词解析提交时的项目身份（迟到结果按身份丢弃，防覆盖新项目）
         self._lyric_target_project = None
+        self._lyric_target_track = None
+        self._new_track_name = ""
 
     @property
     def _project(self):
@@ -140,6 +142,18 @@ class FileLoader:
             self._save_last_dir(file_path)
         elif kind == "project":
             self._save_last_dir(file_path)
+            if self._project and (self._project_has_lyrics() or self._is_multitrack()):
+                panel = getattr(self._editor, "track_bar", None)
+                if panel is not None:
+                    choice = message_choice(
+                        self._editor, self.tr("导入 SUG 工程"), Path(file_path).name,
+                        [self.tr("添加为新轴…"), self.tr("打开并替换当前工程"), self.tr("取消")],
+                        default=0,
+                    )
+                    if choice == 0:
+                        panel.import_sug(file_path)
+                    if choice != 1:
+                        return
             self.load_project(file_path)
 
     def create_fresh_project(self, inherit_audio: bool = False) -> None:
@@ -169,6 +183,9 @@ class FileLoader:
         self._reset_nicokara_tags_to_defaults()
         # 新建项目后上一项目的视频临时音轨作废，best-effort 清理
         self._cleanup_temp_audio()
+
+    def _is_multitrack(self) -> bool:
+        return len(getattr(self._project, "tracks", ())) > 1
 
     def _project_has_lyrics(self) -> bool:
         """当前项目是否已有歌词行。"""
@@ -348,7 +365,7 @@ class FileLoader:
         例外：项目内没有歌词行（典型是「先加载音频，再加载歌词」的中间态）
         时没有可被覆盖丢失的歌词内容，直接弹文件框，不先做未保存检测。
         """
-        if self._project_has_lyrics() and not self.check_unsaved_changes():
+        if not self._is_multitrack() and self._project_has_lyrics() and not self.check_unsaved_changes():
             return
         init_dir = self._store.working_dir if self._store else ""
         path, _ = QFileDialog.getOpenFileName(
@@ -601,6 +618,8 @@ class FileLoader:
             return True
 
         store = self._store
+        if hasattr(store, "commit_pending_edits"):
+            store.commit_pending_edits.emit()
         # 检查是否有未保存的更改
         if store and store.dirty:
             choice = message_choice(
@@ -912,6 +931,10 @@ class FileLoader:
         if self._lyric_target_project is not None and self._project is not self._lyric_target_project:
             self._notify_ttml_import_finished(False, self.tr("项目已切换，本次歌词导入已取消"))
             return
+        if (getattr(self, "_lyric_target_track", None) is not None and
+                self._lyric_target_track != getattr(self._project, "active_track_id", None)):
+            self._notify_ttml_import_finished(False, self.tr("歌词轴已切换，本次歌词导入已取消"))
+            return
 
         sentences = result["sentences"]
         is_nicokara = result["is_nicokara"]
@@ -920,7 +943,14 @@ class FileLoader:
 
         # Nicokara 元数据延迟到主线程同步，确保写入共享 settings 实例
         nicokara_raw_meta = parse_meta.pop("_nicokara_raw_meta", None)
-        if nicokara_raw_meta is not None and sentences:
+        if self._new_track_name:
+            if sentences:
+                self._editor.track_bar.add_lyrics(self._new_track_name, sentences, new_singers)
+            else:
+                InfoBar.warning(title=self.tr("解析结果为空"), content=self.tr("没有可导入的歌词"),
+                                parent=self._editor)
+            return
+        if nicokara_raw_meta is not None and sentences and not self._is_multitrack():
             from .lyric_loader import _sync_nicokara_metadata_to_settings
             _sync_nicokara_metadata_to_settings(
                 nicokara_raw_meta,
@@ -972,6 +1002,8 @@ class FileLoader:
         """释放在途标记，不在主线程等待解析线程退出。"""
         self._lyric_thread = None
         self._lyric_target_project = None
+        self._lyric_target_track = None
+        self._new_track_name = ""
 
     def _lyrics_still_current(self, project, sentences) -> bool:
         """宿主回调或模态框返回后，原编辑器、项目和歌词都必须仍然有效。"""
@@ -990,7 +1022,18 @@ class FileLoader:
     ) -> None:
         """将解析结果应用到项目并刷新 UI（同步、主线程执行）。"""
         target = self._project
-        if not ProjectImportService.apply_parsed_lyrics(
+        history = getattr(self._timing_service, "command_manager", None)
+        if self._is_multitrack() and sentences:
+            from strange_uta_game.backend.application.commands.tracks import ReplaceTrackLyrics
+            self._editor.track_bar.save_cursor()
+            command = ReplaceTrackLyrics(target, sentences, new_singers, self.tr("加载当前轴歌词"))
+            if history is not None:
+                history.execute(command)
+            else:
+                command.execute()
+            target.active_track.cursor = (0, 0, 0)
+            sentences = target.sentences
+        elif not ProjectImportService.apply_parsed_lyrics(
             target, sentences, new_singers, parse_meta
         ):
             InfoBar.warning(
@@ -1004,8 +1047,7 @@ class FileLoader:
 
         # 宿主可在同一个 Project 上整批替换歌词，不会触发切换项目时的清栈。
         # 旧命令仍引用原有行和字符，执行撤销或重做会把新歌词覆盖掉。
-        history = getattr(self._timing_service, "command_manager", None)
-        if history is not None:
+        if history is not None and not self._is_multitrack():
             history.clear()
 
         if self._store and (new_singers or parse_meta.get("_ttml_singer_updates")):
@@ -1071,7 +1113,71 @@ class FileLoader:
             return True
         return len(self._project.sentences) == 0
 
-    def load_lyrics_from_text(self, content: str) -> bool:
+    def load_host_tracks(
+        self, main, *, translation, extra_tracks, main_name, mode,
+        copy_translation_times, split_by_singer, on_finished,
+    ) -> None:
+        """解析期间不写工程。成功时以一条命令安装所有歌词轴。"""
+        from strange_uta_game.backend.domain import Project
+        from .host_tracks import HostTracksWorker
+
+        editor, store = self._editor, self._store
+        if store is None or store.project is not self._project:
+            raise ValueError(self.tr("打轴编辑器尚未准备好"))
+        if self._lyric_thread is not None or self._loading_thread is not None:
+            raise ValueError(self.tr("正在加载工程或歌词，请稍后再试"))
+        if editor.is_ruby_analysis_in_progress():
+            raise ValueError(self.tr("请等待当前注音分析完成后再试"))
+        target = store.project
+        if mode == "append" and target is None:
+            raise ValueError(self.tr("请先创建或打开一个项目"))
+        if mode == "create" and target is not None and (
+            len(target.tracks) != 1 or target.sentences or target.axis_groups
+            or editor.has_pending_track_edits()
+        ):
+            raise ValueError(self.tr("工程已有歌词轴，请选择追加或替换"))
+        # 先提交行内编辑，再快照主轴行时间、演唱者和已有轴名。
+        store.commit_pending_edits.emit()
+        project = target if target is not None else Project()
+        worker = HostTracksWorker(
+            project, main=main, translation=translation, extra_tracks=extra_tracks,
+            main_name=main_name, mode=mode, copy_translation_times=copy_translation_times,
+            split_by_singer=split_by_singer,
+        )
+        revision = store.edit_revision
+
+        def finish(success, message, ids):
+            # 宿主可以在完成槽内发起下一批导入。先释放本次占用，避免清掉下一批的标记。
+            self._cleanup_lyric_thread()
+            on_finished(success, message, ids)
+
+        def install(tracks, singers):
+            if (
+                store.project is not target or self._project is not target
+                or store.edit_revision != revision or editor.has_pending_track_edits()
+                or editor.is_ruby_analysis_in_progress() or self._loading_thread is not None
+            ):
+                finish(False, self.tr("工程已切换或内容已修改，已取消本次歌词轴导入"), [])
+                return
+            try:
+                if target is None:
+                    # 宿主可能已加载视频，此时解码音频和原始视频的路径不同。
+                    media = store.original_media_path
+                    store.load_project(project, audio_path=store.audio_path)
+                    store.restore_media_path(media)
+                editor.track_bar.install_tracks(tracks, singers, replace=mode != "append")
+                editor.preview._scroll_to_line(0)
+            except Exception as exc:
+                finish(False, str(exc), [])
+                return
+            finish(True, self.tr("已导入 {n} 条歌词轴").format(n=len(tracks)),
+                   [t.id for t in tracks])
+
+        self._lyric_thread = task_runner.start_task(
+            editor, worker, on_finished=install, on_error=lambda error: finish(False, error, []),
+        ).worker_thread
+
+    def load_lyrics_from_text(self, content: str, *, new_track_name: str = "") -> bool:
         """从文本内容加载歌词（用于剪贴板粘贴），大文件异步解析避免 UI 阻塞。
 
         返回是否已受理。SUG 项目格式（JSON）保持同步，其余格式走后台线程。
@@ -1100,6 +1206,9 @@ class FileLoader:
         # SUG 项目格式：JSON 解析毫秒级，且需要走 load_project 流程，保持同步
         from .lyric_loader import is_sug_content
         if is_sug_content(content):
+            if new_track_name:
+                self._editor.track_bar.import_sug_text(content)
+                return True
             return self._load_sug_from_text(content)
 
         # 若没有项目先创建
@@ -1133,6 +1242,7 @@ class FileLoader:
         default_singer_id = self._project.get_default_singer().id
         project_singers = list(self._project.singers)
 
+        self._new_track_name = new_track_name
         self._start_lyric_worker(
             "", content=content, tooltip_hint=self.tr("正在解析内容..."),
             default_singer_id=default_singer_id,
@@ -1237,7 +1347,7 @@ class FileLoader:
             return False
         return True
 
-    def load_lyrics(self, path: str, check_unsaved: bool = True):
+    def load_lyrics(self, path: str, check_unsaved: bool = True, *, new_track_name: str = ""):
         """加载歌词文件到全新项目（等同「新建项目 + 加载歌词」，异步解析）。
 
         无论当前是否已有项目，都会先（在有 store 时）以一个全新空项目替换当前
@@ -1256,7 +1366,15 @@ class FileLoader:
 
         # 准备全新项目（含未保存检测）。需要 default_singer_id，必须在启动
         # worker 前完成。
-        if not self._prepare_fresh_project_for_lyrics(check_unsaved=check_unsaved):
+        if new_track_name or self._is_multitrack():
+            if not new_track_name and self._project_has_lyrics():
+                if message_choice(self._editor, self.tr("加载歌词"),
+                                  self.tr("替换「{name}」的歌词？其他轴和音频将保留。").format(
+                                      name=self._project.active_track.name),
+                                  [self.tr("替换"), self.tr("取消")], default=1) != 0:
+                    return
+            self._new_track_name = new_track_name
+        elif not self._prepare_fresh_project_for_lyrics(check_unsaved=check_unsaved):
             return
 
         # 在主线程预读 settings，worker 内不访问任何 Qt 对象
@@ -1323,10 +1441,12 @@ class FileLoader:
             software_compensation_ms, auto_check_flags,
             user_dict, annotate_katakana_with_english,
             content=content,
-            reuse_ttml_placeholder=not self._project.sentences,
+            reuse_ttml_placeholder=not self._project.sentences and not self._is_multitrack()
+            and not self._new_track_name,
         )
         # 记录提交时的项目身份：迟到结果在 _on_lyrics_parsed 按此校验
         self._lyric_target_project = self._project
+        self._lyric_target_track = getattr(self._project, "active_track_id", None)
         self._lyric_thread = task_runner.start_task(
             self._editor,
             worker,

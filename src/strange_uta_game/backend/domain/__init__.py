@@ -27,6 +27,7 @@ from .entities import (
 )
 
 from .project import (
+    LyricTrack,
     ProjectMetadata,
     Project,
 )
@@ -51,5 +52,6 @@ __all__ = [
     "Sentence",
     # 聚合根
     "ProjectMetadata",
+    "LyricTrack",
     "Project",
 ]

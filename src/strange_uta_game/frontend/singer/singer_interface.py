@@ -2020,7 +2020,8 @@ class SingerManagerInterface(QWidget):
 
         # 删除会转移/级联句子，singers 与 sentences 都要快照才能完整撤销
         before_singers = deepcopy(self._project.singers)
-        before_sentences = deepcopy(self._project.sentences)
+        from strange_uta_game.backend.application.commands.ui_extra_commands import SingerAssignments
+        before_sentences = SingerAssignments(self._project)
         ok = self._singer_service.batch_remove_singers(selected_ids, transfer_to)
         if not ok:
             self._error(self.tr("删除失败"), self.tr("请检查转移目标是否有效"))
@@ -2217,7 +2218,8 @@ class SingerManagerInterface(QWidget):
 
         # 导入会添加演唱者并删除占位符（句子转移），两者都要快照
         before_singers = deepcopy(self._project.singers)
-        before_sentences = deepcopy(self._project.sentences)
+        from strange_uta_game.backend.application.commands.ui_extra_commands import SingerAssignments
+        before_sentences = SingerAssignments(self._project)
         added = 0
         for preset in selected_presets:
             name = preset.get("name", "")
@@ -2526,7 +2528,8 @@ class SingerManagerInterface(QWidget):
             return
 
         before_singers = deepcopy(self._project.singers)
-        before_sentences = deepcopy(self._project.sentences)
+        from strange_uta_game.backend.application.commands.ui_extra_commands import SingerAssignments
+        before_sentences = SingerAssignments(self._project)
         try:
             singer = self._resolved_auto_chorus_singer()
             if singer is None:
@@ -2545,7 +2548,7 @@ class SingerManagerInterface(QWidget):
         except Exception:
             # 失败时回滚半成品（新建/启用演唱者、已改的部分字符），不留混合状态。
             self._project.singers = deepcopy(before_singers)
-            self._project.sentences = deepcopy(before_sentences)
+            before_sentences.restore(self._project)
             self._refresh_list()
             raise
 
@@ -2554,7 +2557,7 @@ class SingerManagerInterface(QWidget):
             if singer.id not in {s.id for s in before_singers}:
                 # 防御：本次新建过演唱者却没产生变更时一并回滚。
                 self._project.singers = deepcopy(before_singers)
-                self._project.sentences = deepcopy(before_sentences)
+                before_sentences.restore(self._project)
                 self._refresh_list()
             else:
                 singer.enabled = enabled_before
@@ -2676,6 +2679,7 @@ class SingerManagerInterface(QWidget):
             return
 
         from strange_uta_game.backend.application.commands.ui_extra_commands import (
+            SingerAssignments,
             SingersSnapshotCommand,
         )
 
@@ -2686,7 +2690,8 @@ class SingerManagerInterface(QWidget):
             description,
             before_sentences=before_sentences,
             after_sentences=(
-                deepcopy(self._project.sentences)
+                SingerAssignments(self._project) if isinstance(before_sentences, SingerAssignments)
+                else deepcopy(self._project.sentences)
                 if before_sentences is not None
                 else None
             ),

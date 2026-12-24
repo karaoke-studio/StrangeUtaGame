@@ -161,10 +161,18 @@ class TimingService:
     def set_project(self, project: Project) -> None:
         """设置当前项目"""
         self._project = project
+        if isinstance(self._command_manager, CommandManager):
+            self._command_manager.bind_project(project)
         self._rebuild_global_checkpoints()
+        self._global_checkpoint_idx = 0
         self._current_position = CheckpointPosition()
         if self._global_checkpoints:
-            self._current_position = self._global_checkpoints[0]
+            # 主窗口与编辑器都会在工程载入时绑定服务。首次通知就应指向该轴
+            # 保存的节奏点，避免再次绑定时将已恢复的游标跳回第一行。
+            if isinstance(project, Project):
+                cursor = project.active_track.cursor
+                self._global_checkpoint_idx = max(0, bisect_right(self._global_checkpoint_keys, cursor) - 1)
+            self._current_position = self._global_checkpoints[self._global_checkpoint_idx]
         self._notify_checkpoint_moved()
 
     def set_callbacks(self, callbacks: TimingCallbacks) -> None:
@@ -240,7 +248,10 @@ class TimingService:
         """撤销上一个命令"""
         if not self._command_manager:
             return None
+        previous = getattr(self._project, "active_track_id", None)
         result = self._command_manager.undo()
+        if previous != getattr(self._project, "active_track_id", None):
+            self.set_project(self._project)
         self._restore_cursor_from_command(
             self._command_manager.get_last_undone_command(), "undo"
         )
@@ -250,7 +261,10 @@ class TimingService:
         """重做下一个命令"""
         if not self._command_manager:
             return None
+        previous = getattr(self._project, "active_track_id", None)
         result = self._command_manager.redo()
+        if previous != getattr(self._project, "active_track_id", None):
+            self.set_project(self._project)
         self._restore_cursor_from_command(
             self._command_manager.get_last_redone_command(), "redo"
         )
@@ -270,6 +284,10 @@ class TimingService:
         if cp_idx is not None and 0 <= cp_idx < len(self._global_checkpoints):
             self._global_checkpoint_idx = cp_idx
             self._current_position = self._global_checkpoints[cp_idx]
+            # 跨轴撤销后预览会用工程中的游标重绑服务，不能让切轴前保存的
+            # 「下一拍」覆盖命令刚恢复的节奏点。
+            if isinstance(self._project, Project):
+                self._project.active_track.cursor = self._global_checkpoint_keys[cp_idx]
             self._notify_checkpoint_moved()
 
     # ==================== Checkpoint 管理 ====================

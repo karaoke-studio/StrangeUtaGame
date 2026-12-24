@@ -766,7 +766,7 @@ class RubyInterface(QWidget):
             if change_type == "project":
                 self._project = self._store.project
                 self._refresh_display()
-            elif change_type in ("rubies", "lyrics"):
+            elif change_type in ("rubies", "lyrics", "tracks"):
                 self._refresh_display()
             elif change_type == "settings":
                 self._refresh_ch_width_font()
@@ -1914,6 +1914,8 @@ class RubyInterface(QWidget):
                 parent=self,
             )
 
+        from strange_uta_game.backend.application.lyric_tracks import fill_template
+        fill_template(self._project.sentences, new_sentences)
         self._project.sentences = new_sentences
 
         # parse_timed_line 已减去 offset 还原为原始时间戳；这里再统一 set_offset

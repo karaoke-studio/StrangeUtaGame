@@ -563,9 +563,17 @@ class ExportTaskWorker(QObject):
                         dir=target_path.parent, prefix=".sug-export-", suffix=ext
                     )
                     os.close(fd)
-                    result = self._export_service.export(
-                        project, job["format_name"], tmp_path, **job["kwargs"]
-                    )
+                    view = project
+                    options = dict(job["kwargs"])
+                    if job.get("combine"):
+                        from strange_uta_game.backend.application.track_output import combine_tracks
+                        view, extra = combine_tracks(project, **job["combine"])
+                        options.update(extra)
+                        if job["format_name"] == "SRT":
+                            options["preserve_row_end"] = True
+                    elif job.get("track_id"):
+                        view = project.for_track(job["track_id"])
+                    result = self._export_service.export(view, job["format_name"], tmp_path, **options)
                     if result.success:
                         # fsync 临时文件后再 replace（断电不致半截正式文件）；
                         # r+b 打开保证 Windows 上 FlushFileBuffers 的写权限

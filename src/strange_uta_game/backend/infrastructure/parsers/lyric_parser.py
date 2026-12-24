@@ -247,8 +247,8 @@ class LRCParser(LyricParser):
     # ID标签（元数据）: [xx:xx]
     ID_TAG_PATTERN = re.compile(r"^\[([a-zA-Z]+):(.*)\]$")
 
-    def parse(self, content: str) -> List[ParsedLine]:
-        """解析 LRC 格式"""
+    def parse(self, content: str, *, preserve_empty_lines: bool = False) -> List[ParsedLine]:
+        """解析 LRC 格式。按行号对齐各轴时可保留显式空行与仅含时间的行。"""
         # 去除 UTF-8 BOM（Python str.strip() 不会移除 \ufeff）
         content = content.lstrip("\ufeff")
 
@@ -262,10 +262,13 @@ class LRCParser(LyricParser):
 
         lines = []
 
-        for line_text in content.split("\n"):
+        raw_lines = content.splitlines() if preserve_empty_lines else content.split("\n")
+        for line_text in raw_lines:
             line_text = _cjk_strip(line_text)
 
             if not line_text:
+                if preserve_empty_lines:
+                    lines.append(ParsedLine(text="", timetags=[]))
                 continue
 
             # 跳过纯数字行
@@ -285,6 +288,8 @@ class LRCParser(LyricParser):
 
             # 检查是否是纯时间戳行（没有时间标签后接文本）
             if re.match(r"^\[\d{1,2}:\d{2}[.:]\d{2,3}\]+$", line_text):
+                if preserve_empty_lines and (tag := self.TIME_TAG_PATTERN.fullmatch(line_text)):
+                    lines.append(ParsedLine(text="", timetags=[(0, self._parse_timestamp(tag))]))
                 continue
 
             # 查找所有时间标签 [mm:ss.xx]

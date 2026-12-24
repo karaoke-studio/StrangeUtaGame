@@ -1132,9 +1132,8 @@ class TestTtmlAgentsAndAuxExport:
 class TestTtmlExporter:
     def test_registered_without_changing_existing_formats(self):
         names = [exporter.name for exporter in get_all_exporters()]
-        assert names[-1] == "TTML"
-        # 既有格式一个都不能少/改名（本功能只追加）。
-        assert names[:-1] == [
+        # 同时保留后来追加的 ASS 骨架（TXT），检查完整格式列表及原顺序。
+        assert names == [
             "LRC (增强型)",
             "LRC (逐行)",
             "LRC (逐字)",
@@ -1148,6 +1147,8 @@ class TestTtmlExporter:
             "RL 编辑模式",
             "春日向注音",
             "Kirakara",
+            "TTML",
+            "ASS 骨架（TXT）",
         ]
         assert get_exporter_by_name("TTML").file_extension == ".ttml"
         assert get_exporter_by_extension(".ttml").name == "TTML"

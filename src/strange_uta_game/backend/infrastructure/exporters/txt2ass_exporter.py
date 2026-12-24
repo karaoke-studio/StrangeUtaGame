@@ -51,6 +51,11 @@ class ASSDirectExporter(FilteredProjectExporter):
     支持 \\k 时长标签和 Aegisub 注音 ({汉字|<かな})。
     """
 
+    track_styles = None
+
+    def _track_style(self, layer, name):
+        return f"{layer + 1}_{self._escape_ass_field(name)}"
+
     @property
     def name(self) -> str:
         return "ASS"
@@ -77,6 +82,11 @@ class ASSDirectExporter(FilteredProjectExporter):
 
         # Styles
         lines.extend(self._generate_styles())
+        if self.track_styles:
+            default = next(line for line in lines if line.startswith("Style: Default,"))
+            for layer, name in sorted(set(self.track_styles.values())):
+                style = self._track_style(layer, name)
+                lines.append(default.replace("Style: Default,", f"Style: {style},", 1))
         lines.append("")
 
         # Events
@@ -163,8 +173,12 @@ class ASSDirectExporter(FilteredProjectExporter):
             if singer_names:
                 name_field = self._escape_ass_field("_".join(singer_names))
 
+            layer, style = 0, "Default"
+            if self.track_styles and sentence.id in self.track_styles:
+                layer, track_name = self.track_styles[sentence.id]
+                style = self._track_style(layer, track_name)
             event_line = (
-                f"Dialogue: 0,{start_str},{end_str},Default,{name_field},0,0,0,karaoke,{karaoke_text}"
+                f"Dialogue: {layer},{start_str},{end_str},{style},{name_field},0,0,0,karaoke,{karaoke_text}"
             )
             lines.append(event_line)
 

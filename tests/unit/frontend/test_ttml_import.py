@@ -155,7 +155,7 @@ def test_parse_section_fixture_keeps_aux_sentences_and_agent_types():
     assert "和声" in role_singers
 
 
-def test_export_interface_lists_ttml_last(qapp):
+def test_export_interface_keeps_ttml_before_ass_text(qapp):
     from PyQt6.QtCore import Qt
 
     from strange_uta_game.frontend.export.export_interface import ExportInterface
@@ -165,8 +165,8 @@ def test_export_interface_lists_ttml_last(qapp):
         page.format_list.item(i).data(Qt.ItemDataRole.UserRole)
         for i in range(page.format_list.count())
     ]
-    assert names[-1] == "TTML"
-    assert page.format_list.item(len(names) - 1).text() == "TTML（Beta） (.ttml)"
+    assert names[-2:] == ["TTML", "ASS 骨架（TXT）"]
+    assert page.format_list.item(len(names) - 2).text() == "TTML（Beta） (.ttml)"
 
 
 def test_ttml_beta_marker_in_export_settings():
@@ -309,9 +309,10 @@ def test_nicokara_import_keeps_default_placeholder_behavior():
     assert project.sentences[0].singer_id == project.singers[1].id
 
 
-def test_export_service_lists_ttml_last():
+def test_export_service_keeps_ttml_before_ass_text():
     formats = ExportService().get_available_formats()
-    assert formats[-1]["name"] == "TTML"
-    assert formats[-1]["extension"] == ".ttml"
+    assert [(fmt["name"], fmt["extension"]) for fmt in formats[-2:]] == [
+        ("TTML", ".ttml"), ("ASS 骨架（TXT）", ".txt"),
+    ]
     # 既有格式顺序不变。
     assert formats[0]["name"] == "LRC (增强型)"

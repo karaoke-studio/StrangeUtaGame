@@ -233,6 +233,9 @@ class MainWindow(MSFluentWindow):
     # TTML 宿主导入的异步完成信号：(success, message)。
     # 只在 import_ttml_from_text / import_ttml_from_file 受理后发出。
     ttml_import_finished = pyqtSignal(bool, str)
+    # 多轴导入独立于 TTML。受理成功后只发一次，第三项按宿主提交顺序返回新轴 ID。
+    lyric_tracks_import_finished = pyqtSignal(bool, str, object)
+    last_lyric_tracks_import_error: str = ""
     # TTML 导入时发现 SUG 无法修改、导出会丢弃的内容；宿主可自行展示/记录。
     ttml_import_warnings = pyqtSignal(list)
 
@@ -1911,6 +1914,7 @@ class MainWindow(MSFluentWindow):
 
         # 退出前确保窗口大小/最大化状态已落盘（防抖定时器可能来不及触发）
         self._save_window_geometry()
+        self._store.commit_pending_edits.emit()
 
         if self._force_quitting:
             # 兜底保存（脏数据写到 .cache/.untitled.sug.temp 或 .项目名.sug.temp）
@@ -2041,14 +2045,16 @@ class MainWindow(MSFluentWindow):
         SUG 当前编辑状态。媒体路径同时包含原始素材与当前播放音频，宿主可
         优先使用原始素材，并在其缺失时回退到音频。
 
-        ``axis_plan`` 为分色分轴计划（纯 dict 快照）：导出页「进入下一步」
-        在过滤器启用时经轴分组对话框写回 ``project.axis_groups``，本方法
-        派生成宿主可直接消费的结构；空分组列表 = 单轴（mode=single）。
+        ``track_plan.outputs`` 按工程级主输出优先列出所有轴和分组的来源 ID。
+        ``axis_plan`` 与 ``ttml`` 保留当前编辑轴的单轴接口。见嵌入契约 §2.3。
         """
         project = self._store.project if self._store is not None else None
         if project is None:
             return None
 
+        if hasattr(self._store, "commit_pending_edits"):
+            self._store.commit_pending_edits.emit()
+            self._store.before_serialize.emit()
         tags: object = {}
         try:
             settings = self.settingInterface.get_settings()
@@ -2079,23 +2085,25 @@ class MainWindow(MSFluentWindow):
             except Exception:
                 media_kind = None
 
+        from strange_uta_game.backend.application.track_output import track_plan
+
+        snapshot = deepcopy(project)
         return {
-            "project": deepcopy(project),
+            "project": snapshot,
+            # 多轴宿主按稳定 ID 读取；旧 axis_plan 保持单编辑轴结构。
+            "track_plan": track_plan(snapshot) if isinstance(snapshot, Project) else None,
             "nicokara_tags": deepcopy(tags) if isinstance(tags, dict) else {},
             "source_path": self._store.save_path,
             "media_path": media_path,
             "media_kind": media_kind,
             "audio_path": self._store.audio_path,
-            # 分色分轴计划（嵌入「进入下一步」经轴分组对话框写回
-            # project.axis_groups；空 = 单轴）。.sug 落盘后宿主也可从
-            # 文件读到同一份数据，这里冗余一份纯 dict 快照便于即时消费。
-            "axis_plan": _build_axis_plan(project),
+            "axis_plan": _build_axis_plan(snapshot),
             # TTML 交换快照：宿主无需理解 SUG 的 Project 对象即可把逐词
             # 时间轴/注音交给下游渲染器。失败或空项目时为 None。
-            "ttml": _export_project_ttml(project),
+            "ttml": _export_project_ttml(snapshot),
             # 纯 dict 元数据快照：含 AMLL 平台 ID/ISRC 等 extra，宿主可
             # 直接按 ncmMusicId 等匹配音源，无需反查 SUG Project。
-            "ttml_meta": _build_ttml_meta(project),
+            "ttml_meta": _build_ttml_meta(snapshot),
         }
 
     def export_ttml_text(self) -> "Optional[str]":
@@ -2234,6 +2242,47 @@ class MainWindow(MSFluentWindow):
             # 无 Qt/宿主自绘提示时也不阻断调用方。
             pass
 
+    def import_lyric_tracks(
+        self,
+        main=None,
+        *,
+        translation=None,
+        extra_tracks=None,
+        main_name: str = "主轴",
+        mode: str = "create",
+        copy_translation_times: bool = False,
+        split_by_singer: bool = False,
+        switch_to_editor: bool = True,
+    ) -> bool:
+        """从宿主直接导入原文、中文翻译和其他命名编辑轴（嵌入契约 §2.3.5）。
+
+        每份歌词可为歌词文本或行列表。create 创建、append 追加、replace 整体替换。
+        返回 False 时读取 last_lyric_tracks_import_error；True 时等候
+        lyric_tracks_import_finished(success, message, track_ids)。
+        """
+        self.last_lyric_tracks_import_error = ""
+        editor = getattr(self, "editorInterface", None)
+        loader = getattr(editor, "_file_loader", None)
+        if loader is None:
+            self.last_lyric_tracks_import_error = self.tr("打轴编辑器尚未准备好")
+            return False
+
+        def finished(success, message, track_ids):
+            if success and switch_to_editor:
+                self.switchTo(editor)
+            self.lyric_tracks_import_finished.emit(success, message, track_ids)
+
+        try:
+            loader.load_host_tracks(
+                main, translation=translation, extra_tracks=extra_tracks,
+                main_name=main_name, mode=mode, copy_translation_times=copy_translation_times,
+                split_by_singer=split_by_singer, on_finished=finished,
+            )
+        except Exception as exc:
+            self.last_lyric_tracks_import_error = str(exc)
+            return False
+        return True
+
     def import_lyrics_from_text(self, content: str) -> bool:
         """从宿主传入的文本直接导入歌词（公开 API）。
 
@@ -2273,7 +2322,11 @@ class MainWindow(MSFluentWindow):
 
         宿主可在自己的 closeEvent 里调用，决定是否弹"未保存"对话框。
         """
-        return bool(self._store and self._store.dirty)
+        editor = getattr(self, "editorInterface", None)
+        return bool(
+            (self._store and self._store.dirty)
+            or (editor and editor.has_pending_track_edits())
+        )
 
     def flush_unsaved(self) -> None:
         """把脏数据兜底写到闪退恢复临时文件（公开 API）。
@@ -2282,7 +2335,7 @@ class MainWindow(MSFluentWindow):
         失败静默，绝不抛异常。
         """
         try:
-            if self._store and self._store.dirty:
+            if self._store and self.has_unsaved_changes():
                 self._store.save_sync_for_exit()
         except Exception:
             pass

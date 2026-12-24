@@ -443,7 +443,8 @@ class SugConcatDialog(QDialog):
         desc = CaptionLabel(
             self.tr(
                 "选择多个SUG文件进行拼接。自动读取每个SUG的原项目偏移、音频长度。\n"
-                "可拖拽卡片调整顺序，编辑偏移/长度/间隔后生成新SUG项目。"
+                "可拖拽卡片调整顺序，编辑偏移/长度/间隔后生成新SUG项目。\n"
+                "多轴项目按标签顺序逐轴拼接，缺少的行会补空行。"
             )
         )
         desc.setWordWrap(True)

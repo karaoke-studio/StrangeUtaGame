@@ -20,6 +20,8 @@ class SRTExporter(FilteredProjectExporter):
     导出标准 SRT 字幕格式。
     """
 
+    preserve_row_end = False
+
     @property
     def name(self) -> str:
         return "SRT"
@@ -57,7 +59,10 @@ class SRTExporter(FilteredProjectExporter):
             # 先于本行开始）时才抬到最小显示时长——沿用下一行 Start 会导出
             # 05:00 --> 04:00 的负时长非法 SRT，但无条件下限会把正常短间隔
             # 歌词的 End 抬过下一行 Start，制造大面积重叠字幕。
-            if i + 1 < len(sentences):
+            release = self._find_sentence_end_ts(sentence) if self.preserve_row_end else None
+            if release is not None and release > start_ms:
+                end_ms = release
+            elif i + 1 < len(sentences):
                 next_sentence = sentences[i + 1]
                 if next_sentence.has_timetags:
                     end_ms = (next_sentence.global_timing_start_ms or 0)

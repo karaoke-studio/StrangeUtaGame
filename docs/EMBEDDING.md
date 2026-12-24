@@ -5,6 +5,8 @@
 > **为什么有这份文档**：SUG 既能 standalone 独立运行，也能被宿主嵌入。嵌入相关的代码（"embedded hook"）住在 SUG 自己的源文件里。当 SUG 未来分离成独立仓库 / submodule 时，**这份文档就是 SUG 与宿主之间的边界合同** —— 改动这些接口前，双方都应知道契约，避免破坏嵌入。
 >
 > 配套的回归测试见 [`tests/unit/test_embedded_contract.py`](../tests/unit/test_embedded_contract.py)。改 embedded 代码后跑它，确认契约没破。
+>
+> **Karaoke Studio 多轴适配请看 [§2.3 多编辑轴交接](#sug-multitrack)**。SUG 提供多轴工程文件和同一份工程的内存快照。§2.1、§2.2 说明单编辑轴接口。
 
 ---
 
@@ -55,7 +57,10 @@ class MainWindow(MSFluentWindow):
 | `trigger_save() -> bool` | 宿主把自己顶层的 Ctrl+S 转发到这里；返回是否成功发起异步保存 |
 | `has_unsaved_changes() -> bool` | 宿主 closeEvent 用，判断是否有脏数据 |
 | `flush_unsaved()` | 宿主销毁 widget 前调用，把脏数据兜底写到崩溃恢复临时文件 |
-| `export_to_next_payload() -> dict \| None` | 获取项目、角色、Nicokara 标签和媒体路径的隔离快照，供宿主送往下一模块；含 `axis_plan` 分色分轴计划（§2.1）与 `ttml` 字符串快照（§2.2） |
+| `export_to_next_payload() -> dict \| None` | 获取工程、歌手、Nicokara 标签和媒体路径的隔离快照。多轴读取 `project.tracks` 和 `track_plan`（§2.3）。单轴可继续读取 `axis_plan`（§2.1）与 `ttml`（§2.2） |
+| `import_lyrics_from_text(content) -> bool` | 导入一份歌词文本，保留原有单文本调用方式 |
+| `import_lyric_tracks(main=None, *, translation=None, extra_tracks=None, main_name="主轴", mode="create", copy_translation_times=False, split_by_singer=False, switch_to_editor=True) -> bool` | 从原文、中文翻译和其他命名歌词直接创建或追加编辑轴（§2.3.5） |
+| `lyric_tracks_import_finished(success, message, track_ids)` | 一次多轴导入的最终结果，含按传入顺序排列的新增编辑轴 ID |
 | `import_ttml_from_text(content, switch_to_editor=True, force=False) -> bool` | 接收宿主传入的 AMLL TTML 文本；同步校验后交给既有异步歌词导入（§2.2） |
 | `import_ttml_from_file(file_path, switch_to_editor=True, force=False) -> bool` | 读取宿主下载/缓存的 `.ttml` 文件并走同一导入流程（§2.2） |
 | `ttml_import_finished(success: bool, message: str)` | 已受理的 TTML 异步导入完成/失败信号（§2.2） |
@@ -222,6 +227,215 @@ if ttml:
 播放不受影响。不走 `MainWindow` 嵌入路径的宿主也可以直接调用模块级
 `strange_uta_game.frontend.background_throttle.set_visibility_override(visible)`：
 `False` 强制按隐藏处理，`True`/`None` 恢复自动判定（窗口最小化等自动检测仍生效）。
+
+<a id="sug-multitrack"></a>
+
+### 2.3 多编辑轴交接
+
+**适用范围**　Karaoke Studio 歌词检索页 → SUG 打轴页 → 字幕渲染页，以及宿主直接打开、追加或重新加载同一份 `.sug`。
+宿主向 SUG 传入原文和中文翻译时，直接使用 [§2.3.5](#sug-create-tracks)。
+SUG 已提供下列文件结构和内存快照。宿主侧的接入步骤见 §2.3.4。
+
+#### 2.3.1 交接入口
+
+1. 沿用 `export_to_next_requested` 和 `export_to_next_payload()`。「进入下一步」默认交接全部编辑轴，
+   每个输出独立成为字幕源。编辑焦点、眼睛开关、字号和普通文件导出的勾选范围都不参与筛选。
+2. **文件交接**沿用 `source_path`。未保存、已修改或需另存时，等待 `project_save_finished(str)`，
+   使用本次成功保存的路径读取完整工程。取消或失败则终止本次交接，保留宿主原有字幕源。
+   每个工程通过一份 `.sug` 交接全部字幕源。
+3. **内存交接**使用同一次快照里的 `payload["project"]`，从 `project.tracks` 展开，媒体路径、标签等仍取该快照。
+   文件和内存必须得到相同的来源标识、分组、主输出和时间。不要将保存前的计划套用到保存后的文件上。
+4. **兼容判断**以是否存在 `tracks` 为准。文件与内存的读取规则见下表。旧解析器遇到多轴文件时应提示升级，避免静默丢轴。
+
+| 数据来源 | 歌词和分组的读取方式 |
+|---|---|
+| 多轴文件（`0.4.0`） | 展开 `tracks`，只读取各轴内部的 `sentences` 和 `axis_groups`。主输出由 `primary_track_id` 指定 |
+| 单轴文件（`0.3.0`） | 保留顶层 `sentences` 和可选 `axis_groups`，用顶层 `track_id`、`track_name` 识别这条轴。删至一条轴再保存时仍保留该轴的 ID |
+| 缺少轴 ID 的旧文件 | 用 SUG 的 `SugProjectParser.load()` 迁移。对已有工程 ID 的文件，按工程 ID 派生稳定的主轴 ID，再按该轴 ID 和旧分组序号派生缺失的组 ID。重新保存时写入文件 |
+| SUG 内存快照 | `payload["project"].tracks` 始终有至少一条轴。`payload["track_plan"]["outputs"]` 已按交接顺序列好全部来源。兼容字段 `project.sentences`、`project.axis_groups`、`axis_plan`、`ttml` 仅描述当前编辑轴 |
+
+#### 2.3.2 数据与身份
+
+下表给出宿主需要的字段。文件中按 JSON 键读取，内存中读取同名对象属性。
+
+| 位置 | 字段 | 约定 |
+|---|---|---|
+| 工程 | `id`、`singers`、`metadata`、`global_offset_ms` | 各编辑轴共用工程、演唱者库、歌曲信息、音频和全局偏移 |
+| 工程 | `tracks`、`primary_track_id` | 有序编辑轴列表，以及负责主输出的编辑轴 ID |
+| 编辑轴 | `id`、`name`、`sentences` | 持久化 UUID、显示名、独立的完整歌词行。行和字符结构沿用现有 SUG 模型 |
+| 编辑轴 | `axis_groups` | 本轴独立的有序分组列表，缺省或空列表表示整轴输出 |
+| 分组 | `id`、`name`、`singer_ids`、`is_primary` | 持久化 UUID、组名、本组演唱者 ID 列表、本轴内的主分组标记 |
+
+- **编辑状态**　文件顶层的 `editor_state` 保存 `active_track_id`、`visible_track_ids` 和按轴 ID 索引的 `cursors`。游标值是从 0 开始的行、字、节奏点序号。宿主按输出计划取源，忽略编辑状态。
+- **空行**　行结构模板可以有空的 `characters` 和可选的 `template_start_ms`、`template_end_ms`。保留行序，空行不产生可见字幕。填写歌词后，SUG 将预留时间写入实际字符。
+- **时间**　宿主对各轴的原始时间戳应用一次工程级 `global_offset_ms`（缺省或 `None` 按 0 处理），
+  再沿用已有的软件补偿和 Nicokara 标签处理。行号对齐仅用于 SUG 预览，串烧中的各首歌曲按各自的时间戳渲染。
+- **分组**　各轴默认独立。SUG 提供「按演唱者自动拆分」和「应用分组到其他勾选轴」。
+  前者只依据各轴实际使用且启用的演唱者建组，后者复制规则并给新组分配新 ID。复制后各轴互不联动。
+  宿主只读取保存结果，不根据共享的演唱者库再次自动拆分。
+- **身份**　每个输出使用 `(project.id, track.id, group.id)`，整轴输出的第三项为 `null`。
+  改名、拖动排序、编辑歌词或修改已有组的成员时保持 ID。将其他 `.sug` 作为新轴导入或复制轴时，
+  新轴及其新分组使用新 ID，演唱者引用映射到目标工程。旧工程迁移时由 SUG 生成并持久化缺失的 ID。
+
+#### 2.3.3 从编辑轴展开为字幕源
+
+逐轴处理，先取该轴完整的 `sentences`，再在轴内应用 §2.1 的演唱者过滤。保留共用的工程信息和演唱者库。
+各轴分别计算时间锚点和注音范围，组外字符的过滤不改变保留字符的时间。
+
+| 本轴配置 | 输出结果 |
+|---|---|
+| 未配置分组 | 1 个整轴源，不过滤演唱者，名称为轴名 |
+| 配置了 N 个分组（N ≥ 1） | 每组 1 个源，名称建议为 `轴名_组名`，不再额外输出整轴 |
+| 已配置的组内 `singer_ids=[]` | 按 §2.1 展开为全部启用演唱者，仍保留该组 ID。显式名单过滤后无人匹配时不能扩大为全部 |
+
+同一演唱者可以同时进入多条轴或多个组。**全工程输出数为各轴输出数之和**，不得按演唱者、组名、文本或时间去重。
+
+**主输出**　`primary_track_id` 指定的轴中，取其 `is_primary=true` 的分组，未分组则取整轴。
+每轴的主分组只在本轴内有效，全工程只有一个主输出。首次未指定或原主轴被删除时取首轴，
+将选定 ID 持久化，后续调整轴顺序不改变主输出。组内主标记缺失时取首组，重复时取首个标记者。
+主输出排第一，其余按编辑轴顺序、轴内分组顺序排列。
+
+内存的 `track_plan` 包含 `project_id` 和有序列表 `outputs`。每项的 `track_id` 和 `group_id` 用于关联工程对象，`name` 用于显示，`is_primary` 是整个输出集的主标记。整轴项的 `group_id` 和 `singer_ids` 都为 `None`。分组项的 `singer_ids` 为实际筛选名单，空列表表示没有匹配者。读取示例使用同一次调用返回的快照。
+
+```python
+payload = sug.export_to_next_payload()
+if payload is not None:
+    project = payload["project"]
+    plan = payload["track_plan"]
+    for item in plan["outputs"]:
+        source_id = (plan["project_id"], item["track_id"], item["group_id"])
+        rows = project.track_by_id(item["track_id"]).sentences
+        singer_ids = item["singer_ids"]  # None 表示整轴，列表按 §2.1 过滤
+        primary = item["is_primary"]
+```
+
+**六源示例**　以下为字段节选，省略歌词与公共字段，短 ID 代替 UUID。A、B 引用同一批演唱者。
+
+```json
+{
+  "id": "P",
+  "primary_track_id": "A",
+  "tracks": [
+    {"id": "A", "name": "A轴", "axis_groups": [
+      {"id": "a1", "name": "主歌",  "singer_ids": ["s1"], "is_primary": true},
+      {"id": "a2", "name": "和声1", "singer_ids": ["s2"], "is_primary": false},
+      {"id": "a3", "name": "和声2", "singer_ids": ["s3"], "is_primary": false}
+    ]},
+    {"id": "B", "name": "B轴", "axis_groups": [
+      {"id": "b1", "name": "主歌",  "singer_ids": ["s1"], "is_primary": true},
+      {"id": "b2", "name": "和声1", "singer_ids": ["s2"], "is_primary": false},
+      {"id": "b3", "name": "和声2", "singer_ids": ["s3"], "is_primary": false}
+    ]}
+  ]
+}
+```
+
+正常交接得到 **1 主 + 5 副**。主字幕为 `A轴_主歌`，副字幕依次为 `A轴_和声1`、`A轴_和声2`、
+`B轴_主歌`、`B轴_和声1`、`B轴_和声2`。`(P,A,a2)` 与 `(P,B,b2)` 都使用 `s2`，但必须分别取 A、B 的歌词。
+
+#### 2.3.4 Karaoke Studio 适配与验收
+
+| 宿主位置（相对 karaoke-studio 仓库） | 适配要点 |
+|---|---|
+| `krok_helper/lyrics_search/page.py`、`krok_helper/lyrics.py` | 从同一个候选分别取得原文和中文译文，保留预览的去介绍行、逐字或逐行选项。见 §2.3.5 |
+| `krok_helper/gui_qt.py` | 保留保存后交接以及已有工程冲突时的安置选择。安置方式不改变展开数量 |
+| `krok_helper/subtitle_render/sources/sug.py`、`sources/loader.py` | 文件与内存共用展开逻辑。每个输出携带来源标识，并将工程级主输出放首位 |
+| `krok_helper/subtitle_render/frontend/main_window.py` | 新建或直接导入时安装 1 主和其余副源。「新建字幕轨道」追加时保留已有主字幕，全部展开结果作为独立副源 |
+| `krok_helper/subtitle_render/sources/sug_axes.py` 和宿主工程持久化 | 主、副槽位均保存来源路径及三项 ID，工程重开和热重载按 ID 迁移样式与本地编辑 |
+
+同一路径的一次重载应同时比较全部来源。保留匹配项，追加新增项，移除消失项前沿用宿主的本地修改冲突处理。
+不影响其他文件的字幕源。已知 ID 不匹配时不可回退到同名或相同歌手集合。只有缺少身份信息的旧记录
+才允许按原有名称、歌手集合匹配，候选不唯一时不得猜测。无有效编辑轴、来源 ID 缺失或重复等异常应报告，
+避免部分替换已打开的字幕工程。
+
+验收时至少覆盖以下场景：
+
+- 上例正常交接 6 源，作为副字幕追加得到 6 个副源。相同文件重复加载不重复追加。B 清除分组后共 4 源，A 也清除后共 2 源。
+- 给 A、B 的「和声1」设置不同样式，交换轴顺序并改名后重载，样式和本地修改仍归各自的 ID。切换编辑轴或隐藏 B 不改变结果。
+- 同一演唱者在 A、B 各有一行，原始起点分别为 1000、91000 ms。仅设置全局偏移 −80 ms，其他补偿为零时，
+  文件和内存两条路径的起点均为 920、90920 ms。
+- 旧版单轴文件分别覆盖无分组、已有分组两种情况。重复导入同一份外部 SUG 为新轴时，新旧来源互不覆盖。
+
+<a id="sug-create-tracks"></a>
+
+#### 2.3.5 宿主向 SUG 创建主轴和分轴
+
+在 Qt 主线程调用 `MainWindow.import_lyric_tracks`。宿主可以直接传歌词检索页的原文预览和译文预览，
+或传已拆好的行。每份歌词成为一条可独立编辑的轴，共用当前工程的媒体、歌曲信息和演唱者库。
+
+```python
+def imported(success, message, track_ids):
+    if not success:
+        show_error(message)
+        return
+    snapshot = sug.export_to_next_payload()
+    project = snapshot["project"]
+    added = [project.track_by_id(tid) for tid in track_ids]
+    refresh_track_list(added)
+
+# 初始化页面时连接一次。提交前可用 hasattr(sug, "import_lyric_tracks") 检测版本。
+sug.lyric_tracks_import_finished.connect(imported)
+
+# 从同一候选构造两份预览。先判断 has_translation，避免无译文时翻译预览回退到原文。
+from krok_helper.lyrics import (
+    build_lyrics_preview, LYRICS_LANGUAGE_ORIGINAL, LYRICS_LANGUAGE_TRANSLATION,
+)
+
+def preview_text(language):
+    return build_lyrics_preview(
+        candidate, preview_mode, strip_intro_lines=strip_intro_lines, language=language
+    ).text
+
+accepted = sug.import_lyric_tracks(
+    main=preview_text(LYRICS_LANGUAGE_ORIGINAL),
+    translation=preview_text(LYRICS_LANGUAGE_TRANSLATION) if candidate.has_translation else None,
+    mode="create",
+)
+if not accepted:
+    show_error(sug.last_lyric_tracks_import_error)
+```
+
+- `main` 生成主轴，`main_name` 可指定名字。`translation` 生成「中文翻译」，传 `None` 或空白字符串时略过。其他轴用 `extra_tracks={轴名: 歌词}`，按字典插入顺序追加。每次创建都分配新 ID。
+- `mode="create"` 用于未建工程或只有一条空轴的工程。已有歌词、分组或多条轴时会拒绝。成功后第一条为当前编辑轴和主输出轴。
+- `mode="append"` 给当前工程追加轴。可只传译文或其他命名轴。原主输出和已打好的轴保留，第一条新增轴进入编辑状态，同名时自动加序号。
+- `mode="replace"` 在宿主已确认覆盖时使用，整体替换当前工程的歌词轴和分组。保留工程身份、保存位置、音频和歌曲信息。若要另建作品，沿用宿主的保存后新建流程，再用 `create`。
+- `copy_translation_times=True` 按行号为中文翻译补齐缺失的行首和行尾，保留已有时间，跳过时间冲突行。来源为本次传入的主轴，单独追加译文时使用工程的主输出轴。默认各轴独立。
+- `split_by_singer=True` 为每条新增轴按实际出现的演唱者建立独立输出分组。A、B 两轴都含「主歌」「和声1」「和声2」时得到 6 个输出源。返回的 `track_ids` 仍为 2 个，输出源见 `track_plan.outputs`。
+- `switch_to_editor` 控制导入成功后是否切到打轴页，默认为 `True`。
+
+**歌词内容**可以是纯文本、逐行或逐字 LRC 等 SUG 支持的歌词文本。原文和译文各自解析，保留各自的时间。
+LRC 沿用文件导入时的软件补偿设置。多轴入口保留显式空行，只有时间标签的行可以作为待填译文的模板。
+若歌词源省略了整行，宿主可以用列表显式标出缺行位置。
+宿主知道精确行号、时间或演唱者时，推荐直接传列表。列表的每一项对应一个行号，支持纯文本字符串、`None` 空行或行字典。
+字典中的 `text` 是原样正文，`start_ms`、`end_ms` 是可选的非负整数毫秒，直接用作工程原始时间。
+`singer` 是可选的演唱者名。同名演唱者跨轴共用。
+宿主可用空行保留缺译的位置，两条轴允许长度不同。若已有原文且还要逐行填写译文，可显式传
+`translation=[None] * len(original_rows)` 并开启 `copy_translation_times` 创建带行时间的空译文轴。
+
+```python
+# 原文打好轴后单独追加译文，保留第 2 行空位。
+sug.import_lyric_tracks(
+    translation=["在风之中", None, "远远回响"],
+    mode="append",
+    copy_translation_times=True,
+)
+
+# 检索页已拆好行时，直接传原始毫秒和歌手。
+sug.import_lyric_tracks(
+    main=[
+        {"text": "風の中で", "start_ms": 0, "end_ms": 1200, "singer": "主歌"},
+        {"text": "君の声が", "start_ms": 1500, "end_ms": 2800, "singer": "和声1"},
+    ],
+    translation=["在风之中", "你的声音"],
+    extra_tracks={"读音": ["かぜのなかで", "きみのこえが"]},
+    copy_translation_times=True,
+)
+```
+
+**完成与错误处理**　返回 `False` 表示请求未受理，读取 `last_lyric_tracks_import_error` 即可取得原因。
+返回 `True` 表示已受理，待 `lyric_tracks_import_finished(bool, str, object)` 发出后再保存或交接。
+成功时第三个参数是按「主轴、中文翻译、其他轴」顺序排列的 `list[str]`，略过未传的项。失败时是空列表。
+所有轴解析完成后一起写入，可一次撤销和重做。任一轴解析失败、期间切换工程或修改歌词时整批取消，原内容保留。
 
 ## 3. 设置后端：SettingsProvider
 

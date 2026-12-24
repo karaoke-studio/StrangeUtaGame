@@ -171,6 +171,28 @@ def _anchor_part_ratio(
     return (i + sr) / n
 
 
+def _char_wipe_ratio(layout: dict, pos: int, time_ms: int) -> float:
+    """主轴与参考轴共用分段锚点、逐字多拍与线性走字规则。"""
+    window = layout["char_wipe_times"].get(pos)
+    if window is None:
+        return 0.0
+    leader = layout["seg_member_to_leader"].get(pos)
+    if leader is not None:
+        seg = layout["seg_anchor_groups"][leader]
+        ratio = _anchor_part_ratio(seg["anchors"], time_ms, seg["part_ws"])
+        covered = seg["total_ink"] * ratio - seg["ink_offsets"][pos]
+        width = layout["char_ink_widths"][pos]
+        if covered <= 0:
+            return 0.0
+        return 1.0 if width <= 0 else min(1.0, covered / width)
+    if pos in layout["char_part_anchors"]:
+        return _anchor_ratio(layout["char_part_anchors"][pos], time_ms)
+    start, end = window
+    if time_ms < start or end <= start:
+        return 0.0
+    return min(1.0, (time_ms - start) / (end - start))
+
+
 def _piecewise_wipe_ratio(
     segments: list[tuple[int, int, float, float]], current_time: int
 ) -> float:
@@ -583,6 +605,7 @@ class KaraokePreview(QWidget):
     seek_to_char_requested = pyqtSignal(int, int)  # line_idx, char_idx (click)
     seek_to_checkpoint_requested = pyqtSignal(int, int ,int)  # line_idx, char_idx, checkpoint_idx (double-click)
     char_selected = pyqtSignal(int, int)  # line_idx, char_idx
+    track_char_clicked = pyqtSignal(str, int, int)
     singer_change_requested = pyqtSignal(
         int, int, int, str
     )  # line_idx, start_char, end_char, singer_id
@@ -619,6 +642,11 @@ class KaraokePreview(QWidget):
         self._global_offset_ms = 0
         self._duration_ms = 0  # 音频总时长（用于行尾非停顿点时的wipe右边界）
         self._visible_lines = 7  # 视口内可见行数（决定行高）
+        self._reference_tracks = []
+        self._overlay_bottom = 0
+        self._reference_hits = []
+        self._reference_wipes = {}
+        self._reference_ruby = False
         # 可见行数下限：常规 3 行；双谱模式下时间轴占用翻倍，经
         # set_min_visible_lines(1) 放宽到单行（EditorInterface 协商让位时切换）
         self._min_visible_lines = 3
@@ -800,11 +828,15 @@ class KaraokePreview(QWidget):
 
     def _reset_text_metrics(self) -> None:
         """每种字体有独立的有界缓存，切换字体时整体替换，不持有控件或项目。"""
+        # 非编辑轴与注音同字号，测量、排版和点击区域随注音设置一同更新。
+        self._font_reference = self._font_ruby
+        self._fm_reference = self._fm_ruby
         self._measure_char = {
             key: lru_cache(maxsize=4096)(partial(_measure_character, font, fm))
             for key, font, fm in (
                 ("cur", self._font_current, self._fm_current),
                 ("ctx", self._font_context, self._fm_context),
+                ("ref", self._font_reference, self._fm_reference),
             )
         }
         self._measure_ruby_ink = lru_cache(maxsize=2048)(
@@ -1039,8 +1071,37 @@ class KaraokePreview(QWidget):
                 del self._sentence_cache[key]
         self.update()
 
+    def refresh_reference_tracks(self):
+        """只变更可见轴或顺序时，保留编辑轴的光标、框选和播放跟随状态。"""
+        project = self._project
+        self._reference_tracks = [
+            t for t in project.tracks if t.visible and t.id != project.active_track_id
+        ]
+        self._reference_hits.clear()
+        self._reference_wipes.clear()
+        self._char_hitboxes.clear()
+        self._checkpoint_hitboxes.clear()
+        self._row_geometries.clear()
+        self._scroll_center_line = min(self._scroll_center_line, max(0, self._preview_rows() - 1))
+        self._invalidate_all_lines()
+        self._recompute_visible_lines()
+        self._sync_scrollbar_to_scroll_center()
+        self.request_repaint()
+
     def set_project(self, project: Project):
         self._project = project
+        self._click_timer.stop()
+        self._pending_click = None
+        self._click_snapshot = None
+        self._char_hitboxes = []
+        self._checkpoint_hitboxes = []
+        self._reference_hits = []
+        self._reference_wipes = {}
+        self._last_auto_scroll_line_idx = -1
+        had_refs = bool(self._reference_tracks)
+        self._reference_tracks = [
+            t for t in getattr(project, "tracks", ()) if t.visible and t.id != project.active_track_id
+        ]
         self._scroll_center_line = 0.0
         self._sentence_cache.clear()
         self._line_versions.clear()
@@ -1058,6 +1119,8 @@ class KaraokePreview(QWidget):
         self._reset_ctrl_selection_gesture()
         self._suppress_left_release = False
         self._build_line_switch_points()
+        if self._reference_tracks or had_refs:
+            self._recompute_visible_lines()
         if project and project.sentences:
             for idx, sentence in enumerate(project.sentences):
                 if sentence.characters:
@@ -1570,8 +1633,8 @@ class KaraokePreview(QWidget):
         h = self.height()
         if h <= 0:
             return None
-        line_height = h / max(1, self._visible_lines)
-        center_y = h / 2.0
+        line_height = self._row_pitch()
+        center_y = self._row_origin()
         total = len(self._project.sentences)
         # 仅允许吸附到“当前绘制窗口内”的行：远离歌词区域（如顶部大片空白）
         # 的 Ctrl 单击/拖动不应改选区；空行也不吸附到相邻行，避免误选。
@@ -1740,8 +1803,8 @@ class KaraokePreview(QWidget):
         """
         if self.height() <= 0 or self._visible_lines <= 0:
             return self.rect()
-        line_height = self.height() / self._visible_lines
-        center_y = self.height() / 2.0
+        line_height = self._row_pitch()
+        center_y = self._row_origin()
         y_center = center_y + (line_idx - self._scroll_center_line) * line_height
         ascent = max(self._fm_current.ascent(), self._fm_context.ascent())
         descent = max(self._fm_current.descent(), self._fm_context.descent())
@@ -1755,6 +1818,9 @@ class KaraokePreview(QWidget):
         bottom = math.ceil(
             y_center + descent + self._cp_spacing + self._fm_checkpoint.height() + pad
         )
+        if self._reference_tracks:
+            top = math.floor(y_center - line_height / 2) - pad
+            bottom = math.ceil(y_center + line_height / 2) + pad
         return QRect(0, top, self.width(), max(1, bottom - top)).intersected(self.rect())
 
     def _wipe_affected_lines(
@@ -1816,6 +1882,10 @@ class KaraokePreview(QWidget):
             lo = min(prev_time, self._last_requested_time_ms, self._current_time_ms)
             hi = max(prev_time, self._last_requested_time_ms, self._current_time_ms)
         wipe_rows = self._wipe_affected_lines(lo, hi, visible_only=stable)
+        if self._reference_tracks and wipe_rows is not None:
+            for idx, spans in self._reference_wipes.items():
+                if lo is None or any(a <= hi and lo <= b for a, b in spans):
+                    wipe_rows.add(idx)
         if wipe_rows is None:
             self.update()
             return
@@ -1867,7 +1937,7 @@ class KaraokePreview(QWidget):
 
     def _on_viewport_settled(self) -> None:
         """视口稳定后：重算横向滚动条范围并预热可视窗口内的行。"""
-        if not self._project or not self._project.sentences:
+        if not self._preview_rows():
             return
         # 可视窗口测量（内部对已缓存行零成本复用）
         self._update_horizontal_scrollbar_range()
@@ -2070,26 +2140,111 @@ class KaraokePreview(QWidget):
         self._update_horizontal_scrollbar_range()
         self.update()
 
-    def _line_height_px(self) -> float:
-        """单行像素高度：当前行字体 + ruby + 节奏点标记 + 间距，乘行高系数。"""
-        total_height = (
-            self._fm_current.height()
+    def _preview_rows(self) -> int:
+        if not self._project:
+            return 0
+        count = len(self._project.sentences)
+        for track in self._reference_tracks:
+            count = max(count, len(track.sentences))
+        return count
+
+    def _reference_height(self) -> int:
+        return self._fm_reference.height() + (
+            self._fm_ruby.height() + 2 if self._reference_ruby else 0
+        )
+
+    def _editing_height(self) -> int:
+        # 多轴的行组共用一个中心距，用户也可以把上下文设得比当前行大。
+        text_height = self._fm_current.height()
+        if self._reference_tracks:
+            text_height = max(text_height, self._fm_context.height())
+        return (
+            text_height
             + self._fm_ruby.height()
             + self._ruby_spacing
             + self._cp_spacing
             + self._fm_checkpoint.height()
         )
+
+    def _line_height_px(self) -> float:
+        """单行像素高度：当前行字体 + ruby + 节奏点标记 + 间距，乘行高系数。"""
         # factor<=0 时视为极紧凑（显示最多行），避免除以零
         safe_factor = max(0.05, self._line_height_factor)
-        return total_height * safe_factor
+        if self._reference_tracks:
+            # 同行按字形紧排，行距系数只作用于相邻两组的中心距。
+            height = self._stack_height()
+            return max(height + 4, height * safe_factor)
+        return self._editing_height() * safe_factor
+
+    def _row_pitch(self) -> float:
+        if self._reference_tracks:
+            return self._line_height_px()
+        return self.height() / max(1, self._visible_lines)
+
+    def _stack_height(self) -> int:
+        return self._editing_height() + len(self._reference_tracks) * self._reference_height()
+
+    def _references_before_edit(self) -> int:
+        before = 0
+        for track in self._project.tracks:
+            if track.id == self._project.active_track_id:
+                break
+            before += int(track.visible)
+        return before
+
+    def _editing_offset(self) -> float:
+        """编辑轴中心相对整组歌词中心的位置，与标签顺序一致。"""
+        if not self._reference_tracks:
+            return 0.0
+        return (self._references_before_edit() - len(self._reference_tracks) / 2) * self._reference_height()
+
+    def editing_row_center(self, index: int) -> float:
+        return (self._row_origin() + (index - self._scroll_center_line) * self._row_pitch()
+                + self._editing_offset())
+
+    def empty_edit_height(self) -> int:
+        return max(26, self._fm_current.height() + 6)
+
+    def _row_origin(self) -> float:
+        """居中一组歌词。整组放不下时，优先保证编辑轴在浮层下方可见。"""
+        center = self.height() / 2.0
+        if not self._reference_tracks:
+            return center
+        height = self._stack_height()
+        first = center - height / 2
+        if first >= self._overlay_bottom:
+            return center
+        # 靠近窗口边缘时只移动必要的距离，保留尽量多的上下文。
+        active_top = center + self._editing_offset() - self._editing_height() / 2
+        bottom_limit = self.height() - self._editing_height() - 4
+        top_limit = max(0, min(bottom_limit, self._overlay_bottom))
+        return center + max(top_limit, min(active_top, bottom_limit)) - active_top
+
+    def _scroll_limits(self) -> tuple[float, float]:
+        """允许超高歌词组的首尾参考轴滚入视口，即使工程只有一行。"""
+        total = self._preview_rows()
+        last = float(max(0, total - 1))
+        if not total or not self._reference_tracks:
+            return 0.0, last
+        center = self._row_origin()
+        half = self._stack_height() / 2
+        pitch = self._row_pitch()
+        return (min(0.0, (center - half - self._overlay_bottom) / pitch),
+                last + max(0.0, (center + half + 4 - self.height()) / pitch))
+
+    def _scroll_step(self) -> float:
+        if self._reference_tracks and self._stack_height() + self._overlay_bottom > self.height():
+            return max(1, self.height() - self._overlay_bottom) * .7 / self._row_pitch()
+        return 1.0
 
     def _recompute_visible_lines(self) -> None:
         """按当前高度重算可见行数（行高不变，行数跟随视口）。"""
         line_h = self._line_height_px()
         h = self.height() if self.height() > 0 else 600
-        self._visible_lines = max(
-            self._min_visible_lines, min(15, int(h / line_h))
-        )
+        if self._reference_tracks:
+            self._visible_lines = max(1, min(15, round(h / line_h)))
+        else:
+            self._visible_lines = max(self._min_visible_lines, min(15, int(h / line_h)))
         self._update_scrollbar_range()
         self._mark_horizontal_layout_dirty()
         self._update_horizontal_scrollbar_range()
@@ -2273,7 +2428,7 @@ class KaraokePreview(QWidget):
 
     def wheelEvent(self, a0):
         """双指按主轴浏览歌词，鼠标用 Alt+滚轮横向浏览长行。"""
-        if not a0 or not self._project or not self._project.sentences:
+        if not a0 or not self._preview_rows():
             return
         alt = a0.modifiers() & Qt.KeyboardModifier.AltModifier
         if is_trackpad_scroll(a0):
@@ -2304,28 +2459,24 @@ class KaraokePreview(QWidget):
         self._suspend_auto_scroll()
         delta = a0.angleDelta().y()
         # 每个滚轮 notch（120 单位）滚动 1 行
-        self._scroll_center_line -= delta / 120.0
-        total = len(self._project.sentences)
-        self._scroll_center_line = max(
-            0.0, min(float(total - 1), self._scroll_center_line)
-        )
+        first, last = self._scroll_limits()
+        target = self._scroll_center_line - delta / 120.0 * self._scroll_step()
+        self._scroll_center_line = max(first, min(last, target))
         self._sync_scrollbar_to_scroll_center()
         self.update()
 
     def autoscroll_can_scroll(self) -> bool:
         """中键自动滚动协议（见 frontend/middle_autoscroll.py）：有多行可浏览。"""
-        return bool(self._project and len(self._project.sentences) > 1)
+        first, last = self._scroll_limits()
+        return last > first
 
     def autoscroll_scroll_by(self, pixels: float) -> None:
         """中键自动滚动和触控板按像素纵向浏览歌词，挂起自动跟随。"""
         if not self.autoscroll_can_scroll() or self.height() <= 0:
             return
-        line_height = self.height() / max(1, self._visible_lines)
-        total = len(self._project.sentences)
-        new_center = max(
-            0.0,
-            min(float(total - 1), self._scroll_center_line + pixels / line_height),
-        )
+        line_height = self._row_pitch()
+        first, last = self._scroll_limits()
+        new_center = max(first, min(last, self._scroll_center_line + pixels / line_height))
         if new_center == self._scroll_center_line:
             return
         self._suspend_auto_scroll()
@@ -2390,7 +2541,7 @@ class KaraokePreview(QWidget):
         bar = self._horizontal_scrollbar
         old_shift = self._horizontal_shift()
 
-        if not self._project or not self._project.sentences:
+        if not self._preview_rows():
             bar.blockSignals(True)
             bar.setRange(0, 0)
             bar.setValue(0)
@@ -2410,11 +2561,19 @@ class KaraokePreview(QWidget):
         min_x = left
         max_right = right
         effective_current = self._effective_current_line()
-        n = len(self._project.sentences)
+        n = self._preview_rows()
         half = self._visible_lines / 2 + 1
         first = max(0, int(self._scroll_center_line - half))
         last = min(n - 1, int(self._scroll_center_line + half) + 1)
         for idx in range(first, last + 1):
+            for track in self._reference_tracks:
+                if idx < len(track.sentences):
+                    layout = self._reference_layout(track, idx)
+                    width = int(layout["total_text_width"])
+                    x = self._line_start_x(width, left, right)
+                    min_x, max_right = min(min_x, x), max(max_right, x + width)
+            if idx >= len(self._project.sentences):
+                continue
             sentence = self._project.sentences[idx]
             is_current = idx == effective_current
             fm = self._fm_current if is_current else self._fm_context
@@ -2447,7 +2606,7 @@ class KaraokePreview(QWidget):
 
     def _on_scrollbar_changed(self, value: int):
         """滚动条拖动 → 更新视口中央行索引"""
-        if not self._project or not self._project.sentences:
+        if not self._preview_rows():
             return
         self._suspend_auto_scroll()
         self._scroll_center_line = value / self._SCROLL_SCALE
@@ -2462,14 +2621,20 @@ class KaraokePreview(QWidget):
           下限由全局 QSS 的 min-height 兜底。
         """
         self._scrollbar.blockSignals(True)
-        if not self._project or not self._project.sentences:
+        total = self._preview_rows()
+        if not total:
             self._scrollbar.setVisible(False)
             self._scrollbar.blockSignals(False)
             return
-        total = len(self._project.sentences)
         visible = max(1, self._visible_lines)
         self._scrollbar.setVisible(True)
-        if total <= visible:
+        first, last = self._scroll_limits()
+        if first < 0 or last > total - 1:
+            scale = self._SCROLL_SCALE
+            self._scrollbar.setRange(round(first * scale), round(last * scale))
+            self._scrollbar.setSingleStep(max(1, round(self._scroll_step() * scale)))
+            self._scrollbar.setPageStep(max(1, round(self.height() / self._row_pitch() * scale)))
+        elif total <= visible:
             # 全部可见、不可滚动：滑块填满整条
             self._scrollbar.setRange(0, 0)
             self._scrollbar.setPageStep(self._SCROLL_SCALE)
@@ -2487,7 +2652,7 @@ class KaraokePreview(QWidget):
 
     def _sync_scrollbar_to_scroll_center(self):
         """将 _scroll_center_line 同步到滚动条 value（阻断信号防循环）"""
-        if not self._project or not self._project.sentences:
+        if not self._preview_rows():
             return
         val = int(round(self._scroll_center_line * self._SCROLL_SCALE))
         val = max(self._scrollbar.minimum(), min(self._scrollbar.maximum(), val))
@@ -2515,6 +2680,14 @@ class KaraokePreview(QWidget):
         super().hideEvent(a0)
 
     def mousePressEvent(self, a0: Optional[QMouseEvent]):
+        if a0 and a0.button() == Qt.MouseButton.LeftButton:
+            for rect, tid, row, char in self._reference_hits:
+                if rect.contains(a0.position().toPoint()):
+                    self._click_timer.stop()
+                    self.track_char_clicked.emit(tid, row, char)
+                    self._suppress_left_release = True
+                    a0.accept()
+                    return
         if not a0 or not self._project or not self._project.sentences:
             return
         if a0.button() == Qt.MouseButton.MiddleButton:
@@ -2621,9 +2794,8 @@ class KaraokePreview(QWidget):
         self._focus_char_range_end = -1
         self._clear_click_snapshot()
 
-        h = self.height()
-        line_height = h / self._visible_lines
-        center_y = h / 2.0
+        line_height = self._row_pitch()
+        center_y = self._row_origin()
         clicked_line = self._scroll_center_line + (click_y - center_y) / line_height
         target_idx = int(round(clicked_line))
         total = len(self._project.sentences)
@@ -2854,9 +3026,8 @@ class KaraokePreview(QWidget):
             if nearest:
                 _, target_line_idx, target_char_idx, _ = nearest
             else:
-                h = self.height()
-                line_height = h / self._visible_lines
-                center_y = h / 2.0
+                line_height = self._row_pitch()
+                center_y = self._row_origin()
                 clicked_line = self._scroll_center_line + (click_y - center_y) / line_height
                 calc_idx = int(round(clicked_line))
                 total = len(self._project.sentences)
@@ -3178,7 +3349,7 @@ class KaraokePreview(QWidget):
         return anchor
 
     def _get_sentence_render_data(
-        self, idx: int, sentence, main_fm, font_key: str
+        self, idx: int, sentence, main_fm, font_key: str, reference=None
     ) -> dict:
         """返回逐句渲染数据。
 
@@ -3197,7 +3368,7 @@ class KaraokePreview(QWidget):
           - 全局版本号用于字体变化等全局刷新
         """
         line_version = self._line_versions.get(idx, 0)
-        cache_key = (idx, font_key)
+        cache_key = (idx, font_key if reference is None else "ref:" + reference.id)
         entry = self._sentence_cache.get(cache_key)
         if entry and entry["v"] == line_version and entry["gv"] == self._global_version:
             self._sentence_cache.move_to_end(cache_key)
@@ -3321,6 +3492,24 @@ class KaraokePreview(QWidget):
             if ch_obj.is_sentence_end:
                 end_sentence_w[ci] = main_fm.horizontalAdvance("一") // 2
 
+        # 参考轴不画节奏点，按文字本身排版。跨行走字锚点只能借本轴的相邻行。
+        if reference is not None:
+            end_sentence_w.clear()
+            if not self._reference_ruby:
+                char_widths = [advance or width for advance, width in zip(char_advances, char_widths)]
+
+        def adjacent(forward: bool):
+            if reference is None:
+                return self._adjacent_anchor(idx, forward=forward)
+            step = 1 if forward else -1
+            i = idx + step
+            while 0 <= i < len(reference.sentences):
+                stop, value = self._line_anchor(reference.sentences[i], forward=forward)
+                if stop:
+                    return value
+                i += step
+            return None
+
         # ---------- wipe 时间线（离散字符开始时间模型） ----------
         # 每个字符的 wipe 开始时间 = 该字符第一个 cp 的时间戳（global_timestamps[0]）。
         # 字符 wipe 结束时间 = 同句子内下一个有 start_ts 的字符的开始时间；
@@ -3350,7 +3539,7 @@ class KaraokePreview(QWidget):
             last_sent_start, last_sent_end = sent_ranges[-1]
             last_char = characters[last_sent_end]
             if not last_char.is_sentence_end:
-                next_ts = self._adjacent_anchor(idx, forward=True)
+                next_ts = adjacent(True)
                 if next_ts is not None:
                     fallback_sentence_end_ts = next_ts
                 else:
@@ -3398,7 +3587,7 @@ class KaraokePreview(QWidget):
                 if end_ts_nl is None:
                     continue
                 if _prev_line_last_ts is None:
-                    _prev_line_last_ts = self._adjacent_anchor(idx, forward=False)
+                    _prev_line_last_ts = adjacent(False)
                 if _prev_line_last_ts is None:
                     continue  # 上一行未完整打轴或不存在，无有效起点，不 wipe
                 start_ts_nl = _prev_line_last_ts
@@ -3506,7 +3695,7 @@ class KaraokePreview(QWidget):
                     _start_anchor: Optional[int] = None
                     if sent_start == 0:
                         if _prev_line_last_ts is None:
-                            _prev_line_last_ts = self._adjacent_anchor(idx, forward=False)
+                            _prev_line_last_ts = adjacent(False)
                         _start_anchor = _prev_line_last_ts
                     else:
                         prev_end_ts = characters[sent_start - 1].global_sentence_end_ts
@@ -3939,6 +4128,95 @@ class KaraokePreview(QWidget):
 
     # ---- 绘制 ----
 
+    def _reference_layout(self, track, idx):
+        return self._get_sentence_render_data(
+            idx, track.sentences[idx], self._fm_reference, "ref", reference=track
+        )
+
+    def _reference_positions(self, idx, top, bottom):
+        """从编辑轴向两侧排。缺行、无注音时不保留空槽，命中区不覆盖编辑轴。"""
+        split = self._references_before_edit()
+        refs = self._reference_tracks
+        fm = self._fm_reference
+        for above, tracks in ((True, reversed(refs[:split])), (False, refs[split:])):
+            for track in tracks:
+                if idx >= len(track.sentences) or not track.sentences[idx].characters:
+                    continue
+                layout = self._reference_layout(track, idx)
+                ink_top = math.floor(layout["line_ink_top"])
+                ink_bottom = math.ceil(layout["line_ink_bottom"]) + 1
+                if self._reference_ruby and (layout["char_ruby_ink"] or layout["group_ruby_ink"]):
+                    ruby_top = -fm.ascent() - 2 + layout["ruby_frame_top_off"]
+                    ink_top = min(ink_top, math.floor(ruby_top))
+                height = max(fm.height(), ink_bottom - ink_top + 2)
+                if above:
+                    base = top - 2 - ink_bottom
+                    top -= height
+                    hit_top = top
+                else:
+                    base = bottom + 2 - ink_top
+                    hit_top = bottom
+                    bottom += height
+                yield track, layout, base, hit_top, height
+
+    def _paint_references(self, painter, idx, top, bottom, current_time, colors, base_color):
+        fm = self._fm_reference
+        left = self._line_number_margin + 5
+        right = self.width() - (self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0)
+        painter.save()
+        painter.setClipRect(QRect(left, 0, max(0, right - left), self.height()),
+                            Qt.ClipOperation.IntersectClip)
+        painter.setFont(self._font_reference)
+        for track, layout, base, hit_top, ref_height in self._reference_positions(idx, top, bottom):
+            row = track.sentences[idx]
+            if layout["wipe_span"] is not None:
+                self._reference_wipes.setdefault(idx, []).append(layout["wipe_span"])
+            widths = layout["char_widths"]
+            x = self._line_start_x(int(layout["total_text_width"]), left, right)
+            x += self._horizontal_shift()
+            ink_top = base + layout["line_ink_top"]
+            ink_bottom = base + layout["line_ink_bottom"] + 1
+            for i, ch in enumerate(row.characters):
+                width = widths[i]
+                cell_x = x
+                x += width
+                if cell_x > right:
+                    break
+                if x < left and i not in layout["linked_leader_groups"]:
+                    continue
+                hit = QRect(round(cell_x), hit_top, max(1, round(width)), ref_height)
+                self._reference_hits.append((hit, track.id, idx, i))
+                draw_x = round(cell_x + (width - layout["char_advances"][i]) / 2)
+                painter.setPen(base_color)
+                if self._reference_ruby and i not in layout["linked_non_leader"]:
+                    indices = layout["linked_leader_groups"].get(i, [i])
+                    ruby = "".join(row.characters[j].ruby.text for j in indices
+                                   if row.characters[j].ruby)
+                    if ruby:
+                        painter.setFont(self._font_ruby)
+                        rx = cell_x + (sum(widths[j] for j in indices) - self._ruby_advance(ruby)) / 2
+                        painter.drawText(round(rx), base - fm.ascent() - 2, ruby)
+                        painter.setFont(self._font_reference)
+                ratio = _char_wipe_ratio(layout, i, current_time)
+                if ratio < 1:
+                    painter.drawText(draw_x, base, ch.char)
+                if ratio > 0:
+                    sid = ch.singer_id or row.singer_id
+                    if sid not in colors:
+                        owner = self._project.get_singer(sid) or self._project.get_default_singer()
+                        colors[sid] = [QColor(c) for c in owner.get_all_colors()]
+                    if ratio < 1:
+                        painter.save()
+                        x1 = draw_x + layout["char_ink_offsets"][i]
+                        painter.setClipRect(QRect(round(x1), base - fm.ascent(),
+                                                  round(layout["char_ink_widths"][i] * ratio),
+                                                  fm.height()), Qt.ClipOperation.IntersectClip)
+                    _draw_split_text(painter, draw_x, base, ch.char, colors[sid],
+                                     int(ink_top), int(ink_bottom))
+                    if ratio < 1:
+                        painter.restore()
+        painter.restore()
+
     @log_slow_method(
         "preview.paint",
         20,
@@ -3967,6 +4245,8 @@ class KaraokePreview(QWidget):
         # 清空 hitbox 缓存
         self._checkpoint_hitboxes = []
         self._char_hitboxes = []
+        self._reference_hits = []
+        self._reference_wipes = {}
 
         # 渲染时间：播放中主动拉取基于 perf_counter 外推的高精度时间，
         # 消除 QTimer 间隔 + Qt paint 调度带来的 ~16ms 抖动。
@@ -3981,7 +4261,11 @@ class KaraokePreview(QWidget):
         else:
             current_time = self._current_time_ms
 
-        if not self._project or not self._project.sentences:
+        total = self._preview_rows()
+        if not total:
+            if len(getattr(self._project, "tracks", ())) > 1:
+                painter.end()
+                return
             painter.setPen(theme.text_hint)
             painter.drawText(
                 self.rect(), Qt.AlignmentFlag.AlignCenter,
@@ -3993,9 +4277,8 @@ class KaraokePreview(QWidget):
             return
 
         w, h = self.width(), self.height()
-        total = len(self._project.sentences)
-        line_height = h / self._visible_lines
-        center_y = h / 2.0
+        line_height = self._row_pitch()
+        center_y = self._row_origin()
 
         font_current = self._font_current
         font_context = self._font_context
@@ -4055,8 +4338,28 @@ class KaraokePreview(QWidget):
             if y_center_f < -line_height or y_center_f > h + line_height:
                 continue
 
-            line = self._project.sentences[idx]
             is_current = idx == effective_current
+            if is_current:
+                base_color = theme.karaoke_text_current
+            elif idx < effective_current:
+                base_color = theme.karaoke_text_past
+            else:
+                base_color = theme.karaoke_text_future
+            if self._reference_tracks:
+                edit_center = y_center_f + self._editing_offset()
+                y_center = round(
+                    edit_center - self._editing_height() / 2
+                    + max(fm_current.ascent(), fm_context.ascent())
+                    + self._ruby_spacing + fm_ruby.height()
+                )
+                if idx >= len(self._project.sentences):
+                    half = math.ceil(self.empty_edit_height() / 2)
+                    self._paint_references(
+                        painter, idx, round(edit_center) - half, round(edit_center) + half,
+                        current_time, singer_colors, base_color,
+                    )
+                    continue
+            line = self._project.sentences[idx]
 
             # 绘制行号（左侧固定区域）
             painter.setFont(self._font_line_number)
@@ -4070,18 +4373,8 @@ class KaraokePreview(QWidget):
                 line_num_text,
             )
 
-            if is_current:
-                main_font = font_current
-                main_fm = fm_current
-                base_color = theme.karaoke_text_current
-            elif idx < effective_current:
-                main_font = font_context
-                main_fm = fm_context
-                base_color = theme.karaoke_text_past
-            else:
-                main_font = font_context
-                main_fm = fm_context
-                base_color = theme.karaoke_text_future
+            main_font = font_current if is_current else font_context
+            main_fm = fm_current if is_current else fm_context
 
             # 使用缓存的渲染数据（字符宽度/分组/wipe时间/连词信息）
             _rd = self._get_sentence_render_data(
@@ -4098,8 +4391,6 @@ class KaraokePreview(QWidget):
             _linked_leader_groups = _rd["linked_leader_groups"]
             _linked_non_leader = _rd["linked_non_leader"]
             _char_part_anchors = _rd["char_part_anchors"]
-            _seg_anchor_groups = _rd["seg_anchor_groups"]
-            _seg_member_to_leader = _rd["seg_member_to_leader"]
             _char_ruby_ink = _rd["char_ruby_ink"]
             _group_ruby_ink = _rd["group_ruby_ink"]
             # 连词框纵向几何（全行统一，见 _get_sentence_render_data）
@@ -4163,6 +4454,19 @@ class KaraokePreview(QWidget):
 
             # 行号已绘制。保留注音框、导唱符号、标记和选区的实际外沿。
             ruby_y = y_center - main_fm.ascent() - self._ruby_spacing
+            if self._reference_tracks:
+                # 上沿只有实际存在注音才让出注音框。下沿同时避开 marker 和点击热区。
+                if line.characters:
+                    ref_top = _rect_top
+                    if _char_ruby_ink or _group_ruby_ink:
+                        ref_top = min(ref_top, math.floor(ruby_y + _frame_top_off))
+                    ref_bottom = max(_rect_bottom, marker_y + self._marker_glyph_bottom + 1)
+                else:
+                    half = math.ceil(self.empty_edit_height() / 2)
+                    ref_top, ref_bottom = round(edit_center) - half, round(edit_center) + half
+                self._paint_references(
+                    painter, idx, ref_top, ref_bottom, current_time, singer_colors, base_color
+                )
             top = min(_rect_top, _line_ink_top, ruby_y + _frame_top_off)
             bottom = max(
                 _rect_top + _rect_height, _line_ink_bottom + 3,
@@ -4523,46 +4827,7 @@ class KaraokePreview(QWidget):
                 _g_alpha = guide_alpha.get(char_pos)
 
                 if char_pos in char_wipe_times:
-                    char_time, next_time = char_wipe_times[char_pos]
-
-                    # 决定 wipe ratio 来源：
-                    # 1) 合并段锚点组（多cp leader + 后随 cc=0）→ 整段 ink 合并走轴，
-                    #    各锚点段按 ruby 部件宽度推进，映射回该字符 ink 区间
-                    # 2) 字符 part 锚点（check_count>=2 且打过轴）→ 该字符 ratio
-                    # 3) 否则 → 整字线性（char_wipe_times 已按像素宽度加权分配）
-                    # 注：连词组（linked_to_next）仅影响视觉层（ruby 合并绘制），
-                    #     不改变 wipe 时间分配。
-                    _seg_leader = _seg_member_to_leader.get(char_pos)
-                    if _seg_leader is not None:
-                        _seg = _seg_anchor_groups[_seg_leader]
-                        _seg_ratio = _anchor_part_ratio(
-                            _seg["anchors"], current_time, _seg["part_ws"]
-                        )
-                        _wiped_ink = _seg["total_ink"] * _seg_ratio
-                        _local_ink = _wiped_ink - _seg["ink_offsets"][char_pos]
-                        _my_ink = _char_ink_widths[char_pos]
-                        if _local_ink <= 0:
-                            wipe_ratio = 0.0
-                        elif _my_ink <= 0 or _local_ink >= _my_ink:
-                            wipe_ratio = 1.0
-                        else:
-                            wipe_ratio = _local_ink / _my_ink
-                    elif char_pos in _char_part_anchors:
-                        wipe_ratio = _anchor_ratio(
-                            _char_part_anchors[char_pos], current_time
-                        )
-                    else:
-                        if current_time >= next_time and next_time > char_time:
-                            wipe_ratio = 1.0
-                        elif current_time >= char_time:
-                            duration = next_time - char_time
-                            wipe_ratio = (
-                                min(1.0, (current_time - char_time) / duration)
-                                if duration > 0
-                                else 0.0
-                            )
-                        else:
-                            wipe_ratio = 0.0
+                    wipe_ratio = _char_wipe_ratio(_rd, char_pos, current_time)
 
                     if wipe_ratio >= 1.0:
                         # 已唱完 → 全高亮（支持分色）

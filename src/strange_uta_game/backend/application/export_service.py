@@ -128,6 +128,8 @@ class ExportService:
         romaji_options: Optional[RomajiOptions] = None,
         kirakara_auto_pagination: bool = False,
         kirakara_page_overrides: Optional[Dict[Any, str]] = None,
+        ass_styles: Optional[Dict[str, tuple[int, str]]] = None,
+        preserve_row_end: bool = False,
     ) -> ExportResult:
         """导出项目
 
@@ -156,6 +158,10 @@ class ExportService:
         try:
             # 获取导出器
             exporter = get_exporter_by_name(format_name)
+            if ass_styles:
+                exporter.track_styles = ass_styles
+            if preserve_row_end:
+                exporter.preserve_row_end = True
 
             # 注：offset_ms 参数已弃用 —— 全局偏移由前端在导出前通过
             # Character.set_offset() 写入 global_timestamps / global_sentence_end_ts，
@@ -270,11 +276,15 @@ class ExportService:
     def prepare_group_validation(project: Project) -> tuple[Project, list[tuple[int, int]]]:
         """只检查本次实际导出的字，返回校验视图及导唱待办的原始行、字位置。
 
-        保留行号及原字符引用，以便按用户选择修正组内注音。任一组未勾选
-        演唱者时，该文件含全部歌词，故仍检查整个项目。
+        保留行号及原字符引用，以便按用户选择修正组内注音。
         """
+        from .track_output import group_singer_ids
+
         groups = project.axis_groups
-        if not groups or any(not group.singer_ids for group in groups):
+        if not groups or (
+            any(not group.singer_ids for group in groups)
+            and all(singer.enabled for singer in project.singers)
+        ):
             return project, [
                 (row, col)
                 for row, sentence in enumerate(project.sentences)
@@ -282,7 +292,7 @@ class ExportService:
                 if char.needs_guide
             ]
 
-        selected = project.assigned_axis_singer_ids()
+        selected = {sid for group in groups for sid in (group_singer_ids(project, group) or ())}
         default_id = get_default_singer_id(project)
         known = {s.id for s in project.singers}
         scope = copy(project)
@@ -301,6 +311,21 @@ class ExportService:
                         marks.append((row, col))
             scope.sentences.append(line)
         return scope, marks
+
+    @classmethod
+    def prepare_track_validation(cls, project: Project, track_ids=None):
+        """按本次选中的轴分别校验，保留每轴原始行号和可修改的字符引用。"""
+        scopes = []
+        marks = []
+        for track in project.tracks:
+            if track_ids is not None and track.id not in track_ids:
+                continue
+            name = track.name if len(project.tracks) > 1 else ""
+            view = project.for_track(track.id) if name else project
+            scope, pending = cls.prepare_group_validation(view)
+            scopes.append((name, scope))
+            marks.extend((name, row, col) for row, col in pending)
+        return scopes, marks
 
     def validate_before_export(self, project: Project) -> List[str]:
         """验证项目是否可以导出

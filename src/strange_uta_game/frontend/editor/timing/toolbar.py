@@ -64,6 +64,7 @@ class EditorToolBar(QFrame):
     singer_manager_clicked = pyqtSignal()
     auto_chorus_clicked = pyqtSignal()                  # 按符号自动识别和声
     complete_timestamp_clicked = pyqtSignal()          # 补全时间戳
+    copy_track_times_clicked = pyqtSignal()
     separate_symbol_timestamp_clicked = pyqtSignal()   # 分离符号时间戳
     adjust_raw_timestamp_clicked = pyqtSignal()          # 整体调整原始时间戳
     adjust_raw_timestamp_line_clicked = pyqtSignal()     # 按行调整原始时间戳
@@ -203,6 +204,11 @@ class EditorToolBar(QFrame):
         self.btn_timestamp.setMinimumWidth(120)
         ts_menu = RoundMenu(parent=self.btn_timestamp)
         ts_menu.addAction(self._action(FIF.DATE_TIME, lambda: tr("补全时间戳"), self.complete_timestamp_clicked))
+        self.copy_track_times_action = self._action(
+            FIF.COPY, lambda: tr("跨轴复制行时间戳…"), self.copy_track_times_clicked
+        )
+        self.copy_track_times_action.setEnabled(False)
+        ts_menu.addAction(self.copy_track_times_action)
         ts_menu.addAction(self._action(FIF.DATE_TIME, lambda: tr("分离符号时间戳"), self.separate_symbol_timestamp_clicked))
         ts_menu.addSeparator()
         ts_menu.addAction(self._action(FIF.DATE_TIME, lambda: tr("调整原始时间戳"), self.adjust_raw_timestamp_clicked))

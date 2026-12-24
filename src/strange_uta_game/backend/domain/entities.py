@@ -213,6 +213,8 @@ class AxisGroup:
     name: str = ""
     singer_ids: List[str] = field(default_factory=list)
     is_primary: bool = False
+    # 组名与成员可以修改，宿主按持久 ID 追踪字幕源。配置相等仍按原来的值语义。
+    id: str = field(default_factory=lambda: str(uuid4()), compare=False)
 
     def __post_init__(self) -> None:
         self.name = str(self.name or "").strip()
@@ -230,6 +232,7 @@ class AxisGroup:
     def to_dict(self) -> dict:
         """转换为字典（用于 .sug 序列化）。"""
         return {
+            "id": self.id,
             "name": self.name,
             "singer_ids": list(self.singer_ids),
             "is_primary": self.is_primary,
@@ -244,6 +247,7 @@ class AxisGroup:
         if not isinstance(raw_ids, list):
             raw_ids = []
         return cls(
+            id=str(data.get("id") or uuid4()),
             name=str(data.get("name", "") or ""),
             singer_ids=[str(sid) for sid in raw_ids if sid],
             is_primary=bool(data.get("is_primary", False)),
@@ -352,6 +356,9 @@ class Sentence:
     # AMLL/Apple Music 段落（Verse / Chorus / ...）；空 = 未标注。
     # 块级元数据，不是逐字演唱者分配。
     song_part: str = ""
+    # 从其他轴复制行时间时允许目标行暂时没有文字。填入歌词后转成字符时间戳。
+    template_start_ms: Optional[int] = None
+    template_end_ms: Optional[int] = None
 
     def __post_init__(self) -> None:
         if not self.id:
@@ -602,6 +609,10 @@ class Sentence:
     def shift_times(self, delta_ms: int) -> None:
         """整体平移本行时间（含副轴容器），并刷新 global/ruby。"""
         delta_ms = int(delta_ms)
+        if self.template_start_ms is not None:
+            self.template_start_ms = max(0, self.template_start_ms + delta_ms)
+        if self.template_end_ms is not None:
+            self.template_end_ms = max(0, self.template_end_ms + delta_ms)
         for char in self.characters:
             if char.timestamps:
                 char.timestamps = [
@@ -621,6 +632,7 @@ class Sentence:
 
     def clear_times(self) -> None:
         """清空本行时间（含副轴容器）。"""
+        self.template_start_ms = self.template_end_ms = None
         for char in self.characters:
             char.clear_timestamps()
         self.aux_begin = None

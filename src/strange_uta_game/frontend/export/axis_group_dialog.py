@@ -358,6 +358,7 @@ class AxisGroupDialog(QDialog):
             self._append_card(
                 group.name, set(group.singer_ids), bool(group.is_primary)
             )
+            self._cards[-1].group_id = group.id
             primary_assigned = primary_assigned or bool(group.is_primary)
         if not self._cards:
             self._append_card("", set())
@@ -437,6 +438,7 @@ class AxisGroupDialog(QDialog):
         card = _AxisGroupCard(
             self._singers, default_name, checked_ids, is_primary
         )
+        card.group_id = AxisGroup().id
         card.remove_requested.connect(self._on_remove_card)
         card.primary_toggled.connect(self._on_card_primary_toggled)
         # 行结构恒为 [卡片×N, 添加按钮, stretch]；新卡片插在按钮前 = 最右卡片位
@@ -503,6 +505,7 @@ class AxisGroupDialog(QDialog):
             singer_ids = card.checked_singer_ids()
             groups.append(
                 AxisGroup(
+                    id=card.group_id,
                     name=card.group_name(),
                     singer_ids=[
                         sid for sid, _, _ in self._singers if sid in singer_ids
