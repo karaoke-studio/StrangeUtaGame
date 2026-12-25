@@ -512,10 +512,9 @@ class Sentence:
                 if not prev.is_sentence_end:
                     prev.is_sentence_end = True
 
-        if idx > 0 and idx - 1 < len(self.characters):
-            prev = self.characters[idx - 1]
-            if prev.linked_to_next and idx - 1 >= len(self.characters) - 1:
-                prev.linked_to_next = False
+        # 删除词尾字后，前一字成为新的词尾，不与后面的词相连
+        if idx > 0 and (not char.linked_to_next or idx == len(self.characters)):
+            self.characters[idx - 1].linked_to_next = False
 
         return False
 
