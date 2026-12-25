@@ -10,7 +10,7 @@ from PyQt6.QtCore import QMimeData, Qt
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.application import CommandManager, TimingService
-from strange_uta_game.backend.domain import Character, Project, Sentence
+from strange_uta_game.backend.domain import Character, Project, Ruby, RubyPart, Sentence, Singer
 from strange_uta_game.frontend.editor import timing_interface as timing_module
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 
@@ -88,6 +88,7 @@ def test_paste_ttml_into_existing_project_does_not_insert_xml(monkeypatch) -> No
     inserted: list[str] = []
     loaded: list[str] = []
     editor = SimpleNamespace(
+        _copied_chars=None,
         _INLINE_TS_DETECT_RE=timing_module.EditorInterface._INLINE_TS_DETECT_RE,
         _file_loader=SimpleNamespace(
             can_load_from_clipboard=lambda: False,
@@ -118,6 +119,7 @@ def test_paste_prefers_private_inline_payload_over_plain_text(monkeypatch) -> No
 
     pasted: list[str] = []
     editor = SimpleNamespace(
+        _copied_chars=None,
         _paste_inline_format=lambda text: pasted.append(text),
         _file_loader=SimpleNamespace(can_load_from_clipboard=lambda: False),
         _paste_chars_at_cursor=lambda _text: None,
@@ -387,3 +389,25 @@ def test_paste_over_scattered_selection_only_removes_selected_chars(editor_clipb
     assert editor.preview.get_selected_char_ranges() == [(0, 0, 0)]
     editor._on_undo()
     assert [row.text for row in project.sentences] == ["ABC", "DEF", "GHI"]
+
+def test_copy_paste_in_place_preserves_millisecond_timestamps(editor_clipboard):
+    editor, project, _ = editor_clipboard
+    other = Singer(name="合唱")
+    project.singers.append(other)
+    first, middle, _ = project.sentences
+    middle.characters.clear()
+    ch = first.characters[1]
+    ch.singer_id = other.id
+    ch.check_count = 2
+    ch.add_timestamp(1234)
+    ch.add_timestamp(1567)
+    ch.set_ruby(Ruby(parts=[RubyPart("え"), RubyPart("い")]))
+    first.characters[-1].set_sentence_end_ts(1897)
+    before = deepcopy(project.sentences)
+
+    editor.preview.add_extended_selection_range(0, 1, 2, 0)
+    editor._on_copy_chars()
+    editor._on_paste_lyrics()
+
+    assert project.sentences == before
+    assert editor.preview.get_normalized_selection() == (2, 0, 2, 0)

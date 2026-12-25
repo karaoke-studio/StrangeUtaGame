@@ -21,6 +21,7 @@ from time import perf_counter
 from copy import deepcopy
 from pathlib import Path
 from typing import Callable, Optional, Tuple
+from uuid import uuid4
 
 from PyQt6.QtCore import QCoreApplication, QEvent, QMimeData, QRect, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent
@@ -150,6 +151,7 @@ _DISPLAY_MODE_CYCLE = {
 # 内联格式，项目内粘贴则优先根据该自定义 MIME 精确识别，避免单字等
 # 未命中启发式时把 ``[mm:ss.cc]`` 当成歌词露出来。
 _SUG_INLINE_CLIPBOARD_MIME = "application/x-strange-uta-game-inline-lyrics"
+_SUG_COPY_ID_MIME = "application/x-strange-uta-game-copy-id"
 
 
 # ──────────────────────────────────────────────
@@ -182,6 +184,7 @@ class EditorInterface(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project: Optional[Project] = None
+        self._copied_chars: Optional[tuple[bytes, list[list[Character]]]] = None
         self._store = None
         self._pending_import_ruby = None
         # 宿主导入 main 时指定本次自动注音的目标轴；只在下发调用期间有效。
@@ -1459,6 +1462,8 @@ class EditorInterface(QWidget):
         decoration = getattr(self, "_singer_decoration_dialog", None)
         if decoration is not None and project is not previous_project:
             decoration.close()
+        if previous_project is not project:
+            self._copied_chars = None
         self._project = project
         if hasattr(self, "track_bar"):
             self.track_bar.refresh()
@@ -1728,6 +1733,16 @@ class EditorInterface(QWidget):
         text = clipboard.text()
         mime = clipboard.mimeData()
 
+        # 内联时间码只精确到厘秒，项目内粘贴需要保留原始毫秒数。
+        # 仅当剪贴板仍是本项目上次复制的内容、演唱者仍在时使用原始字符。
+        if mime is not None and self._copied_chars and self._project:
+            copy_id, rows = self._copied_chars
+            if bytes(mime.data(_SUG_COPY_ID_MIME)) == copy_id:
+                singers = {s.id for s in self._project.singers}
+                if all(not c.singer_id or c.singer_id in singers for row in rows for c in row):
+                    self._paste_chars_at_cursor(deepcopy(rows))
+                    return
+
         # 本编辑器复制的字符优先读取自定义富文本载荷，不依赖 text/plain
         # 的启发式判断，因此单字时间戳也不会被当作普通歌词插入。
         if mime is not None and mime.hasFormat(_SUG_INLINE_CLIPBOARD_MIME):
@@ -1868,6 +1883,7 @@ class EditorInterface(QWidget):
             return
 
         id_to_name = {s.id: s.name for s in self._project.singers}
+        default = next((s.id for s in self._project.singers if s.is_default), "")
         offset = getattr(self._project, "global_offset_ms", 0) or 0
 
         line_texts = []
@@ -1879,7 +1895,7 @@ class EditorInterface(QWidget):
                 chars,
                 singer_id_to_name=id_to_name,
                 line_singer_id=sentence.singer_id,
-                default_singer_id=sentence.singer_id,
+                default_singer_id=default or sentence.singer_id,
                 inherited_singer_id=inherited,
                 offset_ms=offset,
             )
@@ -1892,6 +1908,13 @@ class EditorInterface(QWidget):
             mime = QMimeData()
             mime.setText(inline_text)
             mime.setData(_SUG_INLINE_CLIPBOARD_MIME, inline_text.encode("utf-8"))
+            copy_id = uuid4().bytes
+            mime.setData(_SUG_COPY_ID_MIME, copy_id)
+            snapshot = deepcopy(list(rows.values()))
+            for row in snapshot:
+                for ch in row:
+                    ch.selected_checkpoint_idx = None
+            self._copied_chars = (copy_id, snapshot)
             clipboard.setMimeData(mime)
 
         InfoBar.success(
@@ -1928,6 +1951,7 @@ class EditorInterface(QWidget):
 
         clipboard = QApplication.clipboard()
         if clipboard:
+            self._copied_chars = None
             clipboard.setText(plain_text)
 
         InfoBar.success(

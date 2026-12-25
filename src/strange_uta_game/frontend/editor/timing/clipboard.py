@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from copy import copy
 from dataclasses import dataclass
 
 from strange_uta_game.backend.application.lyric_tracks import is_blank_row
 from strange_uta_game.backend.domain import Character, Sentence
+
 
 def copy_rows(
     sentences: list[Sentence], ranges: list[tuple[int, int, int]], *, extended: bool
@@ -15,7 +17,12 @@ def copy_rows(
     if ranges and not extended:
         rows = {i: [] for i in range(ranges[0][0], ranges[-1][0] + 1)}
     for line, first, last in ranges:
-        rows.setdefault(line, []).extend(sentences[line].characters[first:last + 1])
+        segment = sentences[line].characters[first:last + 1]
+        # 仅复制选段内部的连词，末字的下一字不在选段里。
+        if segment[-1].linked_to_next:
+            segment[-1] = copy(segment[-1])
+            segment[-1].linked_to_next = False
+        rows.setdefault(line, []).extend(segment)
     return rows
 
 def _fix_line_end(chars: list[Character]) -> None:
