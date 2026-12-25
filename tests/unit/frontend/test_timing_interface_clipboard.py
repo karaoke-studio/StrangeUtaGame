@@ -393,10 +393,13 @@ def test_copy_paste_in_place_preserves_millisecond_timestamps(editor_clipboard):
 
 def test_plain_paste_and_auto_ruby_share_one_undo_step(editor_clipboard, monkeypatch):
     editor, project, clipboard = editor_clipboard
+    project.sentences[0].characters[0].linked_to_next = True
     before = deepcopy(project.sentences)
 
     def analyze(worker, tooltip, cleanup, finished, error, **kwargs):
         result = deepcopy(project)
+        result.sentences[1].characters[0].linked_to_next = True
+        result.sentences[1].characters[1].linked_to_next = False
         result.sentences[1].characters[0].set_ruby(Ruby(parts=[RubyPart("つき")]))
         finished(result)
 
@@ -406,17 +409,19 @@ def test_plain_paste_and_auto_ruby_share_one_undo_step(editor_clipboard, monkeyp
     monkeypatch.setattr(import_module("strange_uta_game.__version__"), "VARIANT", "noWinIME")
     monkeypatch.setattr(editor, "_start_ruby_task", analyze)
     editor.preview.set_focus_position(0, 0)
-    clipboard.setText("星\n月")
+    clipboard.setText("星\n月光")
     editor._on_paste_lyrics()
-    assert [row.text for row in project.sentences] == ["A星", "月BC", "DEF", "GHI"]
-    assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
+    assert [row.text for row in project.sentences] == ["A星", "月光BC", "DEF", "GHI"]
+    assert [w.text for w in project.sentences[0].words] == ["A星"]
+    assert [w.text for w in project.sentences[1].words] == ["月光B", "C"]
+    assert editor.preview.get_normalized_selection() == (1, 1, 1, 1)
     assert project.sentences[1].characters[0].ruby.parts[0].text == "つき"
     after = deepcopy(project.sentences)
     editor._on_undo()
     assert project.sentences == before
     editor._on_redo()
     assert project.sentences == after
-    assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
+    assert editor.preview.get_normalized_selection() == (1, 1, 1, 1)
 
 def test_paste_before_uses_clicked_character_inside_selection(editor_clipboard, monkeypatch):
     from qfluentwidgets import RoundMenu

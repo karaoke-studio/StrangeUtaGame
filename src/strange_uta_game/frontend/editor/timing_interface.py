@@ -11317,6 +11317,11 @@ class EditorInterface(QWidget):
                         and command_manager.get_last_redone_command() is not paste_command):
                     _cleanup()
                     return
+                # 选段内部由注音分析分词，只有末字与后文的连接由粘贴位置决定。
+                line, last = paste_command.redo_position or undo_pos
+                after_sentences[line].characters[last].linked_to_next = (
+                    self._project.sentences[line].characters[last].linked_to_next
+                )
                 paste_command.replace_result(after_sentences)
             elif command_manager is not None:
                 command = SentenceSnapshotCommand(

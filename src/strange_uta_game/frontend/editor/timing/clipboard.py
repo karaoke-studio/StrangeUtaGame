@@ -25,6 +25,13 @@ def copy_rows(
         rows.setdefault(line, []).extend(segment)
     return rows
 
+def prepare_cut(chars: list[Character], first: int, last: int) -> None:
+    """删掉一段后，只有原本属于同一词的前后两字才继续相连。"""
+    if first > 0 and chars[first - 1].linked_to_next:
+        chars[first - 1].linked_to_next = last + 1 < len(chars) and all(
+            ch.linked_to_next for ch in chars[first:last + 1]
+        )
+
 def _fix_line_end(chars: list[Character]) -> None:
     for ch in chars:
         ch.is_line_end = False
@@ -47,6 +54,7 @@ class PasteTarget:
         # 避免把被替换字上的停顿点转给选区外的字。
         for line, first, last in reversed(self.other_ranges):
             chars = sentences[line].characters
+            prepare_cut(chars, first, last)
             del chars[first:last + 1]
             if not chars:
                 del sentences[line]
@@ -62,6 +70,12 @@ class PasteTarget:
             if i == 0:
                 chars = prefix + chars
             if i == len(rows) - 1:
+                # 左侧连词由前一个字保留。右侧沿用原来紧挨后文的字的标记：
+                # 插入时是插入点前的字，替换时是选区末字。
+                if row and suffix:
+                    chars[-1].linked_to_next = (
+                        self.stop > 0 and original[-1].characters[self.stop - 1].linked_to_next
+                    )
                 chars.extend(suffix)
             _fix_line_end(chars)
 
