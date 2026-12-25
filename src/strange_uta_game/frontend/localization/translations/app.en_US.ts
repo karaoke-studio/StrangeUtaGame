@@ -6758,6 +6758,11 @@ Never — disable auto-scroll</translation>
         <translation>Forward</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1919" />
+        <source>剪切字符</source>
+        <translation>Cut characters</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1365" />
         <source>加节奏点</source>
         <translation>+CP</translation>
@@ -6846,16 +6851,6 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4929" />
         <source>处理 {positions} 处，新增 {chars} 个字符，替换 {replaced} 处已有导唱，清理 {todos} 个待办，跳过 {skipped} 处。</source>
         <translation>Processed {positions} positions, added {chars} characters, replaced {replaced} existing guides, cleared {todos} pending markers, and skipped {skipped}.</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1951" />
-        <source>复制字符</source>
-        <translation>Copy character</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2010" />
-        <source>复制纯文本</source>
-        <translation>Copy plain text</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10004" />
@@ -8154,6 +8149,11 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="162" />
         <source>删除选中行注音</source>
         <translation>Delete ruby of selected line</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="132" />
+        <source>剪切</source>
+        <translation>Cut</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="264" />
@@ -10034,6 +10034,11 @@ Reverse tail marker: {t:.3f}s</translation>
         <translation>Delete this line</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3344" />
+        <source>剪切</source>
+        <translation>Cut</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3160" />
         <source>合并上一行</source>
         <translation>Merge with previous line</translation>
@@ -10049,6 +10054,11 @@ Reverse tail marker: {t:.3f}s</translation>
         <translation>Insert blank line before</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3353" />
+        <source>在此前粘贴</source>
+        <translation>Paste before this character</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3144" />
         <source>在此后插入空格</source>
         <translation>Insert space after</translation>
@@ -10062,6 +10072,11 @@ Reverse tail marker: {t:.3f}s</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3206" />
         <source>增加节奏点</source>
         <translation>Add checkpoint</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3347" />
+        <source>复制</source>
+        <translation>Copy</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3209" />
@@ -10096,6 +10111,11 @@ Reverse tail marker: {t:.3f}s</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="4591" />
         <source>混合</source>
         <translation>Mixed</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3350" />
+        <source>粘贴</source>
+        <translation>Paste</translation>
     </message>
 </context>
 <context>
@@ -12964,6 +12984,16 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>Forward jump [timing only]</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="328" />
+        <source>剪切</source>
+        <translation>Cut</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="394" />
+        <source>剪切选中的歌词，保留注音和时间戳</source>
+        <translation>Cut the selected lyrics, keeping ruby and timestamps</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="326" />
         <source>加载歌词</source>
         <translation>Load lyrics</translation>
@@ -13401,11 +13431,6 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>New project</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="395" />
-        <source>无歌词时粘贴整批歌词文本；已有歌词时在光标处插入（复制的字符或纯文本）</source>
-        <translation>If no lyrics exist, paste the entire batch; if lyrics exist, insert at cursor (copied characters or plain text)</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="301" />
         <source>时间戳+步长</source>
         <translation>Timestamp +step</translation>
@@ -13624,6 +13649,11 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="495" />
         <source>迷你浮窗</source>
         <translation>Mini popup</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="397" />
+        <source>选中多个字时替换选区，选中一个字时粘贴到字后。无歌词时导入整段歌词</source>
+        <translation>Replace a selection of multiple characters or paste after a single character. If there are no lyrics, import the entire text.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="494" />
