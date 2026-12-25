@@ -901,7 +901,7 @@ def test_context_menu_delete_char_emits_extended_ranges(qapp, monkeypatch):
         _select_char0_and_2(preview)
         rect = _rect(preview, 0, 2)
         preview._show_context_menu(QPoint(10, 10), rect.center().x(), rect.center().y())
-        factory.menus[0].actions[0].trigger()
+        next(a for a in factory.menus[0].actions if a.text() == "\u5220\u9664\u5b57\u7b26").trigger()
         assert emitted == [[(0, 0, 0), (0, 2, 2)]]
     finally:
         preview.close()

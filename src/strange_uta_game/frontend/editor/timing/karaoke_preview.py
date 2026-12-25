@@ -689,6 +689,9 @@ class KaraokePreview(QWidget):
     singer_change_requested = pyqtSignal(
         int, int, int, str
     )  # line_idx, start_char, end_char, singer_id
+    copy_requested = pyqtSignal()
+    paste_requested = pyqtSignal()
+    paste_before_requested = pyqtSignal(int, int)
     delete_chars_requested = pyqtSignal(int, int, int)
     delete_chars_multi_requested = pyqtSignal(int, int, int, int)  # start_line, start_char, end_line, end_char
     singer_change_multi_requested = pyqtSignal(int, int, int, int, str)  # start_line, start_char, end_line, end_char, singer_id
@@ -3337,6 +3340,19 @@ class KaraokePreview(QWidget):
         ext_scope = extended and in_selection
 
         menu = RoundMenu(parent=self)
+
+        copy_action = Action(self.tr("复制"), menu)
+        copy_action.triggered.connect(self.copy_requested)
+        menu.addAction(copy_action)
+        paste_action = Action(self.tr("粘贴"), menu)
+        paste_action.triggered.connect(self.paste_requested)
+        menu.addAction(paste_action)
+        paste_before_action = Action(self.tr("在此前粘贴"), menu)
+        paste_before_action.triggered.connect(
+            lambda checked=False: self.paste_before_requested.emit(target_line_idx, target_char_idx)
+        )
+        menu.addAction(paste_before_action)
+        menu.addSeparator()
 
         if ext_scope:
             delete_action = Action(self.tr("删除字符"), menu)

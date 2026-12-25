@@ -647,6 +647,11 @@ class EditorInterface(QWidget):
         self.preview.seek_to_char_requested.connect(self._on_seek_to_char)
         self.preview.seek_to_checkpoint_requested.connect(self._on_seek_to_checkpoint)
         self.preview.singer_change_requested.connect(self._on_singer_change_selection)
+        self.preview.copy_requested.connect(self._on_copy_chars)
+        self.preview.paste_requested.connect(self._on_paste_lyrics)
+        self.preview.paste_before_requested.connect(
+            lambda line, index: self._on_paste_lyrics(before=(line, index))
+        )
         self.preview.delete_chars_requested.connect(self._on_delete_chars_requested)
         self.preview.delete_chars_multi_requested.connect(self._on_delete_chars_multi_requested)
         self.preview.singer_change_multi_requested.connect(self._on_singer_change_multi_requested)
@@ -1717,12 +1722,12 @@ class EditorInterface(QWidget):
         r"\[>[^\]]*\]|\{[^{}]+\|\||\[T\]|\[\d+:\d{2}\.\d{2}\].\["
     )
 
-    def _on_paste_lyrics(self):
+    def _on_paste_lyrics(self, *, before: tuple[int, int] | None = None):
         """从剪贴板粘贴（Ctrl+V）。
 
         - 内联格式（含 [>...] 停顿点 token 或 {原文||} 注音块）：调用 _paste_inline_format。
         - 空项目 / 无歌词行：整批加载歌词文本。
-        - 已有歌词：在当前光标处插入（富信息 or 纯文本）。
+        - 已有歌词：替换多字选区或插到单字后。右键指定位置时插在该字前。
         """
         from PyQt6.QtWidgets import QApplication
 
@@ -1740,7 +1745,7 @@ class EditorInterface(QWidget):
             if bytes(mime.data(_SUG_COPY_ID_MIME)) == copy_id:
                 singers = {s.id for s in self._project.singers}
                 if all(not c.singer_id or c.singer_id in singers for row in rows for c in row):
-                    self._paste_chars_at_cursor(deepcopy(rows))
+                    self._paste_chars_at_cursor(deepcopy(rows), before=before)
                     return
 
         # 本编辑器复制的字符优先读取自定义富文本载荷，不依赖 text/plain
@@ -1750,7 +1755,7 @@ class EditorInterface(QWidget):
                 "utf-8", errors="replace"
             )
             if inline_text:
-                self._paste_inline_format(inline_text)
+                self._paste_inline_format(inline_text, before=before)
                 return
 
         # TTML/AMLL：整批歌词，绝不能当普通字符把 XML 插进当前行。
@@ -1780,7 +1785,7 @@ class EditorInterface(QWidget):
 
         # 内联时间戳格式（来自全文本编辑器的复制内容）
         if text and self._INLINE_TS_DETECT_RE.search(text):
-            self._paste_inline_format(text)
+            self._paste_inline_format(text, before=before)
             return
 
         # 空项目 / 无歌词：整批加载
@@ -1791,9 +1796,11 @@ class EditorInterface(QWidget):
             return
 
         # 已有歌词：在光标处插入
-        self._paste_chars_at_cursor(text)
+        self._paste_chars_at_cursor(text, before=before)
 
-    def _paste_inline_format(self, text: str) -> None:
+    def _paste_inline_format(
+        self, text: str, *, before: tuple[int, int] | None = None
+    ) -> None:
         """解析全文本编辑器的内联格式，保留时间戳、注音、演唱者及连词。"""
         if not self._project or self._reject_during_ruby_analysis():
             return
@@ -1826,7 +1833,7 @@ class EditorInterface(QWidget):
             )
             parsed_lines.append(chars)
 
-        self._paste_chars_at_cursor(parsed_lines)
+        self._paste_chars_at_cursor(parsed_lines, before=before)
 
     def _resolve_copy_ranges(self) -> list[tuple[int, int, int]]:
         """优先使用预览的有序选区，没有选区时复制当前字。"""

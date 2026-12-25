@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from PyQt6.QtCore import QMimeData, Qt
+from PyQt6.QtCore import QMimeData, QPoint, Qt
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.application import CommandManager, TimingService
@@ -120,7 +120,7 @@ def test_paste_prefers_private_inline_payload_over_plain_text(monkeypatch) -> No
     pasted: list[str] = []
     editor = SimpleNamespace(
         _copied_chars=None,
-        _paste_inline_format=lambda text: pasted.append(text),
+        _paste_inline_format=lambda text, **kwargs: pasted.append(text),
         _file_loader=SimpleNamespace(can_load_from_clipboard=lambda: False),
         _paste_chars_at_cursor=lambda _text: None,
     )
@@ -438,3 +438,23 @@ def test_plain_paste_and_auto_ruby_share_one_undo_step(editor_clipboard, monkeyp
     editor._on_redo()
     assert project.sentences == after
     assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
+
+def test_paste_before_uses_clicked_character_inside_selection(editor_clipboard, monkeypatch):
+    from qfluentwidgets import RoundMenu
+
+    editor, project, clipboard = editor_clipboard
+    view = editor.preview
+    view.select_all_lyrics()
+    view.grab()
+    point = next(rect.center() for rect, line, char in view._char_hitboxes if (line, char) == (1, 0))
+    clipboard.setText("[T]星")
+
+    def choose_paste_before(menu, pos):
+        next(action for action in menu.menuActions() if action.text() == "在此前粘贴").trigger()
+
+    monkeypatch.setattr(RoundMenu, "exec", choose_paste_before)
+    view._show_context_menu(QPoint(), point.x(), point.y())
+    assert [row.text for row in project.sentences] == ["ABC", "星DEF", "GHI"]
+    assert view.get_normalized_selection() == (1, 0, 1, 0)
+    editor._on_undo()
+    assert project.sentences[1].text == "DEF"
