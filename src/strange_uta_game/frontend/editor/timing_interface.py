@@ -568,6 +568,7 @@ class EditorInterface(QWidget):
         self.toolbar.modify_char_clicked.connect(self._on_modify_char)
         self.toolbar.undo_clicked.connect(self._on_undo)
         self.toolbar.redo_clicked.connect(self._on_redo)
+        self.toolbar.cut_clicked.connect(self._on_cut_chars)
         self.toolbar.copy_clicked.connect(self._on_copy_chars)
         self.toolbar.paste_clicked.connect(self._on_paste_lyrics)
         self.toolbar.insert_guide_clicked.connect(self._on_insert_guide)
@@ -647,6 +648,7 @@ class EditorInterface(QWidget):
         self.preview.seek_to_char_requested.connect(self._on_seek_to_char)
         self.preview.seek_to_checkpoint_requested.connect(self._on_seek_to_checkpoint)
         self.preview.singer_change_requested.connect(self._on_singer_change_selection)
+        self.preview.cut_requested.connect(self._on_cut_chars)
         self.preview.copy_requested.connect(self._on_copy_chars)
         self.preview.paste_requested.connect(self._on_paste_lyrics)
         self.preview.paste_before_requested.connect(
@@ -1867,28 +1869,18 @@ class EditorInterface(QWidget):
                 self.preview._current_char_idx = sel[1]
         self._update_line_info()
 
-    def _on_copy_chars(self):
-        """复制选中字符（Ctrl+C）。
-
-        系统剪贴板的普通文本采用全文本编辑器内联格式；同一内容也写入
-        SUG 自定义 MIME，确保 Ctrl+V 时可被精确识别并无损还原。
-        跨行复制时各行用 \\n 分隔，保留行边界信息。
-        """
-        from PyQt6.QtWidgets import QApplication
+    def _copy_chars_to_clipboard(self, ranges: list[tuple[int, int, int]]) -> int:
+        """写入内联文本和项目内复制标识，返回复制的字符数。"""
         from strange_uta_game.backend.infrastructure.parsers.annotated_text import (
             sentence_to_timed_line,
         )
 
-        if not self._project:
-            return
-
+        clipboard = QApplication.clipboard()
+        if not clipboard or not ranges:
+            return 0
         rows = copy_rows(
-            self._project.sentences, self._resolve_copy_ranges(),
-            extended=self.preview.is_extended_selection(),
+            self._project.sentences, ranges, extended=self.preview.is_extended_selection(),
         )
-        if not rows:
-            return
-
         id_to_name = {s.id: s.name for s in self._project.singers}
         default = next((s.id for s in self._project.singers if s.is_default), "")
         offset = getattr(self._project, "global_offset_ms", 0) or 0
@@ -1910,20 +1902,45 @@ class EditorInterface(QWidget):
             total_chars += len(chars)
         inline_text = "\n".join(line_texts)
 
-        clipboard = QApplication.clipboard()
-        if clipboard:
-            mime = QMimeData()
-            mime.setText(inline_text)
-            mime.setData(_SUG_INLINE_CLIPBOARD_MIME, inline_text.encode("utf-8"))
-            copy_id = uuid4().bytes
-            mime.setData(_SUG_COPY_ID_MIME, copy_id)
-            snapshot = deepcopy(list(rows.values()))
-            for row in snapshot:
-                for ch in row:
-                    ch.selected_checkpoint_idx = None
-            self._copied_chars = (copy_id, snapshot)
-            clipboard.setMimeData(mime)
+        mime = QMimeData()
+        mime.setText(inline_text)
+        mime.setData(_SUG_INLINE_CLIPBOARD_MIME, inline_text.encode("utf-8"))
+        copy_id = uuid4().bytes
+        mime.setData(_SUG_COPY_ID_MIME, copy_id)
+        snapshot = deepcopy(list(rows.values()))
+        for row in snapshot:
+            for ch in row:
+                ch.selected_checkpoint_idx = None
+        clipboard.setMimeData(mime)
+        # QClipboard.setMimeData 没有返回值。写入失败时不能继续剪切。
+        current = clipboard.mimeData()
+        if current is None or bytes(current.data(_SUG_COPY_ID_MIME)) != copy_id:
+            return 0
+        self._copied_chars = (copy_id, snapshot)
+        return total_chars
 
+    def _on_cut_chars(self):
+        if not self._project or self._reject_during_ruby_analysis():
+            return
+        ranges = self._resolve_copy_ranges()
+        if not self._copy_chars_to_clipboard(ranges):
+            return
+
+        def _mutate():
+            # 与 Delete 一样逐段删除，保留未选中的换行。
+            for line, first, last in reversed(ranges):
+                self._delete_char_range(line, first, last + 1)
+            line, first, _ = ranges[0]
+            return line, max(0, first - 1), 0, "lyrics"
+
+        self._execute_structural_edit(_tr("剪切字符"), _mutate)
+
+    def _on_copy_chars(self):
+        if not self._project:
+            return
+        total_chars = self._copy_chars_to_clipboard(self._resolve_copy_ranges())
+        if not total_chars:
+            return
         InfoBar.success(
             title=self.tr("已复制"),
             content=self.tr("已复制 {n} 个字符").format(n=total_chars),
@@ -9467,6 +9484,11 @@ class EditorInterface(QWidget):
                 return
             elif key == Qt.Key.Key_S:
                 self._on_save()
+                a0.accept()
+                return
+            elif key == Qt.Key.Key_X:
+                if not a0.isAutoRepeat():
+                    self._on_cut_chars()
                 a0.accept()
                 return
             elif key == Qt.Key.Key_V:

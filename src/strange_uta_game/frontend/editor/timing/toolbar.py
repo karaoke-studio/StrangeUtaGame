@@ -40,6 +40,7 @@ class EditorToolBar(QFrame):
     load_lyrics_clicked = pyqtSignal()
     undo_clicked = pyqtSignal()
     redo_clicked = pyqtSignal()
+    cut_clicked = pyqtSignal()
     copy_clicked = pyqtSignal()
     paste_clicked = pyqtSignal()
     bulk_change_clicked = pyqtSignal()
@@ -126,9 +127,10 @@ class EditorToolBar(QFrame):
         edit_menu.addAction(self._action(FIF.EDIT, lambda: tr("批量变更"), self.bulk_change_clicked))
         edit_menu.addAction(self._action(FIF.EDIT, lambda: tr("修改选中行"), self.modify_line_clicked))
         edit_menu.addSeparator()
-        # 第二栏：撤销 / 重做 / 复制 / 粘贴（固定快捷键，设置页只读）
+        # 第二栏：撤销 / 重做 / 剪切 / 复制 / 粘贴（固定快捷键，设置页只读）
         edit_menu.addAction(self._action(FIF.CANCEL, lambda: tr("撤销"), self.undo_clicked))
         edit_menu.addAction(self._action(FIF.SYNC, lambda: tr("重做"), self.redo_clicked))
+        edit_menu.addAction(self._action(FIF.CUT, lambda: tr("剪切"), self.cut_clicked))
         edit_menu.addAction(self._action(FIF.COPY, lambda: tr("复制"), self.copy_clicked))
         edit_menu.addAction(self._action(FIF.PASTE, lambda: tr("粘贴"), self.paste_clicked))
         edit_menu.addSeparator()

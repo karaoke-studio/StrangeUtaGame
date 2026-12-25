@@ -689,6 +689,7 @@ class KaraokePreview(QWidget):
     singer_change_requested = pyqtSignal(
         int, int, int, str
     )  # line_idx, start_char, end_char, singer_id
+    cut_requested = pyqtSignal()
     copy_requested = pyqtSignal()
     paste_requested = pyqtSignal()
     paste_before_requested = pyqtSignal(int, int)
@@ -3341,6 +3342,9 @@ class KaraokePreview(QWidget):
 
         menu = RoundMenu(parent=self)
 
+        cut_action = Action(self.tr("剪切"), menu)
+        cut_action.triggered.connect(self.cut_requested)
+        menu.addAction(cut_action)
         copy_action = Action(self.tr("复制"), menu)
         copy_action.triggered.connect(self.copy_requested)
         menu.addAction(copy_action)

@@ -5,7 +5,6 @@ from types import MethodType, SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-
 from PyQt6.QtCore import QMimeData, QPoint, Qt
 from PyQt6.QtWidgets import QApplication
 
@@ -134,18 +133,14 @@ def test_paste_prefers_private_inline_payload_over_plain_text(monkeypatch) -> No
 
 
 def _bind_copy_helpers(editor):
-    """把真实实例方法绑定到 SimpleNamespace 替身上（_resolve_copy_ranges
-    被 _on_copy_chars / _on_copy_plain_text 以 self.xxx 调用）。"""
-    editor._resolve_copy_ranges = MethodType(
-        EditorInterface._resolve_copy_ranges, editor
-    )
+    for name in ("_resolve_copy_ranges", "_copy_chars_to_clipboard"):
+        setattr(editor, name, MethodType(getattr(EditorInterface, name), editor))
     return editor
 
-
-def _plain_copy_editor(sentences, ranges, extended=False):
+def _plain_copy_editor(sentences, ranges):
     preview = SimpleNamespace(
         get_selected_char_ranges=lambda: ranges,
-        is_extended_selection=lambda: extended,
+        is_extended_selection=lambda: False,
         _current_char_idx=0,
     )
     return _bind_copy_helpers(
@@ -238,24 +233,6 @@ def test_copy_plain_text_multi_line_selection_joins_newline(monkeypatch) -> None
     assert clipboard.text() == "甲乙\n丙丁"
 
 
-def test_scattered_copy_groups_by_line_and_keeps_selection(monkeypatch) -> None:
-    clipboard = _Clipboard()
-    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: clipboard))
-    monkeypatch.setattr(timing_module.InfoBar, "success", lambda **_kwargs: None)
-    sentences = [
-        Sentence("s", characters=[Character(char=c) for c in text])
-        for text in ("春夏秋", "空", "日月")
-    ]
-    editor = _plain_copy_editor(
-        sentences, [(0, 0, 0), (0, 2, 2), (2, 1, 1)], extended=True
-    )
-
-    EditorInterface._on_copy_chars(editor)
-    assert clipboard.text() == "[T]春[T]秋\n[T]月"
-
-    EditorInterface._on_copy_plain_text(editor)
-    assert clipboard.text() == "春秋\n月"
-
 def test_copy_plain_text_replaces_stale_rich_mime(monkeypatch) -> None:
     """纯文本复制整体替换剪贴板，先前富复制的自定义 MIME 一并清除。
 
@@ -287,10 +264,10 @@ def test_copy_plain_text_replaces_stale_rich_mime(monkeypatch) -> None:
 
 
 class _CopyKeyEvent:
-    """Ctrl(+Shift)+C 按键事件替身（分发层测试用）。"""
+    """剪贴板快捷键的按键事件替身。"""
 
-    def __init__(self, *, shift: bool):
-        self._key = Qt.Key.Key_C
+    def __init__(self, *, shift: bool, key=Qt.Key.Key_C):
+        self._key = key
         self._modifiers = Qt.KeyboardModifier.ControlModifier | (
             Qt.KeyboardModifier.ShiftModifier if shift
             else Qt.KeyboardModifier.NoModifier
@@ -381,6 +358,8 @@ def test_paste_over_scattered_selection_only_removes_selected_chars(editor_clipb
     editor, project, clipboard = editor_clipboard
     for line, index in [(2, 1), (0, 2), (0, 0)]:
         editor.preview.toggle_extended_selection_char(line, index)
+    editor._on_copy_chars()
+    assert clipboard.text() == "[T]A[T]C[>T]\n[T]H"
     editor._on_copy_plain_text()
     assert clipboard.text() == "AC\nH"
     clipboard.setText("[T]星")
@@ -445,6 +424,7 @@ def test_paste_before_uses_clicked_character_inside_selection(editor_clipboard, 
     editor, project, clipboard = editor_clipboard
     view = editor.preview
     view.select_all_lyrics()
+    view.resize(900, 500)
     view.grab()
     point = next(rect.center() for rect, line, char in view._char_hitboxes if (line, char) == (1, 0))
     clipboard.setText("[T]星")
@@ -458,3 +438,19 @@ def test_paste_before_uses_clicked_character_inside_selection(editor_clipboard, 
     assert view.get_normalized_selection() == (1, 0, 1, 0)
     editor._on_undo()
     assert project.sentences[1].text == "DEF"
+
+def test_cut_then_paste_returns_to_previous_character(editor_clipboard):
+    editor, project, clipboard = editor_clipboard
+    editor.preview.add_extended_selection_range(0, 1, 0, 2)
+    event = _CopyKeyEvent(shift=False, key=Qt.Key.Key_X)
+    editor._keyPressEvent_impl(event)
+
+    assert event.accepted
+    assert project.sentences[0].text == "A"
+    assert editor.preview.get_normalized_selection() == (0, 0, 0, 0)
+    editor._on_undo()
+    assert project.sentences[0].text == "ABC"
+    editor._on_redo()
+    editor._on_paste_lyrics()
+    assert project.sentences[0].text == "ABC"
+    assert editor.preview.get_normalized_selection() == (0, 2, 0, 2)

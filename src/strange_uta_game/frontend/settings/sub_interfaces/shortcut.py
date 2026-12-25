@@ -157,9 +157,10 @@ class ShortcutSubInterface(SubSettingInterface):
         ("redo", FIF.SYNC, "重做", "重做操作", "CTRL+Y:short,CTRL+SHIFT+Z:short", "CTRL+Y:short,CTRL+SHIFT+Z:short", "both", None, None, True),
         ("select_all", FIF.CHECKBOX, "全选", "选择全部歌词", "CTRL+A:short", "CTRL+A:short", "both", None, None, True),
         ("save", FIF.SAVE, "保存", "保存项目", "CTRL+S:short", "CTRL+S:short", "both", None, None, True),
+        ("cut_chars", FIF.CUT, "剪切", "剪切选中的歌词，保留注音和时间戳", "CTRL+X:short", "CTRL+X:short", "both", None, None, True),
         ("copy_chars", FIF.COPY, "复制字符", "复制选中字符的完整信息", "CTRL+C:short", "CTRL+C:short", "both", None, None, True),
         ("copy_plain_text", FIF.DOCUMENT, "复制纯文本", "复制选中字符的正文文本（不含注音、节奏点、时间码），可粘贴到任何位置", "CTRL+SHIFT+C:short", "CTRL+SHIFT+C:short", "both", None, None, True),
-        ("paste_lyrics", FIF.PASTE, "粘贴", "无歌词时粘贴整批歌词文本；已有歌词时在光标处插入（复制的字符或纯文本）", "CTRL+V:short", "CTRL+V:short", "both", None, None, True),
+        ("paste_lyrics", FIF.PASTE, "粘贴", "选中多个字时替换选区，选中一个字时粘贴到字后。无歌词时导入整段歌词", "CTRL+V:short", "CTRL+V:short", "both", None, None, True),
         ("insert_line_break", FIF.RETURN, "插入换行", "在光标处插入换行", "Enter:short", "Enter:short", "both", None, None, True),
         ("merge_line_up", FIF.RETURN, "合并上一行", "将当前行合并到上一行末尾", "Shift+Enter:short", "Shift+Enter:short", "both", None, None, True),
         ("delete_char", FIF.DELETE, "删除字符", "删除选中内容或当前字符", "Delete:short", "Delete:short", "both", None, None, True),
@@ -326,7 +327,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("删除所有时间戳"); tr("删除所有时间戳（保留行首）"); tr("删除所选范围时间戳")
         tr("自动生成间奏指引")
         tr("新建项目"); tr("加载项目"); tr("项目另存为"); tr("加载音频"); tr("加载歌词"); tr("多项目拼接")
-        tr("撤销"); tr("重做"); tr("保存"); tr("复制字符"); tr("复制纯文本")
+        tr("撤销"); tr("重做"); tr("保存"); tr("剪切"); tr("复制字符"); tr("复制纯文本")
         tr("粘贴"); tr("插入换行"); tr("合并上一行"); tr("删除字符")
         tr("全选")
         # content
@@ -392,9 +393,10 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("为中文歌词自动添加拼音注音"); tr("为韩文歌词按设置风格标注片假名/平假名/罗马音注音")
         tr("撤销操作"); tr("重做操作"); tr("保存项目")
         tr("选择全部歌词")
+        tr("剪切选中的歌词，保留注音和时间戳")
         tr("复制选中字符的完整信息")
         tr("复制选中字符的正文文本（不含注音、节奏点、时间码），可粘贴到任何位置")
-        tr("无歌词时粘贴整批歌词文本；已有歌词时在光标处插入（复制的字符或纯文本）")
+        tr("选中多个字时替换选区，选中一个字时粘贴到字后。无歌词时导入整段歌词")
         tr("在光标处插入换行"); tr("将当前行合并到上一行末尾")
         tr("删除选中内容或当前字符")
         tr("锁定播放起点")
@@ -614,7 +616,7 @@ class ShortcutSubInterface(SubSettingInterface):
                     # Ctrl+A 为固定「全选」：短按与长按都保留给全选，
                     # 不允许其它动作占用（运行时 Ctrl+A 优先于映射表）。
                     other_pairs = [("CTRL+A", "short"), ("CTRL+A", "long")]
-                elif action_key in ("tag_now", "redo"):
+                elif action_key in ("tag_now", "redo", "cut_chars"):
                     # 按下即执行，短按和长按都不能再分配给其他操作。
                     expanded = []
                     for k, _ in other_pairs:
@@ -658,7 +660,7 @@ class ShortcutSubInterface(SubSettingInterface):
                     ):
                         continue
                     # 重做是固定功能。旧配置只列出 Ctrl+Y，不能用它隐藏第二个键。
-                    if key == "redo":
+                    if key in ("redo", "cut_chars"):
                         value = default
                     else:
                         value = s.get(f"shortcuts.{mode}.{key}", default)
