@@ -381,8 +381,8 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
 
 ## ⌨️ 键位说明 / Hotkeys
 
-> ✅ 以下为打轴模式的默认键位，可在 **设置 → 快捷键** 中重新映射（**全选 Ctrl+A**、撤销/重做、复制/粘贴、保存等固定快捷键除外）。
-> *These are the default Timing Mode bindings. Remap them under <b>Settings → Hotkeys</b> (except fixed shortcuts such as <b>Select all Ctrl+A</b>, undo/redo, copy/paste and save).*
+> ✅ 以下为打轴模式的默认键位，可在 **设置 → 快捷键** 中重新映射（**全选 Ctrl+A**、撤销/重做、剪切/复制/粘贴、保存等固定快捷键除外）。
+> *These are the default Timing Mode bindings. Remap them under <b>Settings → Hotkeys</b> (except fixed shortcuts such as <b>Select all Ctrl+A</b>, undo/redo, cut/copy/paste and save).*
 
 <div align="center">
 
@@ -553,9 +553,19 @@ The packaged executable will appear in `dist/StrangeUtaGame/`.
   <td>固定键位，不可修改</td>
 </tr>
 <tr>
-  <td>复制字 / 粘贴歌词 · Copy / Paste</td>
-  <td align="center"><kbd>Ctrl</kbd>+<kbd>C</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>V</kbd></td>
-  <td>—</td>
+  <td>剪切 / 复制 · Cut / Copy</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>X</kbd> &nbsp; <kbd>Ctrl</kbd>+<kbd>C</kbd></td>
+  <td>按歌词顺序取出全部选段，保留注音和时间戳。macOS 用 <kbd>⌘X</kbd> / <kbd>⌘C</kbd></td>
+</tr>
+<tr>
+  <td>复制纯文本 · Copy plain text</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd></td>
+  <td>只复制歌词正文。macOS 用 <kbd>⇧⌘C</kbd></td>
+</tr>
+<tr>
+  <td>粘贴 · Paste</td>
+  <td align="center"><kbd>Ctrl</kbd>+<kbd>V</kbd></td>
+  <td>选中多个字时替换选区，只选一个字时插到字后。要粘到行首，右键首字选「在此前粘贴」。macOS 用 <kbd>⌘V</kbd></td>
 </tr>
 
 <tr>
