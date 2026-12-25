@@ -54,16 +54,25 @@ class SRTExporter(FilteredProjectExporter):
             else:
                 start_ms = 0
 
-            # 结束时间：下一行的开始时间；末行用音频时长收尾（未知则退回
+            # 无时间戳的空行表示分段，优先保留本行句尾；带时间戳的空行仍可作边界。
+            next_idx = i + 1
+            while next_idx < len(sentences):
+                candidate = sentences[next_idx]
+                if candidate.text.strip() or candidate.has_timetags:
+                    break
+                next_idx += 1
+            use_release = self.preserve_row_end or next_idx > i + 1
+            release = self._find_sentence_end_ts(sentence) if use_release else None
+
+            # 没有可用句尾时取下一行的开始时间；末行用音频时长收尾（未知则退回
             # 当前行 + 5 秒）。仅当自然 End 不产生正时长（对唱行乱序，下一行
             # 先于本行开始）时才抬到最小显示时长——沿用下一行 Start 会导出
             # 05:00 --> 04:00 的负时长非法 SRT，但无条件下限会把正常短间隔
             # 歌词的 End 抬过下一行 Start，制造大面积重叠字幕。
-            release = self._find_sentence_end_ts(sentence) if self.preserve_row_end else None
             if release is not None and release > start_ms:
                 end_ms = release
-            elif i + 1 < len(sentences):
-                next_sentence = sentences[i + 1]
+            elif next_idx < len(sentences):
+                next_sentence = sentences[next_idx]
                 if next_sentence.has_timetags:
                     end_ms = (next_sentence.global_timing_start_ms or 0)
                 else:

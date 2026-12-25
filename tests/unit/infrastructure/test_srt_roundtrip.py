@@ -76,6 +76,30 @@ def _import_srt(content: str) -> Project:
 
 
 class TestSRTRoundtrip:
+    def test_blank_line_preserves_previous_release(self):
+        project = _make_project()
+        project.insert_blank_line(0)
+
+        srt = _export_srt(project)
+
+        assert "00:00:01,000 --> 00:00:02,500" in srt
+        assert srt.count("-->") == 3
+
+    def test_blank_lines_without_release_use_next_start_or_audio_end(self):
+        project = _make_project()
+        project.audio_duration_ms = 50000
+        for sentence in (project.sentences[0], project.sentences[-1]):
+            sentence.characters[-1].is_sentence_end = False
+            sentence.characters[-1].sentence_end_ts = None
+        project.insert_blank_line(0)
+        project.insert_blank_line(1)
+        project.insert_blank_line(len(project.sentences) - 1)
+
+        srt = _export_srt(project)
+
+        assert "00:00:01,000 --> 00:00:27,840" in srt
+        assert "00:00:43,000 --> 00:00:50,000" in srt
+
     def test_line_texts_and_bounds_preserved(self):
         """行文本 / 行首 ts / 行末停顿点 ts 与导出的 Start/End 一致。"""
         project = _make_project()
