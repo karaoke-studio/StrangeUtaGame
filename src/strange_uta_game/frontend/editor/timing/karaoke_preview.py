@@ -17,7 +17,8 @@ import sys
 import time
 from typing import Optional
 
-from PyQt6.QtCore import QRect, Qt, QTimer, pyqtSignal
+from PyQt6 import sip
+from PyQt6.QtCore import QEvent, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -29,6 +30,7 @@ from PyQt6.QtGui import (
     QPen,
     QRegion,
     QWheelEvent,
+    QWindow,
 )
 
 from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
@@ -49,6 +51,7 @@ from strange_uta_game.frontend.perf_log import (
     perf_enabled,
 )
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import can_animate
 
 
 # ──────────────────────────────────────────────
@@ -708,6 +711,13 @@ class KaraokePreview(QWidget):
         # set_min_visible_lines(1) 放宽到单行（EditorInterface 协商让位时切换）
         self._min_visible_lines = 3
         self._scroll_center_line: float = 0.0  # 视口中央对应的行索引
+        self._scroll_goal = 0.0
+        self._scroll_velocity = 0.0  # 行/秒
+        self._scroll_last_tick: float | None = None
+        self._scroll_window: QWindow | None = None
+        self._scroll_timer = QTimer(self)
+        self._scroll_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._scroll_timer.timeout.connect(self._advance_scroll)
         self._checkpoint_hitboxes: list = []  # [(QRect, line_idx, char_idx, cp_idx)]
         self._char_hitboxes: list = []  # [(QRect, line_idx, char_idx)]
         self._row_geometries: dict[int, _RowGeometry] = {}
@@ -857,6 +867,7 @@ class KaraokePreview(QWidget):
         # 右侧纵向滚动条，用于快速浏览整个歌词预览
         self._scrollbar = _PreviewScrollBar(Qt.Orientation.Vertical, self)
         self._scrollbar.setVisible(False)
+        self._scrollbar.sliderPressed.connect(self._take_over_scroll)
         self._scrollbar.valueChanged.connect(self._on_scrollbar_changed)
         self._scrollbar.setSingleStep(self._SCROLL_SCALE)      # 点击箭头 = 1行
         self._scrollbar.setPageStep(self._SCROLL_SCALE * 5)     # 点击轨道 = 5行
@@ -1040,7 +1051,9 @@ class KaraokePreview(QWidget):
         self._line_switch_points_dirty = True
 
     def character_global_rect(self, line_idx: int, char_idx: int) -> QRect | None:
-        """Return a rendered character hitbox in global screen coordinates."""
+        """F2 注音窗锚定在滚动结束时的字符位置。"""
+        if self.finish_scroll():
+            self.repaint()
         for rect, hit_line, hit_char in self._char_hitboxes:
             if hit_line == line_idx and hit_char == char_idx:
                 return QRect(self.mapToGlobal(rect.topLeft()), rect.size())
@@ -1114,7 +1127,8 @@ class KaraokePreview(QWidget):
         """恢复自动滚动：将视口同步到当前播放行（不改变编辑光标）。"""
         self._auto_scroll_suspended = False
         self._mark_horizontal_layout_dirty()
-        self._scroll_to_line(self._last_auto_scroll_line_idx)
+        if self._last_auto_scroll_line_idx >= 0:
+            self._scroll_to_line(self._last_auto_scroll_line_idx, animate=True)
         self.update()
 
     def set_duration(self, duration_ms: int):
@@ -1139,7 +1153,7 @@ class KaraokePreview(QWidget):
         self._char_hitboxes.clear()
         self._checkpoint_hitboxes.clear()
         self._row_geometries.clear()
-        self._scroll_center_line = min(self._scroll_center_line, max(0, self._preview_rows() - 1))
+        self._scroll_to_line(min(self._scroll_target_line, max(0, self._preview_rows() - 1)))
         self._invalidate_all_lines()
         self._recompute_visible_lines()
         self._sync_scrollbar_to_scroll_center()
@@ -1159,6 +1173,7 @@ class KaraokePreview(QWidget):
         self._reference_tracks = [
             t for t in getattr(project, "tracks", ()) if t.visible and t.id != project.active_track_id
         ]
+        self._stop_scroll()
         self._scroll_center_line = 0.0
         self._sentence_cache.clear()
         self._line_versions.clear()
@@ -1203,7 +1218,7 @@ class KaraokePreview(QWidget):
         new_line = float(line_idx)
         # 快路径：视口已居中且行/字符均未变化时仅刷新 focus 域
         # （行号对行号、字符号对字符号，此前曾错位比较导致 focus 行域残留旧值）
-        if (new_line == self._scroll_center_line
+        if (new_line == self._scroll_target_line
                 and line_idx == self._current_line_idx
                 and char_idx == self._current_char_idx):
             self._focus_line_idx = line_idx
@@ -1258,22 +1273,9 @@ class KaraokePreview(QWidget):
         self.request_repaint()
 
     def scroll_current_line_to_center(self):
-        """将当前行滚动到视口中央。
-
-        幂等保护：若目标 line_idx 已是当前 scroll_center_line，
-        避免短暂跳变导致空白行。
-
-        点击/双击处理窗口内（_suppress_click_recenter）按用户设置跳过居中：
-        编辑光标仍移动，仅视口不滚动。键盘导航/打轴推进/播放自动滚动不经此抑制。
-        """
-        if self._suppress_click_recenter:
-            return
-        new_line = float(self._current_line_idx)
-        if new_line == self._scroll_center_line:
-            return
-        self._scroll_center_line = new_line
-        self._sync_scrollbar_to_scroll_center()
-        self.request_repaint()
+        """点击时按用户设置决定是否居中，键盘导航和打轴不受影响。"""
+        if not self._suppress_click_recenter:
+            self._scroll_to_line(self._current_line_idx, animate=True)
 
     def is_multi_line_selection(self) -> bool:
         """原始单段选区是否跨行（扩展选区返回 False，见 is_extended_selection）。"""
@@ -1790,19 +1792,103 @@ class KaraokePreview(QWidget):
             self.toggle_extended_selection_char(anchor[0], anchor[1])
         self.update()
 
-    def _scroll_to_line(self, line_idx: int):
-        """纯视觉滚动：将指定行移到视口中央，不改变 _current_line_idx（编辑光标）。
+    @property
+    def _scroll_target_line(self) -> float:
+        """自动居中的目标行。手动滚动时，目标就是当前画面的位置。"""
+        return self._scroll_goal if self._scroll_timer.isActive() else self._scroll_center_line
 
-        用于自动滚动，与编辑光标完全解耦。
-        """
-        if line_idx < 0:
+    def _start_scroll(self) -> None:
+        if sys.platform == "darwin":
+            self._scroll_window = self.window().windowHandle()
+        if self._scroll_window is None:
+            self._scroll_timer.start(16)
             return
-        new_line = float(line_idx)
-        if new_line == self._scroll_center_line:
-            return
-        self._scroll_center_line = new_line
+
+        # macOS 跟随屏幕刷新。窗口 100 ms 没有刷新时才由定时器推进。
+        self._scroll_window.installEventFilter(self)
+        self._scroll_timer.start(100)
+        self._scroll_window.requestUpdate()
+
+    def eventFilter(self, obj, event):
+        if obj is self._scroll_window and event.type() == QEvent.Type.UpdateRequest:
+            obj.requestUpdate()
+            self._scroll_timer.start()
+            self._advance_scroll()
+        return super().eventFilter(obj, event)
+
+    def _stop_scroll(self) -> None:
+        self._scroll_timer.stop()
+        if self._scroll_window is not None:
+            if not sip.isdeleted(self._scroll_window):
+                self._scroll_window.removeEventFilter(self)
+            self._scroll_window = None
+        self._scroll_velocity = 0.0
+        self._scroll_last_tick = None
+
+    def finish_scroll(self) -> bool:
+        """立即滚到目标行。返回是否提前结束了动画。"""
+        if not self._scroll_timer.isActive():
+            return False
+        self._stop_scroll()
+        self._set_scroll_center(self._scroll_goal)
+        return True
+
+    def _take_over_scroll(self) -> None:
+        """拖动滚动条或拖选到边缘时，从当前画面接管。"""
+        self._stop_scroll()
+        self._suspend_auto_scroll()
+        self.update()
+
+    def _set_scroll_center(self, center: float) -> None:
+        self._scroll_center_line = center
         self._sync_scrollbar_to_scroll_center()
-        self.request_repaint()
+        self.update()
+
+    def _scroll_to_line(self, line_idx: float, *, animate: bool = False) -> None:
+        """只移动视口。连续换行从当前画面接着滚，重复居中保留原进度。"""
+        target = float(line_idx)
+        if animate and target == self._scroll_target_line:
+            return
+
+        start = self._scroll_center_line
+        if (
+            not animate
+            or start == target
+            or abs(target - start) * self._row_pitch() > self.height()
+            or not can_animate(self)
+        ):
+            self._stop_scroll()
+            self._set_scroll_center(target)
+            return
+
+        # 连续换行只改目标，保留上一帧的速度和计时。
+        self._scroll_goal = target
+        if not self._scroll_timer.isActive():
+            self._start_scroll()
+        self._mark_horizontal_layout_dirty()
+        self.update()
+
+    def _advance_scroll(self) -> None:
+        now = time.perf_counter()
+        # 首帧走约 1.6% 的距离，常用行高下移动 1～2 像素，排除按键处理耗时。
+        if self._scroll_last_tick is None:
+            dt = 0.010
+        else:
+            # 界面卡顿时顺延滚动，避免恢复后一次跳过几帧。
+            dt = min(now - self._scroll_last_tick, 1 / 30)
+        self._scroll_last_tick = now
+
+        # 临界阻尼的解析解。由静止启动时，约 200 ms 走完九成。
+        omega = 19.0
+        offset = self._scroll_center_line - self._scroll_goal
+        slope = self._scroll_velocity + omega * offset
+        decay = math.exp(-omega * dt)
+        offset = (offset + slope * dt) * decay
+        self._scroll_velocity = (self._scroll_velocity - omega * slope * dt) * decay
+        if abs(offset) * self._row_pitch() < 0.5:
+            self.finish_scroll()
+        else:
+            self._set_scroll_center(self._scroll_goal + offset)
 
     def _find_line_for_time(self, time_ms: int) -> Optional[int]:
         """查找当前时间对应的歌词行索引（使用快照索引，O(log n)判断）。
@@ -1850,7 +1936,7 @@ class KaraokePreview(QWidget):
                     self._mark_horizontal_layout_dirty()
                     self.auto_scroll_line_changed.emit()
                     if not self._auto_scroll_suspended:
-                        self._scroll_to_line(target_line_idx)
+                        self._scroll_to_line(target_line_idx, animate=True)
         # 先确定播放行，避免跳转后还在预热旧位置。
         if self._is_playing:
             self._warm_nearby_cache(budget=2)
@@ -1878,8 +1964,7 @@ class KaraokePreview(QWidget):
         if self.height() <= 0 or self._visible_lines <= 0:
             return self.rect()
         line_height = self._row_pitch()
-        center_y = self._row_origin()
-        y_center = center_y + (line_idx - self._scroll_center_line) * line_height
+        y_center = self._row_origin() + self._row_offset_px(line_idx, line_height)
         ascent = max(self._fm_current.ascent(), self._fm_context.ascent())
         descent = max(self._fm_current.descent(), self._fm_context.descent())
         ruby_height = self._fm_ruby.height()
@@ -2017,11 +2102,7 @@ class KaraokePreview(QWidget):
         self._update_horizontal_scrollbar_range()
         if not self.isVisible():
             return
-        n = len(self._project.sentences)
-        half = self._visible_lines / 2 + 1
-        first = max(0, int(self._scroll_center_line - half))
-        last = min(n - 1, int(self._scroll_center_line + half) + 1)
-        for idx in range(first, last + 1):
+        for idx in self._target_rows(len(self._project.sentences)):
             sentence = self._project.sentences[idx]
             if not sentence.characters:
                 continue
@@ -2272,9 +2353,13 @@ class KaraokePreview(QWidget):
             return 0.0
         return (self._references_before_edit() - len(self._reference_tracks) / 2) * self._reference_height()
 
-    def editing_row_center(self, index: int) -> float:
-        return (self._row_origin() + (index - self._scroll_center_line) * self._row_pitch()
-                + self._editing_offset())
+    def _row_offset_px(self, index: int, pitch: float) -> int:
+        # 每行的位置和视口位移分别取整，每帧所有行平移相同的像素数。
+        return round(index * pitch) - round(self._scroll_center_line * pitch)
+
+    def editing_row_center(self, index: int) -> int:
+        origin = round(self._row_origin() + self._editing_offset())
+        return origin + self._row_offset_px(index, self._row_pitch())
 
     def empty_edit_height(self) -> int:
         return max(26, self._fm_current.height() + 6)
@@ -2534,10 +2619,8 @@ class KaraokePreview(QWidget):
         delta = a0.angleDelta().y()
         # 每个滚轮 notch（120 单位）滚动 1 行
         first, last = self._scroll_limits()
-        target = self._scroll_center_line - delta / 120.0 * self._scroll_step()
-        self._scroll_center_line = max(first, min(last, target))
-        self._sync_scrollbar_to_scroll_center()
-        self.update()
+        target = self._scroll_target_line - delta / 120.0 * self._scroll_step()
+        self._scroll_to_line(max(first, min(last, target)))
 
     def autoscroll_can_scroll(self) -> bool:
         """中键自动滚动协议（见 frontend/middle_autoscroll.py）：有多行可浏览。"""
@@ -2551,12 +2634,10 @@ class KaraokePreview(QWidget):
         line_height = self._row_pitch()
         first, last = self._scroll_limits()
         new_center = max(first, min(last, self._scroll_center_line + pixels / line_height))
-        if new_center == self._scroll_center_line:
+        if new_center == self._scroll_center_line == self._scroll_target_line:
             return
         self._suspend_auto_scroll()
-        self._scroll_center_line = new_center
-        self._sync_scrollbar_to_scroll_center()
-        self.update()
+        self._scroll_to_line(new_center)
 
     def _on_horizontal_scrollbar_changed(self, _value: int):
         self.update()
@@ -2604,14 +2685,18 @@ class KaraokePreview(QWidget):
             self._HORIZONTAL_SCROLLBAR_HEIGHT,
         )
 
-    def _update_horizontal_scrollbar_range(self) -> None:
-        """Show the bottom scrollbar iff any currently rendered line overflows.
+    def _target_rows(self, count: int) -> range:
+        """横向滚动范围和预热按目标行所在的一屏计算，跳过中途经过的行。"""
+        center = self._scroll_target_line
+        half = self._visible_lines / 2 + 1
+        first = max(0, int(center - half))
+        last = min(count - 1, int(center + half) + 1)
+        return range(first, last + 1)
 
-        只测量可视窗口内的行（滚动到宽行时由 paint 的滚动中心变化检测补算），
-        避免旧实现对全部行调用 _get_sentence_render_data 的全曲同步扫描。
-        """
+    def _update_horizontal_scrollbar_range(self) -> None:
+        """目标视口中有超宽行时显示横向滚动条。"""
         self._horizontal_layout_dirty = False
-        self._viewport_calc_center = self._scroll_center_line
+        self._viewport_calc_center = self._scroll_target_line
         bar = self._horizontal_scrollbar
         old_shift = self._horizontal_shift()
 
@@ -2635,11 +2720,7 @@ class KaraokePreview(QWidget):
         min_x = left
         max_right = right
         effective_current = self._effective_current_line()
-        n = self._preview_rows()
-        half = self._visible_lines / 2 + 1
-        first = max(0, int(self._scroll_center_line - half))
-        last = min(n - 1, int(self._scroll_center_line + half) + 1)
-        for idx in range(first, last + 1):
+        for idx in self._target_rows(self._preview_rows()):
             for track in self._reference_tracks:
                 if idx < len(track.sentences):
                     layout = self._reference_layout(track, idx)
@@ -2683,8 +2764,7 @@ class KaraokePreview(QWidget):
         if not self._preview_rows():
             return
         self._suspend_auto_scroll()
-        self._scroll_center_line = value / self._SCROLL_SCALE
-        self.update()
+        self._scroll_to_line(value / self._SCROLL_SCALE)
 
     def _update_scrollbar_range(self):
         """根据当前句子总数刷新滚动条的 range / pageStep。
@@ -2746,7 +2826,8 @@ class KaraokePreview(QWidget):
         super().focusOutEvent(a0)
 
     def hideEvent(self, a0=None):
-        """隐藏时取消未完成的 Ctrl 手势。"""
+        """隐藏时结束滚动，取消未完成的 Ctrl 手势。"""
+        self.finish_scroll()
         if self._ctrl_sel_active:
             self._reset_ctrl_selection_gesture()
             self._drag_scroll_timer.stop()
@@ -2950,6 +3031,7 @@ class KaraokePreview(QWidget):
         if new_dir != self._drag_scroll_direction:
             self._drag_scroll_direction = new_dir
             if new_dir != 0:
+                self._take_over_scroll()
                 self._drag_scroll_timer.start()
             else:
                 self._drag_scroll_timer.stop()
@@ -2973,9 +3055,7 @@ class KaraokePreview(QWidget):
         total = len(self._project.sentences) - 1 if self._project and self._project.sentences else 0
         new_center = max(0, min(float(total), new_center))
         if new_center != self._scroll_center_line:
-            self._scroll_center_line = new_center
-            self._sync_scrollbar_to_scroll_center()
-            self.update()
+            self._scroll_to_line(new_center)
 
     def mouseReleaseEvent(self, a0: Optional[QMouseEvent]):
         """鼠标释放 → 结束划词，或触发单击"""
@@ -4308,7 +4388,7 @@ class KaraokePreview(QWidget):
     def paintEvent(self, a0: Optional[QPaintEvent]):
         if self._horizontal_layout_dirty:
             self._update_horizontal_scrollbar_range()
-        elif self._viewport_calc_center != self._scroll_center_line:
+        elif self._viewport_calc_center != self._scroll_target_line:
             # 滚动中心变化：防抖，停稳后重算范围 + 预热新可视窗口
             self._viewport_settle_timer.start()
 
@@ -4405,14 +4485,21 @@ class KaraokePreview(QWidget):
         # 隐藏高亮时仍保留跨字符选区。
         show_selection = not self._hide_hitbox_highlights or _draw_focus_selection
 
-        for idx in range(first_visible, last_visible + 1):
-            # 行中心 y 坐标
-            y_center_f = center_y + (idx - self._scroll_center_line) * line_height
-            y_center = int(round(y_center_f))
+        # 先取整再平移，避免奇数高度时 round(x.5) 随奇偶上下跳动。
+        baseline = round(center_y)
+        if self._reference_tracks:
+            edit_origin = center_y + self._editing_offset()
+            baseline = round(
+                edit_origin - self._editing_height() / 2
+                + max(fm_current.ascent(), fm_context.ascent())
+                + self._ruby_spacing + fm_ruby.height()
+            )
 
-            # 跳过完全不可见的行
-            if y_center_f < -line_height or y_center_f > h + line_height:
+        for idx in range(first_visible, last_visible + 1):
+            offset_y = self._row_offset_px(idx, line_height)
+            if not -line_height <= center_y + offset_y <= h + line_height:
                 continue
+            y_center = baseline + offset_y
 
             is_current = idx == effective_current
             if is_current:
@@ -4422,16 +4509,11 @@ class KaraokePreview(QWidget):
             else:
                 base_color = theme.karaoke_text_future
             if self._reference_tracks:
-                edit_center = y_center_f + self._editing_offset()
-                y_center = round(
-                    edit_center - self._editing_height() / 2
-                    + max(fm_current.ascent(), fm_context.ascent())
-                    + self._ruby_spacing + fm_ruby.height()
-                )
+                edit_center = round(edit_origin) + offset_y
                 if idx >= len(self._project.sentences):
                     half = math.ceil(self.empty_edit_height() / 2)
                     self._paint_references(
-                        painter, idx, round(edit_center) - half, round(edit_center) + half,
+                        painter, idx, edit_center - half, edit_center + half,
                         current_time, singer_colors, base_color,
                     )
                     continue
@@ -4509,7 +4591,7 @@ class KaraokePreview(QWidget):
             # 行高 clamp（极紧凑布局时不溢出本行）
             if _rect_height > int(line_height):
                 _rect_height = int(line_height)
-                _rect_top = int(round(y_center_f - _rect_height / 2))
+                _rect_top = round(center_y - _rect_height / 2) + offset_y
 
             # 粉色高亮、指示线和走字指引都跟随选中的节奏点，与哪一行放大无关。
             timing_char = self._timing_char_in_line(line)
@@ -4540,7 +4622,7 @@ class KaraokePreview(QWidget):
                     ref_bottom = max(_rect_bottom, marker_y + self._marker_glyph_bottom + 1)
                 else:
                     half = math.ceil(self.empty_edit_height() / 2)
-                    ref_top, ref_bottom = round(edit_center) - half, round(edit_center) + half
+                    ref_top, ref_bottom = edit_center - half, edit_center + half
                 self._paint_references(
                     painter, idx, ref_top, ref_bottom, current_time, singer_colors, base_color
                 )

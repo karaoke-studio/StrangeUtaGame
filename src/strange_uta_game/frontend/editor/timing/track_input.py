@@ -77,7 +77,7 @@ class TrackLineInput(QLineEdit):
             index = self._target[3]
         else:
             index = min(
-                max(0, round(view._scroll_center_line)),
+                max(0, round(view._scroll_target_line)),
                 max(0, view._preview_rows() - 1),
             )
             if index < len(p.sentences) and not is_blank_row(p.sentences[index]):
@@ -98,15 +98,21 @@ class TrackLineInput(QLineEdit):
             self.hide()
             return
         self.setGeometry(
-            (view.width() - width) // 2, round(center - height / 2), width, height
+            (view.width() - width) // 2, center - height // 2, width, height
         )
         if self.isHidden():
             self.show()
             self.editor.track_bar.raise_()
 
+    def focusInEvent(self, event):
+        self.view.finish_scroll()
+        super().focusInEvent(event)
+
     def begin(self, index=None):
         if index is not None:
             self.view._scroll_to_line(index)
+        else:
+            self.view.finish_scroll()
         self.sync()
         if self.isHidden() or not self._valid_target():
             return False

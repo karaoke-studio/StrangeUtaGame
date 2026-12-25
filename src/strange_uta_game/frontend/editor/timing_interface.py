@@ -1520,6 +1520,8 @@ class EditorInterface(QWidget):
             self._clear_audio_state()
         if len(project.tracks) > 1 or project.active_track.cursor != (0, 0, 0):
             self._refresh_track_view(follow=False, restore=True)
+        else:
+            self.preview._scroll_to_line(self._current_line_idx)
 
     def has_pending_track_edits(self):
         return self.track_input.has_draft() or (
@@ -1532,7 +1534,7 @@ class EditorInterface(QWidget):
         if not project:
             return
         preview = self.preview
-        center = preview._scroll_center_line
+        center = preview._scroll_target_line
         self.track_bar.refresh()
         self.timeline.clear_tag_selection()
         self._adjust_ts_selected_ranges = []
