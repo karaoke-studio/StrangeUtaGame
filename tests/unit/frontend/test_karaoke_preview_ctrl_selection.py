@@ -7,7 +7,7 @@ Semantics under test:
 - a set that equals a normal contiguous range collapses back to the legacy state;
 - supported batch operations work on all ranges;
 - single-char/line-scoped operations exit the extended selection, keep the last
-  selected char, and continue with one InfoBar (copy/paste stay single-InfoBar).
+  selected char, and continue with one InfoBar.
 """
 
 from __future__ import annotations
@@ -1127,8 +1127,7 @@ def test_unicode_selection_actions(qapp, mode):
         _patch_structural_edit(editor)
         ranges = EditorInterface._collect_selected_char_ranges(editor)
         assert ranges == preview.get_selected_char_ranges()
-        if mode != "scattered":
-            assert EditorInterface._resolve_copy_ranges(editor) == ranges
+        assert EditorInterface._resolve_copy_ranges(editor) == ranges
         EditorInterface._clear_all_checkpoints(editor)
         for i, ch in enumerate(chars):
             assert ch.check_count == (0 if i in selected else 1)

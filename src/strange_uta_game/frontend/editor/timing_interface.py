@@ -117,6 +117,7 @@ from .timing import (
     TransportBar,
     _SentenceSnapshotCommand,
 )
+from .timing.clipboard import copy_rows
 from .timing.file_loader import classify_supported_file
 from .timing.singer_decoration_dialog import SingerDecorationDialog
 from .timing.track_bar import TrackBar
@@ -1914,53 +1915,17 @@ class EditorInterface(QWidget):
 
         self._execute_structural_edit(_tr("粘贴内联格式"), _mutate_inline)
 
-    def _resolve_copy_ranges(self) -> Optional[list[tuple[int, int, int]]]:
-        """解析复制目标的行内区间列表 [(line_idx, start, end含)]。
-
-        Ctrl+C（富复制）与 Ctrl+Shift+C（纯文本复制）共用的边界语义：
-        - 多行划选：逐行截取（整行范围），跳过越界/空行/空区间
-        - 单行划选：钳制到该行范围
-        - 无划选：仅当前光标单字
-
-        返回 None 表示无可复制目标（调用方静默返回）；多行划选可能返回
-        空列表（所有行都无效），此时仍执行复制（写入空文本），与历史
-        行为一致。
-        """
-        sel = self.preview.get_normalized_selection()
-        if sel is not None and self.preview.is_multi_line_selection():
-            start_line, start_char, end_line, end_char = sel
-            ranges: list[tuple[int, int, int]] = []
-            for line_idx in range(start_line, end_line + 1):
-                if line_idx < 0 or line_idx >= len(self._project.sentences):
-                    continue
-                sentence = self._project.sentences[line_idx]
-                if not sentence.characters:
-                    continue
-                s = start_char if line_idx == start_line else 0
-                e = end_char if line_idx == end_line else len(sentence.characters) - 1
-                if s > e:
-                    continue
-                ranges.append((line_idx, s, e))
+    def _resolve_copy_ranges(self) -> list[tuple[int, int, int]]:
+        """优先使用预览的有序选区，没有选区时复制当前字。"""
+        ranges = self.preview.get_selected_char_ranges()
+        if ranges:
             return ranges
-        if sel is not None:
-            start_line, start_char, _end_line, end_char = sel
-            # 单行划选
-            if start_line < 0 or start_line >= len(self._project.sentences):
-                return None
-            sentence = self._project.sentences[start_line]
-            if not sentence.characters:
-                return None
-            start_char = max(0, min(start_char, len(sentence.characters) - 1))
-            end_char = max(start_char, min(end_char, len(sentence.characters) - 1))
-            return [(start_line, start_char, end_char)]
-        line_idx = self._current_line_idx
-        start = self.preview._current_char_idx
-        if 0 <= line_idx < len(self._project.sentences):
-            sentence = self._project.sentences[line_idx]
-            if sentence.characters and 0 <= start < len(sentence.characters):
-                return [(line_idx, start, start)]
-            return None
-        return None
+        line = self._current_line_idx
+        index = self.preview._current_char_idx
+        if 0 <= line < len(self._project.sentences):
+            if 0 <= index < len(self._project.sentences[line].characters):
+                return [(line, index, index)]
+        return []
 
     def _on_select_all(self):
         """全选所有歌词（Ctrl+A，固定快捷键，不可修改）。
@@ -1997,12 +1962,11 @@ class EditorInterface(QWidget):
         if not self._project:
             return
 
-        EditorInterface._collapse_extended_selection_for_action(
-            self, self.tr("复制字符"), notify=False
+        rows = copy_rows(
+            self._project.sentences, self._resolve_copy_ranges(),
+            extended=self.preview.is_extended_selection(),
         )
-
-        ranges = self._resolve_copy_ranges()
-        if ranges is None:
+        if not rows:
             return
 
         id_to_name = {s.id: s.name for s in self._project.singers}
@@ -2011,9 +1975,8 @@ class EditorInterface(QWidget):
         line_texts = []
         total_chars = 0
         inherited = ""
-        for line_idx, s, e in ranges:
+        for line_idx, chars in rows.items():
             sentence = self._project.sentences[line_idx]
-            chars = [deepcopy(sentence.characters[i]) for i in range(s, e + 1)]
             line_text, inherited = sentence_to_timed_line(
                 chars,
                 singer_id_to_name=id_to_name,
@@ -2056,23 +2019,14 @@ class EditorInterface(QWidget):
         if not self._project:
             return
 
-        EditorInterface._collapse_extended_selection_for_action(
-            self, self.tr("复制纯文本"), notify=False
+        rows = copy_rows(
+            self._project.sentences, self._resolve_copy_ranges(),
+            extended=self.preview.is_extended_selection(),
         )
-
-        ranges = self._resolve_copy_ranges()
-        if ranges is None:
+        if not rows:
             return
-
-        line_texts = []
-        total_chars = 0
-        for line_idx, s, e in ranges:
-            sentence = self._project.sentences[line_idx]
-            line_texts.append(
-                "".join(sentence.characters[i].char for i in range(s, e + 1))
-            )
-            total_chars += e - s + 1
-        plain_text = "\n".join(line_texts)
+        plain_text = "\n".join("".join(ch.char for ch in row) for row in rows.values())
+        total_chars = sum(map(len, rows.values()))
 
         clipboard = QApplication.clipboard()
         if clipboard:

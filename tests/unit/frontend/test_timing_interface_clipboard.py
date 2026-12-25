@@ -39,8 +39,8 @@ def test_copy_uses_inline_text_and_private_inline_payload(monkeypatch) -> None:
     character = Character(char="字", timestamps=[1230], singer_id="singer")
     sentence = Sentence(singer_id="singer", characters=[character])
     preview = SimpleNamespace(
-        get_normalized_selection=lambda: (0, 0, 0, 0),
-        is_multi_line_selection=lambda: False,
+        get_selected_char_ranges=lambda: [(0, 0, 0)],
+        is_extended_selection=lambda: False,
     )
     editor = _bind_copy_helpers(
         SimpleNamespace(
@@ -135,10 +135,10 @@ def _bind_copy_helpers(editor):
     return editor
 
 
-def _plain_copy_editor(sentences, selection, multi_line=False):
+def _plain_copy_editor(sentences, ranges, extended=False):
     preview = SimpleNamespace(
-        get_normalized_selection=lambda: selection,
-        is_multi_line_selection=lambda: multi_line,
+        get_selected_char_ranges=lambda: ranges,
+        is_extended_selection=lambda: extended,
         _current_char_idx=0,
     )
     return _bind_copy_helpers(
@@ -164,7 +164,7 @@ def test_copy_plain_text_current_char_strips_timestamp(monkeypatch) -> None:
     sentence = Sentence(singer_id="singer", characters=[character])
 
     EditorInterface._on_copy_plain_text(
-        _plain_copy_editor([sentence], selection=None)
+        _plain_copy_editor([sentence], ranges=[])
     )
 
     # 正文纯文本：不带时间码，与富复制的 "[00:01.23]字" 相对
@@ -192,7 +192,7 @@ def test_copy_plain_text_single_line_selection(monkeypatch) -> None:
 
     # 划选 [0, 1] 两个字符
     EditorInterface._on_copy_plain_text(
-        _plain_copy_editor([sentence], selection=(0, 0, 0, 1))
+        _plain_copy_editor([sentence], ranges=[(0, 0, 1)])
     )
 
     assert clipboard.text() == "歌词"
@@ -225,11 +225,29 @@ def test_copy_plain_text_multi_line_selection_joins_newline(monkeypatch) -> None
 
     # 跨行划选：第 0 行 [0,1] 到第 1 行 [0,1]
     EditorInterface._on_copy_plain_text(
-        _plain_copy_editor([line1, line2], selection=(0, 0, 1, 1), multi_line=True)
+        _plain_copy_editor([line1, line2], ranges=[(0, 0, 1), (1, 0, 1)])
     )
 
     assert clipboard.text() == "甲乙\n丙丁"
 
+
+def test_scattered_copy_groups_by_line_and_keeps_selection(monkeypatch) -> None:
+    clipboard = _Clipboard()
+    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: clipboard))
+    monkeypatch.setattr(timing_module.InfoBar, "success", lambda **_kwargs: None)
+    sentences = [
+        Sentence("s", characters=[Character(char=c) for c in text])
+        for text in ("春夏秋", "空", "日月")
+    ]
+    editor = _plain_copy_editor(
+        sentences, [(0, 0, 0), (0, 2, 2), (2, 1, 1)], extended=True
+    )
+
+    EditorInterface._on_copy_chars(editor)
+    assert clipboard.text() == "[T]春[T]秋\n[T]月"
+
+    EditorInterface._on_copy_plain_text(editor)
+    assert clipboard.text() == "春秋\n月"
 
 def test_copy_plain_text_replaces_stale_rich_mime(monkeypatch) -> None:
     """纯文本复制整体替换剪贴板，先前富复制的自定义 MIME 一并清除。
@@ -252,7 +270,7 @@ def test_copy_plain_text_replaces_stale_rich_mime(monkeypatch) -> None:
     sentence = Sentence(singer_id="singer", characters=[character])
 
     EditorInterface._on_copy_plain_text(
-        _plain_copy_editor([sentence], selection=None)
+        _plain_copy_editor([sentence], ranges=[])
     )
 
     assert clipboard.text() == "新"
