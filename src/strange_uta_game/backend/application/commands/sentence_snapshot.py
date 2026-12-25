@@ -46,6 +46,11 @@ class SentenceSnapshotCommand(Command):
         self._project.sentences = deepcopy(self._after_sentences)
         self._project._update_timestamp()
 
+    def replace_result(self, sentences: List[Sentence]) -> None:
+        """把异步处理结果并入当前命令，保留原撤销位置和操作前快照。"""
+        self._after_sentences = sentences
+        self.execute()
+
     def undo(self) -> None:
         self._project.sentences = deepcopy(self._before_sentences)
         self._project._update_timestamp()

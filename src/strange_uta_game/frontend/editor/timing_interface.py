@@ -1973,9 +1973,6 @@ class EditorInterface(QWidget):
         if not self._project or not lines or self._reject_during_ruby_analysis():
             return False
         rows = fill_blank_rows(self._project, first, lines, advance=advance)
-        cmd = SentenceSnapshotCommand(
-            self._project, deepcopy(self._project.sentences), rows, self.tr("按行粘贴歌词")
-        )
         if advance or split:
             focus = first + len(lines) if advance else first + 1
             char = 0
@@ -1983,14 +1980,24 @@ class EditorInterface(QWidget):
             last = max((i for i, line in enumerate(lines) if line), default=0)
             focus = first + last
             char = max(0, len(rows[focus].characters) - 1)
-        cmd.undo_position = (min(first, max(0, len(self._project.sentences) - 1)), 0)
-        cmd.redo_position = (focus, char)
+        undo_line = min(first, max(0, len(self._project.sentences) - 1))
+        self._apply_paste(rows, self.tr("按行粘贴歌词"), (undo_line, 0), (focus, char))
+        return True
+
+    def _apply_paste(
+        self, rows: list[Sentence], label: str, undo: tuple[int, int], redo: tuple[int, int]
+    ) -> SentenceSnapshotCommand:
+        cmd = SentenceSnapshotCommand(
+            self._project, deepcopy(self._project.sentences), rows, label
+        )
+        cmd.undo_position = undo
+        cmd.redo_position = redo
         if self._timing_service and self._timing_service.command_manager:
             self._timing_service.command_manager.execute(cmd)
         else:
             cmd.execute()
-        self._sync_after_structure_change(focus_line_idx=focus, focus_char_idx=char)
-        return True
+        self._sync_after_structure_change(focus_line_idx=redo[0], focus_char_idx=redo[1])
+        return cmd
 
     def _paste_chars_at_cursor(
         self, content: str | list[list[Character]], *, before: tuple[int, int] | None = None
@@ -2040,22 +2047,24 @@ class EditorInterface(QWidget):
         focus_line = target.line + last
         focus_char = (target.start if last == 0 else 0) + len(rows[last]) - 1
 
-        def _mutate():
-            if not project.sentences:
-                singer = rows[0][0].singer_id if rows[0] else ""
-                project.sentences.append(Sentence(singer or project.get_default_singer().id))
-            target.insert(project.sentences, rows)
-            return focus_line, focus_char, 0, "lyrics"
-
+        sentences = deepcopy(project.sentences)
+        if not sentences:
+            singer = rows[0][0].singer_id if rows[0] else ""
+            sentences.append(Sentence(singer or project.get_default_singer().id))
+        target.insert(sentences, rows)
         label = _tr("粘贴字符") if plain else _tr("粘贴内联格式")
-        if self._execute_structural_edit(label, _mutate) and plain:
+        cmd = self._apply_paste(
+            sentences, label, (self._current_line_idx, self.preview._current_char_idx),
+            (focus_line, focus_char),
+        )
+        if plain:
             specs = []
             for i, chars in enumerate(rows):
                 if chars:
                     start = target.start if i == 0 else 0
                     specs.append((target.line + i, set(range(start, start + len(chars)))))
             self._analyze_rubies_specs_async(
-                specs, _tr("粘贴字符注音分析"), show_winrt_dialog=False,
+                specs, _tr("粘贴字符注音分析"), show_winrt_dialog=False, paste_command=cmd,
             )
 
     def _on_save(self) -> bool:
@@ -11111,6 +11120,7 @@ class EditorInterface(QWidget):
         show_winrt_dialog: bool = True,
         update_checkpoints: bool = True,
         only_noruby: bool = False,
+        paste_command: Optional[SentenceSnapshotCommand] = None,
     ) -> None:
         """对多个指定行/范围批量执行注音分析（后台 QThread，不阻塞 UI）。
 
@@ -11210,10 +11220,14 @@ class EditorInterface(QWidget):
             annotate_katakana_with_english=annotate_katakana_with_english,
         )
 
-        before_sentences = deepcopy(self._project.sentences)
         undo_pos = (self._current_line_idx, self.preview._current_char_idx)
-        focus_line_idx = specs[0][0]
-        focus_char_idx = self.preview._current_char_idx
+        if paste_command is not None:
+            # 粘贴已入栈，分析结果补到同一份快照。跨行时光标仍停在末字。
+            focus_line_idx, focus_char_idx = undo_pos
+        else:
+            before_sentences = deepcopy(self._project.sentences)
+            focus_line_idx = specs[0][0]
+            focus_char_idx = self.preview._current_char_idx
 
         project_copy = deepcopy(self._project)
         self._ruby_subset_analyzing = True
@@ -11269,7 +11283,13 @@ class EditorInterface(QWidget):
             command_manager = (
                 self._timing_service.command_manager if self._timing_service else None
             )
-            if command_manager is not None:
+            if paste_command is not None:
+                if (command_manager is not None
+                        and command_manager.get_last_redone_command() is not paste_command):
+                    _cleanup()
+                    return
+                paste_command.replace_result(after_sentences)
+            elif command_manager is not None:
                 command = SentenceSnapshotCommand(
                     self._project, before_sentences, after_sentences, label
                 )

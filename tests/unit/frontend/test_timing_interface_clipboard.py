@@ -411,3 +411,30 @@ def test_copy_paste_in_place_preserves_millisecond_timestamps(editor_clipboard):
 
     assert project.sentences == before
     assert editor.preview.get_normalized_selection() == (2, 0, 2, 0)
+
+def test_plain_paste_and_auto_ruby_share_one_undo_step(editor_clipboard, monkeypatch):
+    editor, project, clipboard = editor_clipboard
+    before = deepcopy(project.sentences)
+
+    def analyze(worker, tooltip, cleanup, finished, error, **kwargs):
+        result = deepcopy(project)
+        result.sentences[1].characters[0].set_ruby(Ruby(parts=[RubyPart("つき")]))
+        finished(result)
+
+    # 即使 Windows 未安装日语输入法，也走同一条后台注音路径。
+    from importlib import import_module
+
+    monkeypatch.setattr(import_module("strange_uta_game.__version__"), "VARIANT", "noWinIME")
+    monkeypatch.setattr(editor, "_start_ruby_task", analyze)
+    editor.preview.set_focus_position(0, 0)
+    clipboard.setText("星\n月")
+    editor._on_paste_lyrics()
+    assert [row.text for row in project.sentences] == ["A星", "月BC", "DEF", "GHI"]
+    assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
+    assert project.sentences[1].characters[0].ruby.parts[0].text == "つき"
+    after = deepcopy(project.sentences)
+    editor._on_undo()
+    assert project.sentences == before
+    editor._on_redo()
+    assert project.sentences == after
+    assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
