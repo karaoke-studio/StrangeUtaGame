@@ -729,11 +729,9 @@ def test_horizontal_scrollbar_only_appears_for_overflow(qapp, monkeypatch):
     assert preview._horizontal_scrollbar.value() == 0
 
 
-def test_alt_wheel_scrolls_horizontally_without_using_vertical_scroll(
-    qapp, monkeypatch
-):
-    monkeypatch.setattr(preview_module, "theme", _DummyTheme())
+def test_alt_wheel_scrolls_horizontally_without_using_vertical_scroll(qtbot):
     preview = preview_module.KaraokePreview()
+    qtbot.addWidget(preview)
     preview.resize(320, 400)
     preview.show()
     preview.set_project(_plain_project(line_count=8, chars_per_line=40))
@@ -750,8 +748,8 @@ def test_alt_wheel_scrolls_horizontally_without_using_vertical_scroll(
     horizontal_after_alt = preview._horizontal_scrollbar.value()
     preview.wheelEvent(wheel_event(angle=(0, -120)))
 
+    qtbot.waitUntil(lambda: preview._scroll_center_line == vertical_before + 1)
     assert preview._horizontal_scrollbar.value() == horizontal_after_alt
-    assert preview._scroll_center_line == vertical_before + 1
 
 
 def test_trackpad_browses_long_lines_and_rows_independently(qapp, monkeypatch):

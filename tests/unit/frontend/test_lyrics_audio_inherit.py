@@ -243,6 +243,7 @@ def _make_set_project_stub(previous_project, *, flag, calls):
     """提供 set_project 触达的全部属性/方法的最小桩。"""
     stub = SimpleNamespace(
         _project=previous_project,
+        _current_line_idx=0,
         _preserve_audio_on_project_load=flag,
         _timing_service=SimpleNamespace(
             get_duration_ms=lambda: 43210,
@@ -253,6 +254,7 @@ def _make_set_project_stub(previous_project, *, flag, calls):
         preview=SimpleNamespace(
             set_global_offset=_rec(calls, "preview.set_global_offset"),
             set_project=_rec(calls, "preview.set_project"),
+            _scroll_to_line=lambda line: None,
         ),
         toolbar=SimpleNamespace(edit_offset=SimpleNamespace(
             blockSignals=lambda *_: None,
