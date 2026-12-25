@@ -458,6 +458,14 @@ class MainWindow(MSFluentWindow):
         self._apply_win10_fallback_bg()
 
         self.setWindowTitle(self.tr("StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc"))
+        if sys.platform == "darwin":
+            # 无边框库直接改 NSWindow 样式，Qt 并不知情。QTabBar 移动或显示时 Qt 会
+            # 重设样式，系统标题栏短暂恢复，贴近菜单栏的窗口随之被下推。
+            self.setWindowFlags(
+                self.windowFlags()
+                | Qt.WindowType.ExpandedClientAreaHint
+                | Qt.WindowType.NoTitleBarBackgroundHint
+            )
         # 最小尺寸与默认尺寸都按当前屏幕可用区域裁剪：在 1080p/高缩放屏上不会
         # 溢出，也不会出现「最小尺寸大于屏幕、窗口缩不进可视区」的情况。
         fit_min_size(self, 1200, 800)
