@@ -8,7 +8,7 @@ from copy import deepcopy
 import sys
 
 from strange_uta_game.messages import ui_text
-from PyQt6.QtCore import QCoreApplication, Qt, QTimer, QEvent, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QApplication, QFileDialog
 
@@ -37,6 +37,10 @@ from strange_uta_game.frontend.window_sizing import (
     fit_min_size,
     fit_to_screen,
 )
+
+
+# 原生标题栏高 28 点，按钮高 16 点。中心放在距顶 20 点处，按钮底部仍可点击。
+_MAC_TITLE_CENTER_Y = 20
 
 
 def _bind_embedded_lifetime(window) -> None:
@@ -471,6 +475,12 @@ class MainWindow(MSFluentWindow):
         fit_min_size(self, 1200, 800)
         fit_to_screen(self, 1400, 900)
 
+        if sys.platform == "darwin":
+            self.titleBar.iconLabel.hide()
+            # MSFluentTitleBar 隐藏图标后还留有 22 点间距，补到 66 点让标题紧跟绿灯。
+            bottom = self.titleBar.height() - 2 * _MAC_TITLE_CENTER_Y
+            self.titleBar.hBoxLayout.setContentsMargins(44, 0, 0, bottom)
+
         # 设置窗口图标（左上角 + 任务栏）
         from PyQt6.QtGui import QIcon
 
@@ -483,6 +493,14 @@ class MainWindow(MSFluentWindow):
 
         # 应用用户上次的窗口大小/最大化习惯（覆盖上面的默认尺寸）
         self._restore_window_geometry()
+
+    def systemTitleBarRect(self, size: QSize) -> QRect:
+        rect = super().systemTitleBarRect(size)
+        if sys.platform == "darwin" and not self._embedded:
+            rect.moveLeft(0)
+            if not self.isFullScreen():
+                rect.translate(0, _MAC_TITLE_CENTER_Y - rect.center().y())
+        return rect
 
     # MacFramelessWindow's show/paint handlers resolve NSView.window() to the
     # host NSWindow after embedding. Guard native decoration operations even
