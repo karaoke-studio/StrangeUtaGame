@@ -1844,7 +1844,9 @@ class KaraokePreview(QWidget):
         self._sync_scrollbar_to_scroll_center()
         self.update()
 
-    def _scroll_to_line(self, line_idx: float, *, animate: bool = False) -> None:
+    def _scroll_to_line(
+        self, line_idx: float, *, animate: bool = False, snap_if_far: bool = True
+    ) -> None:
         """只移动视口。连续换行从当前画面接着滚，重复居中保留原进度。"""
         target = float(line_idx)
         if animate and target == self._scroll_target_line:
@@ -1854,7 +1856,7 @@ class KaraokePreview(QWidget):
         if (
             not animate
             or start == target
-            or abs(target - start) * self._row_pitch() > self.height()
+            or (snap_if_far and abs(target - start) * self._row_pitch() > self.height())
             or not can_animate(self)
         ):
             self._stop_scroll()
@@ -2617,10 +2619,14 @@ class KaraokePreview(QWidget):
             return
         self._suspend_auto_scroll()
         delta = a0.angleDelta().y()
-        # 每个滚轮 notch（120 单位）滚动 1 行
+        # 静止时不足一格的位移直接跟手。连拨时小位移也累加到目标，避免中途跳完。
         first, last = self._scroll_limits()
         target = self._scroll_target_line - delta / 120.0 * self._scroll_step()
-        self._scroll_to_line(max(first, min(last, target)))
+        self._scroll_to_line(
+            max(first, min(last, target)),
+            animate=abs(delta) >= 120 or self._scroll_timer.isActive(),
+            snap_if_far=False,
+        )
 
     def autoscroll_can_scroll(self) -> bool:
         """中键自动滚动协议（见 frontend/middle_autoscroll.py）：有多行可浏览。"""
