@@ -117,7 +117,7 @@ from .timing import (
     TransportBar,
     _SentenceSnapshotCommand,
 )
-from .timing.clipboard import copy_rows
+from .timing.clipboard import PasteTarget, copy_rows, paste_target
 from .timing.file_loader import classify_supported_file
 from .timing.singer_decoration_dialog import SingerDecorationDialog
 from .timing.track_bar import TrackBar
@@ -1779,21 +1779,9 @@ class EditorInterface(QWidget):
         self._paste_chars_at_cursor(text)
 
     def _paste_inline_format(self, text: str) -> None:
-        """将内联时间戳格式文本（来自全文本编辑器）粘贴进项目。
-
-        按行调用 ``parse_timed_line`` 解析，保留时间戳/ruby/演唱者/连词信息。
-
-        - 空项目：解析结果直接作为全部 Sentence 加载。
-        - 已有歌词：在当前光标行处插入——首行字符插入当前行光标位置，
-          后续行创建新 Sentence 插入到当前行之后；光标后原有字符追加到最后一行末尾。
-        """
-        if not self._project:
+        """解析全文本编辑器的内联格式，保留时间戳、注音、演唱者及连词。"""
+        if not self._project or self._reject_during_ruby_analysis():
             return
-        if self._reject_during_ruby_analysis():
-            return
-        self._collapse_extended_selection_for_action(
-            self.tr("粘贴字符"), notify=False
-        )
 
         from strange_uta_game.backend.infrastructure.parsers.annotated_text import (
             parse_timed_line,
@@ -1811,14 +1799,9 @@ class EditorInterface(QWidget):
 
         offset = getattr(self._project, "global_offset_ms", 0) or 0
 
-        # 按行解析
-        raw_lines = [seg.strip("\r") for seg in text.split("\n")]
-        if len(raw_lines) > 1 and raw_lines[-1] == "" and text.endswith("\n"):
-            raw_lines.pop()
-
         inherited = default_singer
         parsed_lines: list[list] = []
-        for ls in raw_lines:
+        for ls in text.splitlines():
             chars, inherited = parse_timed_line(
                 ls,
                 name_to_singer_id=name_to_id,
@@ -1828,92 +1811,7 @@ class EditorInterface(QWidget):
             )
             parsed_lines.append(chars)
 
-        if not parsed_lines:
-            return
-
-        project = self._project
-
-        # ── 空项目：直接整批加载 ──
-        if not project.sentences:
-            from strange_uta_game.backend.domain import Sentence
-
-            def _load():
-                sentences = []
-                for chars in parsed_lines:
-                    singer = (chars[0].singer_id if chars and chars[0].singer_id
-                              else default_singer)
-                    sentences.append(Sentence(singer_id=singer, characters=chars))
-                project.sentences = sentences
-                last = len(sentences) - 1
-                return last, 0, 0, "lyrics"
-
-            self._execute_structural_edit(_tr("粘贴内联格式"), _load)
-            return
-
-        # ── 已有歌词：插入光标处 ──
-        if self.preview._focus_line_idx >= 0 and self.preview._focus_char_idx >= 0:
-            line_idx = self.preview._focus_line_idx
-            insert_at = (min(self.preview._focus_char_idx,
-                             self.preview._focus_char_range_end)
-                         if self.preview._focus_char_range_end >= 0
-                         else self.preview._focus_char_idx)
-        else:
-            line_idx = self._current_line_idx
-            insert_at = self.preview._current_char_idx
-
-        if line_idx < 0 or line_idx >= len(project.sentences):
-            return
-
-        from strange_uta_game.backend.domain import Sentence
-
-        sentence = project.sentences[line_idx]
-        original_len = len(sentence.characters)
-        pos = max(0, min(insert_at + 1, original_len))
-
-        def _mutate_inline():
-            s = project.sentences[line_idx]
-            after_chars = list(s.characters[pos:])
-            s.characters = list(s.characters[:pos])
-
-            # 首行字符插入当前行
-            for ch in parsed_lines[0]:
-                ch.is_line_end = False
-                s.characters.append(ch)
-
-            insert_after = line_idx
-            if len(parsed_lines) == 1:
-                # 单行粘贴：光标后原有字符追加回来
-                for ch in after_chars:
-                    ch.is_line_end = False
-                    s.characters.append(ch)
-            else:
-                for i, seg_chars in enumerate(parsed_lines[1:]):
-                    seg = list(seg_chars)
-                    # 最后一段拼接光标后原有字符
-                    if i == len(parsed_lines) - 2:
-                        seg.extend(after_chars)
-                    for ch in seg:
-                        ch.is_line_end = False
-                    if seg:
-                        seg[-1].is_line_end = True
-                    singer = (seg[0].singer_id if seg and seg[0].singer_id
-                              else sentence.singer_id)
-                    new_s = Sentence(
-                        singer_id=singer,
-                        characters=seg,
-                        song_part=sentence.song_part,
-                    )
-                    project.sentences.insert(insert_after + 1, new_s)
-                    insert_after += 1
-
-            if s.characters:
-                s.characters[-1].is_line_end = True
-
-            last_line = insert_after
-            last_char = max(0, len(project.sentences[last_line].characters) - 1)
-            return last_line, last_char, 0, "lyrics"
-
-        self._execute_structural_edit(_tr("粘贴内联格式"), _mutate_inline)
+        self._paste_chars_at_cursor(parsed_lines)
 
     def _resolve_copy_ranges(self) -> list[tuple[int, int, int]]:
         """优先使用预览的有序选区，没有选区时复制当前字。"""
@@ -2054,176 +1952,87 @@ class EditorInterface(QWidget):
         cmd = SentenceSnapshotCommand(
             self._project, deepcopy(self._project.sentences), rows, self.tr("按行粘贴歌词")
         )
-        focus = first + len(lines) if advance else first + int(split)
+        if advance or split:
+            focus = first + len(lines) if advance else first + 1
+            char = 0
+        else:
+            last = max((i for i, line in enumerate(lines) if line), default=0)
+            focus = first + last
+            char = max(0, len(rows[focus].characters) - 1)
         cmd.undo_position = (min(first, max(0, len(self._project.sentences) - 1)), 0)
-        cmd.redo_position = (focus, 0)
+        cmd.redo_position = (focus, char)
         if self._timing_service and self._timing_service.command_manager:
             self._timing_service.command_manager.execute(cmd)
         else:
             cmd.execute()
-        self._sync_after_structure_change(focus_line_idx=focus, focus_char_idx=0)
+        self._sync_after_structure_change(focus_line_idx=focus, focus_char_idx=char)
         return True
 
-    def _paste_chars_at_cursor(self, clipboard_text: str) -> None:
-        """在当前光标处插入字符（Ctrl+V，已有歌词时）。
+    def _paste_chars_at_cursor(
+        self, content: str | list[list[Character]], *, before: tuple[int, int] | None = None
+    ) -> None:
+        """纯文本和带注音的字符共用选区替换、光标定位和撤销。"""
+        from strange_uta_game.backend.application.lyric_tracks import is_blank_row
+        from strange_uta_game.backend.domain.graphemes import split_graphemes
 
-        富信息粘贴：剪贴板文本与上次 Ctrl+C 一致时插入字符深拷贝（保留注音/
-        节奏点/时间戳/演唱者等）。纯文本：逐字构造为新歌词字符。
-        纯文本含换行时按行拆分，首段插入当前行，后续段依次新建行；
-        光标后的原有字符拼接至最后一段末尾。
-        纯文本粘贴后自动对受影响字符范围执行局部注音分析（不影响已有注音）。
-        插入经 _execute_structural_edit 包装，纳入 undo/redo。
-        """
-        if not self._project:
+        project = self._project
+        if not project or not content or self._reject_during_ruby_analysis():
             return
-        if self._reject_during_ruby_analysis():
+        plain = isinstance(content, str)
+        if project.sentences:
+            target = paste_target(
+                project.sentences, (self._current_line_idx, self.preview._current_char_idx),
+                self.preview.get_selected_char_ranges(),
+                extended=self.preview.is_extended_selection(), before=before,
+            )
+            if target is None:
+                return
+        elif plain:
+            # 空项目的纯文本由文件加载器整批导入。
             return
-        self._collapse_extended_selection_for_action(
-            self.tr("粘贴字符"), notify=False
-        )
-
-        if (
-            self.preview._focus_line_idx >= 0
-            and self.preview._focus_char_idx >= 0
-        ):
-            line_idx = self.preview._focus_line_idx
-            if self.preview._focus_char_range_end >= 0:
-                insert_at = min(
-                    self.preview._focus_char_idx, self.preview._focus_char_range_end
-                )
-            else:
-                insert_at = self.preview._focus_char_idx
         else:
-            line_idx = self._current_line_idx
-            insert_at = self.preview._current_char_idx
+            target = PasteTarget(0, 0, 0, 0, [])
 
-        if line_idx < 0 or line_idx >= len(self._project.sentences):
-            return
-        sentence = self._project.sentences[line_idx]
-
-        if clipboard_text and len(getattr(self._project, "tracks", ())) > 1:
-            from strange_uta_game.backend.application.lyric_tracks import is_blank_row
-            if is_blank_row(sentence):
-                self._write_track_rows(line_idx, clipboard_text.splitlines())
+        if plain:
+            if not content.strip():
                 return
-
-        buffer = getattr(self, "_char_clipboard", None)
-        buffer_text = getattr(self, "_char_clipboard_text", None)
-        if buffer and clipboard_text == buffer_text:
-            new_chars = []
-            for c in buffer:
-                ch = deepcopy(c)
-                # 插入位非行尾时清理行尾标记与 UI 选中态，避免重复行尾/选中
-                ch.is_line_end = False
-                ch.selected_checkpoint_idx = None
-                new_chars.append(ch)
+            sentence = project.sentences[target.line]
+            lines = content.splitlines()
+            if (len(project.tracks) > 1 and is_blank_row(sentence)
+                    and target.line == target.end_line and not target.other_ranges):
+                self._write_track_rows(target.line, lines)
+                return
+            rows = [
+                [Character(char=c, singer_id=sentence.singer_id) for c in split_graphemes(line)]
+                for line in lines
+            ]
         else:
-            if not clipboard_text or not clipboard_text.strip():
-                return
-            # 按换行拆分，保留空行作为空行（维持用户排版）；仅丢弃末尾换行符产生的终止空段
-            lines = [seg.strip("\r") for seg in clipboard_text.split("\n")]
-            if len(lines) > 1 and lines[-1] == "" and clipboard_text.endswith("\n"):
-                lines.pop()
-            if not lines:
-                return
+            rows = content
 
-            if len(lines) == 1:
-                from strange_uta_game.backend.domain.graphemes import split_graphemes
+        if not any(rows):
+            return
+        # 最后一字的位置按插入段计算，不含原行后缀。只分析新插入的字。
+        last = max(i for i, chars in enumerate(rows) if chars)
+        focus_line = target.line + last
+        focus_char = (target.start if last == 0 else 0) + len(rows[last]) - 1
 
-                new_chars = [
-                    Character(char=c, singer_id=sentence.singer_id)
-                    for c in split_graphemes(lines[0])
-                ]
-                if not new_chars:
-                    return
+        def _mutate():
+            if not project.sentences:
+                singer = rows[0][0].singer_id if rows[0] else ""
+                project.sentences.append(Sentence(singer or project.get_default_singer().id))
+            target.insert(project.sentences, rows)
+            return focus_line, focus_char, 0, "lyrics"
 
-                project = self._project
-                original_len = len(sentence.characters)
-                pos = max(0, min(insert_at, original_len))
-                affected = set(range(pos, pos + len(new_chars)))
-
-                def _mutate():
-                    s = project.sentences[line_idx]
-                    for off, ch in enumerate(new_chars):
-                        s.insert_character(pos + off, ch)
-                    return line_idx, pos + len(new_chars) - 1, 0, "lyrics"
-
-                self._execute_structural_edit(_tr("粘贴字符"), _mutate)
-                self._analyze_rubies_specs_async(
-                    [(line_idx, affected)], _tr("粘贴字符注音分析"),
-                    show_winrt_dialog=False,
-                )
-                return
-
-            # 多行：拆行粘贴
-            from strange_uta_game.backend.domain.graphemes import split_graphemes
-
-            singer_id = sentence.singer_id
-            project = self._project
-            original_len = len(sentence.characters)
-            pos = max(0, min(insert_at, original_len))
-            has_after = pos < original_len
-            lines_clusters = [split_graphemes(seg) for seg in lines]
-
-            def _mutate_multi():
-                s = project.sentences[line_idx]
-                after_chars = list(s.characters[pos:])
-                s.characters = s.characters[:pos]
-
-                # 第一段拼入当前行（字素簇：附加符不与基字拆开）
-                for c in lines_clusters[0]:
-                    s.characters.append(Character(char=c, singer_id=singer_id))
-                for ch in s.characters:
-                    ch.is_line_end = False
-                if s.characters:
-                    s.characters[-1].is_line_end = True
-
-                # 后续段逐行插入
-                insert_after = line_idx
-                for i, seg_chars_src in enumerate(lines_clusters[1:]):
-                    seg_chars = [
-                        Character(char=c, singer_id=singer_id) for c in seg_chars_src
-                    ]
-
-                    # 最后一段拼接光标后原有字符
-                    if i == len(lines) - 2:
-                        seg_chars.extend(after_chars)
-
-                    for ch in seg_chars:
-                        ch.is_line_end = False
-                    if seg_chars:
-                        seg_chars[-1].is_line_end = True
-
-                    new_sentence = Sentence(
-                        singer_id=singer_id, characters=seg_chars
-                    )
-                    project.sentences.insert(insert_after + 1, new_sentence)
-                    insert_after += 1
-
-                last_line = insert_after
-                last_sentence = project.sentences[last_line]
-                last_char = max(0, len(last_sentence.characters) - 1)
-                return last_line, last_char, 0, "lyrics"
-
-            self._execute_structural_edit(_tr("粘贴字符"), _mutate_multi)
-            # 收集所有受影响行/范围，合并为一次异步分析，避免多个 InfoBar
-            _paste_specs: list = []
-            if lines_clusters[0]:
-                _paste_specs.append(
-                    (line_idx, set(range(pos, pos + len(lines_clusters[0]))))
-                )
-            for li in range(line_idx + 1, line_idx + len(lines) - 1):
-                _paste_specs.append((li, None))
-            if len(lines) > 1 and lines_clusters[-1]:
-                _affected_last = (
-                    set(range(0, len(lines_clusters[-1]))) if has_after else None
-                )
-                _paste_specs.append((line_idx + len(lines) - 1, _affected_last))
-            if _paste_specs:
-                self._analyze_rubies_specs_async(
-                    _paste_specs, _tr("粘贴字符注音分析"),
-                    show_winrt_dialog=False,
-                )
+        label = _tr("粘贴字符") if plain else _tr("粘贴内联格式")
+        if self._execute_structural_edit(label, _mutate) and plain:
+            specs = []
+            for i, chars in enumerate(rows):
+                if chars:
+                    start = target.start if i == 0 else 0
+                    specs.append((target.line + i, set(range(start, start + len(chars)))))
+            self._analyze_rubies_specs_async(
+                specs, _tr("粘贴字符注音分析"), show_winrt_dialog=False,
+            )
 
     def _on_save(self) -> bool:
         """保存当前项目。
@@ -4103,7 +3912,7 @@ class EditorInterface(QWidget):
         """C 类操作入口：退出跨字符选区，只保留最后选中的字符并继续。
 
         返回保留的 (line_idx, char_idx)；若本来就不是扩展选区则返回 None。
-        ``notify=False`` 供自身会弹 InfoBar 的操作（复制/粘贴）使用，避免
+        ``notify=False`` 供自身会弹 InfoBar 的操作使用，避免
         一次操作出现两条 InfoBar。
         """
         checker = getattr(getattr(self, "preview", None), "is_extended_selection", None)

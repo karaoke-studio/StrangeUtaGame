@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from types import MethodType, SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
 
 from PyQt6.QtCore import QMimeData, Qt
 from PyQt6.QtWidgets import QApplication
 
-from strange_uta_game.backend.domain import Character, Sentence
+from strange_uta_game.backend.application import CommandManager, TimingService
+from strange_uta_game.backend.domain import Character, Project, Sentence
 from strange_uta_game.frontend.editor import timing_interface as timing_module
 from strange_uta_game.frontend.editor.timing_interface import EditorInterface
 
@@ -329,3 +334,56 @@ def test_ctrl_shift_c_dispatches_to_plain_copy() -> None:
 
     assert event.accepted is True
     assert calls == ["plain", "rich"]
+
+@pytest.fixture
+def editor_clipboard(qapp, monkeypatch):
+    clipboard = _Clipboard()
+    monkeypatch.setattr(QApplication, "clipboard", staticmethod(lambda: clipboard))
+    monkeypatch.setattr(timing_module.InfoBar, "success", lambda **_kwargs: None)
+    project = Project()
+    singer = project.get_default_singer().id
+    project.sentences = [Sentence.from_text(line, singer) for line in ("ABC", "DEF", "GHI")]
+    engine = MagicMock()
+    engine.is_playing.return_value = False
+    engine.get_position_ms.return_value = 0
+    engine.get_display_position_ms.return_value = 0
+    engine.get_duration_ms.return_value = 0
+    service = TimingService(engine, CommandManager())
+    service.set_project(project)
+    editor = EditorInterface()
+    editor.set_timing_service(service)
+    editor.set_project(project)
+    yield editor, project, clipboard
+    editor.close()
+    editor.deleteLater()
+    qapp.processEvents()
+
+def test_replace_across_lines_keeps_suffix_and_moves_cursor_before_it(editor_clipboard):
+    editor, project, clipboard = editor_clipboard
+    before = deepcopy(project.sentences)
+    editor.preview.add_extended_selection_range(0, 1, 2, 1)
+    clipboard.setText("[T]春\n[T]秋")
+    editor._on_paste_lyrics()
+
+    assert [row.text for row in project.sentences] == ["A春", "秋I"]
+    assert not project.sentences[0].characters[0].is_sentence_end
+    assert editor.preview.get_normalized_selection() == (1, 0, 1, 0)
+    editor._on_undo()
+    assert project.sentences == before
+    editor._on_redo()
+    assert [row.text for row in project.sentences] == ["A春", "秋I"]
+    editor._on_paste_lyrics()
+    assert [row.text for row in project.sentences] == ["A春", "秋春", "秋I"]
+
+def test_paste_over_scattered_selection_only_removes_selected_chars(editor_clipboard):
+    editor, project, clipboard = editor_clipboard
+    for line, index in [(2, 1), (0, 2), (0, 0)]:
+        editor.preview.toggle_extended_selection_char(line, index)
+    editor._on_copy_plain_text()
+    assert clipboard.text() == "AC\nH"
+    clipboard.setText("[T]星")
+    editor._on_paste_lyrics()
+    assert [row.text for row in project.sentences] == ["星B", "DEF", "GI"]
+    assert editor.preview.get_selected_char_ranges() == [(0, 0, 0)]
+    editor._on_undo()
+    assert [row.text for row in project.sentences] == ["ABC", "DEF", "GHI"]
