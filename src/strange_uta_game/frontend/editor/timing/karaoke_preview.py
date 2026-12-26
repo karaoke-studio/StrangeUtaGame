@@ -37,6 +37,7 @@ from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
 from PyQt6.QtWidgets import QScrollBar, QToolTip, QWidget
 from qfluentwidgets import Action, RoundMenu
 
+from strange_uta_game.backend.application.commands.sentence_snapshot import LyricSelection
 from strange_uta_game.backend.domain import Character, Project, Ruby, Singer
 from strange_uta_game.backend.domain.graphemes import (
     chars_to_offsets,
@@ -1397,6 +1398,25 @@ class KaraokePreview(QWidget):
         self.update()
         self.selection_changed.emit()
         return total_chars
+
+    def selection_for_undo(self) -> LyricSelection | None:
+        """单字沿用光标位置，只有多字选区需要单独保存。"""
+        if self.get_selected_char_count() < 2:
+            return None
+        return LyricSelection(
+            anchor=(self._focus_line_idx, self._focus_char_idx),
+            extent=(self._focus_line_range_end, self._focus_char_range_end),
+            extended_chars=frozenset(self._ext_selection_chars or ()),
+            last_selected=self._last_selected_char,
+        )
+
+    def restore_selection(self, selection: LyricSelection) -> None:
+        self._reset_ctrl_selection_gesture()
+        self._set_legacy_selection_range(*selection.anchor, *selection.extent)
+        self._ext_selection_chars = set(selection.extended_chars) or None
+        self._last_selected_char = selection.last_selected
+        self.update()
+        self.selection_changed.emit()
 
     def get_selected_char_ranges(self) -> list[tuple[int, int, int]]:
         """当前选区的逐行闭区间 ``[(line_idx, start_char, end_char), ...]``。

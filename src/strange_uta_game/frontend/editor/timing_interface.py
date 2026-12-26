@@ -57,6 +57,7 @@ from strange_uta_game.backend.application.export_service import (
     ExportService,
     sanitize_export_basename,
 )
+from strange_uta_game.backend.application.commands.sentence_snapshot import LyricSelection
 from strange_uta_game.backend.application.commands.ui_extra_commands import (
     SingersSnapshotCommand,
 )
@@ -1933,7 +1934,9 @@ class EditorInterface(QWidget):
             line, first, _ = ranges[0]
             return line, max(0, first - 1), 0, "lyrics"
 
-        self._execute_structural_edit(_tr("剪切字符"), _mutate)
+        self._execute_structural_edit(
+            _tr("剪切字符"), _mutate, undo_selection=self.preview.selection_for_undo(),
+        )
 
     def _on_copy_chars(self):
         if not self._project:
@@ -2009,12 +2012,14 @@ class EditorInterface(QWidget):
         return True
 
     def _apply_paste(
-        self, rows: list[Sentence], label: str, undo: tuple[int, int], redo: tuple[int, int]
+        self, rows: list[Sentence], label: str, undo: tuple[int, int], redo: tuple[int, int],
+        *, undo_selection: LyricSelection | None = None,
     ) -> SentenceSnapshotCommand:
         cmd = SentenceSnapshotCommand(
             self._project, deepcopy(self._project.sentences), rows, label
         )
         cmd.undo_position = undo
+        cmd.undo_selection = undo_selection
         cmd.redo_position = redo
         if self._timing_service and self._timing_service.command_manager:
             self._timing_service.command_manager.execute(cmd)
@@ -2079,7 +2084,7 @@ class EditorInterface(QWidget):
         label = _tr("粘贴字符") if plain else _tr("粘贴内联格式")
         cmd = self._apply_paste(
             sentences, label, (self._current_line_idx, self.preview._current_char_idx),
-            (focus_line, focus_char),
+            (focus_line, focus_char), undo_selection=self.preview.selection_for_undo(),
         )
         if plain:
             specs = []
@@ -2847,7 +2852,10 @@ class EditorInterface(QWidget):
                 self._update_time_tags_display()
                 self._apply_checkpoint_position(self._timing_service.get_current_position())
                 self._update_status()
-            self._sync_focus_from_timing_service()
+            if isinstance(cmd, SentenceSnapshotCommand) and cmd.undo_selection is not None:
+                self.preview.restore_selection(cmd.undo_selection)
+            else:
+                self._sync_focus_from_timing_service()
 
     def _on_redo(self):
         if self._timing_service and self._timing_service.can_redo():
@@ -7618,6 +7626,7 @@ class EditorInterface(QWidget):
         description: str,
         mutator: Callable[[], Optional[tuple[int, int, Optional[int], str]]],
         move_cp: bool = True,
+        *, undo_selection: LyricSelection | None = None,
     ) -> bool:
         if not self._project:
             return False
@@ -7645,6 +7654,7 @@ class EditorInterface(QWidget):
                 description,
             )
             command.undo_position = undo_pos
+            command.undo_selection = undo_selection
             focus_line_idx, focus_char_idx, checkpoint_idx, change_type = result
             command.redo_position = (focus_line_idx, focus_char_idx)
             command.move_cp = move_cp
@@ -7796,6 +7806,7 @@ class EditorInterface(QWidget):
         self._execute_structural_edit(
             _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
+            undo_selection=self.preview.selection_for_undo(),
         )
 
     def _toggle_sentence_end_at_current(self):
@@ -8655,7 +8666,10 @@ class EditorInterface(QWidget):
                 return None
             return (first_line, first_char, 0, "lyrics")
 
-        if self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=False):
+        if self._execute_structural_edit(
+            _tr("删除字符"), _mutate, move_cp=False,
+            undo_selection=self.preview.selection_for_undo(),
+        ):
             InfoBar.success(
                 title=self.tr("删除完成"),
                 content=self.tr("已删除 {n} 个字符").format(n=deleted_box[0]),
@@ -8673,7 +8687,7 @@ class EditorInterface(QWidget):
         self._execute_structural_edit(
             _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
-            move_cp=False,
+            move_cp=False, undo_selection=self.preview.selection_for_undo(),
         )
 
     def _on_delete_chars_multi_requested(
@@ -8699,7 +8713,10 @@ class EditorInterface(QWidget):
                 focus = self._delete_char_range(line_idx, s, e + 1)
             return focus
 
-        self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=move_cp)
+        self._execute_structural_edit(
+            _tr("删除字符"), _mutate, move_cp=move_cp,
+            undo_selection=self.preview.selection_for_undo(),
+        )
 
     def _on_singer_change_multi_requested(self, start_line: int, start_char: int, end_line: int, end_char: int, singer_id: str):
         if not self._project:

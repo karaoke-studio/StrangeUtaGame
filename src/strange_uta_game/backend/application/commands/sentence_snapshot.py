@@ -11,14 +11,26 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
 from strange_uta_game.backend.application.commands.base import Command
 from strange_uta_game.backend.domain import Project, Sentence
 
 
+@dataclass(frozen=True)
+class LyricSelection:
+    """连续选区保留拖选方向，多选还需记录各字的位置和最后选中的字。"""
+
+    anchor: tuple[int, int]
+    extent: tuple[int, int]
+    extended_chars: frozenset[tuple[int, int]]
+    last_selected: tuple[int, int] | None
+
 class SentenceSnapshotCommand(Command):
     """基于 ``project.sentences`` 前后快照的结构化编辑撤销命令。"""
+
+    undo_selection: LyricSelection | None = None
 
     def __init__(
         self,
@@ -60,4 +72,4 @@ class SentenceSnapshotCommand(Command):
         return self._description
 
 
-__all__ = ["SentenceSnapshotCommand"]
+__all__ = ["LyricSelection", "SentenceSnapshotCommand"]
