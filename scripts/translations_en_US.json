@@ -2910,5 +2910,11 @@
   "工程已有歌词轴，请选择追加或替换": "The project already has lyrics tracks. Choose append or replace.",
   "工程已切换或内容已修改，已取消本次歌词轴导入": "Track import canceled because the project was switched or edited.",
   "已导入 {n} 条歌词轴": "Imported {n} lyrics tracks.",
-  "替换歌词轴": "Replace lyrics tracks"
+  "替换歌词轴": "Replace lyrics tracks",
+  "删除环境": "Delete environment",
+  "删除模型": "Delete model",
+  "正在删除…": "Deleting…",
+  "删除目标已变更，请刷新后重试。": "The deletion target has changed. Refresh and try again.",
+  "将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。": "This will permanently delete the standalone alignment environment below and all files in its folder. You will need to reinstall it before using it again.",
+  "将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。": "This will permanently delete the model {model} and all files in its folder. You will need to download it again before using it."
 }

@@ -1706,3 +1706,76 @@ class TestSkipSeparationCheckbox:
         assert dialog.row_vocal._state_label.text() == vocal_text
         assert dialog.row_separation._state_label.text() == separation_text
         dialog.close()
+
+
+@pytest.mark.parametrize("runtime", [True, False])
+@pytest.mark.parametrize("confirm", [True, False])
+def test_delete_ai_asset_requires_confirmation(
+    qapp, tmp_path, monkeypatch, runtime, confirm
+):
+    from strange_uta_game.backend.application.ai_timing.models import ModelManifest
+    from strange_uta_game.frontend.editor import ai_timing_dialog as ui
+
+    registry = ModelRegistry(tmp_path / "models")
+    registry.register(ModelManifest("NextFire/demo", "wav2vec2", "main"))
+    model = registry.model_dir("NextFire/demo")
+    (model / "weights.bin").write_bytes(b"fake")
+    env = tmp_path / "ai_runtime"
+    python = env / "runtime" / "python.exe"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    (env / "install.log").touch()
+    settings = AiTimingSettings(model_root=str(registry.root), runtime_python=str(python))
+    saved = []
+    dialog, _ = _make_dialog(
+        qapp, tmp_path, _ready_snapshot(), [], settings=settings,
+        registry=registry, save_settings=lambda s: saved.append(s.runtime_python),
+    )
+    prompts = []
+
+    def question(parent, title, content, **options):
+        prompts.append((content, options))
+        return confirm
+
+    monkeypatch.setattr(ui, "message_question", question)
+    button = dialog.btn_delete_runtime if runtime else dialog.btn_delete_model
+    assert not button.isHidden()
+    button.click()
+    TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+    assert len(prompts) == 1
+    assert str(env if runtime else model) in prompts[0][0]
+    assert prompts[0][1]["default_cancel"] is True
+    assert env.exists() == (not runtime or not confirm)
+    assert model.exists() == (runtime or not confirm)
+    assert saved[-1] == ("" if runtime and confirm else str(python))
+    assert button.isHidden() == confirm
+    dialog.close()
+
+
+def test_delete_protects_shared_runtime_and_local_model(qapp, tmp_path, monkeypatch):
+    from strange_uta_game.backend.application.ai_timing.models import ModelManifest
+    from strange_uta_game.frontend.editor import ai_timing_dialog as ui
+
+    registry = ModelRegistry(tmp_path / "models")
+    registry.register(ModelManifest("NextFire/demo", "wav2vec2", "main"))
+    env = tmp_path / "ai_runtime"
+    python = env / "Scripts" / "python.exe"
+    python.parent.mkdir(parents=True)
+    python.touch()
+    (env / "install.log").touch()
+    (env / "pyvenv.cfg").touch()
+    settings = AiTimingSettings(model_root=str(registry.root), runtime_python=str(python))
+    dialog, _ = _make_dialog(
+        qapp, tmp_path, _ready_snapshot(), [], settings=settings, registry=registry,
+        service=_FakeService(_ready_snapshot(), uses_local_model=True),
+    )
+    assert dialog.btn_delete_model.isHidden()
+    assert not dialog.btn_delete_runtime.isHidden()
+    dialog._managed_runtime_python = str(python)
+    monkeypatch.setattr(ui, "message_question", lambda *a, **kw: pytest.fail("unsafe"))
+    dialog.btn_delete_runtime.click()
+    TestPathChangeAppliesImmediately._wait_initial_refresh(qapp, dialog)
+    assert dialog.btn_delete_runtime.isHidden()
+    assert python.is_file()
+    assert registry.model_dir("NextFire/demo").is_dir()
+    dialog.close()

@@ -48,6 +48,12 @@ from qfluentwidgets import (
 from qfluentwidgets import InfoBar, InfoBarPosition
 
 from strange_uta_game.backend.application.ai_timing.ailog import ai_log_path, ailog
+from strange_uta_game.backend.application.ai_timing.cleanup import (
+    DeletionTarget,
+    model_target,
+    remove_confirmed,
+    runtime_target,
+)
 from strange_uta_game.backend.application.ai_timing.local_models import (
     is_network_path,
     normalize_model_reference,
@@ -379,6 +385,10 @@ class AiTimingDialog(QDialog):
         self.btn_open_ai_log = self.row_runtime.add_action(
             self.tr("日志"), self._on_open_ai_log
         )
+        self.btn_delete_runtime = self.row_runtime.add_action(
+            self.tr("删除环境"), lambda: self._delete_asset(runtime=True)
+        )
+        self.btn_delete_runtime.hide()
         # 嵌入模式宿主 Runtime 未安装时的一键跳转（宿主提供能力才显示）
         self.btn_goto_sep = self.row_runtime.add_action(
             self.tr("去音频分离"), self._on_goto_separation
@@ -390,6 +400,10 @@ class AiTimingDialog(QDialog):
         self.btn_recheck = self.row_model.add_action(
             self.tr("校验"), self._on_deep_recheck
         )
+        self.btn_delete_model = self.row_model.add_action(
+            self.tr("删除模型"), lambda: self._delete_asset(runtime=False)
+        )
+        self.btn_delete_model.hide()
 
         # 多人声候选选择（§6.1：多个严格候选时在弹窗内选择）
         self.vocal_combo = ComboBox(content)
@@ -703,6 +717,8 @@ class AiTimingDialog(QDialog):
         return [
             self.btn_download_model,
             self.btn_install_runtime,
+            self.btn_delete_runtime,
+            self.btn_delete_model,
             self.btn_goto_sep,
             self.btn_recheck,
             self.btn_reset,
@@ -1254,14 +1270,24 @@ class AiTimingDialog(QDialog):
             row.set_state("busy", self.tr("检查中…"))
         self.btn_run.setEnabled(False)
 
+        runtime_check = self._deletion_check(runtime=True)
+        model_check = self._deletion_check(runtime=False)
+
         def _task(progress_cb, cancel_check):
-            return self._service.snapshot(
+            snapshot = self._service.snapshot(
                 self._project, self._audio_path, probe_runtime=True
             )
+            return snapshot, runtime_check(), model_check()
+
+        def _done(result):
+            snapshot, env_dir, model_dir = result
+            self.btn_delete_runtime.setVisible(env_dir is not None)
+            self.btn_delete_model.setVisible(model_dir is not None)
+            self._on_snapshot_ready(snapshot)
 
         self._run_task(
             _task,
-            self._on_snapshot_ready,
+            _done,
             self.tr("正在检查执行条件…"),
             self.tr("正在探测运行环境（首次需导入 PyTorch，可能需要几十秒）…"),
         )
@@ -1730,6 +1756,61 @@ class AiTimingDialog(QDialog):
             self.tr("正在下载模型…"),
             self.tr("正在下载（网络波动时进度可能短暂停顿）…"),
         )
+
+    def _deletion_check(self, *, runtime: bool) -> Callable[[], Optional[DeletionTarget]]:
+        """在主线程获取选择，文件系统检查可在工作线程重复执行。"""
+        if runtime:
+            root = resolve_model_root(self._settings)
+            python = self._settings.runtime_python
+            managed = self._managed_runtime_python
+            return lambda: runtime_target(root, python, managed)
+        if (
+            self._settings.provider != "wav2vec2"
+            or self._is_local_model()
+            or (self.combo_model.currentIndex() == 2 and not self._settings.wav2vec2_model_id)
+        ):
+            return lambda: None
+        model_id = self._service.effective_model_id
+        return lambda: model_target(self._registry, model_id)
+
+    def _delete_asset(self, *, runtime: bool) -> None:
+        if self._reject_if_busy():
+            return
+        self._refresh_timer.stop()
+        self._persist_settings()
+        target = self._deletion_check(runtime=runtime)()
+        if target is None:
+            self.refresh()
+            return
+        action = self.tr("删除环境") if runtime else self.tr("删除模型")
+        if runtime:
+            warning = self.tr("将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。")
+        else:
+            warning = self.tr("将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。").format(
+                model=self._service.effective_model_id
+            )
+        if not message_question(
+            self, self.tr("确认删除"), f"{warning}\n\n{target.path}",
+            yes_text=action, no_text=self.tr("取消"), default_cancel=True,
+        ) or self._reject_if_busy():
+            return
+        check = self._deletion_check(runtime=runtime)
+
+        def _task(progress_cb, cancel_check):
+            if runtime:
+                self._runtime.release_install_log()
+            remove_confirmed(target, check())
+
+        def _done(_result):
+            if runtime:
+                self._settings.runtime_python = ""
+                self._persist_settings()
+            else:
+                self._scan_local_models()
+            self.refresh()
+
+        self._run_task(_task, _done, self.tr("正在删除…"))
+        self.btn_cancel.setEnabled(False)
 
     def _install_plan(self) -> tuple:
         """安装模式判定与目标环境分支。
@@ -2246,6 +2327,9 @@ class AiTimingDialog(QDialog):
             self.status_label.setText(self.tr("正在取消…"))
 
     def closeEvent(self, event) -> None:
+        if self._busy and not self.btn_cancel.isEnabled():
+            event.ignore()
+            return
         if self._busy:
             reply = message_question(
                 self,

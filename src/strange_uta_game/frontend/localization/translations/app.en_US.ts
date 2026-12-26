@@ -1233,6 +1233,38 @@ Install log: {p}</translation>
         <source>｜详细日志：{p} / {i}</source>
         <translation> | Detailed logs: {p} / {i}</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="404" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除模型</source>
+        <translation>Delete model</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="389" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除环境</source>
+        <translation>Delete environment</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1787" />
+        <source>将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。</source>
+        <translation>This will permanently delete the standalone alignment environment below and all files in its folder. You will need to reinstall it before using it again.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1789" />
+        <source>将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。</source>
+        <translation>This will permanently delete the model {model} and all files in its folder. You will need to download it again before using it.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1812" />
+        <source>正在删除…</source>
+        <translation>Deleting…</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1793" />
+        <source>确认删除</source>
+        <translation>Confirm delete</translation>
+    </message>
 </context>
 <context>
     <name>AiTimingSeparation</name>
@@ -4980,6 +5012,11 @@ After installation you do not need to set Japanese as the display language or ad
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="357" />
         <source>；详情：</source>
         <translation>; details:</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/backend/application/ai_timing/cleanup.py" line="86" />
+        <source>删除目标已变更，请刷新后重试。</source>
+        <translation>The deletion target has changed. Refresh and try again.</translation>
     </message>
 </context>
 <context>

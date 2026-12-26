@@ -745,3 +745,36 @@ def test_pip_no_retry_for_custom_index_or_cancel(index, cancelled):
     args = ["install", "-i", index, "torch.whl"]
     manager._run_pip_install("python", args, lambda line: None, lambda: cancelled)
     assert calls == [args]
+
+
+def test_delete_rejects_replaced_model_directory(tmp_path):
+    from strange_uta_game.backend.application.ai_timing.cleanup import (
+        model_target, remove_confirmed,
+    )
+    from strange_uta_game.backend.application.ai_timing.models import (
+        ModelManifest, ModelRegistry,
+    )
+
+    registry = ModelRegistry(tmp_path / "models")
+    model = ModelManifest("NextFire/demo", "wav2vec2", "main")
+    directory = registry.register(model)
+    original = model_target(registry, model.model_id)
+    assert original is not None
+    directory.rename(tmp_path / "original")
+    registry.register(model)
+    with pytest.raises(ValueError):
+        remove_confirmed(original, model_target(registry, model.model_id))
+    assert directory.is_dir()
+    assert model_target(registry, "..") is None
+    assert model_target(registry, "NextFire__demo") is None
+
+
+def test_delete_rejects_external_interpreter(tmp_path):
+    from strange_uta_game.backend.application.ai_timing.cleanup import runtime_target
+
+    environment = tmp_path / "ai_runtime"
+    environment.mkdir()
+    (environment / "pyvenv.cfg").touch()
+    (environment / "install.log").touch()
+    external = tmp_path / "external" / "python.exe"
+    assert runtime_target(tmp_path / "models", str(external), "") is None

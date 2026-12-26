@@ -993,6 +993,10 @@ class AiRuntimeManager:
         # 报「文件缺失或损坏」；standalone 未接线，静默跳过
         self._runtime_changed_hook: Optional[Callable[[], bool]] = None
 
+    def release_install_log(self) -> None:
+        """释放日志闭包持有的文件句柄，以便 Windows 删除环境目录。"""
+        self._install_log = None
+
     def log_line(self, message: str) -> None:
         """向当前安装日志补写一行（无活动日志时静默跳过）。"""
         cb = self._install_log

@@ -1233,6 +1233,38 @@
         <source>｜详细日志：{p} / {i}</source>
         <translation>｜詳細ログ：{p} / {i}</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="404" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除模型</source>
+        <translation>モデルを削除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="389" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除环境</source>
+        <translation>環境を削除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1787" />
+        <source>将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。</source>
+        <translation>以下の独立したアライメント環境とフォルダー内のすべてのファイルを完全に削除します。再度使用するには再インストールが必要です。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1789" />
+        <source>将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。</source>
+        <translation>モデル {model} とフォルダー内のすべてのファイルを完全に削除します。再度使用するには再ダウンロードが必要です。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1812" />
+        <source>正在删除…</source>
+        <translation>削除中…</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1793" />
+        <source>确认删除</source>
+        <translation>削除確認</translation>
+    </message>
 </context>
 <context>
     <name>AiTimingSeparation</name>
@@ -4981,6 +5013,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="357" />
         <source>；详情：</source>
         <translation>。詳細：</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/backend/application/ai_timing/cleanup.py" line="86" />
+        <source>删除目标已变更，请刷新后重试。</source>
+        <translation>削除対象が変更されました。更新してからもう一度お試しください。</translation>
     </message>
 </context>
 <context>

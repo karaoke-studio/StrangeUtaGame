@@ -1233,6 +1233,38 @@
         <source>｜详细日志：{p} / {i}</source>
         <translation>｜详细日志：{p} / {i}</translation>
     </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="404" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除模型</source>
+        <translation>删除模型</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="389" />
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1785" />
+        <source>删除环境</source>
+        <translation>删除环境</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1787" />
+        <source>将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。</source>
+        <translation>将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1789" />
+        <source>将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。</source>
+        <translation>将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1812" />
+        <source>正在删除…</source>
+        <translation>正在删除…</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/ai_timing_dialog.py" line="1793" />
+        <source>确认删除</source>
+        <translation>确认删除</translation>
+    </message>
 </context>
 <context>
     <name>AiTimingSeparation</name>
@@ -4981,6 +5013,11 @@
         <location filename="src/strange_uta_game/backend/application/ai_timing/worker/client.py" line="357" />
         <source>；详情：</source>
         <translation>；详情：</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/backend/application/ai_timing/cleanup.py" line="86" />
+        <source>删除目标已变更，请刷新后重试。</source>
+        <translation>删除目标已变更，请刷新后重试。</translation>
     </message>
 </context>
 <context>
