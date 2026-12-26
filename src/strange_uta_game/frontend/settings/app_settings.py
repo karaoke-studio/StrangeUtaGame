@@ -419,6 +419,7 @@ class AppSettings:
             "auto_add_extension": True,
             "last_export_dir": "",
             "default_export_dir": "",
+            "filename_include_offset": False,
             "offset_ms": 0,
             "software_compensation_ms": 0,
             "nicokara_pause_char": "^",

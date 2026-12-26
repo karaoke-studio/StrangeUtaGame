@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from qfluentwidgets import FluentIcon as FIF, SettingCardGroup
 
-from ..cards import BrowseSettingCard, ComboSettingCard, SpinSettingCard, TextSettingCard
+from ..cards import (
+    BrowseSettingCard, ComboSettingCard, MultiBoolSettingCard, SpinSettingCard, TextSettingCard,
+)
 from .base import SubSettingInterface
 
 _FMT_TO_IDX = {
@@ -58,6 +60,12 @@ class ExportSubInterface(SubSettingInterface):
                 clearable=True, parent=g),
             title_source="默认导出目录",
             content_source="设置后，导出时将始终优先使用此目录。\n留空则不启用，导出时自动使用已保存项目 / 最近加载的文件所在目录。")
+        self.card_filename_style = self._tr_register(
+            MultiBoolSettingCard(FIF.EDIT, tr("文件名风格"),
+                tr("在扩展名前添加全局偏移（毫秒），例如 歌曲(-100ms).lrc"),
+                items=[("include_offset", tr("含全局偏移"))], parent=g),
+            title_source="文件名风格",
+            content_source="在扩展名前添加全局偏移（毫秒），例如 歌曲(-100ms).lrc")
         self.card_software_compensation = self._tr_register(
             SpinSettingCard(FIF.HISTORY, tr("软件导出补偿"),
                 tr("导出时给时间戳加上此补偿值（除.sug外的所有格式），负值=提前，正值=延后"),
@@ -70,7 +78,7 @@ class ExportSubInterface(SubSettingInterface):
                 placeholder=tr("输入停顿符"), max_length=5, parent=g),
             title_source="Nicokara停顿符",
             content_source="导出带注音的格式（Nicokara·ASS·KRL）时，删除ruby中的此字符")
-        for c in [self.card_default_format, self.card_export_dir,
+        for c in [self.card_default_format, self.card_export_dir, self.card_filename_style,
                   self.card_software_compensation, self.card_nicokara_pause_char]:
             g.addSettingCard(c)
         self.expandLayout.addWidget(g)
@@ -78,6 +86,7 @@ class ExportSubInterface(SubSettingInterface):
     def connect_signals(self):
         self.card_default_format.index_changed.connect(self._notify_changed)
         self.card_export_dir.path_changed.connect(self._notify_changed)
+        self.card_filename_style.selection_changed.connect(self._notify_changed)
         # 软件导出补偿只在导出/导入时被消费，不影响任何运行时状态。
         # 走静默保存通道，避免触发整条 settings cascade
         # （_apply_settings 会遍历所有字符、可能触发 BASS 重载）。
@@ -92,6 +101,9 @@ class ExportSubInterface(SubSettingInterface):
         export_dir = s.get("export.default_export_dir", "")
         if export_dir:
             self.card_export_dir.setText(export_dir)
+        self.card_filename_style.setValues({
+            "include_offset": s.get("export.filename_include_offset", False),
+        })
         self.card_software_compensation.setValue(s.get("export.software_compensation_ms", 0))
         self.card_nicokara_pause_char.setValue(s.get("export.nicokara_pause_char", "^"))
 
@@ -99,5 +111,6 @@ class ExportSubInterface(SubSettingInterface):
         s.set("export.default_format",
               _IDX_TO_FMT.get(self.card_default_format.currentIndex(), "Nicokara (带注音)"))
         s.set("export.default_export_dir", self.card_export_dir.text())
+        s.set("export.filename_include_offset", self.card_filename_style.values()["include_offset"])
         s.set("export.software_compensation_ms", self.card_software_compensation.value())
         s.set("export.nicokara_pause_char", self.card_nicokara_pause_char.value())

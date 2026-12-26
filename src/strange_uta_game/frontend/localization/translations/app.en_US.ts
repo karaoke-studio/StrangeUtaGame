@@ -8911,6 +8911,21 @@ Rename the timing groups and retry</translation>
 <context>
     <name>ExportSubInterface</name>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="66" />
+        <source>含全局偏移</source>
+        <translation>Include global offset</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="65" />
+        <source>在扩展名前添加全局偏移（毫秒），例如 歌曲(-100ms).lrc</source>
+        <translation>Append the global offset in milliseconds before the extension, e.g. Song(-100ms).lrc</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="64" />
+        <source>文件名风格</source>
+        <translation>Filename style</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="44" />
         <source>ASS 骨架（TXT）</source>
         <translation>ASS Skeleton (TXT)</translation>

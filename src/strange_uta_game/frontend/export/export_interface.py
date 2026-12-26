@@ -153,6 +153,7 @@ def prepare_export_jobs(
     multi = len(project.tracks) > 1
     settings = AppSettings()
     offset_ms = settings.get("export.offset_ms", 0)
+    include_offset = settings.get("export.filename_include_offset", False)
     compensation_ms = settings.get("export.software_compensation_ms", 0)
     jobs = []
     targets = set()
@@ -166,6 +167,9 @@ def prepare_export_jobs(
         elif group is not None and len(outputs) > 1:
             suffix = sanitize_export_basename(group.name or _tr("轴{n}").format(n=index))
             path = target.with_name(f"{target.stem}_{suffix}{target.suffix}")
+
+        if include_offset:
+            path = path.with_name(f"{path.stem}({offset_ms}ms){path.suffix}")
 
         # 组名清理后可能重名。Path 在 Windows 上也能识别仅大小写不同的文件。
         if path in targets:

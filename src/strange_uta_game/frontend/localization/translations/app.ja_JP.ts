@@ -8912,6 +8912,21 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>ExportSubInterface</name>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="66" />
+        <source>含全局偏移</source>
+        <translation>グローバルオフセットを含める</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="65" />
+        <source>在扩展名前添加全局偏移（毫秒），例如 歌曲(-100ms).lrc</source>
+        <translation>拡張子の前にグローバルオフセット（ミリ秒）を追加します。例：曲名(-100ms).lrc</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="64" />
+        <source>文件名风格</source>
+        <translation>ファイル名の形式</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/export.py" line="44" />
         <source>ASS 骨架（TXT）</source>
         <translation>ASS テンプレート（TXT）</translation>
