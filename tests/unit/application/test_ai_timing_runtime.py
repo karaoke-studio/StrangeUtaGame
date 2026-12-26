@@ -690,3 +690,58 @@ def test_download_verified_cleans_part_on_all_sources_fail(monkeypatch, tmp_path
             expected_sha256="0" * 64,
         )
     assert not part.exists()
+
+@pytest.mark.parametrize("second_code", [0, 1])
+def test_pip_retries_tsinghua_after_aliyun_failure(monkeypatch, second_code):
+    calls = []
+
+    def runner(exe, args, on_line, cancel):
+        calls.append(args)
+        if rt.PIP_DEFAULT_INDEX in args:
+            on_line("ERROR: No matching distribution found for transformers==5.15.0")
+            return 1
+        if second_code:
+            on_line("ERROR: second failure")
+        return second_code
+
+    manager = rt.AiRuntimeManager(pip_runner=runner)
+    monkeypatch.setattr(manager, "probe", lambda exe: RuntimeStatus(available=True))
+    args = [
+        "install", "-i", rt.PIP_DEFAULT_INDEX, "--extra-index-url",
+        rt.TORCH_CUDA_INDEX_URL, "--proxy", "http://localhost:8080",
+        rt.PINNED_TRANSFORMERS,
+    ]
+
+    def install():
+        return manager._pip_install_requirements(
+            "python", args, progress=lambda p, m: None, cancel=lambda: False
+        )
+
+    if second_code:
+        with pytest.raises(rt.PipInstallError, match="second failure") as exc:
+            install()
+        assert rt.PIP_FALLBACK_INDEX in exc.value.command
+        assert "No matching distribution" not in str(exc.value)
+    else:
+        assert install().available
+    assert "--dry-run" in calls[0]
+    assert calls[1:] == [
+        args, [*args[:2], "https://pypi.tuna.tsinghua.edu.cn/simple/", *args[3:]]
+    ]
+
+
+@pytest.mark.parametrize("index, cancelled", [
+    ("https://custom.example/simple/", False),
+    (rt.PIP_DEFAULT_INDEX, True),
+])
+def test_pip_no_retry_for_custom_index_or_cancel(index, cancelled):
+    calls = []
+
+    def runner(exe, args, on_line, cancel):
+        calls.append(args)
+        return 1
+
+    manager = rt.AiRuntimeManager(pip_runner=runner)
+    args = ["install", "-i", index, "torch.whl"]
+    manager._run_pip_install("python", args, lambda line: None, lambda: cancelled)
+    assert calls == [args]

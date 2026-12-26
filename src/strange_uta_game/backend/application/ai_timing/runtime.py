@@ -62,12 +62,12 @@ AI_SHARED_REQUIREMENTS: List[str] = [
 TORCH_CUDA_TAG = "cu128"
 TORCH_CUDA_INDEX_URL = f"https://download.pytorch.org/whl/{TORCH_CUDA_TAG}"
 
-# pip 默认索引走阿里云 PyPI 镜像：官方 PyPI 国内直连经常超时/极慢，阿里源
-# 完整镜像 PyPI 且全球可达。CUDA 路线不受影响——pytorch 官方索引仍以
+# pip 默认走阿里云，安装失败时换清华源重试一次。PyTorch 官方索引仍以
 # ``--extra-index-url`` 附加，``+cu128`` 版本钉子只在官方索引存在。
 # 需要换源时经 ``install``/``install_shared`` 的 ``mirror`` 参数覆盖（注意：
 # AI 打轴弹窗的「下载镜像」是 Hugging Face 端点，与 pip 索引无关）。
 PIP_DEFAULT_INDEX = "https://mirrors.aliyun.com/pypi/simple/"
+PIP_FALLBACK_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple/"
 
 # CUDA 路由的版本钉子。两个原因都必须钉到「版本+cu128 本地标签」：
 # 1. PyPI 的 torch 版本可能高于 CUDA 索引（实测 PyPI 2.13.0+cpu vs
@@ -1558,7 +1558,7 @@ class AiRuntimeManager:
                 pip_args += ["--proxy", proxy]
             # wheel 依赖（filelock/sympy 等）默认从阿里源解析
             pip_args += ["-i", mirror or PIP_DEFAULT_INDEX]
-            returncode = self._pip_runner(
+            returncode, _ = self._run_pip_install(
                 str(python_exe),
                 pip_args[1:],
                 lambda line: progress(
@@ -1749,6 +1749,36 @@ class AiRuntimeManager:
                 pass
         return status
 
+    def _run_pip_install(
+        self,
+        python_exe: str,
+        args: List[str],
+        on_line: Callable[[str], None],
+        cancel: CANCEL_CB,
+        *,
+        tail: Optional[List[str]] = None,
+    ) -> Tuple[int, List[str]]:
+        """仅对默认 -i 源重试，保留代理和 PyTorch 附加索引。"""
+        code = self._pip_runner(python_exe, args, on_line, cancel)
+        if code == 0 or cancel() or "-i" not in args:
+            return code, args
+        index = args.index("-i") + 1
+        if args[index] != PIP_DEFAULT_INDEX:
+            return code, args
+
+        retry_args = args.copy()
+        retry_args[index] = PIP_FALLBACK_INDEX
+        message = f"pip: {PIP_DEFAULT_INDEX} → {PIP_FALLBACK_INDEX}"
+        if tail is not None:
+            self.log_line(_pip_failure_detail(tail))
+            tail.clear()
+        self.log_line(message)
+        ailog("install", message)
+        on_line(message)
+        if cancel():
+            raise AiRuntimeCancelled(ui_text("已取消"))
+        return self._pip_runner(python_exe, retry_args, on_line, cancel), retry_args
+
     def _pip_install_requirements(
         self,
         python_exe,
@@ -1880,7 +1910,9 @@ class AiRuntimeManager:
             fallback_lines += 1
             progress(min(94, 10 + fallback_lines), text)
 
-        returncode = self._pip_runner(python_exe, args, _on_line, cancel)
+        returncode, args = self._run_pip_install(
+            python_exe, args, _on_line, cancel, tail=tail
+        )
         if cancel():
             raise AiRuntimeCancelled(ui_text("已取消"))
         if returncode != 0:
