@@ -6,7 +6,7 @@ from PyQt6.QtCore import QRect, Qt
 from PyQt6.QtGui import QImage, QRegion
 from PyQt6.QtWidgets import QApplication
 
-from strange_uta_game.backend.domain import Character, Project, Ruby, RubyPart, Sentence, Singer
+from strange_uta_game.backend.domain import Character, LyricTrack, Project, Ruby, RubyPart, Sentence, Singer
 from strange_uta_game.frontend.editor import trackpad
 from strange_uta_game.frontend.editor.timing import karaoke_preview as preview_module
 
@@ -785,6 +785,21 @@ def test_trackpad_browses_long_lines_and_rows_independently(qapp, monkeypatch):
     assert interactions
     preview.close()
 
+def test_load_prewarms_saved_cursor_instead_of_the_previous_viewport(qapp):
+    preview = preview_module.KaraokePreview()
+    preview.resize(800, 560)
+    project = _plain_project(line_count=100, chars_per_line=4)
+    preview.set_project(project)
+    project.active_track.cursor = (80, 1, 0)
+    project.tracks.append(LyricTrack(sentences=[_barrier_line("s") for _ in range(100)]))
+    preview.set_project(project)
+    assert preview._scroll_center_line == 80
+    assert (80, "cur") in preview._sentence_cache
+    assert (80, "ctx") in preview._sentence_cache
+    assert (80, "ref:" + project.tracks[1].id) in preview._sentence_cache
+    assert all(idx > 60 for idx, _ in preview._sentence_cache)
+
+
 def test_prewarm_targets_current_line_and_visible_window(qapp, monkeypatch):
     """双路预热：打开只预热 current_line 附近一屏；滚动停稳预热新可视窗口；
     每行保留 cur/ctx 两种状态，版本未失效时直接复用。"""
@@ -973,6 +988,130 @@ def test_disjoint_wipe_regions_reproduce_full_frames(qapp, monkeypatch, scroll_m
         preview.render(full)
         assert frame == full
         assert hits == (preview._char_hitboxes, preview._checkpoint_hitboxes)
+
+
+@pytest.mark.parametrize("show_ruby", [False, True])
+@pytest.mark.parametrize("active_lines", [0, 3])
+def test_reference_partial_paint_preserves_hitboxes_and_disjoint_wipes(
+    qapp, monkeypatch, show_ruby, active_lines
+):
+    # 编辑轴短于参考轴。只有第 0、4 行参考文字在走字，第 2 行在脏区之间。
+    project = _project_from([_barrier_line("s") for _ in range(active_lines)])
+    sid = project.singers[0].id
+    for n in range(2):
+        track = LyricTrack(name=str(n))
+        for i in range(5):
+            start = 1000 if (n, i) in ((0, 0), (1, 4)) else 8000
+            line = _stamped_line(sid, start)
+            ch = line.characters[0]
+            ch.set_ruby(Ruby(parts=[RubyPart("あい")]))
+            ch.is_sentence_end = True
+            ch.set_sentence_end_ts(start + 3000)
+            track.sentences.append(line)
+        project.tracks.append(track)
+
+    view = preview_module.KaraokePreview()
+    view.resize(900, 1200)
+    view._reference_ruby = show_ruby
+    view.set_project(project)
+    view.set_scroll_mode("never")
+    view.set_playing(True)
+    view._scroll_to_line(2)
+    view.set_current_time_ms(1400)
+    frame = QImage(view.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    view.render(frame)
+    hits = view._reference_hits.copy()
+    wipes = view._reference_wipes.copy()
+    assert len(hits) == 10 and set(wipes) == set(range(5))
+    layouts = {
+        (t.id, i): view._reference_layout(t, i)
+        for t in project.tracks[1:] for i in range(5)
+    }
+    layout_rows = {id(layout): i for (_, i), layout in layouts.items()}
+    drawn = set()
+    ratio = preview_module._char_wipe_ratio
+
+    def record(layout, idx, time):
+        if id(layout) in layout_rows:
+            drawn.add(layout_rows[id(layout)])
+        return ratio(layout, idx, time)
+
+    monkeypatch.setattr(preview_module, "_char_wipe_ratio", record)
+    requests = []
+    monkeypatch.setattr(view, "update", lambda *args: requests.append(args))
+    for ms in (2700, 3500, 2200):
+        drawn.clear()
+        requests.clear()
+        view.set_current_time_ms(ms)
+        assert len(requests) == 1
+        region = QRegion(requests[0][0])
+        assert not region.contains(view._line_repaint_rect(2).center())
+        view.render(frame, region.boundingRect().topLeft(), region)
+        assert {0, 4} <= drawn and 2 not in drawn
+        assert view._reference_wipes == wipes
+        assert view._reference_hits == hits
+        assert all(a[0] is b[0] for a, b in zip(hits, view._reference_hits))
+        full = QImage(frame.size(), frame.format())
+        view.render(full)
+        assert frame == full
+
+    if not active_lines:
+        return
+    view._invalidate_line_and_dependents(1)
+    for t in project.tracks[1:]:
+        for i in range(5):
+            assert view._reference_layout(t, i) is layouts[t.id, i]
+    view.render(frame)
+    view._ensure_line_switch_points()
+    active_layout = view._row_geometries[0].layout
+    view._reference_ruby = not show_ruby
+    view.refresh_reference_tracks()
+    view.render(frame)
+    assert view._row_geometries[0].layout is active_layout
+    assert not view._line_switch_points_dirty
+    ref = project.tracks[1]
+    assert view._reference_layout(ref, 0) is not layouts[ref.id, 0]
+
+
+def test_subpixel_animation_step_does_not_repaint_identical_pixels(qapp, monkeypatch):
+    view = preview_module.KaraokePreview()
+    view.set_project(_plain_project(10, 3))
+    pitch = view._row_pitch()
+    start = 2 / pitch
+    view._scroll_center_line = start
+    view._scroll_goal = 0
+    updates = []
+    monkeypatch.setattr(view, "update", lambda *args: updates.append(args))
+    view._advance_scroll()
+    assert 0 < view._scroll_center_line < start
+    assert view._row_offset_px(0, pitch) == -2
+    assert not updates
+
+
+def test_vertical_scroll_reuses_horizontal_geometry_and_translates_hits(qapp):
+    project = _project_from([_stamped_line("s", i * 1000) for i in range(4)])
+    sid = project.singers[0].id
+    ref = LyricTrack(sentences=[_stamped_line(sid, i * 1000) for i in range(4)])
+    project.tracks.append(ref)
+    view = preview_module.KaraokePreview()
+    view.resize(900, 760)
+    view.set_project(project)
+    view._scroll_to_line(1)
+    view.grab()
+    row = view._row_geometries[1]
+    other = view._reference_geometries[1, ref.id]
+    before = view.editing_row_center(1)
+    view._set_scroll_center(1.25)
+    view.grab()
+    dy = view.editing_row_center(1) - before
+    assert dy < 0
+    moved = view._row_geometries[1]
+    moved_other = view._reference_geometries[1, ref.id]
+    assert moved.markers is row.markers and moved.char_xs is row.char_xs
+    assert moved_other.glyphs is other.glyphs
+    assert moved.char_hits[0][0] == row.char_hits[0][0].translated(0, dy)
+    assert moved.checkpoint_hits[0][0] == row.checkpoint_hits[0][0].translated(0, dy)
+    assert moved_other.hits[0][0] == other.hits[0][0].translated(0, dy)
 
 
 @pytest.mark.parametrize("target", [1514, 1482])

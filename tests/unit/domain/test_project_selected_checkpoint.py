@@ -8,9 +8,11 @@
 - 无效定位返回 False
 """
 
+from copy import deepcopy
+
 from strange_uta_game.backend.domain.entities import Sentence, Singer
 from strange_uta_game.backend.domain.models import Character
-from strange_uta_game.backend.domain.project import Project
+from strange_uta_game.backend.domain.project import LyricTrack, Project
 
 
 def _make_project_with_lines(n_lines: int = 2, chars_per_line: int = 3) -> Project:
@@ -71,6 +73,51 @@ class TestSelectedCheckpointInvariants:
         p = _make_project_with_lines()
         p.set_selected_checkpoint(0, 0, 0)
         p.clear_selected_checkpoint()
+        assert p.get_selected_checkpoint() is None
+
+    def test_moving_selection_uses_each_tracks_own_position(self):
+        class CountedRows(list):
+            scans = 0
+
+            def __iter__(self):
+                self.scans += 1
+                return super().__iter__()
+
+        p = _make_project_with_lines()
+        first = p.active_track
+        second = LyricTrack(sentences=deepcopy(first.sentences))
+        p.tracks.append(second)
+        for track, line in [(first, 0), (second, 1)]:
+            p.select_track(track.id)
+            p.set_selected_checkpoint(line, 2, 0)
+            track.sentences = CountedRows(track.sentences)
+
+        for track, line in [(first, 0), (second, 1)]:
+            p.select_track(track.id)
+            assert p.get_selected_checkpoint() == (line, 2, 0)
+            p.set_selected_checkpoint(line, 1, 0)
+            assert p.get_selected_checkpoint() == (line, 1, 0)
+            assert track.sentences[line].characters[2].selected_checkpoint_idx is None
+            assert track.sentences.scans == 0
+
+    def test_selection_follows_row_and_character_edits_and_snapshot_restore(self):
+        p = _make_project_with_lines()
+        p.set_selected_checkpoint(1, 2, 1)
+        saved = deepcopy(p.sentences)
+        p.sentences.pop(0)
+        p.sentences[0].characters.pop(0)
+        assert p.get_selected_checkpoint() == (0, 1, 1)
+        p.sentences[0].characters[1].selected_checkpoint_idx = 0
+        assert p.get_selected_checkpoint() == (0, 1, 0)
+
+        p.sentences = saved
+        p.set_selected_checkpoint(0, 0, 0)
+        assert saved[1].characters[2].selected_checkpoint_idx is None
+        copy = deepcopy(p)
+        copy.clear_selected_checkpoint()
+        assert copy.get_selected_checkpoint() is None
+        assert p.get_selected_checkpoint() == (0, 0, 0)
+        p.sentences.clear()
         assert p.get_selected_checkpoint() is None
 
     def test_select_default_checkpoint(self):

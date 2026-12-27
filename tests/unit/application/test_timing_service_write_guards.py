@@ -158,6 +158,47 @@ def _make_service(project, with_manager: bool = True):
     return svc, manager, recorder
 
 
+def test_tag_command_uses_current_row_and_checks_id_after_rows_move(monkeypatch):
+    project, row, first, _ = _make_project()
+    service, manager, _ = _make_service(project)
+    lookups = []
+    original = project.get_sentence
+
+    def lookup(sentence_id):
+        lookups.append(sentence_id)
+        return original(sentence_id)
+
+    monkeypatch.setattr(project, "get_sentence", lookup)
+    service.on_key_changed(1234, "pressed")
+    assert first.timestamps == [1234]
+    assert not lookups
+    inserted = Sentence.from_text("新", row.singer_id)
+    project.sentences.insert(0, inserted)
+    manager.undo()
+    assert first.timestamps == []
+    manager.redo()
+    assert first.timestamps == [1234]
+    assert inserted.characters[0].timestamps == []
+    assert lookups == [row.id, row.id]
+
+
+def test_previous_timestamp_resolves_active_track_once_across_untimed_points(monkeypatch):
+    project, _, c1, _ = _make_project(c1_count=8, c2_count=8)
+    c1.add_timestamp(100)
+    service, _, _ = _make_service(project)
+    assert service.move_to_checkpoint(0, 1, 8)
+    calls = []
+    original = project.track_by_id
+
+    def resolve(track_id):
+        calls.append(track_id)
+        return original(track_id)
+
+    monkeypatch.setattr(project, "track_by_id", resolve)
+    assert service._get_prev_written_timestamp() == 100
+    assert calls == [project.active_track_id]
+
+
 # ==================== A1: 时间戳倒退告警 ====================
 
 

@@ -353,7 +353,7 @@ class MainWindow(MSFluentWindow):
         self._init_navigation()
         self._apply_embedded_ui_policy()
 
-        # 中央响应：store 的 project 变更 → 同步 timing_service 等
+        # 编辑器先绑定工程与活动轴，主窗口随后同步命令栈和窗口状态。
         self._store.data_changed.connect(self._on_data_changed)
 
         # 全局兜底错误可见化：信号处理器中的异常通过此信号通知用户
@@ -1017,10 +1017,8 @@ class MainWindow(MSFluentWindow):
         """响应 store 的数据变更 — 同步非 UI 组件。"""
         try:
             if change_type == "project":
-                project = self._store.project
+                # EditorInterface 已在加载预览时绑定 TimingService 并恢复轴游标。
                 self._command_manager.clear()
-                if project:
-                    self._timing_service.set_project(project)
             elif change_type == "settings":
                 # 同步打轴偏移到 TimingService
                 settings = self.settingInterface.get_settings()

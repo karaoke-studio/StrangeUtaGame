@@ -260,7 +260,7 @@ def _make_set_project_stub(previous_project, *, flag, calls):
             blockSignals=lambda *_: None,
             setText=lambda *_: None,
         )),
-        _apply_checkpoint_position=_rec(calls, "apply_checkpoint"),
+        _bind_track_cursor=_rec(calls, "bind_track_cursor"),
         # set_project 走 33ms 单发调度刷新波形时间标签（大项目首帧不被
         # 全量重建卡住），桩随之从 _update_time_tags_display 换成调度器
         _schedule_time_tags_update=_rec(calls, "update_timetags"),

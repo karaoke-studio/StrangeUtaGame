@@ -167,8 +167,7 @@ class TimingService:
         self._global_checkpoint_idx = 0
         self._current_position = CheckpointPosition()
         if self._global_checkpoints:
-            # 主窗口与编辑器都会在工程载入时绑定服务。首次通知就应指向该轴
-            # 保存的节奏点，避免再次绑定时将已恢复的游标跳回第一行。
+            # 首次通知就应指向当前轴保存的节奏点。
             if isinstance(project, Project):
                 cursor = project.active_track.cursor
                 self._global_checkpoint_idx = max(0, bisect_right(self._global_checkpoint_keys, cursor) - 1)
@@ -284,7 +283,7 @@ class TimingService:
         if cp_idx is not None and 0 <= cp_idx < len(self._global_checkpoints):
             self._global_checkpoint_idx = cp_idx
             self._current_position = self._global_checkpoints[cp_idx]
-            # 跨轴撤销后预览会用工程中的游标重绑服务，不能让切轴前保存的
+            # 跨轴撤销后预览会用工程中的游标恢复编辑焦点，不能让切轴前保存的
             # 「下一拍」覆盖命令刚恢复的节奏点。
             if isinstance(self._project, Project):
                 self._project.active_track.cursor = self._global_checkpoint_keys[cp_idx]
@@ -305,34 +304,14 @@ class TimingService:
         if not self._project:
             return
 
+        # 遍历顺序已经是 (行、字、节奏点) 升序，停顿点排在普通点之后。
         for line_idx, sentence in enumerate(self._project.sentences):
             for char_idx, char in enumerate(sentence.characters):
-                for cp_idx in range(char.check_count):
-                    pos = CheckpointPosition(
-                        line_idx=line_idx,
-                        char_idx=char_idx,
-                        checkpoint_idx=cp_idx,
-                        singer_id=char.singer_id,
-                    )
-                    self._global_checkpoints.append(pos)
-                if char.is_sentence_end:
+                for cp_idx in range(char.total_timing_points):
                     self._global_checkpoints.append(
-                        CheckpointPosition(
-                            line_idx=line_idx,
-                            char_idx=char_idx,
-                            checkpoint_idx=char.check_count,
-                            singer_id=char.singer_id,
-                        )
+                        CheckpointPosition(line_idx, char_idx, cp_idx, char.singer_id)
                     )
-
-        # 按行、字符、checkpoint_idx 排序
-        self._global_checkpoints.sort(
-            key=lambda p: (p.line_idx, p.char_idx, p.checkpoint_idx)
-        )
-        self._global_checkpoint_keys = [
-            (p.line_idx, p.char_idx, p.checkpoint_idx)
-            for p in self._global_checkpoints
-        ]
+                    self._global_checkpoint_keys.append((line_idx, char_idx, cp_idx))
         self._global_checkpoint_index = {
             key: idx for idx, key in enumerate(self._global_checkpoint_keys)
         }
@@ -355,10 +334,11 @@ class TimingService:
 
         pos = self._global_checkpoints[self._global_checkpoint_idx]
 
-        if pos.line_idx >= len(self._project.sentences):
+        sentences = self._project.sentences
+        if pos.line_idx >= len(sentences):
             return None, None
 
-        sentence = self._project.sentences[pos.line_idx]
+        sentence = sentences[pos.line_idx]
         char = sentence.get_character(pos.char_idx)
 
         if char and (
@@ -844,6 +824,7 @@ class TimingService:
                 char_idx=self._current_position.char_idx,
                 timestamp_ms=timestamp_ms,
                 checkpoint_idx=checkpoint_idx,
+                line_hint=self._current_position.line_idx,
             )
             cmd.undo_cp_idx = before_cp_idx
             cmd.redo_cp_idx = min(
@@ -880,13 +861,16 @@ class TimingService:
         """
         if not self._project:
             return None
+        sentences = self._project.sentences
         for idx in range(self._global_checkpoint_idx - 1, -1, -1):
             pos = self._global_checkpoints[idx]
-            if pos.line_idx >= len(self._project.sentences):
+            if pos.line_idx >= len(sentences):
                 continue
-            sentence = self._project.sentences[pos.line_idx]
-            char = sentence.get_character(pos.char_idx)
-            if char is None:
+            chars = sentences[pos.line_idx].characters
+            if pos.char_idx >= len(chars):
+                continue
+            char = chars[pos.char_idx]
+            if not char.timestamps and char.sentence_end_ts is None:
                 continue
             if char.is_sentence_end_tail_cp(pos.checkpoint_idx):
                 if char.sentence_end_ts is not None:
@@ -1167,6 +1151,7 @@ class TimingService:
             return 0
 
         added_count = 0
+        sentences = self._project.sentences
 
         for i, timestamp_ms in enumerate(timestamps_ms):
             if line_indices and i < len(line_indices):
@@ -1174,10 +1159,10 @@ class TimingService:
             else:
                 line_idx = self._current_position.line_idx + i
 
-            if line_idx >= len(self._project.sentences):
+            if line_idx >= len(sentences):
                 break
 
-            sentence = self._project.sentences[line_idx]
+            sentence = sentences[line_idx]
 
             # 找到第一个未打轴的 checkpoint
             found = False

@@ -592,6 +592,7 @@ class RubyInterface(QWidget):
         super().__init__(parent)
 
         self._project: Optional[Project] = None
+        self._display_refresh_pending = False
         self._find_highlights: list = []
         self._find_dialog: Optional[FindDialog] = None
         # 后台注音任务（分析/删除/更新节奏点）互斥标志；worker/thread 强引用
@@ -765,9 +766,12 @@ class RubyInterface(QWidget):
         try:
             if change_type == "project":
                 self._project = self._store.project
-                self._refresh_display()
-            elif change_type in ("rubies", "lyrics", "tracks"):
-                self._refresh_display()
+            if change_type in ("project", "rubies", "lyrics", "tracks"):
+                # 主窗口保留了隐藏的全文页。切轴时只记下有变更，显示时再
+                # 一次性生成当前轴的带时间戳文本并排版。
+                self._display_refresh_pending = not self.isVisible()
+                if not self._display_refresh_pending:
+                    self._refresh_display()
             elif change_type == "settings":
                 self._refresh_ch_width_font()
         except Exception as e:
@@ -787,7 +791,7 @@ class RubyInterface(QWidget):
 
     def is_dirty(self) -> bool:
         """检查文本编辑器内容是否与项目数据不同"""
-        if not self._project:
+        if not self._project or self._display_refresh_pending:
             return False
         return self.text_edit.toPlainText() != self._lines_to_text()
 
@@ -799,6 +803,8 @@ class RubyInterface(QWidget):
         字符的字形列号（计入内联时间戳 token、演唱者标签、花括号等语法长度），
         并按相同的跨行演唱者延续计算行首继承，保证列号与渲染严格对齐。
         """
+        if self._display_refresh_pending:
+            self._refresh_display()
         if not self._project or not self._project.sentences:
             return
         if not (0 <= line_idx < len(self._project.sentences)):
@@ -910,6 +916,8 @@ class RubyInterface(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if self._display_refresh_pending:
+            self._refresh_display()
         if self._theme_refresh_pending:
             self._theme_refresh_pending = False
             self._refresh_theme()
@@ -999,6 +1007,7 @@ class RubyInterface(QWidget):
 
     def _refresh_display(self):
         """刷新全部显示"""
+        self._display_refresh_pending = False
         has_project = self._project is not None
 
         for btn in (

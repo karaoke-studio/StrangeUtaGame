@@ -1246,8 +1246,10 @@ class EditorInterface(QWidget):
         self.toolbar.edit_offset.blockSignals(True)
         self.toolbar.edit_offset.setText(str(render_offset))
         self.toolbar.edit_offset.blockSignals(False)
-        # 将偏移量写入所有字符的渲染/导出时间戳
-        if self._project:
+        # 加载项目和工具栏改偏移时已经同步过所有轴，settings 回流不再重算。
+        if self._project and (
+            render_offset != prev_render_offset or self._project.global_offset_ms != render_offset
+        ):
             self._project.global_offset_ms = render_offset
             for sentence in self._project.iter_all_sentences():
                 for ch in sentence.characters:
@@ -1479,10 +1481,6 @@ class EditorInterface(QWidget):
                 duration=3000,
                 parent=self,
             )
-        # 通知 ProjectStore，使 Settings 页面等监听者与项目偏移保持同步
-        if hasattr(self, "_store") and self._store:
-            self._store.notify("settings")
-
         # 先应用偏移到所有字符，再设置到preview（预渲染缓存会使用global_timestamps）
         for sentence in project.iter_all_sentences():
             for ch in sentence.characters:
@@ -1492,13 +1490,15 @@ class EditorInterface(QWidget):
         self.toolbar.edit_offset.blockSignals(True)
         self.toolbar.edit_offset.setText(str(offset))
         self.toolbar.edit_offset.blockSignals(False)
+        # settings 信号也会同步调用本编辑器的 _apply_settings。
+        if hasattr(self, "_store") and self._store:
+            self._store.notify("settings")
         # 设置到preview（会触发预渲染，此时global_timestamps已正确）
         self.preview.set_project(project)
-        self._apply_checkpoint_position(
-            self._timing_service.get_current_position()
-            if self._timing_service
-            else CheckpointPosition()
+        self._bind_track_cursor(
+            restore=len(project.tracks) > 1 or project.active_track.cursor != (0, 0, 0)
         )
+        self.preview._scroll_to_line(self._current_line_idx)
         # 波形时间标签的全量重建（collect + set_time_tags）在大项目上是
         # 主线程上的数十至数百毫秒大块，加载完成的同一帧里同步执行会把
         # 窗口卡住（embedded 下直接冻结宿主窗体）。改走 33ms 单发调度：
@@ -1509,32 +1509,27 @@ class EditorInterface(QWidget):
         if previous_project is not None and hasattr(self, "timeline"):
             self.timeline.set_time_tags([])
         self._schedule_time_tags_update()
-        self._update_status()
-        # 重新应用设置（字体大小、行间距、对齐方式等）
-        self._apply_settings()
         # 仅在替换已有项目时清除旧音频缓存，避免旧波形/时长/缓存残留。
         # 首次设置项目（self._project 原为 None）或调用方标记继承音频
         # （加载歌词替换无歌词项目）时保留已加载的音频，支持“先导入
         # 音频再导入歌词”的工作流。
         if previous_project is not None and not preserve_audio:
             self._clear_audio_state()
-        if len(project.tracks) > 1 or project.active_track.cursor != (0, 0, 0):
-            self._refresh_track_view(follow=False, restore=True)
-        else:
-            self.preview._scroll_to_line(self._current_line_idx)
 
     def has_pending_track_edits(self):
         return self.track_input.has_draft() or (
             self.track_bar.edit.isVisible() and self.track_bar.edit.isModified()
         )
 
-    def _refresh_track_view(self, *, follow=False, clicked=False, restore=False):
+    def _refresh_track_view(self, *, follow=False, clicked=False, from_history=False):
         """切换编辑上下文。保留播放引擎、媒体、波形视窗、循环区间和命令栈。"""
         project = self._project
         if not project:
             return
         preview = self.preview
         center = preview._scroll_target_line
+        # 跨轴撤销/重做会先在 TimingService 内切轴并恢复命令的节奏点。
+        service_bound = from_history and self.track_bar._shown_id != project.active_track_id
         self.track_bar.refresh()
         self.timeline.clear_tag_selection()
         self._adjust_ts_selected_ranges = []
@@ -1542,40 +1537,63 @@ class EditorInterface(QWidget):
         auto_dialog = getattr(self, "_auto_guide_dialog", None)
         if auto_dialog is not None:
             auto_dialog.close()
-        self._reapply_global_offset(all_tracks=True)
+        # 单纯切换到已有轴时，加载工程和改偏移都已更新过所有轴。
+        if not (follow or clicked):
+            self._reapply_global_offset(all_tracks=True)
         preview.set_project(project)
-        line, char, cp = project.active_track.cursor
+        self._bind_track_cursor(restore=True, follow=follow, service_bound=service_bound)
+        if clicked:
+            preview._suspend_auto_scroll()
+        if from_history or follow:
+            center = self._current_line_idx
+        preview._scroll_to_line(max(0, min(center, preview._preview_rows() - 1)))
+        if preview._horizontal_layout_dirty or preview._viewport_calc_center != preview._scroll_target_line:
+            preview._update_horizontal_scrollbar_range()
+        # 立即撤下旧轴的可点击标签，连续切轴只为最后一条轴收集一次。
+        self.timeline.set_time_tags([])
+        self._schedule_time_tags_update()
+        if self._store:
+            self._store.data_changed.emit("tracks")
+        self.setFocus()
+
+    def _bind_track_cursor(
+        self, *, restore: bool, follow: bool = False, service_bound: bool = False
+    ) -> None:
+        """工程载入和切轴共用一次绑定，首次回调即对应当前轴的节奏点。"""
+        project = self._project
+        preview = self.preview
+        track = project.active_track
+        line, char, cp = track.cursor
         if follow and preview._is_playing:
             playing_line = preview._find_line_for_time(preview._current_time_ms)
             if playing_line is not None:
                 line, char, cp = playing_line, 0, 0
-        line = max(0, min(line, len(project.sentences) - 1))
-        chars = project.sentences[line].characters if project.sentences else []
+        line = max(0, min(line, len(track.sentences) - 1))
+        chars = track.sentences[line].characters if track.sentences else []
         char = max(0, min(char, len(chars) - 1))
         cp = max(0, min(cp, chars[char].total_timing_points - 1)) if chars else 0
-        self._current_line_idx = 0
-        preview._current_line_idx = preview._current_char_idx = 0
-        preview._current_checkpoint_idx = None
-        project.active_track.cursor = (line, char, cp)
-        if self._timing_service:
-            self._timing_service.set_project(project)
         self._current_line_idx = line
-        preview.set_current_position(line, char)
+        track.cursor = (line, char, cp)
+        # set_project 会同步通知位置变化。先换掉旧轴的进度缓存，即使两轴等长。
+        self._update_status()
+        if not self._timing_service:
+            self._apply_checkpoint_position(CheckpointPosition(line, char, cp))
+        elif not service_bound:
+            self._timing_service.set_project(project)
+        if not restore:
+            return
+        # 空白行、无节奏点字符也能保存编辑焦点，保留它与打轴位置的区别。
+        current = (
+            preview._current_line_idx, preview._current_char_idx, preview._current_checkpoint_idx
+        )
+        if current != track.cursor:
+            self._current_line_idx = line
+            preview.set_current_position(line, char)
+            if chars:
+                self._update_selected_checkpoint(line, char, cp)
+            self._update_line_info()
         if chars:
             preview.set_focus_position(line, char)
-            self._update_selected_checkpoint(line, char, cp)
-        if clicked:
-            preview._suspend_auto_scroll()
-        if restore or follow:
-            center = line
-        preview._scroll_to_line(max(0, min(center, preview._preview_rows() - 1)))
-        preview._update_horizontal_scrollbar_range()
-        self._update_time_tags_display()
-        self._update_status()
-        self._update_line_info()
-        if self._store:
-            self._store.data_changed.emit("tracks")
-        self.setFocus()
 
     def release_resources(self):
         """释放音频资源"""
@@ -3036,12 +3054,16 @@ class EditorInterface(QWidget):
         if not self._project:
             return False
         layout = isinstance(cmd, (TrackLayoutCommand, TrackGroupsCommand, TrackRowsCommand))
-        if layout or self.track_bar._shown_id != self._project.active_track_id:
+        switched = self.track_bar._shown_id != self._project.active_track_id
+        if layout or switched:
             self.track_bar._solo = None
-            self._refresh_track_view(restore=True)
+            self._refresh_track_view(from_history=True)
         if self._store and (getattr(cmd, "added_singers", None) or isinstance(cmd, ReplaceTrackLyrics)):
             self._store.notify("singers")
-        return layout
+        # 切轴已经刷新过预览、标签和位置。结构命令还要执行自己的焦点/演唱者同步。
+        return layout or (
+            switched and not isinstance(cmd, (SentenceSnapshotCommand, SingersSnapshotCommand))
+        )
 
     def _sync_focus_from_timing_service(self):
         """将 TimingService 当前位置同步到 focus 域。"""

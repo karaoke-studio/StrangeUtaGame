@@ -76,6 +76,23 @@ class LyricTrack:
     axis_groups: List[AxisGroup] = field(default_factory=list)
     visible: bool = True
     cursor: Tuple[int, int, int] = (0, 0, 0)
+    # 选中态以字符为准。只缓存行、字位置，避免快照替换后持有旧字符。
+    _selected_position: Optional[tuple[int, int]] = field(
+        default=None, init=False, repr=False, compare=False
+    )
+
+    def _cached_selection(self) -> Optional[tuple[int, int, int]]:
+        """结构编辑和撤销可能移动选中字，每次命中都核实字符上的标记。"""
+        if self._selected_position is not None:
+            line, pos = self._selected_position
+            if line < len(self.sentences):
+                chars = self.sentences[line].characters
+                if pos < len(chars):
+                    cp_idx = chars[pos].selected_checkpoint_idx
+                    if cp_idx is not None:
+                        return line, pos, cp_idx
+            self._selected_position = None
+        return None
 
     def normalize_groups(self) -> None:
         first = next((g for g in self.axis_groups if g.is_primary), None)
@@ -796,8 +813,7 @@ class Project:
     # ==================== Checkpoint 全局选中管理 ====================
     #
     # 不变量（Invariants）：
-    #   I1. 全局单选：整个 Project 中所有 Character 的 selected_checkpoint_idx
-    #       非 None 的至多 1 个。
+    #   I1. 每条歌词轴单选：轴内 selected_checkpoint_idx 非 None 的字符至多 1 个。
     #   I2. 默认选中：项目非空打开/创建后，应调用 select_default_checkpoint()
     #       选中首行首字首 cp（由 application 层负责触发）。
     #   I3. 增删对称：每次 set_selected_checkpoint 必先清旧再设新。
@@ -810,8 +826,15 @@ class Project:
     # 由调用方（事件处理器）保证传入有效值。
 
     def clear_selected_checkpoint(self) -> None:
-        """清除当前选中的 checkpoint（扫全局，O(N)）。"""
-        for sentence in self.sentences:
+        """清除当前轴的选中标记。位置失效时兼容从快照恢复的选中态。"""
+        track = self.active_track
+        selected = track._cached_selection()
+        if selected is not None:
+            line, pos, _ = selected
+            track.sentences[line].characters[pos].selected_checkpoint_idx = None
+            track._selected_position = None
+            return
+        for sentence in track.sentences:
             for char in sentence.characters:
                 if char.selected_checkpoint_idx is not None:
                     char.selected_checkpoint_idx = None
@@ -819,10 +842,9 @@ class Project:
     def set_selected_checkpoint(
         self, line_idx: int, char_pos: int, cp_idx: int
     ) -> bool:
-        """设置全局唯一选中的 checkpoint。
+        """设置当前轴唯一选中的 checkpoint。
 
-        先扫全局清掉旧选中，再设新选中。不做边界校验——
-        调用方需保证 (line_idx, char_pos, cp_idx) 是有效定位。
+        先清掉旧选中，再设新选中。cp_idx 的有效性由调用方保证。
 
         Args:
             line_idx: 句子索引
@@ -832,9 +854,10 @@ class Project:
         Returns:
             True 表示设置成功，False 表示目标无效（line/char 越界）。
         """
-        if line_idx < 0 or line_idx >= len(self.sentences):
+        track = self.active_track
+        if line_idx < 0 or line_idx >= len(track.sentences):
             return False
-        sentence = self.sentences[line_idx]
+        sentence = track.sentences[line_idx]
         if char_pos < 0 or char_pos >= len(sentence.characters):
             return False
 
@@ -842,13 +865,19 @@ class Project:
         self.clear_selected_checkpoint()
         # 设新
         sentence.characters[char_pos].selected_checkpoint_idx = cp_idx
+        track._selected_position = (line_idx, char_pos)
         return True
 
     def get_selected_checkpoint(self) -> Optional[tuple[int, int, int]]:
         """查询当前选中 checkpoint 定位，未选中返回 None。"""
-        for line_idx, sentence in enumerate(self.sentences):
+        track = self.active_track
+        selected = track._cached_selection()
+        if selected is not None:
+            return selected
+        for line_idx, sentence in enumerate(track.sentences):
             for char_pos, char in enumerate(sentence.characters):
                 if char.selected_checkpoint_idx is not None:
+                    track._selected_position = (line_idx, char_pos)
                     return (line_idx, char_pos, char.selected_checkpoint_idx)
         return None
 

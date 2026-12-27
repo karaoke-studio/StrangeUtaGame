@@ -30,9 +30,12 @@ class AddTimeTagCommand(Command):
         char_idx: int,
         timestamp_ms: int,
         checkpoint_idx: int = -1,
+        *,
+        line_hint: Optional[int] = None,
     ):
         self.project = project
         self.sentence_id = sentence_id
+        self._line_hint = line_hint
         self.char_idx = char_idx
         self.timestamp_ms = timestamp_ms
         self.checkpoint_idx = checkpoint_idx
@@ -42,8 +45,18 @@ class AddTimeTagCommand(Command):
         self.undo_cp_idx: Optional[int] = None
         self.redo_cp_idx: Optional[int] = None
 
+    def _sentence(self) -> Optional[Sentence]:
+        # 连续打轴已知行号。撤销/重做经过插删行后，仍以句子 ID 为准。
+        if self._line_hint is not None:
+            rows = self.project.sentences
+            if 0 <= self._line_hint < len(rows):
+                row = rows[self._line_hint]
+                if row.id == self.sentence_id:
+                    return row
+        return self.project.get_sentence(self.sentence_id)
+
     def execute(self) -> None:
-        sentence = self.project.get_sentence(self.sentence_id)
+        sentence = self._sentence()
         if not sentence:
             raise ValueError(ui_text("句子 {sentence} 不存在").format(sentence=self.sentence_id))
         char = sentence.get_character(self.char_idx)
@@ -59,7 +72,7 @@ class AddTimeTagCommand(Command):
 
     def undo(self) -> None:
         if self._old_timestamps is not None:
-            sentence = self.project.get_sentence(self.sentence_id)
+            sentence = self._sentence()
             if sentence:
                 char = sentence.get_character(self.char_idx)
                 if char:

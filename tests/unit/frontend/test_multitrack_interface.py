@@ -22,6 +22,7 @@ from strange_uta_game.backend.domain import (
     Singer,
 )
 from strange_uta_game.backend.infrastructure.persistence.sug_io import SugProjectParser
+from strange_uta_game.frontend.editor.fulltext_interface import RubyInterface
 from strange_uta_game.frontend.editor.timing.sug_concat_dialog import SugEntry
 from strange_uta_game.frontend.editor.timing.sug_concat_worker import SugConcatWorker
 from strange_uta_game.frontend.editor.timing.track_dialogs import (
@@ -465,6 +466,110 @@ def test_late_import_result_cannot_overwrite_another_track(editor, project):
     assert b.sentences == before and a.sentences[0].text == "春春春"
 
 
+@pytest.mark.parametrize("case", ["default", "cursor", "hidden", "visible"])
+def test_load_binds_once_and_defers_waveform_tags(editor, project, monkeypatch, case):
+    service = editor._timing_service
+    if case in ("default", "cursor"):
+        project.tracks.pop()
+    elif case == "hidden":
+        project.tracks[-1].visible = False
+    if case != "default":
+        project.active_track.cursor = (2, 1, 0)
+    project.global_offset_ms = None
+    editor.timeline.set_waveform_visible(True)
+    editor._update_time_tags_display()
+    assert editor.timeline.waveform_display._handle_index
+    rebuild = MagicMock(wraps=service._rebuild_global_checkpoints)
+    bind = MagicMock(wraps=editor.preview.set_project)
+    collect = MagicMock(wraps=project.collect_all_global_timestamp_ms_with_chars)
+    monkeypatch.setattr(service, "_rebuild_global_checkpoints", rebuild)
+    monkeypatch.setattr(editor.preview, "set_project", bind)
+    monkeypatch.setattr(project, "collect_all_global_timestamp_ms_with_chars", collect)
+    window = SimpleNamespace(
+        _store=editor._store, _timing_service=service,
+        _command_manager=service.command_manager, _update_title=MagicMock(),
+    )
+    editor._store.load_project(project)
+    MainWindow._on_data_changed(window, "project")
+    rebuild.assert_called_once()
+    bind.assert_called_once_with(project)
+    assert project.get_selected_checkpoint() == project.active_track.cursor
+    assert editor.preview.timing_position() == project.active_track.cursor[:2]
+    collect.assert_not_called()
+    assert not editor.timeline.waveform_display._handle_index
+    assert editor._time_tags_update_timer.isActive()
+    editor._update_time_tags_display()
+    collect.assert_called_once()
+    assert editor.timeline.waveform_display._handle_index
+
+
+def test_rapid_switch_only_collects_tags_for_last_axis(editor, project, monkeypatch, qtbot):
+    a, b = project.tracks
+    editor.timeline.set_waveform_visible(True)
+    editor._update_time_tags_display()
+    display = editor.timeline.waveform_display
+    assert display._time_tags[0].ts == 100
+    collect = MagicMock(wraps=project.collect_all_global_timestamp_ms_with_chars)
+    monkeypatch.setattr(project, "collect_all_global_timestamp_ms_with_chars", collect)
+    for target in (b, a, b):
+        editor.track_bar.select(target.id)
+        assert not display._handle_index
+        assert not display._time_tags
+    collect.assert_not_called()
+    qtbot.waitUntil(lambda: not editor._time_tags_update_timer.isActive())
+    collect.assert_called_once()
+    assert display._time_tags[0].ts == 10100
+
+
+def test_hidden_waveform_switch_preserves_offset_and_recounts_equal_length_tracks(
+    editor, project, monkeypatch, qtbot
+):
+    a, b = project.tracks
+    project.global_offset_ms = 220
+    b.sentences[1:] = [Sentence.from_text("新", s.singer_id) for s in b.sentences[1:]]
+    b.visible = False
+    editor._store.load_project(project)
+    assert editor._status_timed_total == len(a.sentences) == len(b.sentences)
+    editor.timeline.set_waveform_visible(False)
+    collect = MagicMock(wraps=project.collect_all_global_timestamp_ms_with_chars)
+    monkeypatch.setattr(project, "collect_all_global_timestamp_ms_with_chars", collect)
+    editor.track_bar.select(b.id)
+    assert editor._status_timed_total == 1
+    qtbot.waitUntil(lambda: not editor._time_tags_update_timer.isActive())
+    collect.assert_not_called()
+    editor.timeline.set_waveform_visible(True)
+    collect.assert_called_once()
+    assert editor.timeline.waveform_display._time_tags[0].ts == 10100 + 220
+
+
+def test_hidden_fulltext_coalesces_project_and_axis_changes(project, monkeypatch, qtbot):
+    store = ProjectStore()
+    page = RubyInterface()
+    qtbot.addWidget(page)
+    page.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    page.set_store(store)
+    render = MagicMock(wraps=page._lines_to_text)
+    monkeypatch.setattr(page, "_lines_to_text", render)
+    store.load_project(project)
+    project.select_track(project.tracks[1].id)
+    store.data_changed.emit("tracks")
+    store.data_changed.emit("lyrics")
+    assert not page.is_dirty()
+    render.assert_not_called()
+    page.show()
+    render.assert_called_once()
+    assert "風" in page.text_edit.toPlainText()
+    project.select_track(project.tracks[0].id)
+    store.data_changed.emit("tracks")
+    assert "春" in page.text_edit.toPlainText()
+    page.hide()
+    store.data_changed.emit("rubies")
+    page.set_project(project)
+    render.reset_mock()
+    page.show()
+    render.assert_not_called()
+
+
 def test_async_save_and_window_rebinding_restore_per_track_positions(
     editor, project, tmp_path
 ):
@@ -723,7 +828,7 @@ def test_pending_lyrics_are_committed_before_switch_or_handoff(editor, project):
     assert project.active_track is b and len(a.sentences) == 3
 
 
-def test_timestamp_undo_across_tracks_returns_to_the_edited_beat(editor, project):
+def test_timestamp_undo_across_tracks_returns_to_the_edited_beat(editor, project, monkeypatch):
     bar = editor.track_bar
     service = editor._timing_service
     a, b = project.tracks
@@ -735,7 +840,14 @@ def test_timestamp_undo_across_tracks_returns_to_the_edited_beat(editor, project
     bar.select(b.id, 2, 0)
     service.move_to_checkpoint(2, 1)
     QApplication.processEvents()
+    rebuild = MagicMock(wraps=service._rebuild_global_checkpoints)
+    collect = MagicMock(wraps=project.collect_all_global_timestamp_ms_with_chars)
+    monkeypatch.setattr(service, "_rebuild_global_checkpoints", rebuild)
+    monkeypatch.setattr(project, "collect_all_global_timestamp_ms_with_chars", collect)
     editor._on_undo()
+    rebuild.assert_called_once()
+    collect.assert_not_called()
+    assert editor._time_tags_update_timer.isActive()
     assert project.active_track is a
     assert not a.sentences[1].characters[1].timestamps
     assert (editor.preview._current_line_idx, editor.preview._current_char_idx) == (
@@ -745,7 +857,11 @@ def test_timestamp_undo_across_tracks_returns_to_the_edited_beat(editor, project
     assert service.get_current_position().char_idx == 1
     assert b.cursor[:2] == (2, 1)
     bar.select(b.id)
+    rebuild.reset_mock()
     editor._on_redo()
+    rebuild.assert_called_once()
+    collect.assert_not_called()
+    assert editor._time_tags_update_timer.isActive()
     assert project.active_track is a
     assert a.sentences[1].characters[1].timestamps == [1400]
     assert (editor.preview._current_line_idx, editor.preview._current_char_idx) == (
