@@ -108,6 +108,8 @@
     "line_height_factor": 1.2,
     "lyrics_alignment": "left",
     "alignment_margin": 168,
+    "show_singer_labels": true,
+    "singer_label_width": 112,
     "checkpoint_markers": {
       "cp_first_timed": "▶",
       "cp_first_empty": "▷",

@@ -151,6 +151,35 @@ def test_reference_click_uses_row_and_character_even_when_times_are_unrelated(
     assert b.cursor[:2] == (0, 1)
 
 
+def test_singer_labels_follow_settings_assignments_and_active_track(editor, project, tmp_path):
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+    settings = AppSettings(config_path=tmp_path / "config.json")
+    editor.settingInterface = SimpleNamespace(get_settings=lambda: settings)
+    view = editor.preview
+    settings.set("ui.show_singer_labels", False)
+    settings.set("ui.singer_label_width", 96)
+    editor._store.notify("settings")
+    view.grab()
+    assert not view._singer_label_hits
+
+    settings.set("ui.show_singer_labels", True)
+    editor._store.notify("settings")
+    view.grab()
+    rect, singers = view._singer_label_hits[0]
+    assert rect.width() == 96 and singers == (project.singers[0],)
+    project.sentences[0].characters[1].singer_id = project.singers[1].id
+    editor._store.notify("singers")
+    view.grab()
+    assert view._singer_label_hits[0][1] == tuple(project.singers[:2])
+
+    tabs = editor.track_bar.tabs
+    QTest.mouseClick(tabs, Qt.MouseButton.LeftButton, pos=tabs.tabRect(1).center())
+    view.grab()
+    assert project.active_track is project.tracks[1]
+    assert view._singer_label_hits[0][1] == (project.singers[0],)
+
+
 def test_reorder_rename_duplicate_delete_and_undo(editor, project, monkeypatch):
     bar = editor.track_bar
     a, b = project.tracks

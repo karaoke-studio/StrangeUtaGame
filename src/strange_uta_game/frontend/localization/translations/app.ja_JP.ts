@@ -9424,11 +9424,6 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>先にプロジェクトを作成するか開いてください</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1130" />
-        <source>请等待当前注音分析完成后再试</source>
-        <translation>現在のルビ解析が完了してから再試行してください</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="372" />
         <source>选择歌词文件</source>
         <translation>歌詞ファイルを選択</translation>
@@ -10082,6 +10077,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3304" />
         <source>默认演唱者</source>
         <translation>デフォルト歌手</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="4591" />
+        <source>混合</source>
+        <translation>混合</translation>
     </message>
 </context>
 <context>
@@ -15716,6 +15716,26 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="39" />
         <source>默认</source>
         <translation>デフォルト</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="191" />
+        <source>含色点和间距，过长的姓名自动缩短</source>
+        <translation>色付きの丸と余白を含みます。長い名前は省略されます</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="186" />
+        <source>显示姓名和色点，多人标为「混合」</source>
+        <translation>歌手名と色を表示し、複数の歌手がいる行は「混合」と表示します</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="185" />
+        <source>显示演唱者标签</source>
+        <translation>歌手ラベルを表示</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="190" />
+        <source>演唱者标签宽度</source>
+        <translation>歌手ラベルの幅</translation>
     </message>
 </context>
 <context>

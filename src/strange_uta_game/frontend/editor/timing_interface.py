@@ -88,6 +88,7 @@ from strange_uta_game.frontend.ui_motion import (
     PrimaryActionButton as PrimaryPushButton,
 )
 from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
+from strange_uta_game.frontend.settings.app_settings import DEFAULT_SINGER_LABEL_WIDTH
 from strange_uta_game.frontend.fluent_widgets import (
     message_choice,
     message_info,
@@ -859,6 +860,8 @@ class EditorInterface(QWidget):
                     auto_dialog.mark_stale()
             elif change_type == "settings":
                 self._apply_settings()
+            elif change_type == "singers":
+                self.preview.refresh_singer_labels()
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
@@ -1282,6 +1285,10 @@ class EditorInterface(QWidget):
         # 应用左/右对齐页边距
         alignment_margin = settings.get("ui.alignment_margin", 168)
         self.preview.set_alignment_margin(alignment_margin)
+        self.preview.set_singer_labels(
+            settings.get("ui.show_singer_labels", True),
+            settings.get("ui.singer_label_width", DEFAULT_SINGER_LABEL_WIDTH),
+        )
         # 应用字体大小设置
         base_font_size = settings.get("ui.font_size", 18)
         current_line_size = settings.get("ui.current_line_font_size", 22)

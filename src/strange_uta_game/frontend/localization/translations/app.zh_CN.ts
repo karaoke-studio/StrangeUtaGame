@@ -9424,11 +9424,6 @@
         <translation>请先创建或打开一个项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1130" />
-        <source>请等待当前注音分析完成后再试</source>
-        <translation>请等待当前注音分析完成后再试</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="372" />
         <source>选择歌词文件</source>
         <translation>选择歌词文件</translation>
@@ -10082,6 +10077,11 @@
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3304" />
         <source>默认演唱者</source>
         <translation>默认演唱者</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="4591" />
+        <source>混合</source>
+        <translation>混合</translation>
     </message>
 </context>
 <context>
@@ -15715,6 +15715,26 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="39" />
         <source>默认</source>
         <translation>默认</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="191" />
+        <source>含色点和间距，过长的姓名自动缩短</source>
+        <translation>含色点和间距，过长的姓名自动缩短</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="186" />
+        <source>显示姓名和色点，多人标为「混合」</source>
+        <translation>显示姓名和色点，多人标为「混合」</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="185" />
+        <source>显示演唱者标签</source>
+        <translation>显示演唱者标签</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="190" />
+        <source>演唱者标签宽度</source>
+        <translation>演唱者标签宽度</translation>
     </message>
 </context>
 <context>

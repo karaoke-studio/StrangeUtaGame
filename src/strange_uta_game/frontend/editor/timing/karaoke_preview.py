@@ -34,14 +34,18 @@ from PyQt6.QtGui import (
 )
 
 from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
-from PyQt6.QtWidgets import QScrollBar, QWidget
+from PyQt6.QtWidgets import QScrollBar, QToolTip, QWidget
 from qfluentwidgets import Action, RoundMenu
 
-from strange_uta_game.backend.domain import Character, Project, Ruby
+from strange_uta_game.backend.domain import Character, Project, Ruby, Singer
 from strange_uta_game.backend.domain.graphemes import (
     chars_to_offsets,
     offset_to_index,
     truncate_graphemes,
+)
+from strange_uta_game.frontend.editor.timing.singer_label import (
+    draw_singer_label,
+    line_singers,
 )
 from strange_uta_game.frontend.editor.trackpad import ScrollGesture, is_trackpad_scroll
 from strange_uta_game.frontend.key_names import format_key_for_display
@@ -49,6 +53,10 @@ from strange_uta_game.frontend.perf_log import (
     log_elapsed,
     log_slow_method,
     perf_enabled,
+)
+from strange_uta_game.frontend.settings.app_settings import (
+    DEFAULT_SINGER_LABEL_WIDTH,
+    singer_label_width,
 )
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import can_animate
@@ -668,6 +676,7 @@ class KaraokePreview(QWidget):
     """
 
     _MAX_CACHED_LAYOUTS = 512  # 当前行与上下文各一份，约 256 行
+    _MIN_LYRIC_WIDTH = 80  # 窄窗口中，标签和页边距不能合起来占满整行
 
     line_clicked = pyqtSignal(int)
     checkpoint_clicked = pyqtSignal(int, int, int)  # line_idx, char_idx, checkpoint_idx
@@ -813,6 +822,9 @@ class KaraokePreview(QWidget):
         self._fm_line_number = QFontMetrics(self._font_line_number)
         self._reset_text_metrics()
         self._line_number_margin = 45  # 行号左侧区域宽度
+        self._show_singer_labels = True
+        self._singer_label_width = DEFAULT_SINGER_LABEL_WIDTH
+        self._singer_label_hits: list[tuple[QRect, tuple[Singer, ...]]] = []
         self._ruby_spacing = 4  # Ruby与主文字的垂直间距
         self._line_height_factor = 1.20
         self._cp_spacing = 4  # 节奏点标记顶端与整行 ink 底部的垂直间距
@@ -1164,6 +1176,7 @@ class KaraokePreview(QWidget):
         self._reference_geometries.clear()
         self._char_hitboxes.clear()
         self._checkpoint_hitboxes.clear()
+        self._singer_label_hits.clear()
         self._row_geometries.clear()
         self._scroll_to_line(min(self._scroll_target_line, max(0, self._preview_rows() - 1)))
         # 显隐、排序和参考注音设置都不影响编辑轴的排版和换行时间索引。
@@ -1181,6 +1194,7 @@ class KaraokePreview(QWidget):
         self._click_snapshot = None
         self._char_hitboxes = []
         self._checkpoint_hitboxes = []
+        self._singer_label_hits.clear()
         self._reference_hits = []
         self._reference_wipes = {}
         self._reference_geometries.clear()
@@ -2267,6 +2281,23 @@ class KaraokePreview(QWidget):
             self._mark_horizontal_layout_dirty()
             self.update()
 
+    def set_singer_labels(self, enabled: bool, width: int) -> None:
+        width = singer_label_width(width)
+        if (enabled, width) == (self._show_singer_labels, self._singer_label_width):
+            return
+        self._show_singer_labels = enabled
+        self._singer_label_width = width
+        self._singer_label_hits.clear()
+        self._mark_horizontal_layout_dirty()
+        self.update()
+
+    def refresh_singer_labels(self) -> None:
+        """演唱者替换或转移后，重算行内归属，不重排文字和时间轴。"""
+        self._singer_label_hits.clear()
+        for layout in self._sentence_cache.values():
+            layout.pop("label_singers", None)
+        self.update()
+
     def set_font_sizes(self, base_size: int, current_line_size: int = 0, ruby_size: int = 10, cp_size: int = 8, line_height_factor: float = 1.20, ruby_spacing: int = 4, main_font: str = DEFAULT_FONT_FAMILY, ruby_font: str = DEFAULT_FONT_FAMILY, cp_spacing: int = 4):
         """设置字体大小/字体族并自动适配预览行数。
 
@@ -2684,13 +2715,32 @@ class KaraokePreview(QWidget):
             return self._last_auto_scroll_line_idx
         return self._current_line_idx
 
+    @property
+    def _text_origin(self) -> int:
+        """不显示标签时的正文起点，保留行号后的 5 px 间距。"""
+        return self._line_number_margin + 5
+
+    def _text_area_bounds(self) -> tuple[int, int]:
+        """编辑轴、参考轴和横向滚动条共用同一正文区域。"""
+        left = self._text_origin
+        right = self.width() - (self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0)
+        if self._show_singer_labels:
+            left += min(self._singer_label_width, max(0, right - left - self._MIN_LYRIC_WIDTH))
+        return left, right
+
     def _line_start_x(self, total_text_width: int, left: int, right: int) -> int:
         available_width = right - left
+        if self._alignment == "center":
+            return left + (available_width - total_text_width) // 2
+        margin = self._alignment_margin
         if self._alignment == "left":
-            return left + self._alignment_margin
-        if self._alignment == "right":
-            return right - total_text_width - self._alignment_margin
-        return left + (available_width - total_text_width) // 2
+            # 左对齐时标签优先放进已有页边距，不重复挤占正文空间。
+            margin = max(0, margin - (left - self._text_origin))
+        if self._show_singer_labels:
+            margin = min(margin, max(0, available_width - self._MIN_LYRIC_WIDTH))
+        if self._alignment == "left":
+            return left + margin
+        return right - total_text_width - margin
 
     def _horizontal_shift(self) -> int:
         if not self._horizontal_scrollbar.isVisible():
@@ -2739,10 +2789,7 @@ class KaraokePreview(QWidget):
             self._update_scrollbar_geometry()
             return
 
-        left = self._line_number_margin + 5
-        right = self.width() - (
-            self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0
-        )
+        left, right = self._text_area_bounds()
         if right <= left:
             return
 
@@ -2845,6 +2892,18 @@ class KaraokePreview(QWidget):
 
     # ---- 点击 ----
 
+    def event(self, event):
+        if event.type() == QEvent.Type.ToolTip:
+            for rect, singers in self._singer_label_hits:
+                if rect.contains(event.pos()):
+                    names = "\n".join(s.name for s in singers)
+                    QToolTip.showText(event.globalPos(), names, self, rect)
+                    return True
+        return super().event(event)
+
+    def _in_singer_label_column(self, x: float) -> bool:
+        return self._show_singer_labels and self._line_number_margin <= x < self._text_area_bounds()[0]
+
     def focusOutEvent(self, a0=None):
         """失焦时取消未完成的 Ctrl 手势（弹出菜单/切换窗口会抢走鼠标释放）。"""
         if self._ctrl_sel_active:
@@ -2864,6 +2923,11 @@ class KaraokePreview(QWidget):
         super().hideEvent(a0)
 
     def mousePressEvent(self, a0: Optional[QMouseEvent]):
+        if a0 and self._in_singer_label_column(a0.position().x()):
+            # 横向滚动后，标签下方可能有被裁掉的字符和节奏点。
+            self._suppress_left_release = a0.button() == Qt.MouseButton.LeftButton
+            a0.accept()
+            return
         if a0 and a0.button() == Qt.MouseButton.LeftButton:
             for rect, tid, row, char in self._reference_hits:
                 if rect.contains(a0.position().toPoint()):
@@ -4166,6 +4230,9 @@ class KaraokePreview(QWidget):
             return
         if a0.button() == Qt.MouseButton.MiddleButton:
             return
+        if self._in_singer_label_column(a0.position().x()):
+            self._suppress_left_release = a0.button() == Qt.MouseButton.LeftButton
+            return
 
         click_x = int(a0.position().x())
         click_y = int(a0.position().y())
@@ -4402,8 +4469,7 @@ class KaraokePreview(QWidget):
         self, painter, idx, top, bottom, current_time, colors, base_color, region, frame_refs
     ):
         fm = self._fm_reference
-        left = self._line_number_margin + 5
-        right = self.width() - (self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0)
+        left, right = self._text_area_bounds()
         painting = False
         for track, layout, base, hit_top, ref_height in self._reference_positions(idx, top, bottom):
             geometry = self._reference_geometry(track, idx, layout, left, right, hit_top, ref_height)
@@ -4481,6 +4547,7 @@ class KaraokePreview(QWidget):
         # 清空 hitbox 缓存
         self._checkpoint_hitboxes = []
         self._char_hitboxes = []
+        self._singer_label_hits.clear()
         self._reference_hits = []
         self._reference_wipes = {}
 
@@ -4518,8 +4585,10 @@ class KaraokePreview(QWidget):
         line_height = self._row_pitch()
         center_y = self._row_origin()
         sentences = self._project.sentences
-        text_area_left = self._line_number_margin + 5
-        text_area_right = w - (self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0)
+        text_area_left, text_area_right = self._text_area_bounds()
+        label_width = text_area_left - self._text_origin
+        label_right = self._line_number_margin + label_width
+        mixed_text = self.tr("混合") if label_width else ""
         horizontal_shift = self._horizontal_shift()
 
         font_current = self._font_current
@@ -4674,6 +4743,17 @@ class KaraokePreview(QWidget):
             frame_rows[idx] = row
             self._char_hitboxes.extend(row.char_hits)
             self._checkpoint_hitboxes.extend(row.checkpoint_hits)
+            if label_width:
+                # 只缓存归属。改名、改色和切换语言不需要重排，走字时不再逐帧扫描整行。
+                if "label_singers" not in _rd:
+                    _rd["label_singers"] = line_singers(self._project, line)
+                owners = _rd["label_singers"]
+                label_rect = QRect(
+                    self._line_number_margin, y_center - number_ascent,
+                    label_width, number_ascent + number_descent,
+                )
+                if owners:
+                    self._singer_label_hits.append((label_rect, owners))
 
             # 保留行号、注音框、导唱符号、标记和选区的实际外沿。
             ruby_y = y_center - main_fm.ascent() - self._ruby_spacing
@@ -4706,6 +4786,15 @@ class KaraokePreview(QWidget):
             line_num_text = str(idx + 1)
             line_num_w = self._fm_line_number.horizontalAdvance(line_num_text)
             painter.drawText(int(self._line_number_margin - line_num_w - 5), y_center, line_num_text)
+            if label_width:
+                if owners and region.intersects(label_rect):
+                    painter.setPen(theme.karaoke_text_current if is_current else theme.karaoke_text_future)
+                    draw_singer_label(painter, label_rect, self._fm_line_number, owners, mixed_text)
+                # 标签后的 5 px 间距允许首字注音框越界，横向滚动不能侵入标签列。
+                painter.save()
+                painter.setClipRect(
+                    label_right, 0, text_area_right - label_right, h, Qt.ClipOperation.IntersectClip
+                )
 
             # 粉色高亮、指示线和走字指引都跟随选中的节奏点，与哪一行放大无关。
             timing_char = self._timing_char_in_line(line)
@@ -4765,13 +4854,15 @@ class KaraokePreview(QWidget):
                 ch_obj = line.characters[char_pos]
                 ch = ch_obj.char
                 char_w = char_widths[char_pos]
-                char_colors = singer_colors.get(ch_obj.singer_id)
+                # 与行标签和参考轴一致，未单独分配的字符沿用行级演唱者。
+                sid = ch_obj.singer_id or line.singer_id
+                char_colors = singer_colors.get(sid)
                 if char_colors is None:
-                    owner = self._project.get_singer(ch_obj.singer_id)
+                    owner = self._project.get_singer(sid)
                     if not owner or not owner.color:
                         owner = default_singer
                     char_colors = [QColor(c) for c in owner.get_all_colors()]
-                    singer_colors[ch_obj.singer_id] = char_colors
+                    singer_colors[sid] = char_colors
 
                 # 连词组的注音由首字合并绘制。
                 _grp = _linked_leader_groups.get(char_pos)
@@ -4973,6 +5064,9 @@ class KaraokePreview(QWidget):
                     else:
                         color = base_color if timed else _ruby_foreground
                     painter.fillPath(self._marker_path(symbol, mx, marker_y), color)
+
+            if label_width:
+                painter.restore()
 
         self._row_geometries = frame_rows
         self._reference_geometries = frame_refs

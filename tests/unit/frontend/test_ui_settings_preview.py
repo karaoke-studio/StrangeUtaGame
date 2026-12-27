@@ -183,6 +183,54 @@ def test_preview_uses_real_renderer_and_ruby_sample(qapp):
     preview.close()
 
 
+def test_singer_label_controls_preview_and_save(qtbot, tmp_path):
+    from strange_uta_game.frontend.editor.timing.singer_label import line_singers
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
+    from strange_uta_game.frontend.settings.sub_interfaces.ui_settings import (
+        UISubInterface,
+    )
+
+    settings = AppSettings(config_path=tmp_path / "config.json")
+    page = UISubInterface()
+    qtbot.addWidget(page)
+    page.connect_signals()
+    page.load_settings(settings)
+    page.resize(1100, 750)
+    page.show()
+    page.verticalScrollBar().setValue(page.verticalScrollBar().maximum())
+    qtbot.waitUntil(lambda: page.preview.isVisible())
+    switch = page.card_show_singer_labels
+    width = page.card_singer_label_width
+    canvas = page.preview.canvas
+    assert switch.isChecked() and width.value() == 112
+    assert width.spin.suffix() == " px"
+    for control in (switch.switch, width.spin):
+        assert control.mapTo(page.viewport(), QPoint()).x() > page.preview.geometry().right()
+    project = canvas._project
+    assert [len(line_singers(project, line)) for line in project.sentences] == [1, 2, 1]
+    assert page.preview.rect().contains(canvas.geometry())
+    changed = []
+    page.set_change_callback(lambda: changed.append(True))
+    width.setValue(76)
+    canvas.grab()
+    assert page.preview.preview_values["singer_label_width"] == 76
+    assert [rect.width() for rect, _ in canvas._singer_label_hits] == [76] * 3
+    switch.setChecked(False)
+    canvas.grab()
+    assert changed and not width.isEnabled()
+    assert not page.preview.preview_values["show_singer_labels"]
+    assert not canvas._singer_label_hits
+    page.collect_settings(settings)
+    settings.save()
+    settings.reload()
+    assert settings.get("ui.show_singer_labels") is False
+    assert settings.get("ui.singer_label_width") == 76
+    page.load_settings(settings)
+    switch.setChecked(True)
+    assert width.isEnabled() and width.value() == 76
+    assert canvas._show_singer_labels and canvas._singer_label_width == 76
+
+
 def test_standalone_appearance(qapp, monkeypatch):
     from PyQt6.QtGui import QColor
     from PyQt6.QtWidgets import QColorDialog
@@ -269,6 +317,9 @@ def test_accent_names_follow_language_switch(qapp):
             "Default", "Rin Red", "Ocean Blue", "Wisteria", "Mint", "Amber"
         ]
         assert page.custom_accent.text() == "Custom color"
+        assert page.card_show_singer_labels.titleLabel.text() == "Show singer labels"
+        assert page.card_singer_label_width.titleLabel.text() == "Singer label width"
+        assert page.preview.canvas.tr("混合") == "Mixed"
         assert [combo.itemData(i) for i in range(combo.count())] == keys
         assert combo.itemText(combo.count() - 1) == "#11CC88"
         assert all(not combo.itemIcon(i).isNull() for i in range(combo.count()))

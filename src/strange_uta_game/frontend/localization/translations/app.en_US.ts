@@ -9423,11 +9423,6 @@ Leave empty to disable, and automatically use the saved project / last loaded fi
         <translation>Please create or open a project first</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="1130" />
-        <source>请等待当前注音分析完成后再试</source>
-        <translation>Please wait for the current ruby analysis to finish</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/file_loader.py" line="372" />
         <source>选择歌词文件</source>
         <translation>Choose lyrics file</translation>
@@ -10081,6 +10076,11 @@ Reverse tail marker: {t:.3f}s</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3304" />
         <source>默认演唱者</source>
         <translation>Default singer</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="4591" />
+        <source>混合</source>
+        <translation>Mixed</translation>
     </message>
 </context>
 <context>
@@ -15714,6 +15714,26 @@ Tracks are matched by tab order. Missing lines are padded with blank lines.</tra
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="39" />
         <source>默认</source>
         <translation>Default</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="191" />
+        <source>含色点和间距，过长的姓名自动缩短</source>
+        <translation>Includes the color dot and spacing. Long names are shortened.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="186" />
+        <source>显示姓名和色点，多人标为「混合」</source>
+        <translation>Show names and colors, or “Mixed” for multiple singers</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="185" />
+        <source>显示演唱者标签</source>
+        <translation>Show singer labels</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="190" />
+        <source>演唱者标签宽度</source>
+        <translation>Singer label width</translation>
     </message>
 </context>
 <context>

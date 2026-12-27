@@ -22,11 +22,18 @@ from strange_uta_game.frontend.font_utils import (
     set_ui_font_override,
 )
 
+from ..app_settings import (
+    DEFAULT_SINGER_LABEL_WIDTH,
+    SINGER_LABEL_WIDTH_MAX,
+    SINGER_LABEL_WIDTH_MIN,
+    singer_label_width,
+)
 from ..cards import (
     ComboSettingCard,
     DoubleSpinSettingCard,
     FontSettingCard,
     SpinSettingCard,
+    SwitchSettingCard,
     TextSettingCard,
 )
 from ..checkpoint_marker_dialog import CheckpointMarkerDialog
@@ -174,6 +181,19 @@ class UISubInterface(SubSettingInterface):
             content_source="卡拉OK预览中歌词文本的水平对齐方式（左对齐时注意行号区域不被覆盖）")
         self.card_lyrics_alignment.set_item_sources(["左对齐", "居中对齐", "右对齐"])
         yield
+        self.card_show_singer_labels = self._tr_register(
+            SwitchSettingCard(FIF.PEOPLE, tr("显示演唱者标签"),
+                tr("显示姓名和色点，多人标为「混合」"), g),
+            title_source="显示演唱者标签",
+            content_source="显示姓名和色点，多人标为「混合」")
+        self.card_singer_label_width = self._tr_register(
+            SpinSettingCard(FIF.TAG, tr("演唱者标签宽度"),
+                tr("含色点和间距，过长的姓名自动缩短"),
+                min_val=SINGER_LABEL_WIDTH_MIN, max_val=SINGER_LABEL_WIDTH_MAX,
+                step=1, suffix=" px", parent=g),
+            title_source="演唱者标签宽度",
+            content_source="含色点和间距，过长的姓名自动缩短")
+        yield
         self.card_checkpoint_markers = self._tr_register(
             SettingCard(FIF.FONT_SIZE, tr("Checkpoint 字符设定"),
                 tr("自定义节奏点标记的显示字符（首节奏点 / 后续 / 停顿点，已打轴 / 未打轴）"), g),
@@ -204,7 +224,8 @@ class UISubInterface(SubSettingInterface):
                   self.card_ruby_size, self.card_ruby_spacing, self.card_cp_size,
                   self.card_cp_spacing,
                   self.card_line_height_factor, self.card_alignment_margin,
-                  self.card_lyrics_alignment, self.card_checkpoint_markers,
+                  self.card_lyrics_alignment, self.card_show_singer_labels,
+                  self.card_singer_label_width, self.card_checkpoint_markers,
                   self.card_needs_guide_symbol, self.card_needs_guide_size]:
             g.addSettingCard(c)
         self.expandLayout.addWidget(g)
@@ -223,8 +244,12 @@ class UISubInterface(SubSettingInterface):
         if self.preview.user_positioned:
             self.preview.clamp_to_parent()
         else:
+            # 预览固定在视口内，右侧留出数值框和开关，便于边调边看。
+            control_width = self.card_singer_label_width.spin.width() if hasattr(
+                self, "card_singer_label_width"
+            ) else 180
             self.preview.move(
-                max(margin, viewport_width - width - margin),
+                max(margin, viewport_width - self.preview.width() - control_width - 3 * margin),
                 min(240, max(margin, viewport_height - self.preview.height() - margin))
                 if self._owns_appearance else margin,
             )
@@ -327,6 +352,8 @@ class UISubInterface(SubSettingInterface):
             self.card_line_height_factor.value_changed,
             self.card_alignment_margin.value_changed,
             self.card_lyrics_alignment.index_changed,
+            self.card_show_singer_labels.checked_changed,
+            self.card_singer_label_width.value_changed,
             self.card_needs_guide_symbol.value_changed,
             self.card_needs_guide_size.value_changed,
         ):
@@ -348,6 +375,8 @@ class UISubInterface(SubSettingInterface):
         self._notify_changed()
 
     def _refresh_preview(self):
+        show_labels = self.card_show_singer_labels.isChecked()
+        self.card_singer_label_width.setEnabled(show_labels)
         markers = (
             self._settings_ref.get("ui.checkpoint_markers", {})
             if self._settings_ref is not None
@@ -364,6 +393,8 @@ class UISubInterface(SubSettingInterface):
             cp_spacing=self.card_cp_spacing.value(),
             line_height_factor=self.card_line_height_factor.value(),
             alignment_margin=self.card_alignment_margin.value(),
+            show_singer_labels=show_labels,
+            singer_label_width=self.card_singer_label_width.value(),
             alignment={0: "left", 1: "center", 2: "right"}.get(
                 self.card_lyrics_alignment.currentIndex(), "center"
             ),
@@ -403,6 +434,10 @@ class UISubInterface(SubSettingInterface):
         self.card_alignment_margin.setValue(s.get("ui.alignment_margin", 168))
         alignment_idx = {"left": 0, "center": 1, "right": 2}.get(s.get("ui.lyrics_alignment", "center"), 1)
         self.card_lyrics_alignment.setCurrentIndex(alignment_idx)
+        self.card_show_singer_labels.setChecked(s.get("ui.show_singer_labels", True))
+        self.card_singer_label_width.setValue(
+            singer_label_width(s.get("ui.singer_label_width", DEFAULT_SINGER_LABEL_WIDTH))
+        )
         self.card_needs_guide_symbol.setValue(s.get("ui.needs_guide_symbol", "✚"))
         self.card_needs_guide_size.setValue(s.get("ui.needs_guide_size", 12))
         self._refresh_preview()
@@ -420,6 +455,8 @@ class UISubInterface(SubSettingInterface):
         s.set("ui.cp_spacing", self.card_cp_spacing.value())
         s.set("ui.line_height_factor", self.card_line_height_factor.value())
         s.set("ui.alignment_margin", self.card_alignment_margin.value())
+        s.set("ui.show_singer_labels", self.card_show_singer_labels.isChecked())
+        s.set("ui.singer_label_width", self.card_singer_label_width.value())
         s.set("ui.lyrics_alignment",
               {0: "left", 1: "center", 2: "right"}.get(self.card_lyrics_alignment.currentIndex(), "center"))
         sym = (self.card_needs_guide_symbol.value() or "✚").strip() or "✚"

@@ -39,6 +39,19 @@ import threading
 from strange_uta_game import app_dirs
 
 
+SINGER_LABEL_WIDTH_MIN = 56
+SINGER_LABEL_WIDTH_MAX = 320
+DEFAULT_SINGER_LABEL_WIDTH = 112
+
+
+def singer_label_width(value: Any) -> int:
+    """限制标签列宽，避免无效配置影响其余界面设置的加载。"""
+    try:
+        return max(SINGER_LABEL_WIDTH_MIN, min(SINGER_LABEL_WIDTH_MAX, int(value)))
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_SINGER_LABEL_WIDTH
+
+
 class ConfigPaths(NamedTuple):
     """AppSettings 各存储文件路径的只读快照（standalone 文件模式）。
 
@@ -401,6 +414,8 @@ class AppSettings:
             "ruby_font": "Microsoft YaHei",
             "lyrics_alignment": "left",
             "alignment_margin": 168,
+            "show_singer_labels": True,
+            "singer_label_width": DEFAULT_SINGER_LABEL_WIDTH,
             "checkpoint_markers": {
                 "cp_first_timed": "▶",
                 "cp_first_empty": "▷",

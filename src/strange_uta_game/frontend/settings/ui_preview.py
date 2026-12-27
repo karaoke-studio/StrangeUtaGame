@@ -8,27 +8,31 @@ from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen, QResizeEvent
 from PyQt6.QtWidgets import QWidget
 
-from strange_uta_game.backend.domain.entities import Sentence
+from strange_uta_game.backend.domain.entities import Sentence, Singer
 from strange_uta_game.backend.domain.models import Ruby, RubyPart
 from strange_uta_game.backend.domain.project import Project
 from strange_uta_game.frontend.editor.timing.karaoke_preview import KaraokePreview
 from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
+from strange_uta_game.frontend.settings.app_settings import DEFAULT_SINGER_LABEL_WIDTH
 from strange_uta_game.frontend.theme import theme
 
 
 def _sample_project() -> Project:
     """Build stable sample data that exercises the real karaoke renderer."""
-    project = Project()
-    singer_id = project.get_default_singer().id
-    lines = (
-        "昨日までのメロディー",
-        "この歌を届けよう",
-        "明日へ続くハーモニー",
-    )
-    project.sentences = [Sentence.from_text(text, singer_id) for text in lines]
+    lead = Singer(name="七海", color="#E35378", is_default=True)
+    harmony = Singer(name="月島あかり（コーラス）", color="#4085D6")
+    project = Project(singers=[lead, harmony])
+    # 三行分别展示短名、混合和可随宽度省略的长名。
+    project.sentences = [
+        Sentence.from_text("朝の風に", lead.id),
+        Sentence.from_text("この歌声を", lead.id),
+        Sentence.from_text("乗せて", harmony.id),
+    ]
 
     current = project.sentences[1]
-    ruby_by_index = {0: "こ", 1: "の", 2: "うた", 5: "とど"}
+    for char in current.characters[3:]:
+        char.singer_id = harmony.id
+    ruby_by_index = {0: "こ", 1: "の", 2: "うた", 3: "ごえ"}
     for index, reading in ruby_by_index.items():
         current.characters[index].set_ruby(Ruby(parts=[RubyPart(reading)]))
 
@@ -65,6 +69,8 @@ class InterfacePreview(QWidget):
         self.setAutoFillBackground(False)
 
         self.canvas = KaraokePreview(self)
+        # 编辑器的最小高度大于浮窗的可用高度，缩小时仍需完整展示第三行。
+        self.canvas.setMinimumHeight(0)
         self.canvas.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.canvas.set_project(_sample_project())
         self.canvas.set_hide_hitbox_highlights(True)
@@ -88,6 +94,7 @@ class InterfacePreview(QWidget):
     def set_preview_values(self, **values: Any) -> None:
         """Apply settings through the same public API used by the editor."""
         self._values.update(values)
+        values = self._values
         self.canvas.set_font_sizes(
             int(values.get("font_size", 18)),
             int(values.get("current_line_font_size", 22)),
@@ -101,6 +108,10 @@ class InterfacePreview(QWidget):
         )
         self.canvas.set_alignment(values.get("alignment", "center"))
         self.canvas.set_alignment_margin(int(values.get("alignment_margin", 168)))
+        self.canvas.set_singer_labels(
+            values.get("show_singer_labels", True),
+            values.get("singer_label_width", DEFAULT_SINGER_LABEL_WIDTH),
+        )
         markers = values.get("checkpoint_markers") or {}
         if markers:
             self.canvas.set_checkpoint_markers(markers)
