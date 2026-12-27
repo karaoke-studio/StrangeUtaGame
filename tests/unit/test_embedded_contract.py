@@ -1448,6 +1448,35 @@ class TestHostLyricTrackImport:
         assert sug.editorInterface._file_loader._lyric_thread is None
         return ids, message
 
+    def test_host_lyric_focus_round_trip(self, qtbot, sug):
+        reports = []
+        sug.lyric_focus_reported.connect(lambda *pos: reports.append(pos))
+        assert sug.current_lyric_focus() is None
+        assert not sug.report_lyric_focus()
+        assert not sug.jump_to_lyric_line(0, 0)
+        self.submit(qtbot, sug, "甲\n乙\n丙", translation=["A", None, "C"])
+        editor = sug.editorInterface
+        qtbot.waitUntil(lambda: not editor.is_ruby_analysis_in_progress(), timeout=6000)
+        editor._project.tracks[1].visible = False
+        sug.switchTo(sug.exportInterface)
+        assert sug.jump_to_lyric_line(1, 2, switch_to_editor=False)
+        assert sug.stackedWidget.currentWidget() is sug.exportInterface
+        assert editor._project.tracks[1].visible
+        assert editor.preview._scroll_target_line == 2
+        assert sug.current_lyric_focus() == (1, 2)
+        assert not reports
+        assert sug.report_lyric_focus()
+        assert reports == [(1, 2)]
+        assert sug.jump_to_lyric_line(1, 1)
+        assert sug.stackedWidget.currentWidget() is editor
+        assert sug.current_lyric_focus() == (1, 1)
+        for pos in [(-1, 1), (0, -1), (2, 0), (0, 3), (True, 1), (0, 1.5)]:
+            assert not sug.jump_to_lyric_line(*pos)
+            assert sug.current_lyric_focus() == (1, 1)
+        assert sug.jump_to_lyric_line(0, 0)
+        editor.preview.set_focus_position(2, 0)
+        assert sug.current_lyric_focus() == (0, 2)
+
     def test_search_text_translation_and_round_trip(self, qtbot, sug, tmp_path):
         from strange_uta_game.backend.application.lyric_tracks import row_times
         from strange_uta_game.backend.infrastructure.persistence.sug_io import (

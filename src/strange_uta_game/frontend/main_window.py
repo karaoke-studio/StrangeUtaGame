@@ -239,6 +239,7 @@ class MainWindow(MSFluentWindow):
     ttml_import_finished = pyqtSignal(bool, str)
     # 多轴导入独立于 TTML。受理成功后只发一次，第三项按宿主提交顺序返回新轴 ID。
     lyric_tracks_import_finished = pyqtSignal(bool, str, object)
+    lyric_focus_reported = pyqtSignal(int, int)  # track_index, line_index
     last_lyric_tracks_import_error: str = ""
     # TTML 导入时发现 SUG 无法修改、导出会丢弃的内容；宿主可自行展示/记录。
     ttml_import_warnings = pyqtSignal(list)
@@ -2265,6 +2266,52 @@ class MainWindow(MSFluentWindow):
         except Exception:
             # 无 Qt/宿主自绘提示时也不阻断调用方。
             pass
+
+    def jump_to_lyric_line(
+        self, track_index: int, line_index: int, *, switch_to_editor: bool = True
+    ) -> bool:
+        """按工程轴顺序和轴内行号定位，均从 0 开始。"""
+        editor = getattr(self, "editorInterface", None)
+        project = getattr(editor, "_project", None)
+        if (
+            project is None
+            or type(track_index) is not int
+            or type(line_index) is not int
+            or not 0 <= track_index < len(project.tracks)
+        ):
+            return False
+        track = project.tracks[track_index]
+        if not 0 <= line_index < len(track.sentences):
+            return False
+        if not editor.track_bar.select(track.id, line_index, 0):
+            return False
+        if switch_to_editor:
+            self.switchTo(editor)
+        # 点击参考轴会保持原视口，宿主定位则需要让目标行可见。
+        if not track.sentences[line_index].characters:
+            editor.preview.set_focus_position(line_index, -1)
+        editor.preview._scroll_to_line(line_index)
+        return True
+
+    def current_lyric_focus(self) -> tuple[int, int] | None:
+        """读取编辑焦点（轴索引、行索引），与播放位置无关。"""
+        editor = getattr(self, "editorInterface", None)
+        project = getattr(editor, "_project", None)
+        if project is None:
+            return None
+        line = editor.preview._focus_line_idx
+        for index, track in enumerate(project.tracks):
+            if track.id == project.active_track_id and 0 <= line < len(track.sentences):
+                return index, line
+        return None
+
+    def report_lyric_focus(self) -> bool:
+        """应宿主请求发送一次焦点快照，避免双向同步时自动回跳。"""
+        focus = self.current_lyric_focus()
+        if focus is None:
+            return False
+        self.lyric_focus_reported.emit(*focus)
+        return True
 
     def import_lyric_tracks(
         self,

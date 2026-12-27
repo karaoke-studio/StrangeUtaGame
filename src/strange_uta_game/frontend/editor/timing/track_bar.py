@@ -243,18 +243,19 @@ class TrackBar(QFrame):
         if idx >= 0:
             self.select(self.tabs.tabData(idx))
 
-    def select(self, tid, row=None, char=None):
+    def select(self, tid, row=None, char=None) -> bool:
         if self._busy():
             QTimer.singleShot(0, self.refresh)
-            return
+            return False
         if tid == self.project.active_track_id and row is None:
-            return
+            return True
         self.save_cursor()
         self._solo = None
         self.project.select_track(tid)
         if row is not None:
             self.project.active_track.cursor = (row, char, 0)
         self.editor._refresh_track_view(follow=row is None, clicked=row is not None)
+        return True
 
     def _eye(self, tid):
         self.toggle(

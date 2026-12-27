@@ -61,6 +61,9 @@ class MainWindow(MSFluentWindow):
 | `import_lyrics_from_text(content) -> bool` | 导入一份歌词文本，保留原有单文本调用方式 |
 | `import_lyric_tracks(main=None, *, translation=None, extra_tracks=None, main_name="主轴", mode="create", copy_translation_times=False, split_by_singer=False, switch_to_editor=True) -> bool` | 从原文、中文翻译和其他命名歌词直接创建或追加编辑轴（§2.3.5） |
 | `lyric_tracks_import_finished(success, message, track_ids)` | 一次多轴导入的最终结果，含按传入顺序排列的新增编辑轴 ID |
+| `jump_to_lyric_line(track_index, line_index, *, switch_to_editor=True) -> bool` | 激活并显示目标轴，定位到指定行开头并居中。传 `False` 可保留当前页面。无工程、索引无效、歌词解析或注音分析阻止切轴时返回 `False`。导入完成后自动注音可能仍在运行。 |
+| `current_lyric_focus() -> tuple[int, int] \| None` | 读取编辑焦点 `(track_index, line_index)`，无有效焦点时返回 `None`。轴号按 `project.tracks` 顺序（含隐藏轴），行号按该轴 `sentences` 顺序（含空白行），跳转和回传均从 0 开始。 |
+| `report_lyric_focus() -> bool` | 主动发送一次 `lyric_focus_reported(track_index, line_index)` 信号。无有效焦点时返回 `False` 且不发送。跳转和移动光标不会自动回传。 |
 | `import_ttml_from_text(content, switch_to_editor=True, force=False) -> bool` | 接收宿主传入的 AMLL TTML 文本；同步校验后交给既有异步歌词导入（§2.2） |
 | `import_ttml_from_file(file_path, switch_to_editor=True, force=False) -> bool` | 读取宿主下载/缓存的 `.ttml` 文件并走同一导入流程（§2.2） |
 | `ttml_import_finished(success: bool, message: str)` | 已受理的 TTML 异步导入完成/失败信号（§2.2） |
