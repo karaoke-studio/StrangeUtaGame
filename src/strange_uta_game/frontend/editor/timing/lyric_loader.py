@@ -317,41 +317,8 @@ def is_sug_content(content: str) -> bool:
         return False
 
 
-def _sync_nicokara_metadata_to_settings(metadata: dict, *, setting_iface=None) -> None:
-    """把 Nicokara 解析出的 @ 元数据写回 AppSettings.nicokara_tags（覆盖式）。
-
-    SHINTA 2025 规格 K：未知 @ 标签需要保留并在导出时原样回写，
-    实现跨工具 round-trip 兼容。
-
-    Args:
-        metadata: NicokaraParseResult.metadata，{key: value} 扁平字典（key 不含 @）。
-        setting_iface: 可选 SettingsInterface 实例。给定时使用其共享 _settings，
-            确保后续 _settings.save() 不会用启动期旧内存覆盖磁盘；
-            None 时回退到新建 AppSettings()（仅写磁盘，旧内存仍会回滚——
-            仅用于无 UI 上下文的纯测试场景）。
-
-    映射：
-        Title         → tags["title"]
-        Artist        → tags["artist"]
-        Album         → tags["album"]
-        TaggingBy     → tags["tagging_by"]
-        SilencemSec   → tags["silence_ms"] (int)
-        Offset        → tags["offset"] (int；解析失败回退 custom 保留原文)
-        HeadOffset    → tags["head_offset"] (int；解析失败回退 custom 保留原文)
-        其余 *        → tags["custom"]，每项形如 "@Key=Value"
-
-    覆盖式：旧的 nicokara_tags 全部被替换，不做合并——
-    用户「每次写入项目都换」的语义。
-    """
-    if not metadata:
-        return
-    try:
-        from strange_uta_game.frontend.settings.settings_interface import (
-            AppSettings,
-        )
-    except Exception:
-        return
-
+def _nicokara_tags(metadata: dict) -> dict:
+    """把解析出的 @ 标签转成工程标签，未知标签和无效数值保留原文。"""
     known_map = {
         "Title": "title",
         "Artist": "artist",
@@ -381,17 +348,7 @@ def _sync_nicokara_metadata_to_settings(metadata: dict, *, setting_iface=None) -
     if custom:
         tags["custom"] = custom
 
-    try:
-        if setting_iface is not None and hasattr(setting_iface, "get_settings"):
-            settings = setting_iface.get_settings()
-        else:
-            settings = AppSettings()
-        settings.set("nicokara_tags", tags)
-        settings.save()  # 持久化到磁盘——旧实现遗漏 save 导致新建实例的修改根本未落盘
-    except Exception:
-        # 写入失败不阻断导入；exporter 端 fallback 仍可用旧值
-        pass
-
+    return tags
 
 def detect_lyric_format(content: str) -> str:
     """检测歌词内容的格式。
@@ -444,7 +401,6 @@ def parse_lyric_content(
     auto_check_flags: Optional[dict] = None,
     user_dict: Optional[list] = None,
     annotate_katakana_with_english: bool = False,
-    skip_settings_sync: bool = False,
     reuse_ttml_placeholder: bool = False,
     preserve_lrc_gaps: bool = False,
     progress_cb=None,
@@ -759,20 +715,9 @@ def parse_lyric_content(
             progress_cb=progress_cb,
         )
 
-        # SHINTA 2025 规格透明性 (差异 K)：把解析到的 @ 元数据写回 AppSettings.nicokara_tags，
-        # 覆盖式（每次导入一个 Nicokara 文件即代表用户切换到新项目）。
-        # 已知键 (@Title/@Artist/@Album/@TaggingBy/@SilencemSec) 落到对应字段；
-        # 其余未知 @ 标签原样收集到 tags["custom"]，导出器 round-trip 时按行回写。
-        if skip_settings_sync:
-            # Worker 模式：延迟到主线程回调中用 setting_iface 同步，避免绕过共享实例。
-            nicokara_meta_out = {"_nicokara_raw_meta": result.metadata}
-        else:
-            _sync_nicokara_metadata_to_settings(
-                result.metadata, setting_iface=setting_iface
-            )
-            nicokara_meta_out = {}
-
-        return _apply_compensation(sentences), is_nicokara, new_singers, nicokara_meta_out
+        return _apply_compensation(sentences), is_nicokara, new_singers, {
+            "nicokara_tags": _nicokara_tags(result.metadata),
+        }
 
     # ASS 格式
     if fmt == "ass":

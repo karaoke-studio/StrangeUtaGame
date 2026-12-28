@@ -22,7 +22,6 @@ def _import_lyrics(project: Project, text: str) -> None:
         text,
         project.get_default_singer().id,
         list(project.singers),
-        skip_settings_sync=True,
         reuse_ttml_placeholder=not project.sentences,
     )
     assert project.singers == before

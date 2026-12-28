@@ -56,12 +56,10 @@ def _drain_export(page, qapp, timeout_s: float = 30.0) -> None:
 
 @pytest.fixture(autouse=True)
 def _restore_export_settings():
-    """测试后还原默认格式、输出目录和 Nicokara 标签。"""
+    """测试后还原默认格式和输出目录。"""
     settings = AppSettings()
-    original = settings.get("nicokara_tags")
     export_settings = deepcopy(settings.get("export"))
     yield
-    settings.set("nicokara_tags", original if original is not None else {})
     settings.set("export", export_settings)
     settings.save()
 
@@ -102,23 +100,18 @@ def _make_page(qapp, tmp_path) -> tuple:
         pytest.fail(f"找不到格式 {FMT_NICOKARA_RUBY}")
 
     # 配置 Nicokara 标签：元数据 + 两位演唱者的 @Emoji + 一条非 @Emoji custom
-    settings = AppSettings()
-    settings.set(
-        "nicokara_tags",
-        {
-            "title": "曲名",
-            "artist": "歌手",
-            "tagging_by": "打轴人",
-            "silence_ms": 500,
-            "offset": 120,
-            "custom": [
-                "@Emoji=【A】,透明画像1x1.png,,Zoom=1,NoDecor",
-                "@Emoji=【B】,透明画像1x1.png,,Zoom=1,NoDecor",
-                "@Custom=通用装饰",
-            ],
-        },
-    )
-    settings.save()
+    project.nicokara_tags = {
+        "title": "曲名",
+        "artist": "歌手",
+        "tagging_by": "打轴人",
+        "silence_ms": 500,
+        "offset": 120,
+        "custom": [
+            "@Emoji=【A】,透明画像1x1.png,,Zoom=1,NoDecor",
+            "@Emoji=【B】,透明画像1x1.png,,Zoom=1,NoDecor",
+            "@Custom=通用装饰",
+        ],
+    }
     return page, project, (a, b)
 
 
@@ -182,6 +175,7 @@ class TestAxisGroupStandaloneExport:
         assert f.is_file()
         text = f.read_text(encoding="utf-8")
         assert "あ" in text and "え" in text
+        assert "@Title=曲名" in text and "@TaggingBy=打轴人" in text
 
     def test_overwrite_prompt_merged_into_one_dialog(self, qapp, tmp_path, monkeypatch):
         """多个目标文件已存在时覆盖确认只弹一次，确认后全部覆盖。"""
@@ -384,13 +378,10 @@ class TestAxisGroupStandaloneExport:
         assert data["custom"] == ["@Emoji=【A】,透明画像1x1.png,,Zoom=1,NoDecor"]
 
         # 裸名触发词同样匹配
-        settings = AppSettings()
-        tags = settings.get("nicokara_tags")
-        tags["custom"] = [
+        project.nicokara_tags["custom"] = [
             "@Emoji=A,透明画像1x1.png,,Zoom=1",
             "@Emoji=B,透明画像1x1.png,,Zoom=1",
         ]
-        settings.save()
         data = build_axis_tag_data(project, group, is_primary=False)
         assert data["custom"] == ["@Emoji=A,透明画像1x1.png,,Zoom=1"]
 

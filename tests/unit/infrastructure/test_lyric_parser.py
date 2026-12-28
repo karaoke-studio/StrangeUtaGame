@@ -949,155 +949,41 @@ class TestNicokaraParserSpecCompliance:
 
 
 class TestNicokaraTagsRoundTrip:
-    """差异表 K：未知 @ 标签写入 AppSettings.nicokara_tags（覆盖式）。"""
-
-    def test_sync_known_and_custom_tags_to_settings_K(self, tmp_path, monkeypatch):
-        """已知 key 映射到 known map，其他 @ 标签 push 到 tags["custom"]。"""
-        from strange_uta_game.frontend.editor.timing.lyric_loader import (
-            _sync_nicokara_metadata_to_settings,
+    def test_import_save_reopen_and_export(self, tmp_path):
+        """整首导入后，标准标签、自定义标签和多行分色随工程保存并导出。"""
+        from strange_uta_game.backend.application import ProjectImportService
+        from strange_uta_game.backend.domain import Project
+        from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
+            NicokaraWithRubyExporter,
         )
-        from strange_uta_game.frontend.settings.app_settings import AppSettings
+        from strange_uta_game.backend.infrastructure.persistence.sug_io import SugProjectParser
+        from strange_uta_game.frontend.editor.timing.lyric_loader import parse_lyric_content
 
-        # AppSettings 是 singleton：用 monkeypatch 替换 __new__ 行为绕过
-        # 这里直接构造独立实例 + monkeypatch __init__ 调用链
-        cfg_path = tmp_path / "config.json"
-        cfg_path.write_text("{}", encoding="utf-8")
+        project = Project(nicokara_tags={"title": "旧曲", "custom": ["@OldTag=1"]})
+        labels = [
+            "@Title=曲名", "@Artist=歌手", "@Album=专辑", "@TaggingBy=作者",
+            "@SilencemSec=500", "@Offset=-250", "@HeadOffset=+120", "@FooBar=baz",
+            "@Emoji=【甲】,a.png", "@Emoji=【乙】,b.png",
+        ]
+        content = "\n".join(["[00:00:10]【sv1】あ[00:00:20]", *labels])
+        rows, _, singers, metadata = parse_lyric_content(
+            content, project.get_default_singer().id, project.singers
+        )
+        assert ProjectImportService.apply_parsed_lyrics(project, rows, singers, metadata)
 
-        # 让 lyric_loader 内部 AppSettings() 调用走我们的临时 config
-        # AppSettings 单例机制无 reset 接口；改为直接调用 settings.set 并验证
-        settings = AppSettings(config_path=str(cfg_path))
-        settings.set("nicokara_tags", {})  # 清空旧值
-
-        # monkeypatch lyric_loader 内的 AppSettings 名称指向 lambda 返回本实例
-        import strange_uta_game.frontend.editor.timing.lyric_loader as ll
-
-        class _StubSettings:
-            @staticmethod
-            def __call__():
-                return settings
-
-        # 用 module-level patch：替换 AppSettings 解析路径
-        import strange_uta_game.frontend.settings.settings_interface as si
-
-        monkeypatch.setattr(si, "AppSettings", lambda: settings)
-
-        metadata = {
-            "Title": "テスト曲",
-            "Artist": "テスト歌手",
-            "Album": "テストアルバム",
-            "TaggingBy": "tester",
-            "SilencemSec": "500",
-            "Offset": "+1000",  # 标准栏位 tags["offset"]
-            "HeadOffset": "-250",  # 标准栏位 tags["head_offset"]
-            "FooBar": "baz",  # 未知 → custom
-            "Hello": "World",  # 未知 → custom
+        saved = str(tmp_path / "song.sug")
+        SugProjectParser.save(project, saved)
+        reopened = SugProjectParser.load(saved)
+        assert reopened.nicokara_tags == {
+            "title": "曲名", "artist": "歌手", "album": "专辑", "tagging_by": "作者",
+            "silence_ms": 500, "offset": -250, "head_offset": 120,
+            "custom": labels[7:],
         }
-        _sync_nicokara_metadata_to_settings(metadata)
-
-        tags = settings.get("nicokara_tags") or {}
-        assert tags.get("title") == "テスト曲"
-        assert tags.get("artist") == "テスト歌手"
-        assert tags.get("album") == "テストアルバム"
-        assert tags.get("tagging_by") == "tester"
-        assert tags.get("silence_ms") == 500
-        assert tags.get("offset") == 1000
-        assert tags.get("head_offset") == -250
-
-        # @Offset/@HeadOffset 是标准栏位，不再落入 custom
-        custom = tags.get("custom") or []
-        assert not any(c.startswith("@Offset=") for c in custom)
-        assert not any(c.startswith("@HeadOffset=") for c in custom)
-
-        # 未知键完整保留 @Key=Value
-        assert "@FooBar=baz" in custom
-        assert "@Hello=World" in custom
-
-    def test_detected_nicokara_syncs_offset_and_custom_tags(self):
-        """Nicokara LRC 的 @Offset/@HeadOffset 进标准栏位，未知标签进 @Custom。"""
-        from strange_uta_game.frontend.editor.timing.lyric_loader import (
-            parse_lyric_content,
-        )
-
-        class _Settings:
-            def __init__(self):
-                self.tags = None
-
-            def set(self, key, value):
-                if key == "nicokara_tags":
-                    self.tags = value
-
-            def save(self):
-                pass
-
-        class _SettingInterface:
-            def __init__(self):
-                self.settings = _Settings()
-
-            def get_settings(self):
-                return self.settings
-
-        setting_iface = _SettingInterface()
-        content = (
-            "[00:00:10]【sv1】あ[00:00:20]\n"
-            "@Offset=-250\n"
-            "@HeadOffset=+120\n"
-            "@FooBar=baz\n"
-        )
-
-        _, is_nicokara, _, _ = parse_lyric_content(
-            content,
-            "singer_1",
-            setting_iface=setting_iface,
-        )
-
-        assert is_nicokara is True
-        tags = setting_iface.settings.tags
-        assert tags.get("offset") == -250
-        assert tags.get("head_offset") == 120
-        assert (tags.get("custom") or []) == ["@FooBar=baz"]
-
-    def test_sync_overwrites_previous_tags_K(self, tmp_path, monkeypatch):
-        """覆盖式：第二次同步完全替换前次写入，无合并。"""
-        from strange_uta_game.frontend.editor.timing.lyric_loader import (
-            _sync_nicokara_metadata_to_settings,
-        )
-        from strange_uta_game.frontend.settings.app_settings import AppSettings
-        import strange_uta_game.frontend.settings.settings_interface as si
-
-        cfg_path = tmp_path / "config.json"
-        cfg_path.write_text("{}", encoding="utf-8")
-        settings = AppSettings(config_path=str(cfg_path))
-        monkeypatch.setattr(si, "AppSettings", lambda: settings)
-
-        # 第一次：写入 OldTag
-        _sync_nicokara_metadata_to_settings(
-            {"Title": "Old", "OldTag": "v1"}
-        )
-        tags1 = settings.get("nicokara_tags") or {}
-        assert tags1.get("title") == "Old"
-        assert "@OldTag=v1" in (tags1.get("custom") or [])
-
-        # 第二次：完全不同的元数据
-        _sync_nicokara_metadata_to_settings(
-            {"Title": "New", "NewTag": "v2"}
-        )
-        tags2 = settings.get("nicokara_tags") or {}
-        assert tags2.get("title") == "New"
-        custom2 = tags2.get("custom") or []
-        # OldTag 必须消失（覆盖语义），NewTag 必须存在
-        assert all("OldTag" not in c for c in custom2), custom2
-        assert "@NewTag=v2" in custom2
-
-    def test_sync_empty_metadata_noop_K(self, tmp_path, monkeypatch):
-        """空 metadata 不应崩溃也不应写入。"""
-        from strange_uta_game.frontend.editor.timing.lyric_loader import (
-            _sync_nicokara_metadata_to_settings,
-        )
-
-        # 不应抛出
-        _sync_nicokara_metadata_to_settings({})
-        _sync_nicokara_metadata_to_settings(None)  # type: ignore[arg-type]
-
+        output = tmp_path / "song.lrc"
+        NicokaraWithRubyExporter().export(reopened, str(output))
+        lines = output.read_text(encoding="utf-8-sig").splitlines()
+        assert set(labels) <= set(lines)
+        assert "@OldTag=1" not in lines
 
 class TestLRCWordLevelImport:
     """词级（word by word）逐词 LRC 导入：整行字符不得丢失。

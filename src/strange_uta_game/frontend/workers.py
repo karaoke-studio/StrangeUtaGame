@@ -667,7 +667,6 @@ class LyricParseWorker(QObject):
     """后台读取并解析歌词文件，避免大文件解析时阻塞 UI 主线程。
 
     调用方在主线程预先读取 settings 值并传入，worker 内部不接触任何 Qt/UI 对象。
-    Nicokara 元数据同步（_sync_nicokara_metadata_to_settings）延迟到主线程回调中执行。
     """
 
     progress = pyqtSignal(str)    # 阶段描述文字，用于更新 StateToolTip
@@ -735,7 +734,6 @@ class LyricParseWorker(QObject):
                 auto_check_flags=self._auto_check_flags,
                 user_dict=self._user_dict,
                 annotate_katakana_with_english=self._annotate_katakana_with_english,
-                skip_settings_sync=True,
                 reuse_ttml_placeholder=self._reuse_ttml_placeholder,
                 progress_cb=self.progress.emit,
             )

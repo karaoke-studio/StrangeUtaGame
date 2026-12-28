@@ -78,7 +78,6 @@ def _make_loader(project, store, *, unsaved_result=True):
     editor = _EditorStub(project, store)
     loader = FileLoader(editor)
     loader.check_unsaved_changes = lambda: unsaved_result
-    loader._reset_nicokara_tags_to_defaults = lambda: None
     return loader, editor
 
 

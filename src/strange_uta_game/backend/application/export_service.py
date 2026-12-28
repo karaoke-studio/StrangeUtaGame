@@ -145,9 +145,7 @@ class ExportService:
             singer_map: singer_id → 演唱者显示名的映射
             export_romaji: Kirakara 是否输出罗马音层
             software_compensation_ms: 软件导出补偿（毫秒），导出时给时间戳加上此值
-            tag_data: Nicokara 元数据标签快照（结构同 AppSettings 的
-                      ``nicokara_tags``）。轴分组拆分导出时传入按组过滤后的
-                      标签；None = 导出器自行回退读取 AppSettings（原行为）。
+            tag_data: 分组导出时按组过滤的 Nicokara 标签，省略时使用工程标签。
             romaji_options: Kirakara 罗马音显示与链接策略
             kirakara_auto_pagination: Kirakara 是否根据筛选后的空行自动分页
             kirakara_page_overrides: 当前工程的 Kirakara 页面对齐设置，导出器负责匹配

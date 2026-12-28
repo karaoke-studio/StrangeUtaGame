@@ -11,6 +11,7 @@ StrangeUtaGame 项目文件格式 (.sug)
 
 import json
 import os
+from copy import deepcopy
 from typing import Dict, Any, List, Optional, Tuple
 from pathlib import Path
 from datetime import datetime
@@ -117,6 +118,7 @@ class SugMigrator:
         """
         result = {
             "version": "2.0",
+            "nicokara_tags": data.get("nicokara_tags", {}),
             "id": data.get("id", ""),
             "metadata": data.get("metadata", {}),
             "audio_duration_ms": data.get("audio_duration_ms", 0),
@@ -285,7 +287,7 @@ class SugProjectParser:
         Args:
             project: 项目对象
             file_path: 保存路径
-            nicokara_tags: Nicokara 标签数据（可选）
+            nicokara_tags: 可覆盖本次保存的标签，省略时使用工程标签
             media_path: 实际媒体文件路径（可选，不含 .cache 临时路径）
             progress_cb: 可选进度回调 ``(stage: str) -> None``，在序列化和写盘两个阶段调用
 
@@ -484,8 +486,9 @@ class SugProjectParser:
         # 仅当global_offset_ms有值时才写入（兼容性考虑）
         if project.global_offset_ms is not None:
             result["global_offset_ms"] = project.global_offset_ms
-        if nicokara_tags:
-            result["nicokara_tags"] = nicokara_tags
+        tags = project.nicokara_tags if nicokara_tags is None else nicokara_tags
+        if tags:
+            result["nicokara_tags"] = deepcopy(tags)
         if media_path:
             result["media_path"] = media_path
         return result
@@ -705,8 +708,10 @@ class SugProjectParser:
         global_offset_raw = data.get("global_offset_ms")
         global_offset_ms = int(global_offset_raw) if global_offset_raw is not None else None
 
+        tags = data.get("nicokara_tags")
         project = Project(
             id=project_id,
+            nicokara_tags=deepcopy(tags) if isinstance(tags, dict) else {},
             singers=singers,
             tracks=tracks,
             active_track_id=state.get("active_track_id", ""),

@@ -1,19 +1,9 @@
-"""分色标签设置助手核心逻辑单测。
-
-仅测试纯函数（无 Qt 依赖）：
-- strip_emoji_tags
-- build_emoji_tag
-- apply_emoji_tags_to_settings（通过 mock AppSettings）
-"""
-
-from __future__ import annotations
-
-import pytest
-from unittest.mock import MagicMock, patch
+"""分色助手只替换工程内的 @Emoji 行，保留其他自定义标签。"""
 
 from strange_uta_game.frontend.export.emoji_tag_dialog import (
     DEFAULT_PARAMS,
-    apply_emoji_tags_to_settings,
+    EmojiTagDialog,
+    replace_emoji_tags,
     build_emoji_tag,
     strip_emoji_tags,
 )
@@ -75,105 +65,27 @@ class TestBuildEmojiTag:
         assert tag.startswith("@Emoji=【X】,透明画像1x1.png")
 
 
-class TestApplyEmojiTagsToSettings:
-    """apply_emoji_tags_to_settings 正确更新 AppSettings"""
+def test_replace_emoji_tags_preserves_other_custom_tags():
+    custom = ["@Foo=1", "@Emoji=【旧】,old.png", "@Bar=2"]
+    singers = [
+        ("太郎", "【太郎】", "img.png,,NoDecor"),
+        ("空", "", "ignore.png"),
+        ("花子", "【花子】", "img2.png"),
+    ]
+    assert replace_emoji_tags(custom, singers) == [
+        "@Foo=1", "@Bar=2", "@Emoji=【太郎】,img.png,,NoDecor", "@Emoji=【花子】,img2.png",
+    ]
 
-    def _make_settings(self, initial_custom=None):
-        """构造一个 mock AppSettings，初始含给定 custom 列表。"""
-        mock_settings = MagicMock()
-        initial_tags = {"title": "Song", "custom": initial_custom or []}
-        # get("nicokara_tags") → initial_tags; get("nicokara_emoji_default") → ""
-        def _get(key, default=None):
-            if key == "nicokara_tags":
-                return dict(initial_tags)
-            if key == "nicokara_emoji_default":
-                return ""
-            return default
-        mock_settings.get.side_effect = _get
-        mock_settings.set = MagicMock()
-        mock_settings.save = MagicMock()
-        return mock_settings
+def test_helper_reuses_image_options_without_copying_the_trigger(qtbot, tmp_path, monkeypatch):
+    from strange_uta_game.frontend.settings.app_settings import AppSettings
 
-    def test_writes_new_emoji_lines(self):
-        mock_settings = self._make_settings()
-        singer_params = [
-            ("太郎", "【太郎】", "img.png,,NoDecor"),
-            ("花子", "【花子】", "img2.png,,NoDecor"),
-        ]
-        with patch(
-            "strange_uta_game.frontend.export.emoji_tag_dialog.AppSettings",
-            return_value=mock_settings,
-        ):
-            apply_emoji_tags_to_settings(singer_params)
+    monkeypatch.setattr(AppSettings, "get_config_dir", staticmethod(lambda: tmp_path))
+    first = EmojiTagDialog(
+        [("1", "甲")], existing_tags={"【甲】": ("first.png", "", "NoDecor")}
+    )
+    qtbot.addWidget(first)
+    first._on_accept()
 
-        # 验证 set("nicokara_tags", ...) 被调用
-        calls = {call[0][0]: call[0][1] for call in mock_settings.set.call_args_list}
-        written_tags = calls["nicokara_tags"]
-        custom = written_tags["custom"]
-        assert "@Emoji=【太郎】,img.png,,NoDecor" in custom
-        assert "@Emoji=【花子】,img2.png,,NoDecor" in custom
-        assert written_tags["title"] == "Song"  # 其他字段不变
-
-    def test_removes_old_emoji_before_writing(self):
-        old_custom = [
-            "@Emoji=【旧】,old.png",
-            "@TaggingBy=Someone",
-        ]
-        mock_settings = self._make_settings(initial_custom=old_custom)
-        singer_params = [("太郎", "【太郎】", "new.png")]
-
-        with patch(
-            "strange_uta_game.frontend.export.emoji_tag_dialog.AppSettings",
-            return_value=mock_settings,
-        ):
-            apply_emoji_tags_to_settings(singer_params)
-
-        calls = {call[0][0]: call[0][1] for call in mock_settings.set.call_args_list}
-        custom = calls["nicokara_tags"]["custom"]
-        # 旧 @Emoji 行被删
-        assert all("旧" not in line for line in custom)
-        # 新行存在
-        assert "@Emoji=【太郎】,new.png" in custom
-        # 非 Emoji 行保留
-        assert "@TaggingBy=Someone" in custom
-
-    def test_remembers_first_params(self):
-        mock_settings = self._make_settings()
-        singer_params = [
-            ("太郎", "【太郎】", "remembered.png,,NoDecor"),
-            ("花子", "【花子】", "other.png"),
-        ]
-        with patch(
-            "strange_uta_game.frontend.export.emoji_tag_dialog.AppSettings",
-            return_value=mock_settings,
-        ):
-            apply_emoji_tags_to_settings(singer_params)
-
-        calls = {call[0][0]: call[0][1] for call in mock_settings.set.call_args_list}
-        # 首行参数被记忆
-        assert calls["nicokara_emoji_default"] == "remembered.png,,NoDecor"
-
-    def test_empty_trigger_skipped(self):
-        """触发字符为空的行不写入"""
-        mock_settings = self._make_settings()
-        singer_params = [("太郎", "", "img.png"), ("花子", "【花子】", "img2.png")]
-
-        with patch(
-            "strange_uta_game.frontend.export.emoji_tag_dialog.AppSettings",
-            return_value=mock_settings,
-        ):
-            apply_emoji_tags_to_settings(singer_params)
-
-        calls = {call[0][0]: call[0][1] for call in mock_settings.set.call_args_list}
-        custom = calls["nicokara_tags"]["custom"]
-        assert len([l for l in custom if l.startswith("@Emoji=")]) == 1
-        assert "@Emoji=【花子】,img2.png" in custom
-
-    def test_saves_settings(self):
-        mock_settings = self._make_settings()
-        with patch(
-            "strange_uta_game.frontend.export.emoji_tag_dialog.AppSettings",
-            return_value=mock_settings,
-        ):
-            apply_emoji_tags_to_settings([("太郎", "【太郎】", "img.png")])
-        mock_settings.save.assert_called_once()
+    second = EmojiTagDialog([("2", "乙")])
+    qtbot.addWidget(second)
+    assert second.get_singer_params() == [("乙", "【乙】", "first.png,,NoDecor")]

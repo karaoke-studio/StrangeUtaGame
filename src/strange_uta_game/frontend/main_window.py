@@ -931,34 +931,12 @@ class MainWindow(MSFluentWindow):
     # ==================== 项目操作 ====================
 
     def _apply_project_extras(self, extras: dict) -> None:
-        """应用 .sug 的附加字段（nicokara_tags、media_path）。
-
-        extras 由加载侧（ProjectLoadWorker / 崩溃恢复）单次解析一并带回，
-        主线程不再二次解析文件。
-        """
+        """恢复 .sug 关联的媒体文件。"""
         from pathlib import Path
 
         from strange_uta_game.backend.infrastructure.audio.video_converter import (
             is_video_file,
         )
-        from strange_uta_game.frontend.settings.app_settings import AppSettings
-
-        # extras 可能为空（旧版 sug 无 extras 字段），但仍需重置 nicokara_tags，
-        # 否则上一个项目残留的 tags 会在保存时回写到当前 sug，造成跨项目污染。
-
-        # nicokara_tags：始终覆盖到 AppSettings；sug 内缺失则 reset 为默认值。
-        # 必须写到 SettingsInterface 共享的 _settings 实例（而非新建 AppSettings()），
-        # 否则共享实例内存中的旧值会在后续任何 self._settings.save() 时回滚磁盘。
-        nicokara_tags = extras.get("nicokara_tags")
-        if nicokara_tags is None:
-            nicokara_tags = AppSettings.DEFAULT_SETTINGS.get("nicokara_tags", {})
-        try:
-            setting_iface = getattr(self, "settingInterface", None)
-            settings = setting_iface.get_settings() if setting_iface else AppSettings()
-            settings.set("nicokara_tags", nicokara_tags)
-            settings.save()
-        except Exception:
-            pass
 
         media_path = extras.get("media_path", "")
         if not media_path:
@@ -1262,7 +1240,6 @@ class MainWindow(MSFluentWindow):
             if recovered:
                 project, temp_path, extras = recovered
                 self._store.load_project(project)
-                # 从 .sug.temp 回灌 nicokara_tags / media_path 到 AppSettings 与 store。
                 # 不把 temp_path 当 save_path，以免用户误存到 .cache。
                 self._apply_project_extras(extras)
                 self.switchTo(self.editorInterface)
@@ -2080,12 +2057,6 @@ class MainWindow(MSFluentWindow):
         if hasattr(self._store, "commit_pending_edits"):
             self._store.commit_pending_edits.emit()
             self._store.before_serialize.emit()
-        tags: object = {}
-        try:
-            settings = self.settingInterface.get_settings()
-            tags = settings.get("nicokara_tags") or {}
-        except Exception:
-            pass
 
         media_path = None
         try:
@@ -2117,7 +2088,7 @@ class MainWindow(MSFluentWindow):
             "project": snapshot,
             # 多轴宿主按稳定 ID 读取；旧 axis_plan 保持单编辑轴结构。
             "track_plan": track_plan(snapshot) if isinstance(snapshot, Project) else None,
-            "nicokara_tags": deepcopy(tags) if isinstance(tags, dict) else {},
+            "nicokara_tags": snapshot.nicokara_tags,
             "source_path": self._store.save_path,
             "media_path": media_path,
             "media_kind": media_kind,

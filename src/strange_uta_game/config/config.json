@@ -144,14 +144,6 @@
   },
   "dictionary_version": 11,
   "shortcut_defaults_rev": 3,
-  "nicokara_tags": {
-    "title": "",
-    "artist": "",
-    "album": "",
-    "tagging_by": "",
-    "silence_ms": 0,
-    "custom": []
-  },
   "auto_save": {
     "enabled": true,
     "interval_minutes": 5,

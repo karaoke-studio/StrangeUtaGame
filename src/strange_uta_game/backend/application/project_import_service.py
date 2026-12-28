@@ -42,7 +42,9 @@ def _apply_ttml_singer_updates(project: Project, updates: dict) -> None:
 
 
 def _apply_lyric_metadata(project: Project, metadata: dict) -> None:
-    """ASS 和 TTML 均可提供标题，TTML 还可补全歌手、专辑及平台信息。"""
+    """整首导入时应用来源格式提供的工程信息。"""
+    if tags := metadata.get("nicokara_tags"):
+        project.nicokara_tags = tags
     target = project.metadata
     if target is None:
         return
