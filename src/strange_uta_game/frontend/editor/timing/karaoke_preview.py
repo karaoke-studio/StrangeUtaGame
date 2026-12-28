@@ -3002,7 +3002,9 @@ class KaraokePreview(QWidget):
         if self._ext_selection_chars is not None:
             self.clear_extended_selection()
 
-        # 记录按下位置，用于像素级防抖判断
+        # 新一次按下后，上一击的定时器不能再把画面带回拖选起点。
+        self._click_timer.stop()
+        self._click_snapshot = None
         self._press_pos = (click_x, click_y)
 
         # 检查是否点击在 checkpoint 标记上
@@ -3175,6 +3177,15 @@ class KaraokePreview(QWidget):
         if new_center != self._scroll_center_line:
             self._scroll_to_line(new_center)
 
+    def _sync_selection_start(self, line_idx: int, char_idx: int) -> None:
+        """从歌词顺序的第一个字开始打轴，保留选区方向和当前画面。"""
+        self._suppress_click_recenter = True
+        try:
+            self.char_selected.emit(line_idx, char_idx)
+            self.line_clicked.emit(line_idx)
+        finally:
+            self._suppress_click_recenter = False
+
     def mouseReleaseEvent(self, a0: Optional[QMouseEvent]):
         """鼠标释放 → 结束划词，或触发单击"""
         if not a0 or a0.button() != Qt.MouseButton.LeftButton:
@@ -3192,6 +3203,7 @@ class KaraokePreview(QWidget):
             self._press_pos = None
             return
 
+        selection = self.get_normalized_selection() if self._focus_dragging else None
         self._focus_dragging = False
         self._drag_scroll_timer.stop()
         self._drag_scroll_direction = 0
@@ -3203,7 +3215,15 @@ class KaraokePreview(QWidget):
             self._press_pos = None
             return
 
-        # 如果已有快照（双击的第二次松开），跳过单击
+        # 拖选跨过了字符边界。只在同一个字里移动仍按单击处理。
+        if selection is not None and selection[:2] != selection[2:]:
+            self._pending_click = None
+            self._press_pos = None
+            self._stop_scroll()
+            if not self._disable_click_jump:
+                self._sync_selection_start(*selection[:2])
+            return
+
         if self._click_snapshot is not None:
             self._pending_click = None
             self._press_pos = None
