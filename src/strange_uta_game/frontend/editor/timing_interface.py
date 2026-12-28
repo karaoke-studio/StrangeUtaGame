@@ -7182,7 +7182,10 @@ class EditorInterface(QWidget):
     def _ruby_navigation_target(
         self, line_idx: int, char_idx: int, direction: str
     ) -> tuple[int, int] | None:
-        """Resolve one F2 popup arrow move in lyric-character coordinates."""
+        """Resolve one F2 popup arrow move in lyric-character coordinates.
+
+        Shift+arrow uses the same target to extend the selection.
+        """
         if not self._project or not 0 <= line_idx < len(self._project.sentences):
             return None
         sentence = self._project.sentences[line_idx]
@@ -8234,7 +8237,7 @@ class EditorInterface(QWidget):
         """方向键导航：上一行 (delta=-1) 或下一行 (delta=+1)。
 
         编辑模式：focus 域为真理来源（与 ←→/Space/Backspace/`.` 一致）。
-        起点取 focus 行（无效则 current），目标行落在第一个字符 (char_idx=0)。
+        从选区首字或光标所在字移动，保留字符列，超出目标行时停在行尾。
         使用 :py:meth:`Project.find_prev_line_with_characters` /
         :py:meth:`Project.find_next_line_with_characters` 跳过空行（无字符的行）。
         到达项目首尾时停止。
@@ -8243,7 +8246,7 @@ class EditorInterface(QWidget):
         """
         if not self._project or not self._timing_service:
             return
-        self.preview.clear_extended_selection()
+        self.preview.collapse_selection_for_navigation()
         sentences = self._project.sentences
 
         # playing = bool(self._timing_service.is_playing())
@@ -8356,17 +8359,12 @@ class EditorInterface(QWidget):
         """
         if not self._project or not self._timing_service:
             return
-        self.preview.clear_extended_selection()
+        self.preview.collapse_selection_for_navigation()
         sentences = self._project.sentences
         # focus 域作为真理来源；focus 无效则回退 current 一次
         if self.preview._focus_line_idx >= 0 and self.preview._focus_char_idx >= 0:
             line_idx = self.preview._focus_line_idx
-            char_idx = min(
-                self.preview._focus_char_idx,
-                self.preview._focus_char_range_end
-                if self.preview._focus_char_range_end >= 0
-                else self.preview._focus_char_idx,
-            )
+            char_idx = self.preview._focus_char_idx
         else:
             line_idx = self._current_line_idx
             char_idx = self.preview._current_char_idx
@@ -9624,6 +9622,15 @@ class EditorInterface(QWidget):
                 self._long_press_timer.start()
             self._pending_presses[key_upper] = (action_short, action_long)
             self._held_key_names[_key_identity(a0)] = key_upper
+            a0.accept()
+            return
+
+        # 用户绑定的短按和长按优先。键名已忽略 macOS 方向键的小键盘标记。
+        if key_upper in ("SHIFT+LEFT", "SHIFT+RIGHT", "SHIFT+UP", "SHIFT+DOWN"):
+            direction = key_upper.split("+")[1].lower()
+            target = self._ruby_navigation_target(*self.preview.selection_extent(), direction)
+            if target is not None:
+                self.preview.extend_selection_to(*target)
             a0.accept()
             return
 

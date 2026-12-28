@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from PyQt6.QtCore import QMimeData, QPoint, Qt
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from strange_uta_game.backend.application import CommandManager, TimingService
@@ -336,6 +337,24 @@ def editor_clipboard(qapp, monkeypatch):
     editor.close()
     editor.deleteLater()
     qapp.processEvents()
+
+def test_shift_arrows_can_cross_mouse_anchor_before_paste(editor_clipboard):
+    editor, project, clipboard = editor_clipboard
+    view = editor.preview
+    view.resize(900, 500)
+    view.grab()
+    points = {c: r.center() for r, line, c in view._char_hitboxes if line == 0}
+    shift = Qt.KeyboardModifier.ShiftModifier
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, points[1])
+    QTest.mouseClick(view, Qt.MouseButton.LeftButton, shift, points[0])
+    assert view.get_selected_text() == "AB"
+
+    # 终点从 A 越过起点 B 到达 C，粘贴只替换 BC。
+    QTest.keyClick(editor, Qt.Key.Key_Right, shift)
+    QTest.keyClick(editor, Qt.Key.Key_Right, shift)
+    clipboard.setText("[T]星")
+    editor._on_paste_lyrics()
+    assert project.sentences[0].text == "A星"
 
 def test_replace_across_lines_keeps_suffix_and_moves_cursor_before_it(editor_clipboard):
     editor, project, clipboard = editor_clipboard
