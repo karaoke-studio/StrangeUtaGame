@@ -46,6 +46,7 @@ from strange_uta_game.backend.domain.graphemes import (
 from strange_uta_game.frontend.editor.timing.singer_label import (
     draw_singer_label,
     line_singers,
+    singer_label_padding,
 )
 from strange_uta_game.frontend.editor.trackpad import ScrollGesture, is_trackpad_scroll
 from strange_uta_game.frontend.key_names import format_key_for_display
@@ -4599,8 +4600,9 @@ class KaraokePreview(QWidget):
         fm_context = self._fm_context
         fm_ruby = self._fm_ruby
         fm_checkpoint = self._fm_checkpoint
-        number_ascent = self._fm_line_number.ascent()
-        number_descent = self._fm_line_number.descent()
+        label_pad = singer_label_padding(self._fm_line_number) if label_width else 0
+        number_ascent = self._fm_line_number.ascent() + label_pad
+        number_descent = self._fm_line_number.descent() + label_pad
 
         default_highlight = theme.default_highlight
         default_singer = self._project.get_default_singer()

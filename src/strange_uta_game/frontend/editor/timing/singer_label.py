@@ -13,6 +13,11 @@ _TEXT_OFFSET = _LEFT_PADDING + _DOT_SIZE + 6
 _RIGHT_PADDING = 3
 
 
+def singer_label_padding(fm: QFontMetrics) -> int:
+    """上下等量留白，给圆点描边各留 1 px。"""
+    return max(0, _DOT_SIZE // 2 + 1 - fm.height() // 2)
+
+
 def line_singers(project: Project, line: Sentence) -> tuple[Singer, ...]:
     """按非空白字符首次出现的顺序去重。缺少逐字分配时沿用行级演唱者。"""
     ids = dict.fromkeys(
@@ -68,5 +73,6 @@ def draw_singer_label(
     if available > 0:
         name = mixed_text if len(singers) > 1 else singers[0].name
         text = fm.elidedText(name, Qt.TextElideMode.ElideRight, available)
-        painter.drawText(rect.x() + _TEXT_OFFSET, rect.y() + fm.ascent(), text)
+        baseline = rect.y() + singer_label_padding(fm) + fm.ascent()
+        painter.drawText(rect.x() + _TEXT_OFFSET, baseline, text)
     painter.restore()
