@@ -1315,6 +1315,8 @@ class EditorInterface(QWidget):
             settings.get("ui.show_singer_labels", True),
             settings.get("ui.singer_label_width", DEFAULT_SINGER_LABEL_WIDTH),
         )
+        if hasattr(self, "track_bar"):
+            self.track_bar.refresh_singer_labels_button()
         # 应用字体大小设置
         base_font_size = settings.get("ui.font_size", 18)
         current_line_size = settings.get("ui.current_line_font_size", 22)

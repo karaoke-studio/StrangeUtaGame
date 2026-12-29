@@ -15882,8 +15882,8 @@ Tracks are matched by tab order. Missing lines are padded with blank lines.</tra
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="186" />
-        <source>显示姓名和色点，多人标为「混合」</source>
-        <translation>Show names and colors, or “Mixed” for multiple singers</translation>
+        <source>新项目和新歌词轴的默认值；每条轴可在预览左上方单独切换</source>
+        <translation>Default for new projects and lyric tracks; each track can also be toggled at the top left of the preview.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="185" />
@@ -17791,6 +17791,19 @@ This usually means an incomplete install; please reinstall or contact the develo
         <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="52" />
         <source>显示或隐藏此轴，Alt + 单击独显或还原</source>
         <translation>Show or hide this track. Alt-click to isolate or restore.</translation>
+    </message>
+</context>
+<context>
+    <name>_SingerLabelsButton</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="98" />
+        <source>演唱者显示</source>
+        <translation>Singer labels</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="99" />
+        <source>切换当前歌词轴的演唱者标签显示</source>
+        <translation>Toggle singer labels for the current lyric track</translation>
     </message>
 </context>
 <context>

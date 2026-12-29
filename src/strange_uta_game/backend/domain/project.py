@@ -75,6 +75,8 @@ class LyricTrack:
     sentences: List[Sentence] = field(default_factory=list)
     axis_groups: List[AxisGroup] = field(default_factory=list)
     visible: bool = True
+    # None 表示跟随软件设置；True/False 是用户为这一条轴单独选择的状态。
+    show_singer_labels: Optional[bool] = None
     cursor: Tuple[int, int, int] = (0, 0, 0)
     # 选中态以字符为准。只缓存行、字位置，避免快照替换后持有旧字符。
     _selected_position: Optional[tuple[int, int]] = field(

@@ -184,6 +184,122 @@ def test_singer_labels_follow_settings_assignments_and_active_track(editor, proj
     assert view._singer_label_hits[0][1] == (project.singers[0],)
 
 
+def test_singer_labels_button_is_per_track_and_leaves_default_untouched(
+    editor, project, tmp_path
+):
+    from PyQt6.QtGui import QColor
+    from qfluentwidgets import themeColor
+
+    settings = AppSettings(config_path=tmp_path / "config.json")
+    editor.settingInterface = SimpleNamespace(get_settings=lambda: settings)
+    settings.set("ui.alignment_margin", 0)
+    settings.set("ui.singer_label_width", 112)
+    editor._store.notify("settings")
+    bar, view = editor.track_bar, editor.preview
+    button = bar.singer_labels_button
+    a, b = project.tracks
+    assert settings.get("ui.show_singer_labels") is True
+    assert button.isVisible() and button.isChecked()
+    assert button.text() == "演唱者显示"
+    assert button.geometry().right() < bar.tabs.geometry().left()
+    assert a.show_singer_labels is None and b.show_singer_labels is None
+
+    button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
+    accent = QColor(themeColor())
+    sample = (6, button.height() // 2)
+    actual = button.grab().toImage().pixelColor(*sample)
+    assert actual.getRgb() == accent.getRgb()
+    view.grab()
+    assert view._singer_label_hits
+    shown_x = view._char_hitboxes[0][0].x()
+    assert shown_x == view._text_origin + 112
+
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    assert not button.isChecked()
+    assert a.show_singer_labels is False and b.show_singer_labels is None
+    assert settings.get("ui.show_singer_labels") is True
+    button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
+    assert (
+        button.grab().toImage().pixelColor(*sample).getRgb()
+        == accent.darker(155).getRgb()
+    )
+    view.grab()
+    assert not view._singer_label_hits
+    assert view._char_hitboxes[0][0].x() == view._text_origin
+
+    QTest.mouseClick(
+        bar.tabs, Qt.MouseButton.LeftButton, pos=bar.tabs.tabRect(1).center()
+    )
+    view.grab()
+    assert project.active_track is b and button.isChecked()
+    assert view._singer_label_hits and view._char_hitboxes[0][0].x() == shown_x
+
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    view.grab()
+    assert b.show_singer_labels is False and not button.isChecked()
+    assert not view._singer_label_hits
+
+    QTest.mouseClick(
+        bar.tabs, Qt.MouseButton.LeftButton, pos=bar.tabs.tabRect(0).center()
+    )
+    view.grab()
+    assert project.active_track is a and not button.isChecked()
+    assert not view._singer_label_hits
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    view.grab()
+    assert a.show_singer_labels is True and button.isChecked()
+    assert view._singer_label_hits
+
+    # 软件默认只影响跟随它的轴；单独选择过的 A 不会被改写。
+    settings.set("ui.show_singer_labels", False)
+    editor._store.notify("settings")
+    view.grab()
+    assert not settings.get("ui.show_singer_labels")
+    assert button.isChecked() and view._singer_label_hits
+    QTest.mouseClick(
+        bar.tabs, Qt.MouseButton.LeftButton, pos=bar.tabs.tabRect(1).center()
+    )
+    view.grab()
+    assert not button.isChecked() and not view._singer_label_hits
+
+    new_track = LyricTrack(name="新轴", sentences=deepcopy(a.sentences))
+    project.tracks.append(new_track)
+    project.select_track(new_track.id)
+    editor._refresh_track_view()
+    view.grab()
+    assert new_track.show_singer_labels is None
+    assert not button.isChecked() and not view._singer_label_hits
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    view.grab()
+    assert new_track.show_singer_labels is True and button.isChecked()
+    assert view._singer_label_hits
+    assert settings.get("ui.show_singer_labels") is False
+
+
+def test_singer_labels_button_follows_language_switch(editor, qapp):
+    from importlib.resources import files
+
+    from PyQt6.QtCore import QEvent, QTranslator
+
+    button = editor.track_bar.singer_labels_button
+    assert button.text() == "演唱者显示"
+    for code, text, tip in (
+        ("en_US", "Singer labels", "Toggle singer labels for the current lyric track"),
+        ("ja_JP", "歌手表示", "現在の歌詞トラックの歌手ラベル表示を切り替えます"),
+    ):
+        catalog = files("strange_uta_game.frontend.localization") / "translations" / f"app.{code}.qm"
+        translator = QTranslator()
+        assert translator.load(str(catalog))
+        qapp.installTranslator(translator)
+        try:
+            QApplication.sendEvent(button, QEvent(QEvent.Type.LanguageChange))
+            assert button.text() == text and button.toolTip() == tip
+        finally:
+            qapp.removeTranslator(translator)
+    QApplication.sendEvent(button, QEvent(QEvent.Type.LanguageChange))
+    assert button.text() == "演唱者显示"
+
+
 def test_reorder_rename_duplicate_delete_and_undo(editor, project, monkeypatch):
     bar = editor.track_bar
     a, b = project.tracks

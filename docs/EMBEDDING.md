@@ -267,6 +267,7 @@ SUG 已提供下列文件结构和内存快照。宿主侧的接入步骤见 §2
 | 工程 | `tracks`、`primary_track_id` | 有序编辑轴列表，以及负责主输出的编辑轴 ID |
 | 编辑轴 | `id`、`name`、`sentences` | 持久化 UUID、显示名、独立的完整歌词行。行和字符结构沿用现有 SUG 模型 |
 | 编辑轴 | `axis_groups` | 本轴独立的有序分组列表，缺省或空列表表示整轴输出 |
+| 编辑轴 | `show_singer_labels` | 可选的 SUG 预览偏好（`true`/`false`）；缺省时跟随软件设置，不影响导出，宿主可忽略 |
 | 分组 | `id`、`name`、`singer_ids`、`is_primary` | 持久化 UUID、组名、本组演唱者 ID 列表、本轴内的主分组标记 |
 
 - **编辑状态**　文件顶层的 `editor_state` 保存 `active_track_id`、`visible_track_ids` 和按轴 ID 索引的 `cursors`。游标值是从 0 开始的行、字、节奏点序号。宿主按输出计划取源，忽略编辑状态。

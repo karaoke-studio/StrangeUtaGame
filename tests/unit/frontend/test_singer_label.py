@@ -219,3 +219,52 @@ def test_label_uses_existing_margin_and_hover_lists_all_singers(qtbot, monkeypat
     view.set_singer_labels(False, 240)
     view.grab()
     assert view._char_hitboxes[0][0].x() == start
+
+
+def test_track_override_controls_label_column_without_changing_global_default(qtbot):
+    project = Project()
+    singer = project.get_default_singer()
+    project.sentences = [Sentence.from_text("歌", singer.id)]
+    project.tracks.append(
+        LyricTrack(name="副轴", sentences=[Sentence.from_text("声", singer.id)])
+    )
+    view = KaraokePreview()
+    qtbot.addWidget(view)
+    view.resize(800, 450)
+    view.set_alignment("left")
+    view.set_alignment_margin(0)
+    view.set_singer_labels(True, 112)
+    view.set_project(project)
+    view.show()
+    view.grab()
+    shown_x = view._char_hitboxes[0][0].x()
+    assert view._singer_label_hits and shown_x > view._text_origin + 100
+
+    project.active_track.show_singer_labels = False
+    view.refresh_singer_labels()
+    view.grab()
+    hidden_x = view._char_hitboxes[0][0].x()
+    assert not view._singer_label_hits and hidden_x == view._text_origin
+    assert view._show_singer_labels  # 软件默认未被轴选择改写
+
+    project.active_track.show_singer_labels = True
+    project.select_track(project.tracks[1].id)  # None：跟随软件默认
+    view.set_project(project)
+    view.grab()
+    assert view._singer_label_hits and view._char_hitboxes[0][0].x() == shown_x
+
+    # 全局默认关闭时，没有单独选择的轴隐藏；显式开启的轴仍显示。
+    project.active_track.show_singer_labels = True
+    project.select_track(project.tracks[0].id)
+    project.tracks[1].show_singer_labels = None
+    view.set_singer_labels(False, 112)
+    view.grab()
+    assert view._singer_label_hits
+    project.select_track(project.tracks[1].id)
+    view.set_project(project)
+    view.grab()
+    assert not view._singer_label_hits
+    assert view._char_hitboxes[0][0].x() == view._text_origin
+    view.set_singer_labels(True, 112)
+    view.grab()
+    assert view._singer_label_hits and view._char_hitboxes[0][0].x() == shown_x

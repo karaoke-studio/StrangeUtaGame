@@ -829,7 +829,9 @@ class KaraokePreview(QWidget):
         self._fm_line_number = QFontMetrics(self._font_line_number)
         self._reset_text_metrics()
         self._line_number_margin = 45  # 行号左侧区域宽度
+        # 软件设置只决定没有单独选择过的轴（含新项目）的默认值。
         self._show_singer_labels = True
+        self._singer_labels_visible = True
         self._singer_label_width = DEFAULT_SINGER_LABEL_WIDTH
         self._singer_label_hits: list[tuple[QRect, tuple[Singer, ...]]] = []
         self._ruby_spacing = 4  # Ruby与主文字的垂直间距
@@ -1175,6 +1177,12 @@ class KaraokePreview(QWidget):
     def refresh_reference_tracks(self):
         """只变更可见轴或顺序时，保留编辑轴的光标、框选和播放跟随状态。"""
         project = self._project
+        visible_singer_labels = self.singer_labels_visible_for(
+            project.active_track if project is not None else None
+        )
+        if visible_singer_labels != self._singer_labels_visible:
+            self._singer_labels_visible = visible_singer_labels
+            self._mark_horizontal_layout_dirty()
         self._reference_tracks = [
             t for t in project.tracks if t.visible and t.id != project.active_track_id
         ]
@@ -1196,6 +1204,9 @@ class KaraokePreview(QWidget):
 
     def set_project(self, project: Project):
         self._project = project
+        self._singer_labels_visible = self.singer_labels_visible_for(
+            getattr(project, "active_track", None) if project is not None else None
+        )
         self._click_timer.stop()
         self._pending_click = None
         self._click_snapshot = None
@@ -2373,17 +2384,32 @@ class KaraokePreview(QWidget):
             self.update()
 
     def set_singer_labels(self, enabled: bool, width: int) -> None:
+        enabled = bool(enabled)
         width = singer_label_width(width)
         if (enabled, width) == (self._show_singer_labels, self._singer_label_width):
             return
         self._show_singer_labels = enabled
         self._singer_label_width = width
+        self._singer_labels_visible = self.singer_labels_visible_for(
+            getattr(self._project, "active_track", None)
+        )
         self._singer_label_hits.clear()
         self._mark_horizontal_layout_dirty()
         self.update()
 
+    def singer_labels_visible_for(self, track) -> bool:
+        """返回一条轴实际是否显示标签；未单独选择过的轴跟随软件设置。"""
+        override = getattr(track, "show_singer_labels", None)
+        return self._show_singer_labels if override is None else bool(override)
+
     def refresh_singer_labels(self) -> None:
-        """演唱者替换或转移后，重算行内归属，不重排文字和时间轴。"""
+        """刷新当前轴的显示状态和行内归属，不重排文字和时间轴。"""
+        visible = self.singer_labels_visible_for(
+            getattr(self._project, "active_track", None)
+        )
+        if visible != self._singer_labels_visible:
+            self._singer_labels_visible = visible
+            self._mark_horizontal_layout_dirty()
         self._singer_label_hits.clear()
         for layout in self._sentence_cache.values():
             layout.pop("label_singers", None)
@@ -2815,7 +2841,7 @@ class KaraokePreview(QWidget):
         """编辑轴、参考轴和横向滚动条共用同一正文区域。"""
         left = self._text_origin
         right = self.width() - (self._SCROLLBAR_WIDTH if self._scrollbar.isVisible() else 0)
-        if self._show_singer_labels:
+        if self._singer_labels_visible:
             left += min(self._singer_label_width, max(0, right - left - self._MIN_LYRIC_WIDTH))
         return left, right
 
@@ -2827,7 +2853,7 @@ class KaraokePreview(QWidget):
         if self._alignment == "left":
             # 左对齐时标签优先放进已有页边距，不重复挤占正文空间。
             margin = max(0, margin - (left - self._text_origin))
-        if self._show_singer_labels:
+        if self._singer_labels_visible:
             margin = min(margin, max(0, available_width - self._MIN_LYRIC_WIDTH))
         if self._alignment == "left":
             return left + margin
@@ -2993,7 +3019,7 @@ class KaraokePreview(QWidget):
         return super().event(event)
 
     def _in_singer_label_column(self, x: float) -> bool:
-        return self._show_singer_labels and self._line_number_margin <= x < self._text_area_bounds()[0]
+        return self._singer_labels_visible and self._line_number_margin <= x < self._text_area_bounds()[0]
 
     def focusOutEvent(self, a0=None):
         """失焦时取消未完成的 Ctrl 手势（弹出菜单/切换窗口会抢走鼠标释放）。"""

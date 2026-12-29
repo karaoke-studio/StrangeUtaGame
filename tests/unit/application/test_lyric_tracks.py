@@ -138,6 +138,38 @@ def test_single_track_legacy_migration_and_reopen(duet, tmp_path):
     assert track_plan(new) == track_plan(old)
 
 
+def test_per_track_singer_label_choice_is_optional_and_roundtrips(duet, tmp_path):
+    a, b = duet.tracks
+    assert a.show_singer_labels is None and b.show_singer_labels is None
+    data = SugProjectParser.serialize(duet)
+    assert all("show_singer_labels" not in track for track in data["tracks"])
+
+    a.show_singer_labels = False
+    b.show_singer_labels = True
+    path = tmp_path / "labels.sug"
+    SugProjectParser.save(duet, str(path))
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
+    assert [track["show_singer_labels"] for track in raw["tracks"]] == [False, True]
+    restored = SugProjectParser.load(str(path))
+    assert [track.show_singer_labels for track in restored.tracks] == [False, True]
+
+    # 单轴文件沿用顶层歌词结构，选择同样随轴保存。
+    single = Project()
+    single.active_track.show_singer_labels = False
+    single_path = tmp_path / "single.sug"
+    SugProjectParser.save(single, str(single_path))
+    raw = json.loads(single_path.read_text(encoding="utf-8-sig"))
+    assert "tracks" not in raw and raw["show_singer_labels"] is False
+    assert SugProjectParser.load(str(single_path)).active_track.show_singer_labels is False
+
+
+def test_invalid_track_singer_label_choice_falls_back_to_software_default(duet):
+    data = SugProjectParser.serialize(duet)
+    data["tracks"][0]["show_singer_labels"] = "no"
+    restored = SugProjectParser._dict_to_project(data)
+    assert restored.tracks[0].show_singer_labels is None
+
+
 @pytest.mark.parametrize(
     "corruption", ["missing", "empty", "duplicate", "duplicate_group"]
 )

@@ -15884,8 +15884,8 @@ KS側の設定が優先されます。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="186" />
-        <source>显示姓名和色点，多人标为「混合」</source>
-        <translation>歌手名と色を表示し、複数の歌手がいる行は「混合」と表示します</translation>
+        <source>新项目和新歌词轴的默认值；每条轴可在预览左上方单独切换</source>
+        <translation>新しいプロジェクトと歌詞トラックの既定値です。各トラックはプレビュー左上でも個別に切り替えられます</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/ui_settings.py" line="185" />
@@ -17794,6 +17794,19 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="52" />
         <source>显示或隐藏此轴，Alt + 单击独显或还原</source>
         <translation>このトラックの表示を切り替えます。Alt + クリックで単独表示または復元</translation>
+    </message>
+</context>
+<context>
+    <name>_SingerLabelsButton</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="98" />
+        <source>演唱者显示</source>
+        <translation>歌手表示</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="99" />
+        <source>切换当前歌词轴的演唱者标签显示</source>
+        <translation>現在の歌詞トラックの歌手ラベル表示を切り替えます</translation>
     </message>
 </context>
 <context>

@@ -465,6 +465,8 @@ class SugProjectParser:
             ]}
             if track.axis_groups:
                 content["axis_groups"] = [g.to_dict() for g in track.axis_groups]
+            if track.show_singer_labels is not None:
+                content["show_singer_labels"] = bool(track.show_singer_labels)
             return content
 
         if len(project.tracks) == 1:
@@ -668,6 +670,7 @@ class SugProjectParser:
                 "name": data.get("track_name") or "主轴",
                 "sentences": data.get("sentences", []),
                 "axis_groups": data.get("axis_groups", []),
+                "show_singer_labels": data.get("show_singer_labels"),
             }]
         else:
             raw_tracks = data["tracks"]
@@ -695,6 +698,11 @@ class SugProjectParser:
             tracks.append(LyricTrack(
                 id=tid, name=str(raw.get("name") or f"轴{len(tracks) + 1}"),
                 visible=visible is None or tid in visible,
+                show_singer_labels=(
+                    raw["show_singer_labels"]
+                    if isinstance(raw.get("show_singer_labels"), bool)
+                    else None
+                ),
                 cursor=(cursor[0], cursor[1], cursor[2]),
                 axis_groups=groups,
                 sentences=[

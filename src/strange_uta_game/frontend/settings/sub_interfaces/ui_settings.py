@@ -183,9 +183,9 @@ class UISubInterface(SubSettingInterface):
         yield
         self.card_show_singer_labels = self._tr_register(
             SwitchSettingCard(FIF.PEOPLE, tr("显示演唱者标签"),
-                tr("显示姓名和色点，多人标为「混合」"), g),
+                tr("新项目和新歌词轴的默认值；每条轴可在预览左上方单独切换"), g),
             title_source="显示演唱者标签",
-            content_source="显示姓名和色点，多人标为「混合」")
+            content_source="新项目和新歌词轴的默认值；每条轴可在预览左上方单独切换")
         self.card_singer_label_width = self._tr_register(
             SpinSettingCard(FIF.TAG, tr("演唱者标签宽度"),
                 tr("含色点和间距，过长的姓名自动缩短"),

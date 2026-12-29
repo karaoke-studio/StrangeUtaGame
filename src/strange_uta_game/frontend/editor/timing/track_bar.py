@@ -6,8 +6,8 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QPointF, QSignalBlocker, QSize, Qt, QTimer
-from PyQt6.QtGui import QPainter, QPainterPath, QPen
+from PyQt6.QtCore import QEvent, QPointF, QRectF, QSignalBlocker, QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QApplication,
@@ -15,9 +15,17 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLineEdit,
+    QSizePolicy,
     QTabBar,
 )
-from qfluentwidgets import Action, FluentIcon as FIF, RoundMenu, TransparentToolButton
+from qfluentwidgets import (
+    Action,
+    FluentIcon as FIF,
+    RoundMenu,
+    TransparentToolButton,
+    qconfig,
+    themeColor,
+)
 
 from strange_uta_game.backend.application.commands.sentence_snapshot import (
     SentenceSnapshotCommand,
@@ -34,6 +42,7 @@ from strange_uta_game.backend.infrastructure.persistence.sug_io import (
     SugMigrator,
     SugProjectParser,
 )
+from strange_uta_game.frontend.appearance import relative_luminance
 from strange_uta_game.frontend.fluent_widgets import message_question
 from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.frontend.theme import theme
@@ -71,6 +80,59 @@ class _Eye(QAbstractButton):
         painter.end()
 
 
+class _SingerLabelsButton(QAbstractButton):
+    """分轴栏最前面的开关：主题色表示显示，压暗一档表示隐藏。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setFixedHeight(24)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+        self.retranslate()
+        theme.changed.connect(self.update)
+        qconfig.themeColorChanged.connect(self.update)
+
+    def retranslate(self):
+        self.setText(self.tr("演唱者显示"))
+        self.setToolTip(self.tr("切换当前歌词轴的演唱者标签显示"))
+        self.updateGeometry()
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.LanguageChange:
+            self.retranslate()
+        super().changeEvent(event)
+
+    def sizeHint(self):
+        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 20, 24)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        accent = QColor(themeColor())
+        if self.isEnabled():
+            color = accent if self.isChecked() else accent.darker(155)
+            if self.isDown():
+                color = color.darker(112)
+            elif self.underMouse():
+                color = color.lighter(108)
+            foreground = (
+                QColor("#000000")
+                if relative_luminance(color) > 0.18
+                else QColor("#FFFFFF")
+            )
+        else:
+            color = theme.border_primary
+            foreground = theme.text_disabled
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        painter.setPen(foreground)
+        painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
+        painter.end()
+
+
 class TrackBar(QFrame):
     def __init__(self, editor):
         super().__init__(editor.preview)
@@ -103,6 +165,8 @@ class TrackBar(QFrame):
         self.add.setAccessibleName(self.tr("添加歌词轴"))
         self.add.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.add.clicked.connect(self._new_menu)
+        self.singer_labels_button = _SingerLabelsButton(self)
+        self.singer_labels_button.clicked.connect(self._toggle_singer_labels)
         self.delete_button = TransparentToolButton(FIF.DELETE, self)
         self.delete_button.setFixedSize(26, 26)
         self.delete_button.setIconSize(QSize(14, 14))
@@ -118,6 +182,7 @@ class TrackBar(QFrame):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(4, 2, 3, 2)
         layout.setSpacing(1)
+        layout.addWidget(self.singer_labels_button)
         layout.addWidget(self.tabs, 1)
         layout.addWidget(self.add)
         layout.addWidget(self.delete_button)
@@ -129,10 +194,11 @@ class TrackBar(QFrame):
 
     def _place(self):
         width = self.editor.preview.width()
-        limit = max(80, min(390, width - 36, max(164, round(width * 0.55))))
+        limit = max(80, min(460, width - 36, max(260, round(width * 0.55))))
         wanted = (
             self.tabs.sizeHint().width()
-            + 36
+            + self.singer_labels_button.sizeHint().width()
+            + 37
             + (0 if self.delete_button.isHidden() else 27)
         )
         self.setGeometry(8, 7, min(limit, max(100, wanted)), 32)
@@ -181,6 +247,8 @@ class TrackBar(QFrame):
         if not p:
             self._shown_project = self._shown_id = self._solo = None
             self._cancel_name()
+            self.singer_labels_button.setEnabled(False)
+            self.singer_labels_button.setChecked(False)
             return
         if p is not self._shown_project:
             self._solo = None
@@ -215,11 +283,31 @@ class TrackBar(QFrame):
                 if track.id == p.active_track_id:
                     self.tabs.setCurrentIndex(i)
         self.editor.toolbar.copy_track_times_action.setEnabled(len(p.tracks) > 1)
+        self.singer_labels_button.setEnabled(True)
+        self.singer_labels_button.setChecked(
+            self.editor.preview.singer_labels_visible_for(p.active_track)
+        )
         self.delete_button.setVisible(len(p.tracks) > 1)
         self.delete_button.setToolTip(
             self.tr("删除「{name}」").format(name=p.active_track.name)
         )
         self._place()
+
+    def refresh_singer_labels_button(self):
+        """软件默认值变化后，同步未单独选择过的轴的按钮状态。"""
+        p = self.project
+        if p is not None:
+            self.singer_labels_button.setChecked(
+                self.editor.preview.singer_labels_visible_for(p.active_track)
+            )
+
+    def changeEvent(self, event):
+        if event.type() == QEvent.Type.LanguageChange and hasattr(
+            self, "singer_labels_button"
+        ):
+            self.singer_labels_button.retranslate()
+            self._place()
+        super().changeEvent(event)
 
     def _busy(self):
         if not self.project or self.editor._reject_during_ruby_analysis():
@@ -262,6 +350,23 @@ class TrackBar(QFrame):
             tid,
             bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.AltModifier),
         )
+
+    def _toggle_singer_labels(self, checked=False):
+        if self._busy():
+            self.refresh()
+            return
+        p = self.project
+        if p is None:
+            return
+        p.active_track.show_singer_labels = bool(checked)
+        preview = self.editor.preview
+        preview.refresh_singer_labels()
+        self.singer_labels_button.setChecked(
+            preview.singer_labels_visible_for(p.active_track)
+        )
+        store = getattr(self.editor, "_store", None)
+        if store is not None:
+            store.notify("tracks")
 
     def toggle(self, tid, solo=False):
         if self._busy():
