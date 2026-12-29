@@ -7266,6 +7266,11 @@
         <translation>插入换行</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4440" />
+        <source>插入演唱者装饰文本</source>
+        <translation>插入演唱者装饰文本</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8830" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8862" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8887" />
@@ -7497,6 +7502,11 @@
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6327" />
         <source>模式：编辑</source>
         <translation>模式：编辑</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4421" />
+        <source>歌词已切换，请确认预览后再执行。</source>
+        <translation>歌词已切换，请确认预览后再执行。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2311" />
@@ -8225,6 +8235,11 @@
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="135" />
         <source>插入导唱符</source>
         <translation>插入导唱符</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="139" />
+        <source>插入演唱者装饰文本</source>
+        <translation>插入演唱者装饰文本</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="129" />
@@ -13337,6 +13352,11 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <translation>插入换行</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="312" />
+        <source>插入演唱者装饰文本</source>
+        <translation>插入演唱者装饰文本</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="316" />
         <source>插入空格</source>
         <translation>插入空格</translation>
@@ -13684,6 +13704,116 @@ KS 来源的配置将优先覆盖同名设置。</translation>
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1170" />
         <source>颜色预览</source>
         <translation>颜色预览</translation>
+    </message>
+</context>
+<context>
+    <name>SingerDecorationDialog</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="74" />
+        <source>前装饰符号</source>
+        <translation>前装饰符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="98" />
+        <source>取消</source>
+        <translation>取消</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="77" />
+        <source>后装饰符号</source>
+        <translation>后装饰符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="221" />
+        <source>已为 {n} 段歌词添加装饰。</source>
+        <translation>已为 {n} 段歌词添加装饰。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="77" />
+        <source>延后时间 (ms)</source>
+        <translation>延后时间 (ms)</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="217" />
+        <source>当前歌词轴共 {n} 段</source>
+        <translation>当前歌词轴共 {n} 段</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="234" />
+        <source>当前歌词轴没有这位演唱者的歌词。</source>
+        <translation>当前歌词轴没有这位演唱者的歌词。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="95" />
+        <source>执行</source>
+        <translation>执行</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="222" />
+        <source>执行结果</source>
+        <translation>执行结果</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="74" />
+        <source>提前时间 (ms)</source>
+        <translation>提前时间 (ms)</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="44" />
+        <source>插入演唱者装饰文本</source>
+        <translation>插入演唱者装饰文本</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="244" />
+        <source>时间留空时只插入文字。填 0 时沿用原时间。</source>
+        <translation>时间留空时只插入文字。填 0 时沿用原时间。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="242" />
+        <source>时间请填写不超过 9 位的非负整数，单位为毫秒。</source>
+        <translation>时间请填写不超过 9 位的非负整数，单位为毫秒。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="197" />
+        <source>未命名</source>
+        <translation>未命名</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="57" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="59" />
+        <source>演唱者</source>
+        <translation>演唱者</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="178" />
+        <source>留空仅插文字</source>
+        <translation>留空仅插文字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="238" />
+        <source>请填写前装饰符号。</source>
+        <translation>请填写前装饰符号。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="240" />
+        <source>请填写后装饰符号。</source>
+        <translation>请填写后装饰符号。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="236" />
+        <source>请至少开启一侧装饰。</source>
+        <translation>请至少开启一侧装饰。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="174" />
+        <source>请输入符号</source>
+        <translation>请输入符号</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="84" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="254" />
+        <source>预览</source>
+        <translation>预览</translation>
     </message>
 </context>
 <context>

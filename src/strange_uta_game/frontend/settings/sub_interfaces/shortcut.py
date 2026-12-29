@@ -105,6 +105,7 @@ class ShortcutSubInterface(SubSettingInterface):
         ("bulk_change", FIF.EDIT, "批量变更", "打开批量变更对话框", "CTRL+H:short", "CTRL+H:short", "both", None, None, False),
         ("insert_guide", FIF.ADD, "插入导唱符", "打开插入导唱符对话框", "CTRL+1:short", "CTRL+1:short", "both", None, None, False),
         ("auto_insert_guide", FIF.SYNC, "自动插入导唱符", "根据时间戳自动插入导唱符", "", "", "both", None, None, False),
+        ("insert_singer_decoration", FIF.PEOPLE, "插入演唱者装饰文本", "", "", "", "both", None, None, False),
         ("toggle_needs_guide", FIF.PIN, "切换导唱待办", "切换当前字符的导唱待办标记（在字符左上角显示半透明 ✚，提示稍后需要插入导唱符）", ";:short", ";:short", "both", None, None, False),
 
         # ── 自动注音 ──
@@ -308,6 +309,7 @@ class ShortcutSubInterface(SubSettingInterface):
         tr("增加节奏点"); tr("删除节奏点"); tr("切换停顿点")
         tr("插入Ruby停顿符"); tr("在当前节奏点后插入 Ruby 停顿符，前后都有时间时取中间值")
         tr("批量变更"); tr("修改所选字符"); tr("插入导唱符"); tr("自动插入导唱符")
+        tr("插入演唱者装饰文本")
         tr("切换导唱待办"); tr("修改选中行")
         tr("注音分析"); tr("按行注音分析"); tr("注音分析所选字符")
         tr("全文本编辑"); tr("按类型删除注音")

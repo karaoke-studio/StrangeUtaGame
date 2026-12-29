@@ -23,6 +23,9 @@ from strange_uta_game.backend.domain import (
 )
 from strange_uta_game.backend.infrastructure.persistence.sug_io import SugProjectParser
 from strange_uta_game.frontend.editor.fulltext_interface import RubyInterface
+from strange_uta_game.frontend.editor.timing.singer_decoration_dialog import (
+    SingerDecorationDialog,
+)
 from strange_uta_game.frontend.editor.timing.sug_concat_dialog import SugEntry
 from strange_uta_game.frontend.editor.timing.sug_concat_worker import SugConcatWorker
 from strange_uta_game.frontend.editor.timing.track_dialogs import (
@@ -36,6 +39,7 @@ from strange_uta_game.frontend.export.export_interface import (
 )
 from strange_uta_game.frontend.main_window import MainWindow
 from strange_uta_game.frontend.project_store import ProjectStore
+from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.frontend.workers import ExportTaskWorker
 
 
@@ -410,6 +414,232 @@ def test_dialogs_copy_only_selected_rows_and_choose_incoming_tracks(editor, proj
     copy.target.setCurrentIndex(0)
     assert not copy.confirm.isEnabled()
     assert row_times(b.sentences[1]) == (11100, 11850)
+
+
+@pytest.fixture
+def decoration_settings(tmp_path, monkeypatch):
+    settings = AppSettings(config_path=str(tmp_path / "config.json"))
+    monkeypatch.setattr(
+        "strange_uta_game.frontend.editor.timing.singer_decoration_dialog.AppSettings",
+        lambda: settings,
+    )
+    return settings
+
+
+def test_singer_decoration_dialog_defaults_and_independent_switches(
+    project, qtbot, decoration_settings
+):
+    project.singers.append(Singer(name="未使用"))
+    dialog = SingerDecorationDialog(project)
+    qtbot.addWidget(dialog)
+    assert dialog.singer.count() == len(project.singers)
+    assert dialog.singer.currentData() == project.singers[0].id
+    assert dialog.use_prefix.isChecked() and dialog.use_suffix.isChecked()
+    assert (dialog.prefix.text(), dialog.suffix.text()) == ("（", "）")
+    assert dialog.advance.text() == dialog.delay.text() == ""
+    assert dialog.advance.placeholderText() == dialog.delay.placeholderText() == "留空仅插文字"
+    assert dialog.options.advance_ms is dialog.options.delay_ms is None
+    assert dialog.preview.text() == "（春春春）"
+
+    dialog.singer.setCurrentIndex(1)
+    dialog.prefix.clear()
+    assert dialog.prefix.placeholderText() and "前装饰" in dialog.hint.text()
+    assert not dialog.execute_button.isEnabled()
+    dialog.prefix.setText("【( ")
+    dialog.delay.setText("0")
+    assert dialog.preview.text() == "【( 夏夏夏）"
+    assert dialog.options.delay_ms == 0
+    dialog.advance.setText("-1")
+    assert not dialog.execute_button.isEnabled()
+    dialog.use_prefix.setChecked(False)
+    assert not dialog.prefix.isEnabled() and not dialog.advance.isEnabled()
+    assert dialog.options.prefix == "" and dialog.options.advance_ms is None
+    assert dialog.execute_button.isEnabled()
+    dialog.use_suffix.setChecked(False)
+    assert not dialog.execute_button.isEnabled()
+    dialog.use_suffix.setChecked(True)
+    dialog.suffix.clear()
+    assert dialog.suffix.placeholderText() and "后装饰" in dialog.hint.text()
+    assert not dialog.execute_button.isEnabled()
+    dialog.suffix.setText("  ")
+    assert not dialog.execute_button.isEnabled()
+    dialog.suffix.setText(" 】")
+    assert dialog.preview.text() == "夏夏夏 】"
+    dialog.singer.setCurrentIndex(3)
+    assert dialog.options is None and not dialog.execute_button.isEnabled()
+    assert [r.text for r in project.sentences] == ["春春春", "夏夏夏", "秋秋秋"]
+
+
+def test_decorate_from_edit_menu_is_one_undo_across_tracks(
+    editor, project, decoration_settings, tmp_path
+):
+    active, other = project.tracks
+    active.sentences[0].characters[1].singer_id = project.singers[1].id
+    editor.track_bar.select(active.id, 1, 1)
+    assert editor._resolve_target_char() == (1, 1)
+    before = deepcopy(active.sentences)
+    other_before = deepcopy(other.sentences)
+    service = editor._timing_service
+    history = service.command_manager
+    action = next(
+        a for a in editor.toolbar.btn_edit.menu().actions()
+        if a.text() == "插入演唱者装饰文本"
+    )
+    action.trigger()
+    dialog = editor._singer_decoration_dialog
+    assert dialog.singer.currentData() == project.singers[1].id
+    assert "2" in dialog.summary.text()
+    dialog.prefix.setText("【（")
+    dialog.advance.setText("40")
+    dialog.delay.setText("120")
+    dialog.cancel_button.click()
+    assert editor._singer_decoration_dialog is None
+    assert active.sentences == before and not history.can_undo()
+    assert not editor._store.dirty
+    action.trigger()
+    dialog = editor._singer_decoration_dialog
+    assert dialog.isVisible() and not dialog.isModal()
+    assert (dialog.prefix.text(), dialog.advance.text(), dialog.delay.text()) == (
+        "【（", "40", "120",
+    )
+    dialog.execute_button.click()
+    assert dialog.isVisible()
+    assert dialog.preview.text() == "【（春）"
+    assert "2" in dialog.hint.text()
+    assert editor._store.dirty
+    assert history.get_undo_stack_size() == 1
+    assert history.get_undo_description() == "插入演唱者装饰文本"
+    assert [r.text for r in active.sentences] == ["春【（春）春", "【（夏夏夏）", "秋秋秋"]
+    assert (editor.preview._focus_line_idx, editor.preview._focus_char_idx) == (1, 3)
+    row = active.sentences[1]
+    assert row.characters[0].timestamps == [1060]
+    assert row.characters[0].global_timestamps == [1060 + project.global_offset_ms]
+    assert row.characters[-1].all_timestamps == [1850, 1970]
+    assert row.characters[-1].global_sentence_end_ts == 1970 + project.global_offset_ms
+    assert (1, 5, 1) in service._global_checkpoint_keys
+    assert other.sentences == other_before
+    after = deepcopy(active.sentences)
+    path = str(tmp_path / "decorated.sug")
+    SugProjectParser.save(project, path)
+    restored = SugProjectParser.load(path).sentences[1]
+    assert restored.text == row.text
+    assert restored.characters[-1].all_timestamps == [1850, 1970]
+    assert restored.characters[1].check_count == 0
+
+    editor.track_bar.select(other.id)
+    assert dialog.preview.text() == "【（雨雨雨）"
+    editor._on_undo()
+    assert project.active_track is active and active.sentences == before
+    assert dialog.preview.text() == "【（春）"
+    assert (1, 5, 1) not in service._global_checkpoint_keys
+    assert not history.can_undo() and history.can_redo()
+    editor._on_redo()
+    assert active.sentences == after and other.sentences == other_before
+    assert (1, 5, 1) in service._global_checkpoint_keys
+    assert (editor.preview._focus_line_idx, editor.preview._focus_char_idx) == (1, 3)
+    dialog.cancel_button.click()
+    assert active.sentences == after and history.get_undo_stack_size() == 1
+
+
+def test_singer_decoration_repeated_execution_tracks_undo_and_redo(
+    editor, project, decoration_settings
+):
+    history = editor._timing_service.command_manager
+    editor._on_insert_singer_decoration()
+    dialog = editor._singer_decoration_dialog
+    dialog.singer.setCurrentIndex(1)
+    dialog.advance.setFocus()
+    QTest.keyClick(dialog.advance, Qt.Key.Key_Return)
+    assert dialog.isVisible() and dialog.preview.text() == "（夏夏夏）"
+    assert decoration_settings.get("singer_decoration.singer_id") == project.singers[1].id
+    editor._on_insert_singer_decoration()
+    assert editor._singer_decoration_dialog is dialog
+    dialog.singer.setCurrentIndex(2)
+    dialog.use_suffix.setChecked(False)
+    dialog.execute_button.click()
+    assert dialog.isVisible() and dialog.preview.text() == "（秋秋秋"
+    assert [s.text for s in project.sentences] == ["春春春", "（夏夏夏）", "（秋秋秋"]
+    assert history.get_undo_stack_size() == 2
+    editor._on_undo()
+    assert [s.text for s in project.sentences] == ["春春春", "（夏夏夏）", "秋秋秋"]
+    assert dialog.preview.text() == "（秋秋秋"
+    editor._on_redo()
+    assert dialog.preview.text() == "（（秋秋秋"
+    dialog.execute_button.click()
+    assert project.sentences[2].text == "（（秋秋秋"
+    assert dialog.preview.text() == project.sentences[2].text
+    assert history.get_undo_stack_size() == 3
+    dialog.delay.setText("007")
+    QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    assert editor._singer_decoration_dialog is None
+    assert decoration_settings.get("singer_decoration.delay_ms") == "007"
+    assert history.get_undo_stack_size() == 3
+
+
+def test_singer_decoration_remembers_fields_switches_and_window(
+    project, qtbot, tmp_path, monkeypatch, decoration_settings
+):
+    dialog = SingerDecorationDialog(project)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.resize(640, 340)
+    dialog.move(40, 55)
+    dialog.singer.setCurrentIndex(2)
+    dialog.prefix.setText("【  ")
+    dialog.advance.setText("0")
+    dialog.use_prefix.setChecked(False)
+    dialog.suffix.clear()
+    dialog.delay.clear()
+    dialog.close()
+    # 用写入的文件构造独立设置实例，验证重新启动后也能恢复。
+    path = tmp_path / "reloaded.json"
+    path.write_bytes((tmp_path / "config.json").read_bytes())
+    reloaded = AppSettings(config_path=str(path))
+    monkeypatch.setattr(
+        "strange_uta_game.frontend.editor.timing.singer_decoration_dialog.AppSettings",
+        lambda: reloaded,
+    )
+    project.singers[2].name = "重命名"
+    restored = SingerDecorationDialog(project, singer_id=project.singers[1].id)
+    qtbot.addWidget(restored)
+    restored.show()
+    assert restored.singer.currentData() == project.singers[2].id
+    assert restored.size() == dialog.size()
+    assert restored.pos() == dialog.pos()
+    assert not restored.use_prefix.isChecked() and restored.use_suffix.isChecked()
+    assert not restored.prefix.isEnabled() and not restored.advance.isEnabled()
+    assert (restored.prefix.text(), restored.advance.text()) == ("【  ", "0")
+    assert restored.suffix.text() == restored.delay.text() == ""
+    assert "后装饰" in restored.hint.text() and not restored.execute_button.isEnabled()
+    restored.suffix.setText("】")
+    assert restored.options.prefix == "" and restored.options.advance_ms is None
+    restored.use_prefix.setChecked(True)
+    assert restored.options.advance_ms == 0 and restored.options.delay_ms is None
+
+
+def test_singer_decoration_recovers_selection_and_refreshes_singers(
+    editor, project, decoration_settings, qtbot
+):
+    editor._on_insert_singer_decoration()
+    dialog = editor._singer_decoration_dialog
+    dialog.singer.setCurrentIndex(1)
+    selected = project.singers.pop(1)
+    selected.name = "新和声"
+    project.singers.append(selected)
+    editor._store.notify("singers")
+    assert dialog.singer.currentData() == selected.id
+    assert dialog.singer.currentText() == "新和声"
+    new_project = Project()
+    new_project.singers.append(Singer(name="新和声"))
+    editor._store.load_project(new_project)
+    assert editor._singer_decoration_dialog is None
+    fresh = SingerDecorationDialog(new_project)
+    qtbot.addWidget(fresh)
+    assert fresh.singer.currentData() == new_project.singers[1].id
+    new_project.singers.append(Singer(name="新和声"))
+    ambiguous = SingerDecorationDialog(new_project, singer_id=new_project.singers[0].id)
+    qtbot.addWidget(ambiguous)
+    assert ambiguous.singer.currentData() == new_project.singers[0].id
 
 
 def test_many_tracks_fit_overlay_and_scroll_both_edges_of_a_single_row(

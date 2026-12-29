@@ -59,6 +59,10 @@ from strange_uta_game.backend.application.export_service import (
 from strange_uta_game.backend.application.commands.ui_extra_commands import (
     SingersSnapshotCommand,
 )
+from strange_uta_game.backend.application.singer_decoration import (
+    SingerDecoration,
+    insert_singer_decoration,
+)
 from strange_uta_game.backend.domain import Character, Project, Sentence
 from strange_uta_game.backend.infrastructure.audio import AudioLoadError
 from strange_uta_game.backend.infrastructure.audio.video_converter import (
@@ -114,6 +118,7 @@ from .timing import (
     _SentenceSnapshotCommand,
 )
 from .timing.file_loader import classify_supported_file
+from .timing.singer_decoration_dialog import SingerDecorationDialog
 from .timing.track_bar import TrackBar
 from .timing.track_input import TrackLineInput
 
@@ -226,6 +231,7 @@ class EditorInterface(QWidget):
         self._suppress_cp_cursor_move = False
         self._file_loader = FileLoader(self)
         self._mini_singer_manager: Optional[MiniSingerManager] = None
+        self._singer_decoration_dialog: SingerDecorationDialog | None = None
         self._init_ui()
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -561,6 +567,7 @@ class EditorInterface(QWidget):
         self.toolbar.copy_clicked.connect(self._on_copy_chars)
         self.toolbar.paste_clicked.connect(self._on_paste_lyrics)
         self.toolbar.insert_guide_clicked.connect(self._on_insert_guide)
+        self.toolbar.insert_singer_decoration_clicked.connect(self._on_insert_singer_decoration)
         self.toolbar.bulk_change_clicked.connect(self._on_bulk_change)
         self.toolbar.modify_line_clicked.connect(self._on_modify_line)
         self.toolbar.analyze_rubies_clicked.connect(self._on_analyze_rubies)
@@ -862,6 +869,12 @@ class EditorInterface(QWidget):
                 self._apply_settings()
             elif change_type == "singers":
                 self.preview.refresh_singer_labels()
+            decoration = getattr(self, "_singer_decoration_dialog", None)
+            if decoration is not None:
+                if change_type == "singers":
+                    decoration.refresh_singers()
+                elif change_type in ("lyrics", "tracks"):
+                    decoration.refresh_matches()
         except Exception as e:
             import logging
             logging.getLogger(__name__).warning(
@@ -1159,6 +1172,7 @@ class EditorInterface(QWidget):
             "bulk_change",
             "modify_char",
             "insert_guide",
+            "insert_singer_decoration",
             "toggle_needs_guide",
             "modify_line",
             "analyze_rubies",
@@ -1441,6 +1455,9 @@ class EditorInterface(QWidget):
 
     def set_project(self, project: Project):
         previous_project = self._project
+        decoration = getattr(self, "_singer_decoration_dialog", None)
+        if decoration is not None and project is not previous_project:
+            decoration.close()
         self._project = project
         if hasattr(self, "track_bar"):
             self.track_bar.refresh()
@@ -4352,6 +4369,78 @@ class EditorInterface(QWidget):
             )
             return
         run(parent=self)
+
+    def _on_insert_singer_decoration(self) -> None:
+        """打开可重复执行的装饰窗口，每次执行单独撤销。"""
+        project = self._project
+        if not project:
+            InfoBar.warning(
+                self.tr("无项目"), self.tr("请先创建或打开项目"),
+                position=InfoBarPosition.TOP, duration=2500, parent=self,
+            )
+            return
+        if self._reject_during_ruby_analysis():
+            return
+        if not project.singers:
+            InfoBar.warning(
+                self.tr("无演唱者"), self.tr("项目中没有演唱者，请先添加演唱者"),
+                position=InfoBarPosition.TOP, duration=2500, parent=self,
+            )
+            return
+
+        dialog = self._singer_decoration_dialog
+        if dialog is not None:
+            dialog.raise_()
+            dialog.activateWindow()
+            return
+
+        rows = project.sentences
+        line, pos = self._resolve_target_char()
+        singer_id = ""
+        if 0 <= line < len(rows):
+            ch = rows[line].get_character(pos)
+            singer_id = (ch.singer_id if ch else "") or rows[line].singer_id
+        dialog = SingerDecorationDialog(project, self, singer_id=singer_id)
+        self._singer_decoration_dialog = dialog
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.execute_requested.connect(self._apply_singer_decoration)
+        dialog.finished.connect(self._on_singer_decoration_closed)
+        dialog.show()
+
+    def _on_singer_decoration_closed(self) -> None:
+        self._singer_decoration_dialog = None
+
+    def _apply_singer_decoration(self, options: SingerDecoration) -> None:
+        project = self._project
+        dialog = self._singer_decoration_dialog
+        if project is None or dialog is None or dialog.project is not project:
+            return
+        rows = project.sentences
+        if dialog.sentences is not rows or not project.get_singer(options.singer_id):
+            dialog.refresh_singers()
+            dialog.hint.setText(self.tr("歌词已切换，请确认预览后再执行。"))
+            return
+
+        count = 0
+
+        def _mutate() -> tuple[int, int, int | None, str] | None:
+            nonlocal count
+            line_idx = self._current_line_idx
+            char_idx = self.preview._current_char_idx
+            row = rows[line_idx] if 0 <= line_idx < len(rows) else None
+            current = row.get_character(char_idx) if row else None
+            count = insert_singer_decoration(rows, options)
+            if not count:
+                return None
+            # 同一行可能有多处插入，按原字符对象保持光标位置。
+            if row is not None and current is not None:
+                char_idx = next(i for i, ch in enumerate(row.characters) if ch is current)
+            return line_idx, char_idx, None, "lyrics"
+
+        if self._execute_structural_edit(self.tr("插入演唱者装饰文本"), _mutate):
+            if not self._store:
+                dialog.refresh_matches()
+            dialog.show_result(count)
 
     def _on_insert_guide(self):
         """打开插入导唱符对话框（针对 focus 字符）。
@@ -9270,6 +9359,8 @@ class EditorInterface(QWidget):
             self._on_modify_char()
         elif action == "insert_guide":
             self._on_insert_guide()
+        elif action == "insert_singer_decoration":
+            self._on_insert_singer_decoration()
         elif action == "toggle_needs_guide":
             self._toggle_needs_guide()
         elif action == "modify_line":

@@ -54,6 +54,7 @@ class EditorToolBar(QFrame):
     open_fulltext_clicked = pyqtSignal()
     modify_char_clicked = pyqtSignal()
     insert_guide_clicked = pyqtSignal()
+    insert_singer_decoration_clicked = pyqtSignal()
     delete_rubies_by_type_clicked = pyqtSignal()
     delete_rubies_line_clicked = pyqtSignal()       # 删除选中行注音
     delete_rubies_selected_clicked = pyqtSignal()   # 删除所选字符注音（支持跨行）
@@ -131,9 +132,12 @@ class EditorToolBar(QFrame):
         edit_menu.addAction(self._action(FIF.COPY, lambda: tr("复制"), self.copy_clicked))
         edit_menu.addAction(self._action(FIF.PASTE, lambda: tr("粘贴"), self.paste_clicked))
         edit_menu.addSeparator()
-        # 第三栏：导唱符
+        # 第三栏：导唱符与演唱者装饰
         edit_menu.addAction(self._action(FIF.ADD, lambda: tr("插入导唱符"), self.insert_guide_clicked))
         edit_menu.addAction(self._action(FIF.SYNC, lambda: tr("自动插入导唱符"), self.auto_insert_guide_clicked))
+        edit_menu.addAction(self._action(
+            FIF.PEOPLE, lambda: tr("插入演唱者装饰文本"), self.insert_singer_decoration_clicked
+        ))
         self.btn_edit.setMenu(edit_menu)
         layout.addWidget(self.btn_edit)
 

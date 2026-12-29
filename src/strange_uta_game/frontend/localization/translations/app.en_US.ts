@@ -7265,6 +7265,11 @@ Never — disable auto-scroll</translation>
         <translation>Insert line break</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4440" />
+        <source>插入演唱者装饰文本</source>
+        <translation>Insert text around a singer’s lyrics</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8830" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8862" />
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="8887" />
@@ -7496,6 +7501,11 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="6327" />
         <source>模式：编辑</source>
         <translation>Mode: Edit</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4421" />
+        <source>歌词已切换，请确认预览后再执行。</source>
+        <translation>The lyrics have changed. Check the preview before applying.</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2311" />
@@ -8224,6 +8234,11 @@ Never — disable auto-scroll</translation>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="135" />
         <source>插入导唱符</source>
         <translation>Guide</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="139" />
+        <source>插入演唱者装饰文本</source>
+        <translation>Insert text around a singer’s lyrics</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="129" />
@@ -13336,6 +13351,11 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <translation>Insert line break</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="312" />
+        <source>插入演唱者装饰文本</source>
+        <translation>Insert text around a singer’s lyrics</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="316" />
         <source>插入空格</source>
         <translation>Insert space</translation>
@@ -13683,6 +13703,116 @@ This overwrites your current settings (user dict and singer presets are unaffect
         <location filename="src/strange_uta_game/frontend/singer/singer_interface.py" line="1170" />
         <source>颜色预览</source>
         <translation>Color preview</translation>
+    </message>
+</context>
+<context>
+    <name>SingerDecorationDialog</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="74" />
+        <source>前装饰符号</source>
+        <translation>Prefix</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="98" />
+        <source>取消</source>
+        <translation>Cancel</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="77" />
+        <source>后装饰符号</source>
+        <translation>Suffix</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="221" />
+        <source>已为 {n} 段歌词添加装饰。</source>
+        <translation>Added text to {n} lyric segments.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="77" />
+        <source>延后时间 (ms)</source>
+        <translation>Delay (ms)</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="217" />
+        <source>当前歌词轴共 {n} 段</source>
+        <translation>Segments on this track: {n}</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="234" />
+        <source>当前歌词轴没有这位演唱者的歌词。</source>
+        <translation>This singer has no lyrics on the current track.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="95" />
+        <source>执行</source>
+        <translation>Run</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="222" />
+        <source>执行结果</source>
+        <translation>Result</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="74" />
+        <source>提前时间 (ms)</source>
+        <translation>Lead (ms)</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="44" />
+        <source>插入演唱者装饰文本</source>
+        <translation>Insert text around a singer’s lyrics</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="244" />
+        <source>时间留空时只插入文字。填 0 时沿用原时间。</source>
+        <translation>Leave a time blank to add text only. Enter 0 to use the original time.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="242" />
+        <source>时间请填写不超过 9 位的非负整数，单位为毫秒。</source>
+        <translation>Enter a nonnegative whole number of milliseconds, up to 9 digits.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="197" />
+        <source>未命名</source>
+        <translation>Untitled</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="57" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="59" />
+        <source>演唱者</source>
+        <translation>Singer</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="178" />
+        <source>留空仅插文字</source>
+        <translation>Text only</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="238" />
+        <source>请填写前装饰符号。</source>
+        <translation>Enter the prefix.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="240" />
+        <source>请填写后装饰符号。</source>
+        <translation>Enter the suffix.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="236" />
+        <source>请至少开启一侧装饰。</source>
+        <translation>Enable the prefix, the suffix, or both.</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="174" />
+        <source>请输入符号</source>
+        <translation>Enter text</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="84" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/singer_decoration_dialog.py" line="254" />
+        <source>预览</source>
+        <translation>Preview</translation>
     </message>
 </context>
 <context>
