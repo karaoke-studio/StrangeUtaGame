@@ -300,7 +300,6 @@ def test_nicokara_import_keeps_default_placeholder_behavior():
         "[00:00:10]【sv1】あ[00:00:20]\n@Offset=-250\n",
         default.id,
         project.singers,
-        skip_settings_sync=True,
     )
     assert is_nicokara
     assert ProjectImportService.apply_parsed_lyrics(project, lines, singers, meta)

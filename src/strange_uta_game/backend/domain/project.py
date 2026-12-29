@@ -123,6 +123,7 @@ class Project:
     id: str
     singers: List[Singer]
     metadata: ProjectMetadata
+    nicokara_tags: Dict[str, Any]
     audio_duration_ms: int
     global_offset_ms: Optional[int]
     tracks: List[LyricTrack]
@@ -136,12 +137,14 @@ class Project:
         axis_groups: Optional[List[AxisGroup]] = None, *,
         tracks: Optional[List[LyricTrack]] = None, primary_track_id: str = "",
         active_track_id: str = "",
+        nicokara_tags: Optional[Dict[str, Any]] = None,
     ):
         # 保留原构造参数及顺序。sentences / axis_groups 始终指向编辑轴，
         # 包括整体赋值、deepcopy 和撤销，避免维护第二份歌词。
         self.id = str(uuid4()) if id is None else id
         self.singers = singers if singers is not None else []
         self.metadata = metadata if metadata is not None else ProjectMetadata()
+        self.nicokara_tags = nicokara_tags if nicokara_tags is not None else {}
         self.audio_duration_ms = audio_duration_ms
         self.global_offset_ms = global_offset_ms
         if tracks is None:

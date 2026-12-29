@@ -464,8 +464,10 @@ class TestEmbeddedUIContract:
     def test_export_to_next_payload_is_isolated_and_complete(self):
         from strange_uta_game.frontend.main_window import MainWindow
 
-        project = SimpleNamespace(metadata=SimpleNamespace(title="曲名"), singers=[])
         tags = {"title": "标签曲名", "custom": ["@Emoji=主唱"]}
+        project = SimpleNamespace(
+            metadata=SimpleNamespace(title="曲名"), singers=[], nicokara_tags=tags,
+        )
         store = SimpleNamespace(
             project=project,
             save_path="D:/songs/song.sug",
@@ -473,20 +475,14 @@ class TestEmbeddedUIContract:
             audio_path="D:/cache/song.mp3",
             get_saveable_media_path=lambda: "D:/songs/song.webm",
         )
-        host = SimpleNamespace(
-            _store=store,
-            settingInterface=SimpleNamespace(
-                get_settings=lambda: SimpleNamespace(
-                    get=lambda key: tags if key == "nicokara_tags" else None
-                )
-            ),
-        )
+        host = SimpleNamespace(_store=store)
 
         payload = MainWindow.export_to_next_payload(host)
 
         assert payload["project"] is not project
         assert payload["nicokara_tags"] == tags
         assert payload["nicokara_tags"] is not tags
+        assert payload["nicokara_tags"]["custom"] is not tags["custom"]
         assert payload["source_path"] == "D:/songs/song.sug"
         assert payload["media_path"] == "D:/songs/song.webm"
         assert payload["media_kind"] == "video"
@@ -505,6 +501,7 @@ class TestEmbeddedUIContract:
 
         project = SimpleNamespace(
             metadata=SimpleNamespace(title="曲名"),
+            nicokara_tags={},
             singers=[
                 SimpleNamespace(id="a", name="A", color="#FF0000",
                                 color_mode="solid", split_colors=[], enabled=True),
@@ -1476,6 +1473,27 @@ class TestHostLyricTrackImport:
         assert sug.jump_to_lyric_line(0, 0)
         editor.preview.set_focus_position(2, 0)
         assert sug.current_lyric_focus() == (0, 2)
+
+    def test_nicokara_tags_belong_to_the_saved_project(self, qtbot, sug, tmp_path, monkeypatch):
+        from strange_uta_game.backend.infrastructure.persistence.sug_io import SugProjectParser
+        from strange_uta_game.frontend.settings.nicokara_dialog import NicokaraTagsDialog
+
+        self.submit(qtbot, sug, ["第一首"])
+        qtbot.waitUntil(lambda: not sug.editorInterface.is_ruby_analysis_in_progress())
+        labels = {"title": "第一首", "tagging_by": "甲", "custom": ["@Foo=1"]}
+        monkeypatch.setattr(NicokaraTagsDialog, "exec", lambda dialog: dialog.DialogCode.Accepted)
+        monkeypatch.setattr(NicokaraTagsDialog, "get_tag_data", lambda dialog: labels)
+        sug.exportInterface.btn_tags.click()
+        path = str(tmp_path / "first.sug")
+        with qtbot.waitSignal(sug.project_save_finished, timeout=6000):
+            assert sug._store.save(path)
+
+        sug.editorInterface._on_new_project()
+        self.submit(qtbot, sug, ["第二首"])
+        qtbot.waitUntil(lambda: not sug.editorInterface.is_ruby_analysis_in_progress())
+        assert sug.export_to_next_payload()["nicokara_tags"] == {}
+        assert SugProjectParser.load(path).nicokara_tags == labels
+        assert not AppSettings().get("nicokara_tags")
 
     def test_search_text_translation_and_round_trip(self, qtbot, sug, tmp_path):
         from strange_uta_game.backend.application.lyric_tracks import row_times

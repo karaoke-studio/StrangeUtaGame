@@ -126,7 +126,6 @@ def _parse(source: _Source, project: Project, settings: dict) -> list[Sentence]:
                 content,
                 project.get_default_singer().id,
                 project.singers,
-                skip_settings_sync=True,
                 preserve_lrc_gaps=True,
                 **settings,
             )

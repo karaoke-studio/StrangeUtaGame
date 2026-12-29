@@ -2,7 +2,7 @@
 
 > 参考规格：SHINTA「タイムタグ規格書（再整理版）」2025 改訂  
 > 本仓库对应版本：Stage A 落地后（差异表 A / G / H / I / K 全部对齐）  
-> 范围：`NicokaraParser` / `_apply_ruby_entries` / `nicokara_exporter` / `lyric_loader` / `AppSettings.nicokara_tags`
+> 范围：`NicokaraParser` / `_apply_ruby_entries` / `nicokara_exporter` / `lyric_loader` / `Project.nicokara_tags`
 
 ---
 
@@ -31,7 +31,7 @@
 | **H** | `@RubyN` 编号从 1 连号递增、不跳号、不重复 | 不校验 | **已落地（宽松+warning）** | 推荐 | `ruby_indices` 收集 + return 前对比 `range(1, N+1)`，违规 `logger.warning` |
 | **I** | ルビ留空 `@RubyN=漢字,,...` ⇒ 取消区间内 ruby；同 kanji 多 entry 后到覆盖先到 | 旧逻辑：跳过已存在 ruby + 顺序分配（第 N 条 → 第 N 次出现） | **已重写** | 必须 | `reading==""` ⇒ `set_ruby(None)` + `linked_to_next=False`；非空 entry 总是覆盖 `_distribute_reading_to_chars`；移除 `has_existing` 跳过 |
 | J | ルビ可内嵌相对 ts（如 `お[00:00:30]し`） | 已支持 | ✓ 已合规 | ✓ | `_parse_reading_with_timestamps` |
-| **K** | 未知 `@Foo=Bar` 标签需保留并 round-trip 回写 | 解析后丢弃 | **已落地** | 必须 | `lyric_loader._sync_nicokara_metadata_to_settings` 写入 `AppSettings.nicokara_tags`，已知键映射 + 其余 push `tags["custom"]`，每次导入覆盖式替换 |
+| **K** | 未知 `@Foo=Bar` 标签需保留并 round-trip 回写 | 解析后丢弃 | **已落地** | 必须 | 将未知标签保留在工程的 `custom` 列表中，按原顺序导出 |
 | L | `@Emoji` 演唱者图标定义 | 解析为 `singer_definitions`，但 emoji 文件路径未落盘 | 部分实装 | 可选 | Stage A 不实装文件复制；singer key/name 映射已可用 |
 | M | 行内 `【svN】` 切换演唱者 | 已支持 | ✓ 已合规 | ✓ | `_parse_body_line` 内 singer 切换 |
 | N | 行尾释放 ts（双 ts 模式） | 已支持 | ✓ 已合规 | ✓ | `release_ts_map` / `line_end_ts` |
@@ -65,19 +65,15 @@
   - 非空 reading：移除 `has_existing` 跳过逻辑，总是调 `_distribute_reading_to_chars`，依赖循环顺序（`ruby_entries` 按文件出现顺序追加）天然实现 N 大者覆盖 N 小者
   - `linked_to_next` 重判：`range(pos, actual_end - 1)` 内逐对判定，仅在「同 tag 内 + 后字 body 无独立 ts」时 link
 
-### K（AppSettings round-trip）
+### K（验证工程标签）
 
-- 文件：[`lyric_loader.py`](../src/strange_uta_game/frontend/editor/timing/lyric_loader.py)
-- 关键位置：
-  - `_sync_nicokara_metadata_to_settings(metadata)`（L58-116）
-  - Nicokara 分支末尾调用，传入 `NicokaraParseResult.metadata`
-- 映射规则：
-  - `Title / Artist / Album / TaggingBy` → `tags["title/artist/album/tagging_by"]`
-  - `SilencemSec` → `tags["silence_ms"] (int)`，转换失败 fallback 到 custom
-  - `Offset` → `tags["offset"] (int)`，`HeadOffset` → `tags["head_offset"] (int)`；转换失败 fallback 到 custom 保留原始行
-  - 其他全部 → `tags["custom"]` list，元素形如 `"@Key=Value"`
-- 覆盖式：每次导入完全替换 `AppSettings.nicokara_tags`（用户语义：「每次写入项目都换」）
-- 写入失败静默吞掉（`except Exception: pass`），不阻断导入；exporter 侧 fallback 仍能用旧值
+核对 `.sug` 中的 `nicokara_tags` 时，按以下规则判断标签是否完整。
+
+- `Title`、`Artist`、`Album`、`TaggingBy` 分别对应 `title`、`artist`、`album`、`tagging_by`。
+- `SilencemSec`、`Offset`、`HeadOffset` 分别对应 `silence_ms`、`offset`、`head_offset`，单位为毫秒。
+- 无法解析的数值和其他自定义标签应在 `custom` 中保留原文。
+
+导入带 `@Title`、`@TaggingBy` 和自定义标签的 Nicokara 歌词，保存工程后重新打开，再导出「Nicokara（带注音）」。检查 LRC 是否保留标准标签和自定义行。新建工程后再导出另一首歌，确认没有沿用上一个工程的标签。
 
 ---
 

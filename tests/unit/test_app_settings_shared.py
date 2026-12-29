@@ -1,11 +1,4 @@
-"""AppSettings 进程级共享实例语义（切换项目丢记忆设置的回归测试）。
-
-背景：``ai_timing.*``（AI 打轴环境配置）、``auto_check.delete_ruby_types``
-（自动删除注音类型）等记忆设置由短寿命 ``AppSettings()`` 实例写盘，而
-设置页的长寿命实例随后整字典 ``save()`` 会把旧内存快照写回、回滚这些键
-（典型触发：切换项目时 ``_apply_project_extras`` 重置 nicokara_tags）。
-共享实例后所有写入者落在同一份内存 + 磁盘上，回滚源消失。
-"""
+"""同一配置的写入方共享设置，后续保存应保留彼此的修改。"""
 
 import json
 
@@ -50,27 +43,19 @@ class TestSharedInstance:
         assert AppSettings(provider=p1) is not AppSettings(provider=p2)
 
 
-class TestProjectSwitchRegression:
-    def test_project_switch_does_not_rollback_dialog_writes(self, tmp_path):
-        """用户 repro：项目 A 中弹窗写入记忆设置 → 切到项目 B 不丢失。"""
+class TestSharedWrites:
+    def test_recent_projects_save_preserves_dialog_writes(self, tmp_path):
         cfg = tmp_path / "config.json"
         shared = AppSettings(config_path=str(cfg))
-        shared.set("nicokara_tags", {"title": "A"})
-        shared.save()
-
-        # 模拟 timing_interface._save_ai_timing_settings：新建实例写入
         dialog = AppSettings(config_path=str(cfg))
         dialog.set("ai_timing.provider", "mms_fa")
         dialog.save()
 
-        # 模拟 file_loader._apply_project_extras：共享实例 set + 整字典 save
-        shared.set("nicokara_tags", {"title": "B"})
+        shared.set("recent_projects", ["demo.sug"])
         shared.save()
-
-        assert shared.get("ai_timing.provider") == "mms_fa"
         disk = json.loads(cfg.read_text(encoding="utf-8"))
         assert disk["ai_timing"]["provider"] == "mms_fa"
-        assert disk["nicokara_tags"]["title"] == "B"
+        assert disk["recent_projects"] == ["demo.sug"]
 
     def test_fulltext_delete_ruby_types_survive_settings_ui_save(self, tmp_path):
         """模拟 fulltext 删除注音对话框写入后，设置页自动保存不回滚。"""
@@ -91,50 +76,6 @@ class TestProjectSwitchRegression:
             "hiragana",
             "symbol",
         ]
-
-    def test_nicokara_tags_survive_save_and_recent_list_cycle(self, tmp_path):
-        """1.6.0 用户报告场景：新建项目 → 编辑标签 → 保存成功后写最近列表
-        （ebcbfc7 新增）→ 周期自动保存不应把 .sug 里的标签清空。
-
-        旧代码中标签对话框用新建实例写盘、最近列表经共享实例整字典写盘，
-        保存成功的一瞬间磁盘标签被回滚成空值；周期保存随即把空标签写进
-        .sug。共享实例后两处写入落在同一份内存上，链条断裂。
-        """
-        cfg = tmp_path / "config.json"
-        # 项目切换 / 新建项目 / 最近列表写入方：设置页共享实例
-        shared = AppSettings(config_path=str(cfg))
-
-        # 1) 新建项目：标签重置为默认空值（timing_interface._on_new_project）
-        shared.set(
-            "nicokara_tags",
-            dict(AppSettings.DEFAULT_SETTINGS.get("nicokara_tags", {})),
-        )
-        shared.save()
-
-        # 2) 导出页标签对话框：新建实例写入新标签（export_interface._on_nicokara_tags）
-        dialog = AppSettings(config_path=str(cfg))
-        new_tags = {
-            "title": "テスト曲",
-            "artist": "テスト歌手",
-            "album": "",
-            "tagging_by": "",
-            "silence_ms": 0,
-            "custom": [],
-        }
-        dialog.set("nicokara_tags", new_tags)
-        dialog.save()
-
-        # 3) 手动保存：先捕获标签（_get_nicokara_tags_for_save），
-        #    保存成功后 _on_store_saved 经共享实例写最近列表（整字典）
-        captured_on_save = AppSettings(config_path=str(cfg)).get("nicokara_tags")
-        shared.set("recent_projects", ["demo.sug"])
-        shared.save()
-
-        # 4) 周期自动保存（默认开启）再次捕获
-        captured_on_periodic = AppSettings(config_path=str(cfg)).get("nicokara_tags")
-
-        assert captured_on_save == new_tags
-        assert captured_on_periodic == new_tags  # 旧代码此处读到空标签 → .sug 被清空
 
     def test_provider_write_notifies_host(self):
         """embedded：写入经 provider.save 通知宿主保存。"""

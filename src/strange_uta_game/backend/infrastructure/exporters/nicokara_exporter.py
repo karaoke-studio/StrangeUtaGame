@@ -449,7 +449,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
             insert_singer_tags: 是否在演唱者切换处插入【演唱者名】标签
             insert_singer_each_line: 是否在每行行首插入演唱者名称标签
             singer_map: singer_id → 演唱者显示名的映射
-            tag_data: Nicokara 元数据标签，格式与 AppSettings["nicokara_tags"] 相同
+            tag_data: 分组导出的标签快照，省略时使用工程标签
         """
         self._validate_project(project)
 
@@ -511,17 +511,7 @@ class NicokaraWithRubyExporter(NicokaraExporter):
             # if is_blank_line:
             #     prev_singer_id = None
 
-        # 元数据标签（从 AppSettings 或传入的 tag_data 读取）
-        tags = tag_data or {}
-        if not tags:
-            try:
-                from strange_uta_game.frontend.settings.settings_interface import (
-                    AppSettings,
-                )
-
-                tags = AppSettings().get("nicokara_tags") or {}
-            except Exception:
-                tags = {}
+        tags = project.nicokara_tags if tag_data is None else tag_data
 
         # 规整 body 尾部：连续空行折叠为最多 1 个（与 nicokara3 原生格式一致）
         while len(output_lines) >= 2 and output_lines[-1] == "" and output_lines[-2] == "":

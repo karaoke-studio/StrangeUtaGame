@@ -919,7 +919,7 @@ class NicokaraParser:
                 defs = self._parse_emoji_line(emoji_value)
                 singer_definitions.update(defs)
                 # 保留完整 @Emoji 行以支持 round-trip（图片/Zoom/NoDecor/Margin 等）。
-                # 用 _EmojiN 唯一键存储，_sync_nicokara_metadata_to_settings 中还原为 @Emoji=。
+                # 用 _EmojiN 区分多行，导入工程时还原为 @Emoji=。
                 idx = len([k for k in metadata if k.startswith("_Emoji")])
                 metadata[f"_Emoji{idx}"] = emoji_value
                 continue

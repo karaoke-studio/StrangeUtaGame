@@ -7,6 +7,7 @@ ProjectStore 是整个前端的唯一数据来源，替代之前的信号链同�
 
 import logging
 import re
+from copy import deepcopy
 from datetime import datetime
 from time import perf_counter
 
@@ -499,15 +500,10 @@ class ProjectStore(QObject):
     # ── 保存 ─────────────────────────────────────
 
     def _get_nicokara_tags_for_save(self) -> Optional[dict]:
-        """读取当前 AppSettings 中的 nicokara_tags 用于持久化。"""
-        try:
-            from strange_uta_game.frontend.settings.app_settings import AppSettings
-            tags = AppSettings().get("nicokara_tags")
-            if tags:
-                return dict(tags)
-        except Exception:
-            pass
-        return None
+        """为嵌入宿主直接交接字幕工程提供独立的标签副本。"""
+        if self._project is None:
+            return None
+        return deepcopy(self._project.nicokara_tags)
 
     def save(self, path: Optional[str] = None) -> bool:
         """异步保存项目到指定路径。
@@ -578,7 +574,6 @@ class ProjectStore(QObject):
         self.before_serialize.emit()
         data = SugProjectParser.serialize(
             self._project,
-            nicokara_tags=self._get_nicokara_tags_for_save(),
             media_path=self.get_saveable_media_path(),
         )
 
@@ -773,7 +768,6 @@ class ProjectStore(QObject):
             SugProjectParser.save(
                 self._project,
                 temp_path,
-                nicokara_tags=self._get_nicokara_tags_for_save(),
                 media_path=self.get_saveable_media_path(),
             )
         except Exception:
@@ -1015,7 +1009,6 @@ class ProjectStore(QObject):
             SugProjectParser.save(
                 self._project,
                 str(target),
-                nicokara_tags=self._get_nicokara_tags_for_save(),
                 media_path=self.get_saveable_media_path(),
             )
         except Exception:

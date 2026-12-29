@@ -66,7 +66,7 @@ def test_plain_kra_keeps_spaces_and_midline_release_without_nicokara_metadata():
     text = "[00:00:00]Tea [00:01:00][00:02:00]　[00:02:20]time![00:03:00]"
     assert detect_lyric_format(text) == "nicokara"  # 仅有冒号标签，粘贴时沿用原判定
     lines, nicokara, _, meta = parse_lyric_content(text, "s", file_suffix=".KRA")
-    assert not nicokara and "_nicokara_raw_meta" not in meta
+    assert not nicokara and "nicokara_tags" not in meta
     line = lines[0]
     assert line.text == "Tea 　time!"
     assert line.characters[3].all_timestamps == [1000]

@@ -180,7 +180,6 @@ class FileLoader:
         if media_path:
             # 静默恢复原始媒体路径：新项目指向同一媒体文件，不算用户修改
             self._store.restore_media_path(media_path)
-        self._reset_nicokara_tags_to_defaults()
         # 新建项目后上一项目的视频临时音轨作废，best-effort 清理
         self._cleanup_temp_audio()
 
@@ -775,28 +774,7 @@ class FileLoader:
         self._notify_main_window_frameless_refresh()
 
     def _apply_project_extras(self, extras: dict) -> None:
-        """应用 .sug 的附加字段（nicokara_tags、media_path）。
-
-        extras 由 ProjectLoadWorker 解析文件时一并带回，主线程不再二次解析。
-        extras 可能为空（旧版 sug 无 extras 字段），但仍需重置 nicokara_tags，
-        否则上一个项目残留的 tags 会在保存时回写到当前 sug，造成跨项目污染。
-        """
-
-        # nicokara_tags：始终覆盖到 AppSettings；sug 内缺失则 reset 为默认值。
-        # 必须写到 SettingsInterface 共享的 _settings 实例（而非新建 AppSettings()），
-        # 否则共享实例内存中的旧值会在后续任何 self._settings.save() 时回滚磁盘。
-        nicokara_tags = extras.get("nicokara_tags")
-        if nicokara_tags is None:
-            nicokara_tags = AppSettings.DEFAULT_SETTINGS.get("nicokara_tags", {})
-        try:
-            setting_iface = self._editor._get_setting_interface()
-            settings = setting_iface.get_settings() if setting_iface else AppSettings()
-            settings.set("nicokara_tags", nicokara_tags)
-            settings.save()
-        except Exception:
-            pass
-
-        # 加载媒体文件
+        """恢复 .sug 关联的媒体文件。"""
         media_path = extras.get("media_path", "")
         audio_kept = getattr(self, "_audio_kept_for_open", False)
         self._audio_kept_for_open = False
@@ -845,38 +823,6 @@ class FileLoader:
             # 换音频：上一项目的视频临时音轨作废，best-effort 清理
             self._cleanup_temp_audio()
             self._editor.load_audio(media_path)
-
-    def _apply_nicokara_tags_from_data(self, data: dict) -> None:
-        """从已解析的 SUG dict 同步 nicokara_tags 到 AppSettings。
-
-        与 _apply_project_extras 中的应用逻辑保持一致：缺失字段时 reset 为默认值，
-        避免上一个项目残留的 tags 污染当前 sug。剪贴板粘贴等无文件路径的入口使用。
-        """
-        nicokara_tags = data.get("nicokara_tags")
-        if nicokara_tags is None:
-            nicokara_tags = AppSettings.DEFAULT_SETTINGS.get("nicokara_tags", {})
-        try:
-            setting_iface = self._editor._get_setting_interface()
-            settings = setting_iface.get_settings() if setting_iface else AppSettings()
-            settings.set("nicokara_tags", nicokara_tags)
-            settings.save()
-        except Exception:
-            pass
-
-    def _reset_nicokara_tags_to_defaults(self) -> None:
-        """新建项目时重置全局 nicokara_tags 为默认值，避免上一项目残留。"""
-        try:
-            setting_iface = self._editor._get_setting_interface()
-            if setting_iface is not None:
-                from strange_uta_game.frontend.settings.app_settings import AppSettings
-                settings = setting_iface.get_settings()
-                settings.set(
-                    "nicokara_tags",
-                    dict(AppSettings.DEFAULT_SETTINGS.get("nicokara_tags", {})),
-                )
-                settings.save()
-        except Exception:
-            pass
 
     def _on_project_load_error(self, error_msg: str) -> None:
         """项目加载失败的回调"""
@@ -941,8 +887,6 @@ class FileLoader:
         new_singers = result["new_singers"]
         parse_meta = result["parse_meta"]
 
-        # Nicokara 元数据延迟到主线程同步，确保写入共享 settings 实例
-        nicokara_raw_meta = parse_meta.pop("_nicokara_raw_meta", None)
         if self._new_track_name:
             if sentences:
                 self._editor.track_bar.add_lyrics(self._new_track_name, sentences, new_singers)
@@ -950,13 +894,6 @@ class FileLoader:
                 InfoBar.warning(title=self.tr("解析结果为空"), content=self.tr("没有可导入的歌词"),
                                 parent=self._editor)
             return
-        if nicokara_raw_meta is not None and sentences and not self._is_multitrack():
-            from .lyric_loader import _sync_nicokara_metadata_to_settings
-            _sync_nicokara_metadata_to_settings(
-                nicokara_raw_meta,
-                setting_iface=self._editor._get_setting_interface(),
-            )
-
         self._apply_lyrics_result(sentences, is_nicokara, new_singers, parse_meta)
 
         self._notify_main_window_frameless_refresh()
@@ -1232,7 +1169,6 @@ class FileLoader:
                 project = ProjectService().create_project()
                 self._store._project = project
                 self._store.notify("project")
-                self._reset_nicokara_tags_to_defaults()
             else:
                 InfoBar.warning(
                     title=self.tr("无法加载"), content=self.tr("请先创建或打开一个项目"),
@@ -1502,10 +1438,6 @@ class FileLoader:
                 self._store.load_project(project)
             else:
                 self._editor.set_project(project)
-
-            # 同步 SUG 中的 nicokara_tags 到 AppSettings（无字段则重置为默认）。
-            # 与磁盘加载路径 _apply_project_extras 行为一致，避免跨项目污染。
-            self._apply_nicokara_tags_from_data(data)
 
             InfoBar.success(
                 title=self.tr("项目已加载"),

@@ -251,6 +251,7 @@ class TestLoadWithExtras:
 
         assert loaded.id == project.id
         assert loaded.sentences[0].text == "测试歌词"
+        assert loaded.nicokara_tags == extras["nicokara_tags"]
         assert extras == {
             "nicokara_tags": {"tag1": {"enabled": True}},
             "media_path": "X:/media/song.mp3",
@@ -262,7 +263,8 @@ class TestLoadWithExtras:
         file_path = tmp_path / "plain.sug"
         SugProjectParser.save(project, str(file_path))
 
-        _, extras = SugProjectParser.load_with_extras(str(file_path))
+        loaded, extras = SugProjectParser.load_with_extras(str(file_path))
+        assert loaded.nicokara_tags == {}
         assert extras == {}
 
     def test_extras_extracted_before_migration(self, tmp_path):
@@ -297,6 +299,7 @@ class TestLoadWithExtras:
       "rubies": []
     }
   ],
+  "nicokara_tags": {"title": "旧档"},
   "media_path": "X:/media/song.mp3"
 }
             """.strip(),
@@ -307,7 +310,8 @@ class TestLoadWithExtras:
 
         assert len(project.sentences) == 1
         assert project.sentences[0].text == "花"
-        assert extras == {"media_path": "X:/media/song.mp3"}
+        assert project.nicokara_tags == {"title": "旧档"}
+        assert extras == {"media_path": "X:/media/song.mp3", "nicokara_tags": {"title": "旧档"}}
 
     def test_nonexistent_file_raises_error(self, tmp_path):
         with pytest.raises(SugParseError):

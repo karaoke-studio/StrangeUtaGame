@@ -112,7 +112,7 @@ def build_axis_tag_data(project: Project, group: AxisGroup, is_primary: bool, *,
       非 @Emoji 的 custom 行，只留本组 @Emoji；计时字段
       （offset/head_offset/silence_ms）保持原样——缺了会破坏时间轴。
     """
-    tags = deepcopy(AppSettings().get("nicokara_tags") or {})
+    tags = deepcopy(project.nicokara_tags)
 
     name_by_id = {s.id: s.name for s in project.singers}
     # 空 = 全部：触发词集合取全体演唱者
@@ -1333,15 +1333,32 @@ class ExportInterface(QWidget):
             self.line_output.setText(path)
             self._output_user_set = True
 
+    def _warn_no_project(self) -> None:
+        InfoBar.warning(
+            title=self.tr("无项目"),
+            content=self.tr("请先创建或打开项目"),
+            orient=Qt.Orientation.Horizontal,
+            isClosable=True,
+            position=InfoBarPosition.TOP,
+            duration=3000,
+            parent=self,
+        )
+
     def _on_nicokara_tags(self):
-        """打开 Nicokara 标签设置对话框"""
-        settings = AppSettings()
-        tag_data = settings.get("nicokara_tags") or {}
-        dialog = NicokaraTagsDialog(tag_data, self)
+        project = self._project
+        if project is None:
+            self._warn_no_project()
+            return
+        dialog = NicokaraTagsDialog(project.nicokara_tags, self)
         if dialog.exec() == NicokaraTagsDialog.DialogCode.Accepted:
-            new_tags = dialog.get_tag_data()
-            settings.set("nicokara_tags", new_tags)
-            settings.save()
+            self._update_nicokara_tags(project, dialog.get_tag_data())
+
+    def _update_nicokara_tags(self, project: Project, changes: dict) -> None:
+        if self._project is not project:
+            return
+        tags = {**project.nicokara_tags, **changes}
+        if tags != project.nicokara_tags:
+            project.nicokara_tags = tags
             if self._store:
                 self._store.mark_dirty()
 
@@ -1355,23 +1372,17 @@ class ExportInterface(QWidget):
         """
         from strange_uta_game.frontend.export.emoji_tag_dialog import (
             EmojiTagDialog,
+            replace_emoji_tags,
             split_params,
         )
 
-        if not self._project:
-            InfoBar.warning(
-                title=self.tr("无项目"),
-                content=self.tr("请先创建或打开项目"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=3000,
-                parent=self,
-            )
+        project = self._project
+        if project is None:
+            self._warn_no_project()
             return
 
         singer_list: list[tuple[str, str]] = []
-        for singer in self._project.singers:
+        for singer in project.singers:
             if not singer.enabled:
                 continue
             singer_list.append((singer.id, singer.name))
@@ -1390,9 +1401,7 @@ class ExportInterface(QWidget):
 
         # 解析已有的 @Emoji 标签，按触发字符建立映射。
         # 只匹配 @Emoji= (主标签)，排除 @EmojiN= (叠加层变体)。
-        settings = AppSettings()
-        tag_data = settings.get("nicokara_tags") or {}
-        custom = tag_data.get("custom", [])
+        custom = project.nicokara_tags.get("custom", [])
         existing_tags: dict[str, tuple[str, str, str]] = {}
         for line in custom:
             line = line.strip()
@@ -1405,9 +1414,9 @@ class ExportInterface(QWidget):
                     existing_tags[trigger] = split_params(params)
 
         dialog = EmojiTagDialog(singer_list, self, existing_tags=existing_tags)
-        if dialog.exec() == EmojiTagDialog.DialogCode.Accepted:  # apply_emoji_tags_to_settings 在 _on_accept 内部调用
-            if self._store:
-                self._store.mark_dirty()
+        if dialog.exec() == EmojiTagDialog.DialogCode.Accepted:
+            updated = replace_emoji_tags(custom, dialog.get_singer_params())
+            self._update_nicokara_tags(project, {"custom": updated})
 
     def _open_axis_group_dialog(self, track=None) -> Optional[list]:
         """打开导出字幕分组对话框；确认返回分组列表，取消/校验失败返回 None。
@@ -1415,15 +1424,7 @@ class ExportInterface(QWidget):
         初始状态：项目已保存过分组则恢复编辑；否则给出一张空分组卡片。
         """
         if not self._project:
-            InfoBar.warning(
-                title=self.tr("无项目"),
-                content=self.tr("请先创建或打开项目"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=3000,
-                parent=self,
-            )
+            self._warn_no_project()
             return None
 
         candidates = self._get_used_singers() if track is None else used_singers(self._project, track)
@@ -1511,15 +1512,7 @@ class ExportInterface(QWidget):
         宿主随后调用 ``export_to_next_payload()`` 读取全部歌词轴和各自的分组。
         """
         if not self._project:
-            InfoBar.warning(
-                title=self.tr("无项目"),
-                content=self.tr("请先创建或打开项目"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=3000,
-                parent=self,
-            )
+            self._warn_no_project()
             return
 
         self.export_to_next_requested.emit()
@@ -1531,15 +1524,7 @@ class ExportInterface(QWidget):
             return
 
         if not self._project:
-            InfoBar.warning(
-                title=self.tr("无项目"),
-                content=self.tr("请先创建或打开项目"),
-                orient=Qt.Orientation.Horizontal,
-                isClosable=True,
-                position=InfoBarPosition.TOP,
-                duration=3000,
-                parent=self,
-            )
+            self._warn_no_project()
             return
 
         selected = self.format_list.currentItem()

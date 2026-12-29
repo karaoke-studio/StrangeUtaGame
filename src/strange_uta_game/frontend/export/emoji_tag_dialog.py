@@ -1,7 +1,6 @@
 """分色标签设置助手对话框。
 
-按演唱者逐行配置 @Emoji 标签参数，应用后将结果写入
-AppSettings["nicokara_tags"]["custom"]，并记忆首行参数供下次预填。
+按演唱者配置工程的 @Emoji 标签，记忆首行图片和选项供下次预填。
 
 @Emoji 格式（SHINTA NicokaraMaker3 规格）：
   @Emoji=<用于替换为图片的字符>,<擦除前图片>,<擦除后图片（可省略）>,<选项...>
@@ -213,45 +212,15 @@ def build_emoji_tag(trigger: str, params: str) -> str:
     return f"@Emoji={trigger},{params}"
 
 
-def apply_emoji_tags_to_settings(
-    singer_params: List[Tuple[str, str, str]],
-) -> None:
-    """将 @Emoji 配置写入 AppSettings["nicokara_tags"]["custom"]，
-    并记忆首行参数到 AppSettings["nicokara_emoji_default"]。
-
-    旧的 @Emoji 行会被全部删除，再写入新的行。
-    其他 custom 行（非 @Emoji）保持不变。
-
-    Args:
-        singer_params: [(singer_name, trigger, params), ...]
-            singer_name: 演唱者显示名（仅用于注释，不写入文件）
-            trigger:     触发字符，如 "【太郎】"
-            params:      @Emoji= 后第二个字段起的内容，如 "img.png,,NoDecor,MarginRight=-170"
-    """
-    if AppSettings is None:
-        return  # pragma: no cover
-    settings = AppSettings()
-    tags: dict = settings.get("nicokara_tags") or {}
-    old_custom: List[str] = tags.get("custom", [])
-
-    # 清除旧 @Emoji 行，保留其余 custom
-    new_custom = strip_emoji_tags(old_custom)
-
-    # 追加新 @Emoji 行
+def replace_emoji_tags(
+    custom: List[str], singer_params: List[Tuple[str, str, str]],
+) -> List[str]:
+    """替换工程中的 @Emoji 行，保留其他自定义标签及其顺序。"""
+    result = strip_emoji_tags(custom)
     for _, trigger, params in singer_params:
         if trigger.strip():
-            new_custom.append(build_emoji_tag(trigger.strip(), params.strip()))
-
-    tags["custom"] = new_custom
-    settings.set("nicokara_tags", tags)
-
-    # 记忆首行参数（不含触发字符，以便跨项目复用图像/选项）
-    if singer_params:
-        first_params = singer_params[0][2].strip()
-        settings.set("nicokara_emoji_default", first_params)
-
-    settings.save()
-
+            result.append(build_emoji_tag(trigger.strip(), params.strip()))
+    return result
 
 class EmojiTagDialog(QDialog):
     """分色标签设置助手弹窗
@@ -263,8 +232,6 @@ class EmojiTagDialog(QDialog):
     - 缩放模式：未指定（默认 100%）/ Zoom（指定比例）/ Fix（保持原尺寸）
     - NoDecor / ForceWipeDecor 复选框
     - 左／右／下 余白（像素，可负值）
-
-    「确定」后调用 apply_emoji_tags_to_settings 写入配置。
     """
 
     def __init__(
@@ -705,5 +672,8 @@ class EmojiTagDialog(QDialog):
 
     def _on_accept(self):
         singer_params = self.get_singer_params()
-        apply_emoji_tags_to_settings(singer_params)
+        if singer_params and AppSettings is not None:
+            settings = AppSettings()
+            settings.set("nicokara_emoji_default", singer_params[0][2].strip())
+            settings.save()
         self.accept()

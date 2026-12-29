@@ -243,11 +243,6 @@ class AppSettings:
     （embedded 下经 ``provider.save`` / ``save_partial`` 通知宿主保存），
     不存在会回滚磁盘的"旧内存快照"。
 
-    背景：散落各处的 ``AppSettings()`` 曾各自持有独立内存快照，而 ``save()``
-    是整字典写盘——设置页的长寿命实例会在任何一次 save（典型：切换项目时
-    经 ``_apply_project_extras`` 重置 nicokara_tags 触发）把短寿命实例
-    （AI 打轴弹窗、全文编辑删除注音对话框等）刚写入磁盘的键回滚。
-
     实例被丢弃前（:meth:`reset_shared_instances`）会先把带未保存修改的
     实例写盘，保证交接不丢内存态。注意：本类不支持 ``copy``/``deepcopy``
     实例本身（与共享机制冲突）；需要副本时拷贝 ``get_all()`` 字典。
@@ -453,17 +448,6 @@ class AppSettings:
             "apply_user_dict": True,    # LLM 注音后是否仍应用用户词典
             "timeout_sec": 180,
             "total_timeout_sec": 600,
-        },
-        "nicokara_tags": {
-            "title": "",
-            "artist": "",
-            "album": "",
-            "tagging_by": "",
-            "silence_ms": 0,
-            # @Offset/@HeadOffset 标准栏位（毫秒，可为负；0 = 不输出该标签）
-            "offset": 0,
-            "head_offset": 0,
-            "custom": [],
         },
         "auto_save": {
             "enabled": True,
@@ -879,8 +863,7 @@ class AppSettings:
             except Exception:
                 loaded = {}
             if isinstance(loaded, dict):
-                self._migrate_display_heights(loaded)
-                self._deep_merge(self._settings, deepcopy(loaded))
+                self._merge_user_settings(self._settings, deepcopy(loaded))
                 self._migrate_legacy_flat_shortcuts(loaded)
                 self._migrate_shortcut_default_changes(loaded)
             try:
@@ -1073,8 +1056,7 @@ class AppSettings:
                 if isinstance(loaded, dict):
                     self._raw_loaded_settings = loaded
                 # 以默认值为基础，用户配置覆盖
-                self._migrate_display_heights(loaded)
-                self._deep_merge(defaults, loaded)
+                self._merge_user_settings(defaults, loaded)
             except json.JSONDecodeError as e:
                 # 半截 JSON（常见于上次写盘被硬退/杀进程打断）：改名留档
                 # 便于用户找回 API Key 等内容，本次用默认值重建。
@@ -1126,6 +1108,12 @@ class AppSettings:
     def _deep_copy_defaults(self) -> Dict[str, Any]:
         """递归深拷贝默认设置"""
         return json.loads(json.dumps(self.DEFAULT_SETTINGS))
+
+    def _merge_user_settings(self, defaults: Dict, loaded: Dict) -> None:
+        # 旧版全局标签无法确定归属，工程只使用自身的标签。
+        loaded.pop("nicokara_tags", None)
+        self._migrate_display_heights(loaded)
+        self._deep_merge(defaults, loaded)
 
     def _deep_merge(self, base: Dict, override: Dict) -> None:
         for key, value in override.items():
@@ -1339,8 +1327,7 @@ class AppSettings:
             except Exception:
                 loaded = {}
             if isinstance(loaded, dict):
-                self._migrate_display_heights(loaded)
-                self._deep_merge(self._settings, deepcopy(loaded))
+                self._merge_user_settings(self._settings, deepcopy(loaded))
                 self._migrate_legacy_flat_shortcuts(loaded)
                 self._migrate_shortcut_default_changes(loaded)
             self._dirty_paths.clear()
