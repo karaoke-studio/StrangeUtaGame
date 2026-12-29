@@ -6759,6 +6759,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>進む</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1919" />
+        <source>剪切字符</source>
+        <translation>文字を切り取り</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1365" />
         <source>加节奏点</source>
         <translation>リズム点 +</translation>
@@ -6847,16 +6852,6 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="4929" />
         <source>处理 {positions} 处，新增 {chars} 个字符，替换 {replaced} 处已有导唱，清理 {todos} 个待办，跳过 {skipped} 处。</source>
         <translation>{positions}箇所を処理し、{chars}文字を追加、既存ガイド{replaced}箇所を置換、保留{todos}件を解除、{skipped}箇所をスキップしました。</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="1951" />
-        <source>复制字符</source>
-        <translation>文字をコピー</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="2010" />
-        <source>复制纯文本</source>
-        <translation>プレーンテキストをコピー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing_interface.py" line="10004" />
@@ -8155,6 +8150,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="162" />
         <source>删除选中行注音</source>
         <translation>選択行のルビを削除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="132" />
+        <source>剪切</source>
+        <translation>切り取り</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/toolbar.py" line="264" />
@@ -10035,6 +10035,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>この行を削除</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3344" />
+        <source>剪切</source>
+        <translation>切り取り</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3160" />
         <source>合并上一行</source>
         <translation>前の行と結合</translation>
@@ -10050,6 +10055,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <translation>前に空行を挿入</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3353" />
+        <source>在此前粘贴</source>
+        <translation>この文字の前に貼り付け</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3144" />
         <source>在此后插入空格</source>
         <translation>後にスペースを挿入</translation>
@@ -10063,6 +10073,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3206" />
         <source>增加节奏点</source>
         <translation>リズム点を追加</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3347" />
+        <source>复制</source>
+        <translation>コピー</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3209" />
@@ -10097,6 +10112,11 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="4591" />
         <source>混合</source>
         <translation>混合</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/karaoke_preview.py" line="3350" />
+        <source>粘贴</source>
+        <translation>貼り付け</translation>
     </message>
 </context>
 <context>
@@ -12966,6 +12986,16 @@ KS側の設定が優先されます。</translation>
         <translation>前方ジャンプ【タグモード限定】</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="328" />
+        <source>剪切</source>
+        <translation>切り取り</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="394" />
+        <source>剪切选中的歌词，保留注音和时间戳</source>
+        <translation>ルビとタイムスタンプを保持して、選択した歌詞を切り取ります</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="326" />
         <source>加载歌词</source>
         <translation>歌詞を読み込み</translation>
@@ -13403,11 +13433,6 @@ KS側の設定が優先されます。</translation>
         <translation>新規プロジェクト</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="395" />
-        <source>无歌词时粘贴整批歌词文本；已有歌词时在光标处插入（复制的字符或纯文本）</source>
-        <translation>歌詞がなければ歌詞テキストを一括貼り付け。歌詞があればカーソル位置に挿入（コピー文字またはテキスト）</translation>
-    </message>
-    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="301" />
         <source>时间戳+步长</source>
         <translation>タイムスタンプ+ステップ</translation>
@@ -13626,6 +13651,11 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="495" />
         <source>迷你浮窗</source>
         <translation>ミニポップアップ</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="397" />
+        <source>选中多个字时替换选区，选中一个字时粘贴到字后。无歌词时导入整段歌词</source>
+        <translation>複数の文字を選択すると選択範囲を置き換え、1 文字だけならその直後に貼り付けます。歌詞がない場合は全文を読み込みます。</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/shortcut.py" line="494" />

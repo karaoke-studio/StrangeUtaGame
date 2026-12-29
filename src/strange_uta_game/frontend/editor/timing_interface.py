@@ -21,6 +21,7 @@ from time import perf_counter
 from copy import deepcopy
 from pathlib import Path
 from typing import Callable, Optional, Tuple
+from uuid import uuid4
 
 from PyQt6.QtCore import QCoreApplication, QEvent, QMimeData, QRect, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent
@@ -56,6 +57,7 @@ from strange_uta_game.backend.application.export_service import (
     ExportService,
     sanitize_export_basename,
 )
+from strange_uta_game.backend.application.commands.sentence_snapshot import LyricSelection
 from strange_uta_game.backend.application.commands.ui_extra_commands import (
     SingersSnapshotCommand,
 )
@@ -117,6 +119,7 @@ from .timing import (
     TransportBar,
     _SentenceSnapshotCommand,
 )
+from .timing.clipboard import PasteTarget, copy_rows, paste_target
 from .timing.file_loader import classify_supported_file
 from .timing.singer_decoration_dialog import SingerDecorationDialog
 from .timing.track_bar import TrackBar
@@ -149,6 +152,7 @@ _DISPLAY_MODE_CYCLE = {
 # 内联格式，项目内粘贴则优先根据该自定义 MIME 精确识别，避免单字等
 # 未命中启发式时把 ``[mm:ss.cc]`` 当成歌词露出来。
 _SUG_INLINE_CLIPBOARD_MIME = "application/x-strange-uta-game-inline-lyrics"
+_SUG_COPY_ID_MIME = "application/x-strange-uta-game-copy-id"
 
 
 # ──────────────────────────────────────────────
@@ -181,6 +185,7 @@ class EditorInterface(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._project: Optional[Project] = None
+        self._copied_chars: Optional[tuple[bytes, list[list[Character]]]] = None
         self._store = None
         self._pending_import_ruby = None
         # 宿主导入 main 时指定本次自动注音的目标轴；只在下发调用期间有效。
@@ -564,6 +569,7 @@ class EditorInterface(QWidget):
         self.toolbar.modify_char_clicked.connect(self._on_modify_char)
         self.toolbar.undo_clicked.connect(self._on_undo)
         self.toolbar.redo_clicked.connect(self._on_redo)
+        self.toolbar.cut_clicked.connect(self._on_cut_chars)
         self.toolbar.copy_clicked.connect(self._on_copy_chars)
         self.toolbar.paste_clicked.connect(self._on_paste_lyrics)
         self.toolbar.insert_guide_clicked.connect(self._on_insert_guide)
@@ -643,6 +649,12 @@ class EditorInterface(QWidget):
         self.preview.seek_to_char_requested.connect(self._on_seek_to_char)
         self.preview.seek_to_checkpoint_requested.connect(self._on_seek_to_checkpoint)
         self.preview.singer_change_requested.connect(self._on_singer_change_selection)
+        self.preview.cut_requested.connect(self._on_cut_chars)
+        self.preview.copy_requested.connect(self._on_copy_chars)
+        self.preview.paste_requested.connect(self._on_paste_lyrics)
+        self.preview.paste_before_requested.connect(
+            lambda line, index: self._on_paste_lyrics(before=(line, index))
+        )
         self.preview.delete_chars_requested.connect(self._on_delete_chars_requested)
         self.preview.delete_chars_multi_requested.connect(self._on_delete_chars_multi_requested)
         self.preview.singer_change_multi_requested.connect(self._on_singer_change_multi_requested)
@@ -1458,6 +1470,8 @@ class EditorInterface(QWidget):
         decoration = getattr(self, "_singer_decoration_dialog", None)
         if decoration is not None and project is not previous_project:
             decoration.close()
+        if previous_project is not project:
+            self._copied_chars = None
         self._project = project
         if hasattr(self, "track_bar"):
             self.track_bar.refresh()
@@ -1711,12 +1725,12 @@ class EditorInterface(QWidget):
         r"\[>[^\]]*\]|\{[^{}]+\|\||\[T\]|\[\d+:\d{2}\.\d{2}\].\["
     )
 
-    def _on_paste_lyrics(self):
+    def _on_paste_lyrics(self, *, before: tuple[int, int] | None = None):
         """从剪贴板粘贴（Ctrl+V）。
 
         - 内联格式（含 [>...] 停顿点 token 或 {原文||} 注音块）：调用 _paste_inline_format。
         - 空项目 / 无歌词行：整批加载歌词文本。
-        - 已有歌词：在当前光标处插入（富信息 or 纯文本）。
+        - 已有歌词：替换多字选区或插到单字后。右键指定位置时插在该字前。
         """
         from PyQt6.QtWidgets import QApplication
 
@@ -1727,6 +1741,16 @@ class EditorInterface(QWidget):
         text = clipboard.text()
         mime = clipboard.mimeData()
 
+        # 内联时间码只精确到厘秒，项目内粘贴需要保留原始毫秒数。
+        # 仅当剪贴板仍是本项目上次复制的内容、演唱者仍在时使用原始字符。
+        if mime is not None and self._copied_chars and self._project:
+            copy_id, rows = self._copied_chars
+            if bytes(mime.data(_SUG_COPY_ID_MIME)) == copy_id:
+                singers = {s.id for s in self._project.singers}
+                if all(not c.singer_id or c.singer_id in singers for row in rows for c in row):
+                    self._paste_chars_at_cursor(deepcopy(rows), before=before)
+                    return
+
         # 本编辑器复制的字符优先读取自定义富文本载荷，不依赖 text/plain
         # 的启发式判断，因此单字时间戳也不会被当作普通歌词插入。
         if mime is not None and mime.hasFormat(_SUG_INLINE_CLIPBOARD_MIME):
@@ -1734,7 +1758,7 @@ class EditorInterface(QWidget):
                 "utf-8", errors="replace"
             )
             if inline_text:
-                self._paste_inline_format(inline_text)
+                self._paste_inline_format(inline_text, before=before)
                 return
 
         # TTML/AMLL：整批歌词，绝不能当普通字符把 XML 插进当前行。
@@ -1764,7 +1788,7 @@ class EditorInterface(QWidget):
 
         # 内联时间戳格式（来自全文本编辑器的复制内容）
         if text and self._INLINE_TS_DETECT_RE.search(text):
-            self._paste_inline_format(text)
+            self._paste_inline_format(text, before=before)
             return
 
         # 空项目 / 无歌词：整批加载
@@ -1775,24 +1799,14 @@ class EditorInterface(QWidget):
             return
 
         # 已有歌词：在光标处插入
-        self._paste_chars_at_cursor(text)
+        self._paste_chars_at_cursor(text, before=before)
 
-    def _paste_inline_format(self, text: str) -> None:
-        """将内联时间戳格式文本（来自全文本编辑器）粘贴进项目。
-
-        按行调用 ``parse_timed_line`` 解析，保留时间戳/ruby/演唱者/连词信息。
-
-        - 空项目：解析结果直接作为全部 Sentence 加载。
-        - 已有歌词：在当前光标行处插入——首行字符插入当前行光标位置，
-          后续行创建新 Sentence 插入到当前行之后；光标后原有字符追加到最后一行末尾。
-        """
-        if not self._project:
+    def _paste_inline_format(
+        self, text: str, *, before: tuple[int, int] | None = None
+    ) -> None:
+        """解析全文本编辑器的内联格式，保留时间戳、注音、演唱者及连词。"""
+        if not self._project or self._reject_during_ruby_analysis():
             return
-        if self._reject_during_ruby_analysis():
-            return
-        self._collapse_extended_selection_for_action(
-            self.tr("粘贴字符"), notify=False
-        )
 
         from strange_uta_game.backend.infrastructure.parsers.annotated_text import (
             parse_timed_line,
@@ -1810,14 +1824,9 @@ class EditorInterface(QWidget):
 
         offset = getattr(self._project, "global_offset_ms", 0) or 0
 
-        # 按行解析
-        raw_lines = [seg.strip("\r") for seg in text.split("\n")]
-        if len(raw_lines) > 1 and raw_lines[-1] == "" and text.endswith("\n"):
-            raw_lines.pop()
-
         inherited = default_singer
         parsed_lines: list[list] = []
-        for ls in raw_lines:
+        for ls in text.splitlines():
             chars, inherited = parse_timed_line(
                 ls,
                 name_to_singer_id=name_to_id,
@@ -1827,140 +1836,19 @@ class EditorInterface(QWidget):
             )
             parsed_lines.append(chars)
 
-        if not parsed_lines:
-            return
+        self._paste_chars_at_cursor(parsed_lines, before=before)
 
-        project = self._project
-
-        # ── 空项目：直接整批加载 ──
-        if not project.sentences:
-            from strange_uta_game.backend.domain import Sentence
-
-            def _load():
-                sentences = []
-                for chars in parsed_lines:
-                    singer = (chars[0].singer_id if chars and chars[0].singer_id
-                              else default_singer)
-                    sentences.append(Sentence(singer_id=singer, characters=chars))
-                project.sentences = sentences
-                last = len(sentences) - 1
-                return last, 0, 0, "lyrics"
-
-            self._execute_structural_edit(_tr("粘贴内联格式"), _load)
-            return
-
-        # ── 已有歌词：插入光标处 ──
-        if self.preview._focus_line_idx >= 0 and self.preview._focus_char_idx >= 0:
-            line_idx = self.preview._focus_line_idx
-            insert_at = (min(self.preview._focus_char_idx,
-                             self.preview._focus_char_range_end)
-                         if self.preview._focus_char_range_end >= 0
-                         else self.preview._focus_char_idx)
-        else:
-            line_idx = self._current_line_idx
-            insert_at = self.preview._current_char_idx
-
-        if line_idx < 0 or line_idx >= len(project.sentences):
-            return
-
-        from strange_uta_game.backend.domain import Sentence
-
-        sentence = project.sentences[line_idx]
-        original_len = len(sentence.characters)
-        pos = max(0, min(insert_at + 1, original_len))
-
-        def _mutate_inline():
-            s = project.sentences[line_idx]
-            after_chars = list(s.characters[pos:])
-            s.characters = list(s.characters[:pos])
-
-            # 首行字符插入当前行
-            for ch in parsed_lines[0]:
-                ch.is_line_end = False
-                s.characters.append(ch)
-
-            insert_after = line_idx
-            if len(parsed_lines) == 1:
-                # 单行粘贴：光标后原有字符追加回来
-                for ch in after_chars:
-                    ch.is_line_end = False
-                    s.characters.append(ch)
-            else:
-                for i, seg_chars in enumerate(parsed_lines[1:]):
-                    seg = list(seg_chars)
-                    # 最后一段拼接光标后原有字符
-                    if i == len(parsed_lines) - 2:
-                        seg.extend(after_chars)
-                    for ch in seg:
-                        ch.is_line_end = False
-                    if seg:
-                        seg[-1].is_line_end = True
-                    singer = (seg[0].singer_id if seg and seg[0].singer_id
-                              else sentence.singer_id)
-                    new_s = Sentence(
-                        singer_id=singer,
-                        characters=seg,
-                        song_part=sentence.song_part,
-                    )
-                    project.sentences.insert(insert_after + 1, new_s)
-                    insert_after += 1
-
-            if s.characters:
-                s.characters[-1].is_line_end = True
-
-            last_line = insert_after
-            last_char = max(0, len(project.sentences[last_line].characters) - 1)
-            return last_line, last_char, 0, "lyrics"
-
-        self._execute_structural_edit(_tr("粘贴内联格式"), _mutate_inline)
-
-    def _resolve_copy_ranges(self) -> Optional[list[tuple[int, int, int]]]:
-        """解析复制目标的行内区间列表 [(line_idx, start, end含)]。
-
-        Ctrl+C（富复制）与 Ctrl+Shift+C（纯文本复制）共用的边界语义：
-        - 多行划选：逐行截取（整行范围），跳过越界/空行/空区间
-        - 单行划选：钳制到该行范围
-        - 无划选：仅当前光标单字
-
-        返回 None 表示无可复制目标（调用方静默返回）；多行划选可能返回
-        空列表（所有行都无效），此时仍执行复制（写入空文本），与历史
-        行为一致。
-        """
-        sel = self.preview.get_normalized_selection()
-        if sel is not None and self.preview.is_multi_line_selection():
-            start_line, start_char, end_line, end_char = sel
-            ranges: list[tuple[int, int, int]] = []
-            for line_idx in range(start_line, end_line + 1):
-                if line_idx < 0 or line_idx >= len(self._project.sentences):
-                    continue
-                sentence = self._project.sentences[line_idx]
-                if not sentence.characters:
-                    continue
-                s = start_char if line_idx == start_line else 0
-                e = end_char if line_idx == end_line else len(sentence.characters) - 1
-                if s > e:
-                    continue
-                ranges.append((line_idx, s, e))
+    def _resolve_copy_ranges(self) -> list[tuple[int, int, int]]:
+        """优先使用预览的有序选区，没有选区时复制当前字。"""
+        ranges = self.preview.get_selected_char_ranges()
+        if ranges:
             return ranges
-        if sel is not None:
-            start_line, start_char, _end_line, end_char = sel
-            # 单行划选
-            if start_line < 0 or start_line >= len(self._project.sentences):
-                return None
-            sentence = self._project.sentences[start_line]
-            if not sentence.characters:
-                return None
-            start_char = max(0, min(start_char, len(sentence.characters) - 1))
-            end_char = max(start_char, min(end_char, len(sentence.characters) - 1))
-            return [(start_line, start_char, end_char)]
-        line_idx = self._current_line_idx
-        start = self.preview._current_char_idx
-        if 0 <= line_idx < len(self._project.sentences):
-            sentence = self._project.sentences[line_idx]
-            if sentence.characters and 0 <= start < len(sentence.characters):
-                return [(line_idx, start, start)]
-            return None
-        return None
+        line = self._current_line_idx
+        index = self.preview._current_char_idx
+        if 0 <= line < len(self._project.sentences):
+            if 0 <= index < len(self._project.sentences[line].characters):
+                return [(line, index, index)]
+        return []
 
     def _on_select_all(self):
         """全选所有歌词（Ctrl+A，固定快捷键，不可修改）。
@@ -1982,43 +1870,32 @@ class EditorInterface(QWidget):
                 self.preview._current_char_idx = sel[1]
         self._update_line_info()
 
-    def _on_copy_chars(self):
-        """复制选中字符（Ctrl+C）。
-
-        系统剪贴板的普通文本采用全文本编辑器内联格式；同一内容也写入
-        SUG 自定义 MIME，确保 Ctrl+V 时可被精确识别并无损还原。
-        跨行复制时各行用 \\n 分隔，保留行边界信息。
-        """
-        from PyQt6.QtWidgets import QApplication
+    def _copy_chars_to_clipboard(self, ranges: list[tuple[int, int, int]]) -> int:
+        """写入内联文本和项目内复制标识，返回复制的字符数。"""
         from strange_uta_game.backend.infrastructure.parsers.annotated_text import (
             sentence_to_timed_line,
         )
 
-        if not self._project:
-            return
-
-        EditorInterface._collapse_extended_selection_for_action(
-            self, self.tr("复制字符"), notify=False
+        clipboard = QApplication.clipboard()
+        if not clipboard or not ranges:
+            return 0
+        rows = copy_rows(
+            self._project.sentences, ranges, extended=self.preview.is_extended_selection(),
         )
-
-        ranges = self._resolve_copy_ranges()
-        if ranges is None:
-            return
-
         id_to_name = {s.id: s.name for s in self._project.singers}
+        default = next((s.id for s in self._project.singers if s.is_default), "")
         offset = getattr(self._project, "global_offset_ms", 0) or 0
 
         line_texts = []
         total_chars = 0
         inherited = ""
-        for line_idx, s, e in ranges:
+        for line_idx, chars in rows.items():
             sentence = self._project.sentences[line_idx]
-            chars = [deepcopy(sentence.characters[i]) for i in range(s, e + 1)]
             line_text, inherited = sentence_to_timed_line(
                 chars,
                 singer_id_to_name=id_to_name,
                 line_singer_id=sentence.singer_id,
-                default_singer_id=sentence.singer_id,
+                default_singer_id=default or sentence.singer_id,
                 inherited_singer_id=inherited,
                 offset_ms=offset,
             )
@@ -2026,13 +1903,47 @@ class EditorInterface(QWidget):
             total_chars += len(chars)
         inline_text = "\n".join(line_texts)
 
-        clipboard = QApplication.clipboard()
-        if clipboard:
-            mime = QMimeData()
-            mime.setText(inline_text)
-            mime.setData(_SUG_INLINE_CLIPBOARD_MIME, inline_text.encode("utf-8"))
-            clipboard.setMimeData(mime)
+        mime = QMimeData()
+        mime.setText(inline_text)
+        mime.setData(_SUG_INLINE_CLIPBOARD_MIME, inline_text.encode("utf-8"))
+        copy_id = uuid4().bytes
+        mime.setData(_SUG_COPY_ID_MIME, copy_id)
+        snapshot = deepcopy(list(rows.values()))
+        for row in snapshot:
+            for ch in row:
+                ch.selected_checkpoint_idx = None
+        clipboard.setMimeData(mime)
+        # QClipboard.setMimeData 没有返回值。写入失败时不能继续剪切。
+        current = clipboard.mimeData()
+        if current is None or bytes(current.data(_SUG_COPY_ID_MIME)) != copy_id:
+            return 0
+        self._copied_chars = (copy_id, snapshot)
+        return total_chars
 
+    def _on_cut_chars(self):
+        if not self._project or self._reject_during_ruby_analysis():
+            return
+        ranges = self._resolve_copy_ranges()
+        if not self._copy_chars_to_clipboard(ranges):
+            return
+
+        def _mutate():
+            # 与 Delete 一样逐段删除，保留未选中的换行。
+            for line, first, last in reversed(ranges):
+                self._delete_char_range(line, first, last + 1)
+            line, first, _ = ranges[0]
+            return line, max(0, first - 1), 0, "lyrics"
+
+        self._execute_structural_edit(
+            _tr("剪切字符"), _mutate, undo_selection=self.preview.selection_for_undo(),
+        )
+
+    def _on_copy_chars(self):
+        if not self._project:
+            return
+        total_chars = self._copy_chars_to_clipboard(self._resolve_copy_ranges())
+        if not total_chars:
+            return
         InfoBar.success(
             title=self.tr("已复制"),
             content=self.tr("已复制 {n} 个字符").format(n=total_chars),
@@ -2056,26 +1967,18 @@ class EditorInterface(QWidget):
         if not self._project:
             return
 
-        EditorInterface._collapse_extended_selection_for_action(
-            self, self.tr("复制纯文本"), notify=False
+        rows = copy_rows(
+            self._project.sentences, self._resolve_copy_ranges(),
+            extended=self.preview.is_extended_selection(),
         )
-
-        ranges = self._resolve_copy_ranges()
-        if ranges is None:
+        if not rows:
             return
-
-        line_texts = []
-        total_chars = 0
-        for line_idx, s, e in ranges:
-            sentence = self._project.sentences[line_idx]
-            line_texts.append(
-                "".join(sentence.characters[i].char for i in range(s, e + 1))
-            )
-            total_chars += e - s + 1
-        plain_text = "\n".join(line_texts)
+        plain_text = "\n".join("".join(ch.char for ch in row) for row in rows.values())
+        total_chars = sum(map(len, rows.values()))
 
         clipboard = QApplication.clipboard()
         if clipboard:
+            self._copied_chars = None
             clipboard.setText(plain_text)
 
         InfoBar.success(
@@ -2097,179 +2000,101 @@ class EditorInterface(QWidget):
         if not self._project or not lines or self._reject_during_ruby_analysis():
             return False
         rows = fill_blank_rows(self._project, first, lines, advance=advance)
+        if advance or split:
+            focus = first + len(lines) if advance else first + 1
+            char = 0
+        else:
+            last = max((i for i, line in enumerate(lines) if line), default=0)
+            focus = first + last
+            char = max(0, len(rows[focus].characters) - 1)
+        undo_line = min(first, max(0, len(self._project.sentences) - 1))
+        self._apply_paste(rows, self.tr("按行粘贴歌词"), (undo_line, 0), (focus, char))
+        return True
+
+    def _apply_paste(
+        self, rows: list[Sentence], label: str, undo: tuple[int, int], redo: tuple[int, int],
+        *, undo_selection: LyricSelection | None = None,
+    ) -> SentenceSnapshotCommand:
         cmd = SentenceSnapshotCommand(
-            self._project, deepcopy(self._project.sentences), rows, self.tr("按行粘贴歌词")
+            self._project, deepcopy(self._project.sentences), rows, label
         )
-        focus = first + len(lines) if advance else first + int(split)
-        cmd.undo_position = (min(first, max(0, len(self._project.sentences) - 1)), 0)
-        cmd.redo_position = (focus, 0)
+        cmd.undo_position = undo
+        cmd.undo_selection = undo_selection
+        cmd.redo_position = redo
         if self._timing_service and self._timing_service.command_manager:
             self._timing_service.command_manager.execute(cmd)
         else:
             cmd.execute()
-        self._sync_after_structure_change(focus_line_idx=focus, focus_char_idx=0)
-        return True
+        self._sync_after_structure_change(focus_line_idx=redo[0], focus_char_idx=redo[1])
+        return cmd
 
-    def _paste_chars_at_cursor(self, clipboard_text: str) -> None:
-        """在当前光标处插入字符（Ctrl+V，已有歌词时）。
+    def _paste_chars_at_cursor(
+        self, content: str | list[list[Character]], *, before: tuple[int, int] | None = None
+    ) -> None:
+        """纯文本和带注音的字符共用选区替换、光标定位和撤销。"""
+        from strange_uta_game.backend.application.lyric_tracks import is_blank_row
+        from strange_uta_game.backend.domain.graphemes import split_graphemes
 
-        富信息粘贴：剪贴板文本与上次 Ctrl+C 一致时插入字符深拷贝（保留注音/
-        节奏点/时间戳/演唱者等）。纯文本：逐字构造为新歌词字符。
-        纯文本含换行时按行拆分，首段插入当前行，后续段依次新建行；
-        光标后的原有字符拼接至最后一段末尾。
-        纯文本粘贴后自动对受影响字符范围执行局部注音分析（不影响已有注音）。
-        插入经 _execute_structural_edit 包装，纳入 undo/redo。
-        """
-        if not self._project:
+        project = self._project
+        if not project or not content or self._reject_during_ruby_analysis():
             return
-        if self._reject_during_ruby_analysis():
+        plain = isinstance(content, str)
+        if project.sentences:
+            target = paste_target(
+                project.sentences, (self._current_line_idx, self.preview._current_char_idx),
+                self.preview.get_selected_char_ranges(),
+                extended=self.preview.is_extended_selection(), before=before,
+            )
+            if target is None:
+                return
+        elif plain:
+            # 空项目的纯文本由文件加载器整批导入。
             return
-        self._collapse_extended_selection_for_action(
-            self.tr("粘贴字符"), notify=False
+        else:
+            target = PasteTarget(0, 0, 0, 0, [])
+
+        if plain:
+            if not content.strip():
+                return
+            sentence = project.sentences[target.line]
+            lines = content.splitlines()
+            if (len(project.tracks) > 1 and is_blank_row(sentence)
+                    and target.line == target.end_line and not target.other_ranges):
+                self._write_track_rows(target.line, lines)
+                return
+            rows = [
+                [Character(char=c, singer_id=sentence.singer_id) for c in split_graphemes(line)]
+                for line in lines
+            ]
+        else:
+            rows = content
+
+        if not any(rows):
+            return
+        # 最后一字的位置按插入段计算，不含原行后缀。只分析新插入的字。
+        last = max(i for i, chars in enumerate(rows) if chars)
+        focus_line = target.line + last
+        focus_char = (target.start if last == 0 else 0) + len(rows[last]) - 1
+
+        sentences = deepcopy(project.sentences)
+        if not sentences:
+            singer = rows[0][0].singer_id if rows[0] else ""
+            sentences.append(Sentence(singer or project.get_default_singer().id))
+        target.insert(sentences, rows)
+        label = _tr("粘贴字符") if plain else _tr("粘贴内联格式")
+        cmd = self._apply_paste(
+            sentences, label, (self._current_line_idx, self.preview._current_char_idx),
+            (focus_line, focus_char), undo_selection=self.preview.selection_for_undo(),
         )
-
-        if (
-            self.preview._focus_line_idx >= 0
-            and self.preview._focus_char_idx >= 0
-        ):
-            line_idx = self.preview._focus_line_idx
-            if self.preview._focus_char_range_end >= 0:
-                insert_at = min(
-                    self.preview._focus_char_idx, self.preview._focus_char_range_end
-                )
-            else:
-                insert_at = self.preview._focus_char_idx
-        else:
-            line_idx = self._current_line_idx
-            insert_at = self.preview._current_char_idx
-
-        if line_idx < 0 or line_idx >= len(self._project.sentences):
-            return
-        sentence = self._project.sentences[line_idx]
-
-        if clipboard_text and len(getattr(self._project, "tracks", ())) > 1:
-            from strange_uta_game.backend.application.lyric_tracks import is_blank_row
-            if is_blank_row(sentence):
-                self._write_track_rows(line_idx, clipboard_text.splitlines())
-                return
-
-        buffer = getattr(self, "_char_clipboard", None)
-        buffer_text = getattr(self, "_char_clipboard_text", None)
-        if buffer and clipboard_text == buffer_text:
-            new_chars = []
-            for c in buffer:
-                ch = deepcopy(c)
-                # 插入位非行尾时清理行尾标记与 UI 选中态，避免重复行尾/选中
-                ch.is_line_end = False
-                ch.selected_checkpoint_idx = None
-                new_chars.append(ch)
-        else:
-            if not clipboard_text or not clipboard_text.strip():
-                return
-            # 按换行拆分，保留空行作为空行（维持用户排版）；仅丢弃末尾换行符产生的终止空段
-            lines = [seg.strip("\r") for seg in clipboard_text.split("\n")]
-            if len(lines) > 1 and lines[-1] == "" and clipboard_text.endswith("\n"):
-                lines.pop()
-            if not lines:
-                return
-
-            if len(lines) == 1:
-                from strange_uta_game.backend.domain.graphemes import split_graphemes
-
-                new_chars = [
-                    Character(char=c, singer_id=sentence.singer_id)
-                    for c in split_graphemes(lines[0])
-                ]
-                if not new_chars:
-                    return
-
-                project = self._project
-                original_len = len(sentence.characters)
-                pos = max(0, min(insert_at, original_len))
-                affected = set(range(pos, pos + len(new_chars)))
-
-                def _mutate():
-                    s = project.sentences[line_idx]
-                    for off, ch in enumerate(new_chars):
-                        s.insert_character(pos + off, ch)
-                    return line_idx, pos + len(new_chars) - 1, 0, "lyrics"
-
-                self._execute_structural_edit(_tr("粘贴字符"), _mutate)
-                self._analyze_rubies_specs_async(
-                    [(line_idx, affected)], _tr("粘贴字符注音分析"),
-                    show_winrt_dialog=False,
-                )
-                return
-
-            # 多行：拆行粘贴
-            from strange_uta_game.backend.domain.graphemes import split_graphemes
-
-            singer_id = sentence.singer_id
-            project = self._project
-            original_len = len(sentence.characters)
-            pos = max(0, min(insert_at, original_len))
-            has_after = pos < original_len
-            lines_clusters = [split_graphemes(seg) for seg in lines]
-
-            def _mutate_multi():
-                s = project.sentences[line_idx]
-                after_chars = list(s.characters[pos:])
-                s.characters = s.characters[:pos]
-
-                # 第一段拼入当前行（字素簇：附加符不与基字拆开）
-                for c in lines_clusters[0]:
-                    s.characters.append(Character(char=c, singer_id=singer_id))
-                for ch in s.characters:
-                    ch.is_line_end = False
-                if s.characters:
-                    s.characters[-1].is_line_end = True
-
-                # 后续段逐行插入
-                insert_after = line_idx
-                for i, seg_chars_src in enumerate(lines_clusters[1:]):
-                    seg_chars = [
-                        Character(char=c, singer_id=singer_id) for c in seg_chars_src
-                    ]
-
-                    # 最后一段拼接光标后原有字符
-                    if i == len(lines) - 2:
-                        seg_chars.extend(after_chars)
-
-                    for ch in seg_chars:
-                        ch.is_line_end = False
-                    if seg_chars:
-                        seg_chars[-1].is_line_end = True
-
-                    new_sentence = Sentence(
-                        singer_id=singer_id, characters=seg_chars
-                    )
-                    project.sentences.insert(insert_after + 1, new_sentence)
-                    insert_after += 1
-
-                last_line = insert_after
-                last_sentence = project.sentences[last_line]
-                last_char = max(0, len(last_sentence.characters) - 1)
-                return last_line, last_char, 0, "lyrics"
-
-            self._execute_structural_edit(_tr("粘贴字符"), _mutate_multi)
-            # 收集所有受影响行/范围，合并为一次异步分析，避免多个 InfoBar
-            _paste_specs: list = []
-            if lines_clusters[0]:
-                _paste_specs.append(
-                    (line_idx, set(range(pos, pos + len(lines_clusters[0]))))
-                )
-            for li in range(line_idx + 1, line_idx + len(lines) - 1):
-                _paste_specs.append((li, None))
-            if len(lines) > 1 and lines_clusters[-1]:
-                _affected_last = (
-                    set(range(0, len(lines_clusters[-1]))) if has_after else None
-                )
-                _paste_specs.append((line_idx + len(lines) - 1, _affected_last))
-            if _paste_specs:
-                self._analyze_rubies_specs_async(
-                    _paste_specs, _tr("粘贴字符注音分析"),
-                    show_winrt_dialog=False,
-                )
+        if plain:
+            specs = []
+            for i, chars in enumerate(rows):
+                if chars:
+                    start = target.start if i == 0 else 0
+                    specs.append((target.line + i, set(range(start, start + len(chars)))))
+            self._analyze_rubies_specs_async(
+                specs, _tr("粘贴字符注音分析"), show_winrt_dialog=False, paste_command=cmd,
+            )
 
     def _on_save(self) -> bool:
         """保存当前项目。
@@ -3027,7 +2852,10 @@ class EditorInterface(QWidget):
                 self._update_time_tags_display()
                 self._apply_checkpoint_position(self._timing_service.get_current_position())
                 self._update_status()
-            self._sync_focus_from_timing_service()
+            if isinstance(cmd, SentenceSnapshotCommand) and cmd.undo_selection is not None:
+                self.preview.restore_selection(cmd.undo_selection)
+            else:
+                self._sync_focus_from_timing_service()
 
     def _on_redo(self):
         if self._timing_service and self._timing_service.can_redo():
@@ -4149,7 +3977,7 @@ class EditorInterface(QWidget):
         """C 类操作入口：退出跨字符选区，只保留最后选中的字符并继续。
 
         返回保留的 (line_idx, char_idx)；若本来就不是扩展选区则返回 None。
-        ``notify=False`` 供自身会弹 InfoBar 的操作（复制/粘贴）使用，避免
+        ``notify=False`` 供自身会弹 InfoBar 的操作使用，避免
         一次操作出现两条 InfoBar。
         """
         checker = getattr(getattr(self, "preview", None), "is_extended_selection", None)
@@ -7354,7 +7182,10 @@ class EditorInterface(QWidget):
     def _ruby_navigation_target(
         self, line_idx: int, char_idx: int, direction: str
     ) -> tuple[int, int] | None:
-        """Resolve one F2 popup arrow move in lyric-character coordinates."""
+        """Resolve one F2 popup arrow move in lyric-character coordinates.
+
+        Shift+arrow uses the same target to extend the selection.
+        """
         if not self._project or not 0 <= line_idx < len(self._project.sentences):
             return None
         sentence = self._project.sentences[line_idx]
@@ -7798,6 +7629,7 @@ class EditorInterface(QWidget):
         description: str,
         mutator: Callable[[], Optional[tuple[int, int, Optional[int], str]]],
         move_cp: bool = True,
+        *, undo_selection: LyricSelection | None = None,
     ) -> bool:
         if not self._project:
             return False
@@ -7825,6 +7657,7 @@ class EditorInterface(QWidget):
                 description,
             )
             command.undo_position = undo_pos
+            command.undo_selection = undo_selection
             focus_line_idx, focus_char_idx, checkpoint_idx, change_type = result
             command.redo_position = (focus_line_idx, focus_char_idx)
             command.move_cp = move_cp
@@ -7976,6 +7809,7 @@ class EditorInterface(QWidget):
         self._execute_structural_edit(
             _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
+            undo_selection=self.preview.selection_for_undo(),
         )
 
     def _toggle_sentence_end_at_current(self):
@@ -8403,7 +8237,7 @@ class EditorInterface(QWidget):
         """方向键导航：上一行 (delta=-1) 或下一行 (delta=+1)。
 
         编辑模式：focus 域为真理来源（与 ←→/Space/Backspace/`.` 一致）。
-        起点取 focus 行（无效则 current），目标行落在第一个字符 (char_idx=0)。
+        从选区首字或光标所在字移动，保留字符列，超出目标行时停在行尾。
         使用 :py:meth:`Project.find_prev_line_with_characters` /
         :py:meth:`Project.find_next_line_with_characters` 跳过空行（无字符的行）。
         到达项目首尾时停止。
@@ -8412,7 +8246,7 @@ class EditorInterface(QWidget):
         """
         if not self._project or not self._timing_service:
             return
-        self.preview.clear_extended_selection()
+        self.preview.collapse_selection_for_navigation()
         sentences = self._project.sentences
 
         # playing = bool(self._timing_service.is_playing())
@@ -8525,17 +8359,12 @@ class EditorInterface(QWidget):
         """
         if not self._project or not self._timing_service:
             return
-        self.preview.clear_extended_selection()
+        self.preview.collapse_selection_for_navigation()
         sentences = self._project.sentences
         # focus 域作为真理来源；focus 无效则回退 current 一次
         if self.preview._focus_line_idx >= 0 and self.preview._focus_char_idx >= 0:
             line_idx = self.preview._focus_line_idx
-            char_idx = min(
-                self.preview._focus_char_idx,
-                self.preview._focus_char_range_end
-                if self.preview._focus_char_range_end >= 0
-                else self.preview._focus_char_idx,
-            )
+            char_idx = self.preview._focus_char_idx
         else:
             line_idx = self._current_line_idx
             char_idx = self.preview._current_char_idx
@@ -8835,7 +8664,10 @@ class EditorInterface(QWidget):
                 return None
             return (first_line, first_char, 0, "lyrics")
 
-        if self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=False):
+        if self._execute_structural_edit(
+            _tr("删除字符"), _mutate, move_cp=False,
+            undo_selection=self.preview.selection_for_undo(),
+        ):
             InfoBar.success(
                 title=self.tr("删除完成"),
                 content=self.tr("已删除 {n} 个字符").format(n=deleted_box[0]),
@@ -8853,7 +8685,7 @@ class EditorInterface(QWidget):
         self._execute_structural_edit(
             _tr("删除字符"),
             lambda: self._delete_char_range(line_idx, start, end),
-            move_cp=False,
+            move_cp=False, undo_selection=self.preview.selection_for_undo(),
         )
 
     def _on_delete_chars_multi_requested(
@@ -8879,7 +8711,10 @@ class EditorInterface(QWidget):
                 focus = self._delete_char_range(line_idx, s, e + 1)
             return focus
 
-        self._execute_structural_edit(_tr("删除字符"), _mutate, move_cp=move_cp)
+        self._execute_structural_edit(
+            _tr("删除字符"), _mutate, move_cp=move_cp,
+            undo_selection=self.preview.selection_for_undo(),
+        )
 
     def _on_singer_change_multi_requested(self, start_line: int, start_char: int, end_line: int, end_char: int, singer_id: str):
         if not self._project:
@@ -9666,6 +9501,11 @@ class EditorInterface(QWidget):
                 self._on_save()
                 a0.accept()
                 return
+            elif key == Qt.Key.Key_X:
+                if not a0.isAutoRepeat():
+                    self._on_cut_chars()
+                a0.accept()
+                return
             elif key == Qt.Key.Key_V:
                 self._on_paste_lyrics()
                 a0.accept()
@@ -9782,6 +9622,15 @@ class EditorInterface(QWidget):
                 self._long_press_timer.start()
             self._pending_presses[key_upper] = (action_short, action_long)
             self._held_key_names[_key_identity(a0)] = key_upper
+            a0.accept()
+            return
+
+        # 用户绑定的短按和长按优先。键名已忽略 macOS 方向键的小键盘标记。
+        if key_upper in ("SHIFT+LEFT", "SHIFT+RIGHT", "SHIFT+UP", "SHIFT+DOWN"):
+            direction = key_upper.split("+")[1].lower()
+            target = self._ruby_navigation_target(*self.preview.selection_extent(), direction)
+            if target is not None:
+                self.preview.extend_selection_to(*target)
             a0.accept()
             return
 
@@ -11324,6 +11173,7 @@ class EditorInterface(QWidget):
         show_winrt_dialog: bool = True,
         update_checkpoints: bool = True,
         only_noruby: bool = False,
+        paste_command: Optional[SentenceSnapshotCommand] = None,
     ) -> None:
         """对多个指定行/范围批量执行注音分析（后台 QThread，不阻塞 UI）。
 
@@ -11423,10 +11273,14 @@ class EditorInterface(QWidget):
             annotate_katakana_with_english=annotate_katakana_with_english,
         )
 
-        before_sentences = deepcopy(self._project.sentences)
         undo_pos = (self._current_line_idx, self.preview._current_char_idx)
-        focus_line_idx = specs[0][0]
-        focus_char_idx = self.preview._current_char_idx
+        if paste_command is not None:
+            # 粘贴已入栈，分析结果补到同一份快照。跨行时光标仍停在末字。
+            focus_line_idx, focus_char_idx = undo_pos
+        else:
+            before_sentences = deepcopy(self._project.sentences)
+            focus_line_idx = specs[0][0]
+            focus_char_idx = self.preview._current_char_idx
 
         project_copy = deepcopy(self._project)
         self._ruby_subset_analyzing = True
@@ -11482,7 +11336,18 @@ class EditorInterface(QWidget):
             command_manager = (
                 self._timing_service.command_manager if self._timing_service else None
             )
-            if command_manager is not None:
+            if paste_command is not None:
+                if (command_manager is not None
+                        and command_manager.get_last_redone_command() is not paste_command):
+                    _cleanup()
+                    return
+                # 选段内部由注音分析分词，只有末字与后文的连接由粘贴位置决定。
+                line, last = paste_command.redo_position or undo_pos
+                after_sentences[line].characters[last].linked_to_next = (
+                    self._project.sentences[line].characters[last].linked_to_next
+                )
+                paste_command.replace_result(after_sentences)
+            elif command_manager is not None:
                 command = SentenceSnapshotCommand(
                     self._project, before_sentences, after_sentences, label
                 )

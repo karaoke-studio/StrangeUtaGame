@@ -37,6 +37,7 @@ from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
 from PyQt6.QtWidgets import QScrollBar, QToolTip, QWidget
 from qfluentwidgets import Action, RoundMenu
 
+from strange_uta_game.backend.application.commands.sentence_snapshot import LyricSelection
 from strange_uta_game.backend.domain import Character, Project, Ruby, Singer
 from strange_uta_game.backend.domain.graphemes import (
     chars_to_offsets,
@@ -689,6 +690,10 @@ class KaraokePreview(QWidget):
     singer_change_requested = pyqtSignal(
         int, int, int, str
     )  # line_idx, start_char, end_char, singer_id
+    cut_requested = pyqtSignal()
+    copy_requested = pyqtSignal()
+    paste_requested = pyqtSignal()
+    paste_before_requested = pyqtSignal(int, int)
     delete_chars_requested = pyqtSignal(int, int, int)
     delete_chars_multi_requested = pyqtSignal(int, int, int, int)  # start_line, start_char, end_line, end_char
     singer_change_multi_requested = pyqtSignal(int, int, int, int, str)  # start_line, start_char, end_line, end_char, singer_id
@@ -757,6 +762,7 @@ class KaraokePreview(QWidget):
         # set_project 的初始光标和纯键盘导航不算“已选中”。
         self._focus_explicit: bool = False
         self._focus_dragging: bool = False
+        self._shift_dragging: bool = False
 
         # 跨字符选区（Ctrl+左键）。None = 使用上面的单段焦点选区（原始行为，
         # 单行/跨行划选都走这条路径）；非 None = 由若干不相邻字符组成的集合，
@@ -1393,6 +1399,90 @@ class KaraokePreview(QWidget):
         self.update()
         self.selection_changed.emit()
         return total_chars
+
+    def collapse_selection_for_navigation(self) -> None:
+        """普通方向键从选区首字移动。Ctrl 多选仍沿用最近一次的焦点。"""
+        if self.clear_extended_selection() or not self._focus_explicit:
+            return
+        selection = self.get_normalized_selection()
+        if selection is not None and selection[:2] != selection[2:]:
+            self.set_focus_position(*selection[:2])
+
+    def selection_extent(self) -> tuple[int, int]:
+        """Shift 移动的是选区终点。多处点选后从最后选中的字重新起选。"""
+        if self._ext_selection_chars:
+            return self._last_selected_char or max(self._ext_selection_chars)
+        if self._focus_line_range_end < 0:
+            return self._current_line_idx, self._current_char_idx
+        return self._focus_line_range_end, self._focus_char_range_end
+
+    def extend_selection_to(self, line_idx: int, char_idx: int, *, dragging: bool = False) -> None:
+        """保留最初按下的字，允许终点越过起点后反向选择。"""
+        self._click_timer.stop()
+        self._click_snapshot = None
+        if self.is_extended_selection():
+            self.collapse_extended_selection_to_last()
+        anchor = self._focus_line_idx, self._focus_char_idx
+        if anchor[0] < 0:
+            anchor = self._current_line_idx, self._current_char_idx
+        target = line_idx, char_idx
+        self._set_legacy_selection_range(*anchor, *target)
+        if dragging:
+            self._stop_scroll()
+            self._focus_dragging = True
+        else:
+            self._sync_selection_start(*min(anchor, target))
+            self._reveal_selection_end(line_idx, char_idx)
+        self.update()
+
+    def _reveal_selection_end(self, line_idx: int, char_idx: int) -> None:
+        """键盘扩选时，按滚动动画的目标位置判断终点是否可见。"""
+        pitch = self._row_pitch()
+        y = self._row_origin() + self._editing_offset() + (line_idx - self._scroll_target_line) * pitch
+        half = min(pitch, self._editing_height()) / 2
+        bottom = self.height() - (self._HORIZONTAL_SCROLLBAR_HEIGHT if self._horizontal_scrollbar.isVisible() else 0)
+        if y - half < self._overlay_bottom or y + half > bottom:
+            self._scroll_to_line(line_idx, animate=True)
+
+        if self._horizontal_layout_dirty or self._viewport_calc_center != self._scroll_target_line:
+            self._update_horizontal_scrollbar_range()
+        bar = self._horizontal_scrollbar
+        if not bar.isVisible():
+            return
+        left, right = self._text_area_bounds()
+        current = line_idx == self._effective_current_line()
+        layout = self._get_sentence_render_data(
+            line_idx, self._project.sentences[line_idx],
+            self._fm_current if current else self._fm_context, "cur" if current else "ctx",
+        )
+        x = self._line_start_x(layout["total_text_width"], left, right) + self._horizontal_shift()
+        widths = layout["char_widths"]
+        # 停顿点另占宽度，按预览布局计入前面各字的实际宽度。
+        x += sum(widths[:char_idx])
+        x += sum(w for i, w in layout["end_sentence_w"].items() if i < char_idx)
+        if x < left:
+            bar.setValue(bar.value() + math.floor(x - left))
+        elif x + widths[char_idx] > right:
+            bar.setValue(bar.value() + math.ceil(x + widths[char_idx] - right))
+
+    def selection_for_undo(self) -> LyricSelection | None:
+        """单字沿用光标位置，只有多字选区需要单独保存。"""
+        if self.get_selected_char_count() < 2:
+            return None
+        return LyricSelection(
+            anchor=(self._focus_line_idx, self._focus_char_idx),
+            extent=(self._focus_line_range_end, self._focus_char_range_end),
+            extended_chars=frozenset(self._ext_selection_chars or ()),
+            last_selected=self._last_selected_char,
+        )
+
+    def restore_selection(self, selection: LyricSelection) -> None:
+        self._reset_ctrl_selection_gesture()
+        self._set_legacy_selection_range(*selection.anchor, *selection.extent)
+        self._ext_selection_chars = set(selection.extended_chars) or None
+        self._last_selected_char = selection.last_selected
+        self.update()
+        self.selection_changed.emit()
 
     def get_selected_char_ranges(self) -> list[tuple[int, int, int]]:
         """当前选区的逐行闭区间 ``[(line_idx, start_char, end_char), ...]``。
@@ -2968,17 +3058,29 @@ class KaraokePreview(QWidget):
                 self._suppress_left_release = True
             return
 
-        # 普通左键按下：离开跨字符多选，恢复原始单段划选行为。
-        # 同时取消可能残留的 Ctrl 手势（例如上一下左键释放被弹出菜单抢走）。
+        # 取消可能残留的 Ctrl 手势（例如上一下左键释放被弹出菜单抢走）。
         self._suppress_left_release = False
         if self._ctrl_sel_active:
             self._reset_ctrl_selection_gesture()
             self._drag_scroll_timer.stop()
             self._drag_scroll_direction = 0
+        self._shift_dragging = bool(a0.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        if self._shift_dragging:
+            hit = self._char_at_position(click_x, click_y)
+            if hit is None:
+                self._suppress_left_release = True
+                return
+            self._pending_click = None
+            self._press_pos = None
+            self.extend_selection_to(*hit, dragging=True)
+            return
+
         if self._ext_selection_chars is not None:
             self.clear_extended_selection()
 
-        # 记录按下位置，用于像素级防抖判断
+        # 新一次按下后，上一击的定时器不能再把画面带回拖选起点。
+        self._click_timer.stop()
+        self._click_snapshot = None
         self._press_pos = (click_x, click_y)
 
         # 检查是否点击在 checkpoint 标记上
@@ -3151,6 +3253,15 @@ class KaraokePreview(QWidget):
         if new_center != self._scroll_center_line:
             self._scroll_to_line(new_center)
 
+    def _sync_selection_start(self, line_idx: int, char_idx: int) -> None:
+        """从歌词顺序的第一个字开始打轴，保留选区方向和当前画面。"""
+        self._suppress_click_recenter = True
+        try:
+            self.char_selected.emit(line_idx, char_idx)
+            self.line_clicked.emit(line_idx)
+        finally:
+            self._suppress_click_recenter = False
+
     def mouseReleaseEvent(self, a0: Optional[QMouseEvent]):
         """鼠标释放 → 结束划词，或触发单击"""
         if not a0 or a0.button() != Qt.MouseButton.LeftButton:
@@ -3168,6 +3279,9 @@ class KaraokePreview(QWidget):
             self._press_pos = None
             return
 
+        selection = self.get_normalized_selection() if self._focus_dragging else None
+        shift_dragging = self._shift_dragging
+        self._shift_dragging = False
         self._focus_dragging = False
         self._drag_scroll_timer.stop()
         self._drag_scroll_direction = 0
@@ -3179,7 +3293,15 @@ class KaraokePreview(QWidget):
             self._press_pos = None
             return
 
-        # 如果已有快照（双击的第二次松开），跳过单击
+        # 拖选跨过了字符边界。只在同一个字里移动仍按单击处理。
+        if selection is not None and (shift_dragging or selection[:2] != selection[2:]):
+            self._pending_click = None
+            self._press_pos = None
+            self._stop_scroll()
+            if not self._disable_click_jump:
+                self._sync_selection_start(*selection[:2])
+            return
+
         if self._click_snapshot is not None:
             self._pending_click = None
             self._press_pos = None
@@ -3337,6 +3459,22 @@ class KaraokePreview(QWidget):
         ext_scope = extended and in_selection
 
         menu = RoundMenu(parent=self)
+
+        cut_action = Action(self.tr("剪切"), menu)
+        cut_action.triggered.connect(self.cut_requested)
+        menu.addAction(cut_action)
+        copy_action = Action(self.tr("复制"), menu)
+        copy_action.triggered.connect(self.copy_requested)
+        menu.addAction(copy_action)
+        paste_action = Action(self.tr("粘贴"), menu)
+        paste_action.triggered.connect(self.paste_requested)
+        menu.addAction(paste_action)
+        paste_before_action = Action(self.tr("在此前粘贴"), menu)
+        paste_before_action.triggered.connect(
+            lambda checked=False: self.paste_before_requested.emit(target_line_idx, target_char_idx)
+        )
+        menu.addAction(paste_before_action)
+        menu.addSeparator()
 
         if ext_scope:
             delete_action = Action(self.tr("删除字符"), menu)
@@ -4240,6 +4378,14 @@ class KaraokePreview(QWidget):
 
         # Ctrl+左键属于跨字符多选手势，不参与双击跳转
         if a0.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            return
+
+        if (
+            a0.button() == Qt.MouseButton.LeftButton
+            and a0.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
+            # Qt 用双击事件代替第二次按下，Shift 仍然只改变选区终点。
+            self.mousePressEvent(a0)
             return
 
         # 双击时停止单击定时器

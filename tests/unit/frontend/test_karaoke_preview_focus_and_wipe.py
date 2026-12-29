@@ -174,9 +174,8 @@ class TestContextMenuTarget:
         monkeypatch.setattr(preview_module, "RoundMenu", factory)
 
         preview._show_context_menu(QPoint(100, 100), 5, 5)
-        # 第一个创建的菜单即主菜单，actions[0] = 「删除字符」
         main_menu = factory.menus[0]
-        main_menu.actions[0].trigger()
+        next(a for a in main_menu.actions if a.text() == "删除字符").trigger()
 
         assert emitted == [(1, 2, 3)]  # 命中字符及其后一个
         preview.close()
