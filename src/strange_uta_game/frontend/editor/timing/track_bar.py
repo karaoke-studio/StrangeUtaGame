@@ -86,7 +86,7 @@ class _SingerLabelsButton(QAbstractButton):
     def __init__(self, parent):
         super().__init__(parent)
         self.setCheckable(True)
-        self.setFixedHeight(24)
+        self.setFixedHeight(32)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -105,7 +105,7 @@ class _SingerLabelsButton(QAbstractButton):
         super().changeEvent(event)
 
     def sizeHint(self):
-        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 20, 24)
+        return QSize(self.fontMetrics().horizontalAdvance(self.text()) + 20, self.height())
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -127,7 +127,7 @@ class _SingerLabelsButton(QAbstractButton):
             foreground = theme.text_disabled
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(color)
-        painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+        painter.drawRoundedRect(QRectF(self.rect()), 8, 8)
         painter.setPen(foreground)
         painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
         painter.end()
@@ -165,7 +165,8 @@ class TrackBar(QFrame):
         self.add.setAccessibleName(self.tr("添加歌词轴"))
         self.add.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.add.clicked.connect(self._new_menu)
-        self.singer_labels_button = _SingerLabelsButton(self)
+        self.singer_labels_button = _SingerLabelsButton(editor.preview)
+        self.singer_labels_button.hide()
         self.singer_labels_button.clicked.connect(self._toggle_singer_labels)
         self.delete_button = TransparentToolButton(FIF.DELETE, self)
         self.delete_button.setFixedSize(26, 26)
@@ -182,7 +183,6 @@ class TrackBar(QFrame):
         layout = QHBoxLayout(self)
         layout.setContentsMargins(4, 2, 3, 2)
         layout.setSpacing(1)
-        layout.addWidget(self.singer_labels_button)
         layout.addWidget(self.tabs, 1)
         layout.addWidget(self.add)
         layout.addWidget(self.delete_button)
@@ -194,15 +194,19 @@ class TrackBar(QFrame):
 
     def _place(self):
         width = self.editor.preview.width()
-        limit = max(80, min(460, width - 36, max(260, round(width * 0.55))))
-        wanted = (
-            self.tabs.sizeHint().width()
-            + self.singer_labels_button.sizeHint().width()
-            + 37
-            + (0 if self.delete_button.isHidden() else 27)
-        )
-        self.setGeometry(8, 7, min(limit, max(100, wanted)), 32)
+        button = self.singer_labels_button
+        button.resize(button.sizeHint())
+        button.move(8, 7)
+        x = button.geometry().right() + 7
+        y = button.y()
+        # 窄窗口给轴标签和增删按钮留出空间。
+        if width - x - 28 < 164:
+            x, y = 8, button.geometry().bottom() + 7
+        limit = max(80, min(390, width - x - 28, max(164, round(width * 0.55))))
+        wanted = self.tabs.sizeHint().width() + 36 + (0 if self.delete_button.isHidden() else 27)
+        self.setGeometry(x, y, min(limit, max(100, wanted)), 32)
         self.editor.preview._overlay_bottom = self.geometry().bottom() + 5
+        button.raise_()
         self.raise_()
 
     def _theme(self):
@@ -244,6 +248,7 @@ class TrackBar(QFrame):
     def refresh(self):
         p = self.project
         self.setVisible(p is not None)
+        self.singer_labels_button.setVisible(p is not None)
         if not p:
             self._shown_project = self._shown_id = self._solo = None
             self._cancel_name()
@@ -352,9 +357,6 @@ class TrackBar(QFrame):
         )
 
     def _toggle_singer_labels(self, checked=False):
-        if self._busy():
-            self.refresh()
-            return
         p = self.project
         if p is None:
             return

@@ -201,7 +201,9 @@ def test_singer_labels_button_is_per_track_and_leaves_default_untouched(
     assert settings.get("ui.show_singer_labels") is True
     assert button.isVisible() and button.isChecked()
     assert button.text() == "演唱者显示"
-    assert button.geometry().right() < bar.tabs.geometry().left()
+    assert button.parentWidget() is view
+    assert button.geometry().right() < bar.x()
+    assert button.y() == bar.y() and button.height() == bar.height()
     assert a.show_singer_labels is None and b.show_singer_labels is None
 
     button.setAttribute(Qt.WidgetAttribute.WA_UnderMouse, False)
@@ -274,6 +276,32 @@ def test_singer_labels_button_is_per_track_and_leaves_default_untouched(
     assert new_track.show_singer_labels is True and button.isChecked()
     assert view._singer_label_hits
     assert settings.get("ui.show_singer_labels") is False
+
+
+def test_singer_toggle_preserves_pending_lyrics(editor, project):
+    bar, entry = editor.track_bar, editor.track_input
+    bar.create("times")
+    QTest.keyClick(bar.edit, Qt.Key.Key_Escape)
+    assert entry.begin()
+    entry.setText("未完成")
+    entry.setCursorPosition(1)
+    QTest.mouseClick(bar.singer_labels_button, Qt.MouseButton.LeftButton)
+    assert entry.text() == "未完成" and entry.cursorPosition() == 1
+    assert not project.active_track.sentences[0].characters
+    assert project.active_track.show_singer_labels is False
+
+
+def test_singer_toggle_wraps_clear_of_track_controls(editor):
+    bar, view = editor.track_bar, editor.preview
+    button = bar.singer_labels_button
+    view.setFixedWidth(240)
+    QApplication.processEvents()
+    assert button.geometry().bottom() < bar.y()
+    assert view.rect().contains(bar.geometry())
+    assert view._overlay_bottom > bar.geometry().bottom()
+    view.setFixedWidth(800)
+    QApplication.processEvents()
+    assert button.y() == bar.y() and button.geometry().right() < bar.x()
 
 
 def test_singer_labels_button_follows_language_switch(editor, qapp):
