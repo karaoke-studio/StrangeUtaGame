@@ -105,6 +105,46 @@ class TestQtCrossValidation:
 
 
 class TestRenderDataGeometry:
+    @pytest.mark.parametrize("mark", ["ˈ", "ˌ"])
+    def test_ruby_stress_precedes_letter_in_yahei_light(self, qapp, mark):
+        """#85：连词与单字的重音符必须在首字母之前占位。"""
+        from PyQt6.QtGui import QFontDatabase, QTextLayout
+
+        from strange_uta_game.backend.infrastructure.parsers.annotated_text import (
+            parse_timed_line,
+            sentence_to_timed_line,
+        )
+
+        family = "Microsoft YaHei Light"
+        if family not in QFontDatabase.families():
+            pytest.skip("Microsoft YaHei Light required")
+
+        text = f"{{ver||[00:12.27]{mark}v,e,r}} {{u||[00:21.02]{mark}u}}"
+        chars, _ = parse_timed_line(text)
+        preview = preview_module.KaraokePreview()
+        preview.set_font_sizes(18, ruby_size=24, ruby_font=family)
+        entry = _render_data(preview, Sentence(singer_id="s", characters=chars))
+
+        for syllable in ("ver", "u"):
+            assert preview._ruby_advance(mark + syllable) > preview._ruby_advance(syllable)
+            layout = QTextLayout(mark + syllable, preview._font_ruby)
+            layout.beginLayout()
+            line = layout.createLine()
+            layout.endLayout()
+            stress = line.glyphRuns(0, 1)[0]
+            letter = line.glyphRuns(1, 1)[0]
+            assert 0 not in stress.glyphIndexes()
+            assert stress.positions()[0].x() < letter.positions()[0].x()
+            assert letter.rawFont().familyName() == family
+
+        assert entry["group_ruby_timed_spans"][0] == [
+            (0, preview._ruby_advance(mark + "v"))
+        ]
+        assert entry["char_ruby_timed_spans"][4] == [
+            (0, preview._ruby_advance(mark + "u"))
+        ]
+        assert sentence_to_timed_line(chars)[0] == text
+
     def test_no_sentinel_ink_for_lone_marks(self, qapp, monkeypatch):
         """连词框墨水并集不再被哨兵值（100000）毒化。"""
         monkeypatch.setattr(preview_module, "theme", _DummyTheme())

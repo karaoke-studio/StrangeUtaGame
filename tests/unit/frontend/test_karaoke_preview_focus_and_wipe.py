@@ -316,7 +316,8 @@ def test_preview_bold_keeps_primary_and_default_fallback(qapp):
         expected = ["Arial", DEFAULT_FONT_FAMILY]
         assert preview._font_current.families() == expected
         assert preview._font_context.families() == expected
-        assert preview._font_ruby.families() == expected
+        # 注音重音符的缺字回退只能追加在主字体和默认字体之后。
+        assert preview._font_ruby.families() in (expected, [*expected, "Segoe UI"])
         assert preview._font_current.weight() == QFont.Weight.Bold
         assert preview._font_context.weight() == QFont.Weight.Normal
         preview.set_font_sizes(18, main_font=DEFAULT_FONT_FAMILY)

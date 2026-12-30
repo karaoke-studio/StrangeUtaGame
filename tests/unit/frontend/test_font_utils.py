@@ -73,6 +73,36 @@ def windows_ui_fonts(qapp, monkeypatch):
     set_ui_language(localization.effective_code)
 
 
+@pytest.mark.parametrize(
+    ("zero_advance", "fallback_works"),
+    [("ˈ", True), ("ˌ", True), (None, True), ("ˈ", False)],
+)
+def test_ruby_fallback_only_for_zero_advance_stress(
+    qapp, monkeypatch, zero_advance, fallback_works
+):
+    # offscreen 的系统回退与 Windows 不同，模拟只有一个重音符缺少步进。
+    def metrics(font):
+        fixed = fallback_works and "Segoe UI" in font.families()
+
+        def advance(mark):
+            return 0.0 if mark == zero_advance and not fixed else 0.25
+
+        return SimpleNamespace(horizontalAdvance=advance)
+
+    monkeypatch.setattr(font_utils, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(font_cache, "has_installed_family", lambda name: name == "Segoe UI")
+    monkeypatch.setattr(font_utils, "QFontMetricsF", metrics)
+    families = ["Microsoft YaHei Light", "Microsoft YaHei"]
+    font = QFont()
+    font.setFamilies(families)
+    result = font_utils.with_ruby_stress_fallback(font)
+    if zero_advance and fallback_works:
+        assert result.families() == [*families, "Segoe UI"]
+    else:
+        assert result is font
+    assert font.families() == families
+
+
 def test_macos_system_font_precedes_cjk_fallbacks(qapp, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(font_utils, "sys", SimpleNamespace(platform="darwin"))

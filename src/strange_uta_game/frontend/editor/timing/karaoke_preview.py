@@ -32,8 +32,6 @@ from PyQt6.QtGui import (
     QWheelEvent,
     QWindow,
 )
-
-from strange_uta_game.frontend.font_utils import DEFAULT_FONT_FAMILY, ui_font
 from PyQt6.QtWidgets import QScrollBar, QToolTip, QWidget
 from qfluentwidgets import Action, RoundMenu
 
@@ -50,6 +48,11 @@ from strange_uta_game.frontend.editor.timing.singer_label import (
     singer_label_padding,
 )
 from strange_uta_game.frontend.editor.trackpad import ScrollGesture, is_trackpad_scroll
+from strange_uta_game.frontend.font_utils import (
+    DEFAULT_FONT_FAMILY,
+    ui_font,
+    with_ruby_stress_fallback,
+)
 from strange_uta_game.frontend.key_names import format_key_for_display
 from strange_uta_game.frontend.perf_log import (
     log_elapsed,
@@ -819,7 +822,7 @@ class KaraokePreview(QWidget):
         # 缓存字体和 QFontMetrics，避免每帧重建
         self._font_current = ui_font(22, QFont.Weight.Bold)
         self._font_context = ui_font(18)
-        self._font_ruby = ui_font(10)
+        self._font_ruby = with_ruby_stress_fallback(ui_font(10))
         self._font_checkpoint = self._build_checkpoint_font(8)
         self._font_line_number = ui_font(10)
         self._fm_current = QFontMetrics(self._font_current)
@@ -2444,7 +2447,7 @@ class KaraokePreview(QWidget):
         fonts = (
             lyrics_font(main_font, current_size, QFont.Weight.Bold),
             lyrics_font(main_font, context_size),
-            lyrics_font(ruby_font, ruby_size),
+            with_ruby_stress_fallback(lyrics_font(ruby_font, ruby_size)),
             self._build_checkpoint_font(cp_size),
         )
         if (

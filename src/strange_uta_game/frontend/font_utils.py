@@ -15,7 +15,13 @@ from __future__ import annotations
 import sys
 
 from PyQt6.QtCore import QChar
-from PyQt6.QtGui import QFont, QFontDatabase, QFontMetrics, QGuiApplication
+from PyQt6.QtGui import (
+    QFont,
+    QFontDatabase,
+    QFontMetrics,
+    QFontMetricsF,
+    QGuiApplication,
+)
 
 from strange_uta_game.frontend import font_cache
 
@@ -276,6 +282,28 @@ def lyrics_font(family: str, point_size: int, weight: QFont.Weight = QFont.Weigh
     font.setPointSize(point_size)
     font.setWeight(weight)
     return pin_lyric_font_style(font)
+
+
+def with_ruby_stress_fallback(font: QFont) -> QFont:
+    """保留注音字体，避免 Windows 将缺失的 IPA 重音符回退到零步进字形。"""
+    fallback = "Segoe UI"
+    if sys.platform != "win32" or not font_cache.has_installed_family(fallback):
+        return font
+    families = font.families()
+    if fallback in families:
+        return font
+
+    def has_stress_spacing(candidate: QFont) -> bool:
+        # 微软雅黑 Light 缺字时 Qt 可能选中 Tahoma。它有字形，但排版后
+        # ˈ 和 ˌ 的步进均为 0，与后面的字母重叠。用浮点度量避免小字号取整。
+        metrics = QFontMetricsF(candidate)
+        return all(metrics.horizontalAdvance(mark) > 0 for mark in "ˈˌ")
+
+    if has_stress_spacing(font):
+        return font
+    candidate = QFont(font)
+    candidate.setFamilies([*families, fallback])
+    return candidate if has_stress_spacing(candidate) else font
 
 
 def pin_lyric_font_style(font: QFont) -> QFont:
