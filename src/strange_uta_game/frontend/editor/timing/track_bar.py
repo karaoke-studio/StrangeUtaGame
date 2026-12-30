@@ -51,10 +51,14 @@ from . import task_runner
 from .track_dialogs import CopyLineTimesDialog, ImportTracksDialog
 
 
+_OVERLAY_HEIGHT = 32
+_CONTROL_HEIGHT = _OVERLAY_HEIGHT - 4  # 外框和内边距各 1px
+
+
 class _Eye(QAbstractButton):
     def __init__(self, parent):
         super().__init__(parent)
-        self.setFixedSize(18, 21)
+        self.setFixedSize(30, 24)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setCheckable(True)
@@ -62,10 +66,11 @@ class _Eye(QAbstractButton):
 
     def paintEvent(self, event):
         painter = QPainter(self)
+        painter.translate(12, 2)
         painter.scale(0.8, 0.85)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         color = (
-            theme.accent_warning
+            themeColor()
             if self.underMouse()
             else (theme.text_primary if self.isChecked() else theme.text_secondary)
         )
@@ -86,7 +91,7 @@ class _SingerLabelsButton(QAbstractButton):
     def __init__(self, parent):
         super().__init__(parent)
         self.setCheckable(True)
-        self.setFixedHeight(32)
+        self.setFixedHeight(_OVERLAY_HEIGHT)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
@@ -145,7 +150,7 @@ class TrackBar(QFrame):
         self._import_task = None
         self.tabs = QTabBar(self)
         # 浮层可能先以空标签栏参与一次布局，部分 Qt 样式会缓存高度 0。
-        self.tabs.setFixedHeight(26)
+        self.tabs.setFixedHeight(_CONTROL_HEIGHT)
         self.tabs.setMovable(True)
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
@@ -159,7 +164,7 @@ class TrackBar(QFrame):
         self.tabs.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tabs.customContextMenuRequested.connect(self._context)
         self.add = TransparentToolButton(FIF.ADD, self)
-        self.add.setFixedSize(26, 26)
+        self.add.setFixedSize(_CONTROL_HEIGHT, _CONTROL_HEIGHT)
         self.add.setIconSize(QSize(13, 13))
         self.add.setToolTip(self.tr("添加歌词轴"))
         self.add.setAccessibleName(self.tr("添加歌词轴"))
@@ -169,26 +174,27 @@ class TrackBar(QFrame):
         self.singer_labels_button.hide()
         self.singer_labels_button.clicked.connect(self._toggle_singer_labels)
         self.delete_button = TransparentToolButton(FIF.DELETE, self)
-        self.delete_button.setFixedSize(26, 26)
+        self.delete_button.setFixedSize(_CONTROL_HEIGHT, _CONTROL_HEIGHT)
         self.delete_button.setIconSize(QSize(14, 14))
         self.delete_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.delete_button.setAccessibleName(self.tr("删除当前轴"))
         self.delete_button.clicked.connect(self._delete_current)
         self.delete_button.hide()
         self.edit = QLineEdit(self.tabs)
-        self.edit.setFixedHeight(25)
+        self.edit.setFixedHeight(_CONTROL_HEIGHT)
         self.edit.hide()
         self.edit.installEventFilter(self)
         self.edit.editingFinished.connect(self._finish_name)
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(4, 2, 3, 2)
+        layout.setContentsMargins(1, 1, 1, 1)
         layout.setSpacing(1)
         layout.addWidget(self.tabs, 1)
         layout.addWidget(self.add)
         layout.addWidget(self.delete_button)
-        self.setFixedHeight(32)
+        self.setFixedHeight(_OVERLAY_HEIGHT)
         self._theme()
         theme.changed.connect(self._theme)
+        qconfig.themeColorChanged.connect(self._theme)
         editor.preview.installEventFilter(self)
         self.hide()
 
@@ -203,19 +209,23 @@ class TrackBar(QFrame):
         if width - x - 28 < 164:
             x, y = 8, button.geometry().bottom() + 7
         limit = max(80, min(390, width - x - 28, max(164, round(width * 0.55))))
-        wanted = self.tabs.sizeHint().width() + 36 + (0 if self.delete_button.isHidden() else 27)
-        self.setGeometry(x, y, min(limit, max(100, wanted)), 32)
+        actions = 1 if self.delete_button.isHidden() else 2
+        wanted = (
+            self.tabs.sizeHint().width() + 4
+            + actions * (_CONTROL_HEIGHT + self.layout().spacing())
+        )
+        self.setGeometry(x, y, min(limit, wanted), _OVERLAY_HEIGHT)
         self.editor.preview._overlay_bottom = self.geometry().bottom() + 5
         button.raise_()
         self.raise_()
 
     def _theme(self):
         bg = theme.karaoke_bg
-        accent = theme.accent_warning
+        accent = QColor(themeColor())
         self.edit.setStyleSheet(f"""
             QLineEdit {{
                 background: {bg.name()}; color: {theme.text_primary.name()};
-                border: 1px solid {theme.accent_warning.name()}; border-radius: 5px;
+                border: 1px solid {accent.name()}; border-radius: 5px;
                 padding: 0 5px;
             }}
         """)
@@ -227,7 +237,8 @@ class TrackBar(QFrame):
         """)
         self.tabs.setStyleSheet(f"""
             QTabBar::tab {{
-                padding: 1px 8px 1px 4px; min-height: 21px; min-width: 45px; max-width: 135px;
+                padding: 0 12px 0 0; height: {_CONTROL_HEIGHT - 2}px;
+                min-width: 68px; max-width: 135px;
                 border-bottom: 2px solid transparent; color: {theme.text_primary.name()};
             }}
             QTabBar::tab:hover {{ background: {theme.bg_hover.name()}; border-radius: 5px; }}
