@@ -343,6 +343,7 @@ class AppSettings:
             "target_name": "",
         },
         "auto_check": {
+            "ignored_checkpoint_types": [],
             "hiragana": True,
             "katakana": True,
             "kanji": True,

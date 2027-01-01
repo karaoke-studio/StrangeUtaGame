@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import QGridLayout, QWidget
 from qfluentwidgets import (
     CheckBox,
     ExpandSettingCard,
     FluentIcon as FIF,
+    SettingCard,
     SettingCardGroup,
 )
+
+from strange_uta_game.frontend.ui_motion import ActionButton
 
 from ..cards import (
     ComboSettingCard,
@@ -17,6 +20,7 @@ from ..cards import (
     MultiCheckSettingCard,
     SwitchSettingCard,
 )
+from ..checkpoint_ignore_dialog import CheckpointIgnoreDialog
 from .base import SubSettingInterface
 
 
@@ -114,6 +118,18 @@ class AutoCheckSubInterface(SubSettingInterface):
                 ], parent=g),
             title_source="额外check规则",
             content_source="选择启用哪些自动节奏点规则")
+        self.card_ignored_types = self._tr_register(
+            SettingCard(FIF.FILTER, tr("更新节奏点时忽略的字符类型"),
+                tr("重算节奏点时跳过勾选的类型，保留已有时间戳"), g),
+            title_source="更新节奏点时忽略的字符类型",
+            content_source="重算节奏点时跳过勾选的类型，保留已有时间戳")
+        self.btn_ignored_types = ActionButton(tr("编辑"), self.card_ignored_types)
+        self.btn_ignored_types.setMinimumWidth(120)
+        self._tr_register_text(self.btn_ignored_types, "setText", "编辑")
+        self.card_ignored_types.hBoxLayout.addWidget(
+            self.btn_ignored_types, 0, Qt.AlignmentFlag.AlignRight
+        )
+        self.card_ignored_types.hBoxLayout.addSpacing(16)
         languages = ["自动识别", "英语", "法语", "西班牙语", "意大利语", "德语", "葡萄牙语"]
         self.card_language = self._tr_register(
             ComboSettingCard(FIF.LANGUAGE, tr("拉丁字母歌词语言"),
@@ -192,7 +208,8 @@ class AutoCheckSubInterface(SubSettingInterface):
                 ], parent=g),
             title_source="自动删除注音",
             content_source="自动注音完成后，自动删除指定类型的注音")
-        for c in [self.card_checkpoint_chars, self.card_check_rules, self.card_language,
+        for c in [self.card_checkpoint_chars, self.card_ignored_types,
+                  self.card_check_rules, self.card_language,
                   self.card_auto_on_load, self.card_chinese_lyrics_detection,
                   self.card_chinese_pinyin_annotation,
                   self.card_korean_lyrics_detection,
@@ -205,6 +222,9 @@ class AutoCheckSubInterface(SubSettingInterface):
     def connect_signals(self):
         self.card_checkpoint_chars.selection_changed.connect(self._notify_changed)
         self.card_check_rules.selection_changed.connect(self._notify_changed)
+        self.btn_ignored_types.clicked.connect(
+            lambda: CheckpointIgnoreDialog.edit_settings(self, self._settings)
+        )
         self.card_language.index_changed.connect(self._notify_changed)
         self.card_auto_on_load.checked_changed.connect(self._notify_changed)
         self.card_chinese_lyrics_detection.checked_changed.connect(self._notify_changed)
@@ -310,6 +330,7 @@ class AutoCheckSubInterface(SubSettingInterface):
         self._notify_changed()
 
     def load_settings(self, s):
+        self._settings = s
         self._loading_values = True
         try:
             self.card_checkpoint_chars.setValues({

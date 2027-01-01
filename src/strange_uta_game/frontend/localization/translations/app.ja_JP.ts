@@ -1598,6 +1598,11 @@
         <translation>数字</translation>
     </message>
     <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="122" />
+        <source>更新节奏点时忽略的字符类型</source>
+        <translation>リズム点の更新時に除外する文字の種類</translation>
+    </message>
+    <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="138" />
         <source>检测到中文歌词时，自动为汉字标注带声调拼音注音</source>
         <translation>中国語の歌詞を検出すると、漢字に声調付きピンインのルビを自動で振ります</translation>
@@ -1638,6 +1643,11 @@
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="107" />
         <source>空行check</source>
         <translation>空行にリズム点を設定</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="126" />
+        <source>编辑</source>
+        <translation>編集</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="151" />
@@ -1699,6 +1709,11 @@
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="87" />
         <source>选择哪些字符类型自动生成节奏点</source>
         <translation>自動でリズム点を生成する文字タイプを選択</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="123" />
+        <source>重算节奏点时跳过勾选的类型，保留已有时间戳</source>
+        <translation>選択した種類を除外し、既存のタイムタグを維持します</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/sub_interfaces/auto_check.py" line="190" />
@@ -5403,6 +5418,94 @@ Windows Update から数十 MB をダウンロードします。インターネ�
         <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1484" />
         <source>预览: {items}</source>
         <translation>プレビュー: {items}</translation>
+    </message>
+</context>
+<context>
+    <name>CheckpointIgnoreDialog</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="34" />
+        <source>促音（っ/ッ）</source>
+        <translation>促音（っ/ッ）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="57" />
+        <source>保存</source>
+        <translation>保存</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="59" />
+        <source>全不选</source>
+        <translation>全選択解除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="39" />
+        <source>其他字符</source>
+        <translation>その他の文字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="22" />
+        <source>勾选的类型不新增节奏点，保留已有时间戳和停顿规则。</source>
+        <translation>選択した種類にはリズム点を追加しません。既存のタイムタグと区切りの設定は維持されます。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="32" />
+        <source>字母（A、é 等）</source>
+        <translation>アルファベット（A、é など）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="36" />
+        <source>小写假名（ぁゃ等）</source>
+        <translation>小書き仮名（ぁゃ等）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="28" />
+        <source>平假名（含っ）</source>
+        <translation>ひらがな（っを含む）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="20" />
+        <source>忽略的字符类型</source>
+        <translation>除外する文字の種類</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="33" />
+        <source>数字</source>
+        <translation>数字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="38" />
+        <source>标点和符号（♪、☆）</source>
+        <translation>句読点・記号（♪、☆）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="30" />
+        <source>汉字（含连词）</source>
+        <translation>漢字（連結した文字を含む）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="29" />
+        <source>片假名（含ッ、ー）</source>
+        <translation>カタカナ（ッ・ーを含む）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="37" />
+        <source>空格（半角、全角）</source>
+        <translation>空白（半角・全角）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="15" />
+        <source>节奏点设置</source>
+        <translation>リズム点の設定</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="35" />
+        <source>长音符号（ー、～等）</source>
+        <translation>長音符（ー、～など）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/settings/checkpoint_ignore_dialog.py" line="31" />
+        <source>韩文（谚文）</source>
+        <translation>ハングル（韓国語）</translation>
     </message>
 </context>
 <context>
@@ -11864,6 +11967,16 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1982" />
         <source>更新节奏点</source>
         <translation>リズム点を更新中</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1606" />
+        <source>更新节奏点时忽略的字符类型</source>
+        <translation>リズム点の更新時に除外する文字の種類</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1608" />
+        <source>更新节奏点时忽略的字符类型（已选 {count} 项）</source>
+        <translation>リズム点の更新時に除外する文字の種類（{count} 件選択中）</translation>
     </message>
     <message>
         <location filename="src/strange_uta_game/frontend/editor/fulltext_interface.py" line="1766" />

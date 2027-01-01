@@ -30,8 +30,11 @@ from PyQt6.QtGui import (
 from strange_uta_game.frontend.font_utils import ui_font
 from qfluentwidgets import (
     CheckBox,
+    DotInfoBadge,
+    FlowLayout,
     PushButton,
     PrimaryPushButton,
+    SplitPushButton,
     SpinBox,
     SwitchButton,
     InfoBar,
@@ -59,6 +62,7 @@ from strange_uta_game.backend.infrastructure.parsers.text_splitter import (
 )
 from strange_uta_game.frontend.editor.trackpad import WheelSteps
 from strange_uta_game.frontend.fluent_widgets import message_choice
+from strange_uta_game.frontend.settings.checkpoint_ignore_dialog import CheckpointIgnoreDialog
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
 
@@ -626,8 +630,11 @@ class RubyInterface(QWidget):
         self._lbl_desc.setWordWrap(True)
         layout.addWidget(self._lbl_desc)
 
-        # 批量操作按钮
-        batch_layout = QHBoxLayout()
+        # 窄窗口和较长译文下按控件组换行，避免把字号、字宽控件挤出窗口。
+        batch_layout = FlowLayout()
+        batch_layout.setContentsMargins(0, 0, 0, 0)
+        batch_layout.setHorizontalSpacing(8)
+        batch_layout.setVerticalSpacing(6)
 
         self.btn_auto_all = PushButton(self.tr("全部注音 · 含节奏点"), self)
         self.btn_auto_all.setIcon(FIF.SYNC)
@@ -647,11 +654,19 @@ class RubyInterface(QWidget):
         self.btn_delete_by_type.setEnabled(False)
         batch_layout.addWidget(self.btn_delete_by_type)
 
-        self.btn_update_cp = PushButton(self.tr("更新节奏点"), self)
-        self.btn_update_cp.setIcon(FIF.UPDATE)
+        update = SplitPushButton(self.tr("更新节奏点"), self, FIF.UPDATE)
+        update.setDropIcon(FIF.FILTER)
+        update.setDropIconSize(QSize(15, 15))
+        self.btn_update_cp = update.button
         self.btn_update_cp.clicked.connect(self._on_update_checkpoints)
         self.btn_update_cp.setEnabled(False)
-        batch_layout.addWidget(self.btn_update_cp)
+        self.btn_cp_filter = update.dropButton
+        self._cp_filter_dot = DotInfoBadge(self.btn_cp_filter)
+        self._cp_filter_dot.setFixedSize(6, 6)
+        self._cp_filter_dot.move(25, 5)
+        self.btn_cp_filter.clicked.connect(self._edit_checkpoint_ignored_types)
+        self._refresh_checkpoint_filter_tip()
+        batch_layout.addWidget(update)
 
         self.btn_find = PushButton(self.tr("查找和替换"), self)
         self.btn_find.setIcon(FIF.SEARCH)
@@ -659,7 +674,9 @@ class RubyInterface(QWidget):
         batch_layout.addWidget(self.btn_find)
 
         # 字号调整（与上面按钮同栏；也可用 Alt+滚轮）
-        batch_layout.addSpacing(12)
+        display_options = QWidget(self)
+        display_layout = QHBoxLayout(display_options)
+        display_layout.setContentsMargins(0, 0, 0, 0)
 
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
         _settings = AppSettings()
@@ -668,30 +685,34 @@ class RubyInterface(QWidget):
         self._ch_width_font = _settings.get("ui.main_font", "Microsoft YaHei")
 
         self._lbl_font_size = CaptionLabel(self.tr("字号"))
-        batch_layout.addWidget(self._lbl_font_size)
+        display_layout.addWidget(self._lbl_font_size)
         self.spin_font = SpinBox(self)
         self.spin_font.setRange(8, 48)
         self.spin_font.setValue(_saved_font_size)
         self.spin_font.setMinimumWidth(130)
         self.spin_font.valueChanged.connect(self._apply_font_size)
-        batch_layout.addWidget(self.spin_font)
+        display_layout.addWidget(self.spin_font)
 
-        batch_layout.addSpacing(12)
+        batch_layout.addWidget(display_options)
+
+        width_options = QWidget(self)
+        width_layout = QHBoxLayout(width_options)
+        width_layout.setContentsMargins(0, 0, 0, 0)
+        width_options.setMinimumHeight(self.spin_font.sizeHint().height())
         self._lbl_ch_width = CaptionLabel(self.tr("字宽统计"))
-        batch_layout.addWidget(self._lbl_ch_width)
+        width_layout.addWidget(self._lbl_ch_width)
         self.switch_ch_width = SwitchButton(self)
         self.switch_ch_width.setChecked(_saved_show_ch)
         self.switch_ch_width.setMinimumWidth(50)
         self.switch_ch_width.setOnText(self.tr("开"))
         self.switch_ch_width.setOffText(self.tr("关"))
         self.switch_ch_width.checkedChanged.connect(self._on_ch_width_toggled)
-        batch_layout.addWidget(self.switch_ch_width)
+        width_layout.addWidget(self.switch_ch_width)
 
         # 提示当前用于计算字宽的字体（跟随卡拉OK主文字字体）
         self.lbl_ch_font = CaptionLabel("")
-        batch_layout.addWidget(self.lbl_ch_font)
-
-        batch_layout.addStretch()
+        width_layout.addWidget(self.lbl_ch_font)
+        batch_layout.addWidget(width_options)
 
         layout.addLayout(batch_layout)
 
@@ -916,6 +937,7 @@ class RubyInterface(QWidget):
 
     def showEvent(self, event):
         super().showEvent(event)
+        self._refresh_checkpoint_filter_tip()
         if self._display_refresh_pending:
             self._refresh_display()
         if self._theme_refresh_pending:
@@ -1122,7 +1144,8 @@ class RubyInterface(QWidget):
 
         app_settings = AppSettings()
         all_settings = app_settings.get_all()
-        auto_check_flags = all_settings.get("auto_check", {})
+        # 每次任务使用启动时的规则。后台重算期间从快捷入口保存的选择下次生效。
+        auto_check_flags = all_settings.get("auto_check", {}).copy()
         user_dict = app_settings.load_effective_dictionary()
         annotate_katakana_with_english = app_settings.get(
             "ruby_dictionary.annotate_katakana_with_english", False
@@ -1576,6 +1599,23 @@ class RubyInterface(QWidget):
 
         thread.start()
 
+    def _refresh_checkpoint_filter_tip(self):
+        from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+        count = len(AppSettings().get(CheckpointIgnoreDialog.SETTINGS_KEY, []) or [])
+        tip = self.tr("更新节奏点时忽略的字符类型")
+        if count:
+            tip = self.tr("更新节奏点时忽略的字符类型（已选 {count} 项）").format(count=count)
+        self.btn_cp_filter.setToolTip(tip)
+        self.btn_cp_filter.setAccessibleName(tip)
+        self._cp_filter_dot.setVisible(bool(count))
+
+    def _edit_checkpoint_ignored_types(self):
+        from strange_uta_game.frontend.settings.app_settings import AppSettings
+
+        CheckpointIgnoreDialog.edit_settings(self, AppSettings())
+        self._refresh_checkpoint_filter_tip()
+
     def _on_update_checkpoints(self):
         """根据当前注音更新节奏点（异步，不重新分析注音）。
 
@@ -1614,13 +1654,12 @@ class RubyInterface(QWidget):
         project_copy = deepcopy(self._project)
 
         def _task(proj, progress_cb):
-            if auto_check._chinese_mode:
-                # 中文项目：按中文模式更新（复用 _apply_chinese_to_sentence
-                # 的 check 规则，但保留每个字符已有的 ruby/拼音注音）
+            if auto_check._chinese_mode or auto_check._korean_mode:
+                # 中韩文按字重算，保留已有注音，不按读音的假名拍数拆分。
                 total = len(proj.sentences)
                 for i, sentence in enumerate(proj.sentences):
                     text = sentence.text
-                    if text:
+                    if text and not getattr(sentence, "aux_role", ""):
                         chars = list(text)
                         n = len(chars)
                         check_counts: list = [1] * n
@@ -1989,6 +2028,7 @@ class RubyInterface(QWidget):
             self.btn_delete_by_type.setText(self.tr("按类型删除注音"))
         if hasattr(self, "btn_update_cp"):
             self.btn_update_cp.setText(self.tr("更新节奏点"))
+            self._refresh_checkpoint_filter_tip()
         if hasattr(self, "btn_find"):
             self.btn_find.setText(self.tr("查找和替换"))
         if hasattr(self, "btn_apply"):

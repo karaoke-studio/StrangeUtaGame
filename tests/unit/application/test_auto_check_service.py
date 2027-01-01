@@ -690,6 +690,65 @@ class TestBlankLineLineStartEndGuard:
         assert sentence.characters[0].linked_to_next
 
 
+class TestIgnoredCheckpointTypes:
+    def test_ignore_overrides_line_start_and_english_syllables(self):
+        service = AutoCheckService(DummyAnalyzer(), auto_check_flags={
+            "ignored_checkpoint_types": ["hiragana", "alphabet"],
+            "check_line_start": True, "alphabet": True, "english_syllable_check": True,
+        })
+        sentence = Sentence.from_text("あイhello", "s1")
+        service.update_checkpoints_from_rubies(sentence)
+        assert [ch.check_count for ch in sentence.characters] == [0, 1, 0, 0, 0, 0, 0]
+        assert sentence.characters[-1].is_sentence_end
+        assert sentence.text == "あイhello"
+
+    def test_timestamps_and_pauses_survive(self):
+        service = AutoCheckService(DummyAnalyzer(), auto_check_flags={
+            "ignored_checkpoint_types": ["hiragana"], "check_line_end": False,
+        })
+        sentence = Sentence.from_text("あい", "s1")
+        first, last = sentence.characters
+        first.add_timestamp(900)
+        last.sentence_end_ts = 2100
+        service.update_checkpoints_from_rubies(sentence)
+        assert first.timestamps == [900] and first.check_count == 1
+        assert last.check_count == 0 and last.is_sentence_end
+        assert last.sentence_end_ts == 2100
+
+    def test_ignore_kanji_preserves_readings_and_links(self):
+        from strange_uta_game.backend.domain import Ruby, RubyPart
+
+        sentence = Sentence.from_text("赤いね", "s1")
+        first = sentence.characters[0]
+        first.set_ruby(Ruby(parts=[RubyPart(text="あか")]))
+        first.linked_to_next = True
+        service = AutoCheckService(DummyAnalyzer(), auto_check_flags={
+            "ignored_checkpoint_types": ["kanji"],
+        })
+        service.update_checkpoints_from_rubies(sentence)
+        assert [ch.check_count for ch in sentence.characters] == [0, 0, 1]
+        assert first.linked_to_next
+        assert "".join(p.text for p in first.ruby.parts) == "あか"
+
+    @pytest.mark.parametrize(("types", "text", "expected"), [
+        (["space"], "あ い　う", [1, 0, 1, 0, 1]),
+        (["sokuon"], "あっアッ", [1, 0, 1, 0]),
+        (["small_kana"], "あゃァっ", [1, 0, 0, 1]),
+        (["katakana"], "あッカー", [1, 0, 0, 0]),
+        (["long_vowel"], "アー～", [1, 0, 0]),
+        (["symbol", "number"], "！♪あ１", [0, 0, 1, 0]),
+        ([], "あっアッ", [1, 1, 1, 1]),
+    ])
+    def test_categories_on_per_character_path(self, types, text, expected):
+        service = AutoCheckService(chinese_mode=True, auto_check_flags={
+            "ignored_checkpoint_types": types, "symbol": True, "space": True,
+            "check_sokuon": True, "check_long_vowel": True, "small_kana": True,
+        })
+        sentence = Sentence.from_text(text, "s1")
+        service._apply_chinese_to_sentence(sentence)
+        assert [ch.check_count for ch in sentence.characters] == expected
+
+
 class TestDeleteCheckpointsByTypeNames:
     """按类型删除节奏点（delete_checkpoints_by_type_names）。
 

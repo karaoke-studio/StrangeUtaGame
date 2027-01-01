@@ -2946,5 +2946,19 @@
   "正在删除…": "Deleting…",
   "删除目标已变更，请刷新后重试。": "The deletion target has changed. Refresh and try again.",
   "将永久删除以下独立对齐环境及目录内的全部文件。再次使用前需要重新安装。": "This will permanently delete the standalone alignment environment below and all files in its folder. You will need to reinstall it before using it again.",
-  "将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。": "This will permanently delete the model {model} and all files in its folder. You will need to download it again before using it."
+  "将永久删除模型 {model} 及其目录内的全部文件。再次使用前需要重新下载。": "This will permanently delete the model {model} and all files in its folder. You will need to download it again before using it.",
+  "节奏点设置": "Checkpoint settings",
+  "忽略的字符类型": "Character types to skip",
+  "勾选的类型不新增节奏点，保留已有时间戳和停顿规则。": "Skip new checkpoints for the selected types. Existing timestamps and pause rules are preserved.",
+  "平假名（含っ）": "Hiragana (incl. っ)",
+  "片假名（含ッ、ー）": "Katakana (incl. ッ, ー)",
+  "汉字（含连词）": "Kanji and linked text",
+  "字母（A、é 等）": "Letters (A, é, etc.)",
+  "长音符号（ー、～等）": "Long vowels (ー, ～)",
+  "空格（半角、全角）": "Spaces (half/full width)",
+  "标点和符号（♪、☆）": "Punctuation and symbols",
+  "其他字符": "Other characters",
+  "更新节奏点时忽略的字符类型": "Character types to skip when updating checkpoints",
+  "更新节奏点时忽略的字符类型（已选 {count} 项）": "Character types to skip when updating checkpoints ({count} selected)",
+  "重算节奏点时跳过勾选的类型，保留已有时间戳": "Skip selected types and keep existing timestamps"
 }

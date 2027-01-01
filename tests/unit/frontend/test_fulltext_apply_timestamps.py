@@ -10,11 +10,6 @@
 
 from __future__ import annotations
 
-
-
-import pytest
-from PyQt6.QtWidgets import QApplication
-
 from strange_uta_game.backend.domain import (
     Character,
     Project,
@@ -24,12 +19,6 @@ from strange_uta_game.backend.domain import (
     Singer,
 )
 from strange_uta_game.frontend.editor.fulltext_interface import RubyInterface
-
-
-@pytest.fixture(scope="module")
-def qapp():
-    app = QApplication.instance() or QApplication([])
-    yield app
 
 
 def _ruby_char(ch, moras, ts, *, linked=False, singer="", end_ts=None):

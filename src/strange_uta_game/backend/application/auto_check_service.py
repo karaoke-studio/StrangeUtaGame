@@ -1464,6 +1464,13 @@ class AutoCheckService:
             if end < len(text) and text[end] in _TRAILING_COMMA_CHARS:
                 english_word_trailing_comma_idx.add(end)
 
+        # 英文音节和已有注音都可能覆盖前面的类型过滤。最后排除指定类型，
+        # 仍由下方的时间戳保护和停顿规则处理已经打轴的字。
+        ignored = self._flags.get("ignored_checkpoint_types")
+        if ignored:
+            for idx in _checkpoint_type_indices(sentence.characters, ignored):
+                check_counts[idx] = 0
+
         # ── 行尾 / 空格视为停顿点 ──
         _is_blank_line = not text.strip()
         add_line_end = self._flags.get("check_line_end", True) and not _is_blank_line
@@ -3582,6 +3589,34 @@ def delete_rubies_by_type_names(
     return removed
 
 
+def _checkpoint_type_indices(
+    characters: List[Character], type_names: List[str]
+) -> Iterator[int]:
+    """更新时忽略和按类型删除共用分类，含汉字的连词整体按汉字匹配。"""
+    selected = {_RUBY_TYPE_NAME_MAP[n] for n in type_names if n in _RUBY_TYPE_NAME_MAP}
+    small_kana = "small_kana" in type_names
+    if not selected and not small_kana:
+        return
+    if CharType.SPACE in selected or CharType.FULL_SPACE in selected:
+        selected.update((CharType.SPACE, CharType.FULL_SPACE))
+    if CharType.KATAKANA in selected:
+        selected.add(CharType.LONG_VOWEL)
+
+    kanji_linked = get_kanji_linked_indices(characters)
+    for idx, ch in enumerate(characters):
+        if idx in kanji_linked:
+            if CharType.KANJI in selected:
+                yield idx
+            continue
+        if not ch.char:
+            continue
+        ct = get_char_type(ch.char)
+        if ct == CharType.SOKUON and ct not in selected:
+            ct = CharType.KATAKANA if ch.char == "ッ" else CharType.HIRAGANA
+        if ct in selected or (small_kana and ch.char in _SMALL_KANA_SET):
+            yield idx
+
+
 def delete_checkpoints_by_type_names(project: "Project", type_names: List[str]) -> int:
     """按字符类型名称列表删除节奏点（含时间戳与停顿点标记）。
 
@@ -3602,47 +3637,16 @@ def delete_checkpoints_by_type_names(project: "Project", type_names: List[str]) 
     Returns:
         删除节奏点的字符数量
     """
-    small_kana_selected = "small_kana" in type_names
-    ct_selected = [_RUBY_TYPE_NAME_MAP[n] for n in type_names if n in _RUBY_TYPE_NAME_MAP]
-    if not ct_selected and not small_kana_selected:
-        return 0
-
-    selected = set(ct_selected)
-    if "space" in type_names or "full_space" in type_names:
-        # 配置层只展示一个“空格”选项；兼容预发布版本的 full_space 键。
-        selected.update((CharType.SPACE, CharType.FULL_SPACE))
-
     removed = 0
     for sentence in project.sentences:
         if getattr(sentence, "aux_role", ""):
             # 翻译/音译/和声副轴行不参与主歌词的节奏点清理。
             continue
-        kanji_linked = get_kanji_linked_indices(sentence.characters)
-        for idx, ch in enumerate(sentence.characters):
+        for idx in _checkpoint_type_indices(sentence.characters, type_names):
+            ch = sentence.characters[idx]
             # 无节奏点也无停顿点标记的字符直接跳过（不计入 removed）
             if ch.check_count <= 0 and ch.sentence_end_ts is None and not ch.is_sentence_end:
                 continue
-            if idx in kanji_linked:
-                # 含汉字的连词块整体按汉字类型匹配（与注音删除一致）
-                if CharType.KANJI not in selected:
-                    continue
-            else:
-                ct = get_char_type(ch.char)
-                if (
-                    ct not in selected
-                    and not (small_kana_selected and ch.char in _SMALL_KANA_SET)
-                ):
-                    # 家族连带：平假名→っ、片假名→ッ/ー；
-                    # 显式选择 sokuon/long_vowel 时已在上方 ct in selected 命中。
-                    if ct == CharType.SOKUON:
-                        family = CharType.KATAKANA if ch.char == "ッ" else CharType.HIRAGANA
-                        if family not in selected:
-                            continue
-                    elif ct == CharType.LONG_VOWEL:
-                        if CharType.KATAKANA not in selected:
-                            continue
-                    else:
-                        continue
             ch.clear_timestamps()
             ch.set_check_count(0, force=True)
             ch.is_sentence_end = False

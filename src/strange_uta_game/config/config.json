@@ -53,6 +53,7 @@
     "guide_duration_ms": 1000
   },
   "auto_check": {
+    "ignored_checkpoint_types": [],
     "hiragana": true,
     "katakana": true,
     "kanji": true,
