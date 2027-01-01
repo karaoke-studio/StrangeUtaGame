@@ -477,13 +477,15 @@ class TrackBar(QFrame):
     def eventFilter(self, obj, event):
         if obj is self.editor.preview and event.type() == QEvent.Type.Resize:
             self._place()
-        if (
-            obj is self.edit
-            and event.type() == QEvent.Type.KeyPress
-            and event.key() == Qt.Key.Key_Escape
-        ):
-            self._cancel_name()
-            return True
+        if obj is self.edit and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape:
+                self._cancel_name()
+                return True
+            if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+                # 提交会隐藏输入框并转移焦点，先拦截回车，避免冒泡到歌词区断行。
+                event.accept()
+                self._finish_name()
+                return True
         return super().eventFilter(obj, event)
 
     def commit_name(self):

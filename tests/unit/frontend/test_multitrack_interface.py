@@ -328,6 +328,34 @@ def test_singer_labels_button_follows_language_switch(editor, qapp):
     assert button.text() == "演唱者显示"
 
 
+@pytest.mark.parametrize(
+    ("key", "modifiers"),
+    [
+        (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier),
+        (Qt.Key.Key_Enter, Qt.KeyboardModifier.KeypadModifier),
+    ],
+)
+def test_rename_enter_does_not_split_lyrics(editor, project, key, modifiers):
+    bar = editor.track_bar
+    track = project.active_track
+    old_name = track.name
+    before = deepcopy(track.sentences)
+    # 未绑定快捷键的 Enter 由编辑器直接执行断行。
+    editor._settings_loaded = True
+    editor._key_map_short = {}
+    editor._key_map_long = {}
+    editor.preview.set_focus_position(0, 0)
+    bar.rename(bar.tabs.currentIndex())
+    bar.edit.setText("副歌")
+    QTest.keyClick(bar.edit, key, modifiers)
+
+    assert bar.edit.isHidden()
+    assert track.name == "副歌"
+    assert track.sentences == before
+    editor._on_undo()
+    assert track.name == old_name
+
+
 def test_reorder_rename_duplicate_delete_and_undo(editor, project, monkeypatch):
     bar = editor.track_bar
     a, b = project.tracks
