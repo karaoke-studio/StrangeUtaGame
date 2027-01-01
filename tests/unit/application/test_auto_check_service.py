@@ -155,6 +155,18 @@ class TestAutoCheckService:
         assert todoku.char == "届"
         assert [part.text for part in todoku.ruby.parts] == ["と", "ど"]
 
+    @pytest.mark.parametrize("text", ["ｶﾞ", "は゜"])
+    def test_voicing_mark_does_not_add_a_beat(self, text):
+        service = AutoCheckService(
+            DummyAnalyzer(), auto_check_flags={"hiragana": True, "katakana": True}
+        )
+        sentence = Sentence.from_text(text, "s1")
+
+        service.analyze_and_apply_sentence_pipeline(sentence)
+
+        assert sentence.text == text
+        assert [ch.check_count for ch in sentence.characters] == [1, 0]
+
     def test_estimate_check_count(self):
         """测试估算节奏点数量"""
         service = AutoCheckService(DummyAnalyzer())

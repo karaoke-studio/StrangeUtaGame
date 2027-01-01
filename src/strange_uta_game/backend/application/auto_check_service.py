@@ -78,6 +78,9 @@ _RUBY_ALLOWED_TYPES = {
     CharType.NUMBER,
 }
 
+# 单独书写的浊点 / 半浊点：依附前字，没有自己的一拍
+_VOICING_MARKS = HALFWIDTH_VOICING_MARKS | frozenset("゛゜")
+
 # 字符类型 → 标志键映射（用于标志过滤器，提取为模块级常量避免循环内重复构造）
 # 注意：CharType.SPACE / CharType.FULL_SPACE 不在此表中，空格由 _apply_flags_filter 单独处理
 # （需要同时读取 space_after_* 三个子选项，逻辑与其他类型不同）。
@@ -1289,8 +1292,7 @@ class AutoCheckService:
             if i >= len(check_counts):
                 break
 
-            if self._romanize_ruby and char in HALFWIDTH_VOICING_MARKS:
-                # 成音的浊点依附前字，独立标记也没有默认读音拍。
+            if char in _VOICING_MARKS:
                 check_counts[i] = 0
                 continue
 
@@ -2506,11 +2508,13 @@ class AutoCheckService:
                     result.char
                 ):
                     ruby_groups = [result.char]
-                elif result.char in HALFWIDTH_VOICING_MARKS:
-                    if ruby_groups == [result.char]:
-                        ruby_groups = None
-                    if keep_existing_timetags:
-                        check_count = max(check_count, len(old_timestamps.get(i, ())))
+                elif (
+                    result.char in HALFWIDTH_VOICING_MARKS
+                    and ruby_groups == [result.char]
+                ):
+                    ruby_groups = None
+            if keep_existing_timetags and result.char in _VOICING_MARKS:
+                check_count = max(check_count, len(old_timestamps.get(i, ())))
             _is_long_vowel_char = get_char_type(result.char) == CharType.LONG_VOWEL
             if ruby_groups and (
                 self._romanize_ruby
