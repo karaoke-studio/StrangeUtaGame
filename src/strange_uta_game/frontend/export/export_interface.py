@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
     QDialog,
 )
 from PyQt6.QtCore import QCoreApplication, QEvent, Qt, pyqtSignal
-from PyQt6.QtGui import QColor
+from PyQt6.QtGui import QColor, QFont, QTextCharFormat
 from qfluentwidgets import (
     LineEdit,
     InfoBar,
@@ -43,7 +43,8 @@ import re
 from strange_uta_game.backend.domain import Project, AxisGroup
 from strange_uta_game.backend.application.track_output import group_singer_ids, output_sources
 from strange_uta_game.backend.application.lyric_tracks import used_singers
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
+from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.workbench import ActionDialog, editor_label, separator
 
 from .track_panel import TrackExportPanel
 from strange_uta_game.backend.application.export_service import (
@@ -78,7 +79,7 @@ from strange_uta_game.frontend.fluent_widgets import (
     ThemedMenuTextEdit,
     message_question,
 )
-from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend.window_sizing import clamp_size
 from strange_uta_game.frontend import task_runner
 from strange_uta_game.frontend.workers import ExportTaskWorker
 
@@ -328,76 +329,70 @@ def run_export_jobs(
     )
 
 
-class RubyMismatchDialog(AppDialog):
+class RubyMismatchDialog(ActionDialog):
     """注音分段不匹配对话框 — 预览按字符/mora 均分结果并支持直接应用后导出。"""
 
     def __init__(self, detail: dict, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("注音分段不匹配"))
-        fit_to_screen(self, 640, 500)
-        self._action: str = "cancel"
-
-        layout = QVBoxLayout(self)
-        layout.setSpacing(12)
-
-        desc = QLabel(self.tr(
-            "以下字符的注音分段数量与节奏点数量不匹配。\n"
-            "可选择自动均分方案修复后继续导出，或忽略继续导出。"
-        ))
+        super().__init__(
+            parent,
+            self.tr("注音分段不匹配"),
+            (
+                self.tr("按字符均分并导出"),
+                self.tr("按mora均分并导出"),
+                self.tr("忽略并继续导出"),
+                self.tr("取消"),
+            ),
+            default=3,
+        )
+        (
+            self.btn_char,
+            self.btn_mora,
+            self.btn_ignore,
+            self.btn_cancel,
+        ) = self.action_buttons
+        width_limit, height = clamp_size(self, 800, 520)
+        width = max(640, self.fit_action_row(width_limit))
+        self.resize(min(width, width_limit), height)
+        desc = editor_label(
+            self.tr(
+                "以下字符的注音分段数量与节奏点数量不匹配。\n"
+                "可选择自动均分方案修复后继续导出，或忽略继续导出。"
+            ),
+            "heading",
+        )
         desc.setWordWrap(True)
-        layout.addWidget(desc)
+        self.viewLayout.addWidget(desc)
+        self.viewLayout.addWidget(separator())
 
-        self._preview = ThemedMenuTextEdit()
+        self._preview = ThemedMenuTextEdit(self)
+        self._preview.setObjectName("messageBody")
         self._preview.setReadOnly(True)
+        self._preview.setFont(ui_font(10))
+        self._preview.setTabChangesFocus(True)
+        self._preview.document().setDocumentMargin(0)
         self._build_preview_content(detail)
-        layout.addWidget(self._preview, 1)
-
-        btn_layout = QHBoxLayout()
-        btn_layout.setSpacing(8)
-
-        self.btn_char = PrimaryPushButton(self.tr("按字符均分并导出"), self)
-        self.btn_mora = PrimaryPushButton(self.tr("按mora均分并导出"), self)
-        self.btn_ignore = PushButton(self.tr("忽略并继续导出"), self)
-        self.btn_cancel = PushButton(self.tr("取消"), self)
-
-        self.btn_char.clicked.connect(lambda: self._set_action("char"))
-        self.btn_mora.clicked.connect(lambda: self._set_action("mora"))
-        self.btn_ignore.clicked.connect(lambda: self._set_action("ignore"))
-        self.btn_cancel.clicked.connect(self.reject)
-
-        btn_layout.addWidget(self.btn_char)
-        btn_layout.addWidget(self.btn_mora)
-        btn_layout.addWidget(self.btn_ignore)
-        btn_layout.addWidget(self.btn_cancel)
-        layout.addLayout(btn_layout)
+        self.viewLayout.addWidget(self._preview, 1)
 
     def _build_preview_content(self, detail: dict) -> None:
-        lines: list[str] = []
-        lines.append("=" * 50)
-        lines.append(self.tr("【不匹配列表】"))
-        lines.append("=" * 50)
-        for line in detail.get("mismatch_lines", []):
-            lines.append(f"  {line}")
-        lines.append("")
-        lines.append("=" * 50)
-        lines.append(self.tr("【按字符均分预览】"))
-        lines.append("=" * 50)
-        for line in detail.get("char_preview_lines", []):
-            lines.append(f"  {line}")
-        lines.append("")
-        lines.append("=" * 50)
-        lines.append(self.tr("【按mora均分预览】"))
-        lines.append("=" * 50)
-        for line in detail.get("mora_preview_lines", []):
-            lines.append(f"  {line}")
-        self._preview.setPlainText("\n".join(lines))
-
-    def _set_action(self, action: str) -> None:
-        self._action = action
-        self.accept()
+        # 直接插入文本，保留歌词中的尖括号、空格和换行。
+        cursor = self._preview.textCursor()
+        heading = QTextCharFormat()
+        heading.setFont(ui_font(11, QFont.Weight.DemiBold))
+        normal = QTextCharFormat()
+        for title, key in (
+            (self.tr("【不匹配列表】"), "mismatch_lines"),
+            (self.tr("【按字符均分预览】"), "char_preview_lines"),
+            (self.tr("【按mora均分预览】"), "mora_preview_lines"),
+        ):
+            if not cursor.atStart():
+                cursor.insertText("\n\n", normal)
+            cursor.insertText(title, heading)
+            cursor.insertText("\n" + "\n".join(detail.get(key, [])), normal)
 
     def get_action(self) -> str:
-        return self._action
+        if self.chosen_index < 0:
+            return "cancel"
+        return ("char", "mora", "ignore", "cancel")[self.chosen_index]
 
 
 class ExportInterface(QWidget):

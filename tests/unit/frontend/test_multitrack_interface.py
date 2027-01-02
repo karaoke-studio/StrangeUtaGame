@@ -588,6 +588,32 @@ def test_dialogs_copy_only_selected_rows_and_choose_incoming_tracks(editor, proj
     assert row_times(b.sentences[1]) == (11100, 11850)
 
 
+def test_track_dialog_default_survives_invalid_then_valid_selection(qtbot, project):
+    picker = ImportTracksDialog(project, "song.sug", None)
+    qtbot.addWidget(picker)
+    picker.show()
+    qtbot.waitExposed(picker)
+    first, second = picker.checks.values()
+    first.click()
+    second.click()
+    assert not picker.confirm.isEnabled()
+    second.click()
+    assert picker.confirm.isEnabled() and picker.confirm.isDefault()
+    with qtbot.waitSignal(picker.accepted):
+        QTest.keyClick(picker, Qt.Key.Key_Return)
+    assert picker.selected() == [project.tracks[1].id]
+
+    copy = CopyLineTimesDialog(project, None, None)
+    qtbot.addWidget(copy)
+    copy.show()
+    qtbot.waitExposed(copy)
+    assert not copy.confirm.isEnabled()
+    copy.mode.setCurrentIndex(1)
+    assert copy.confirm.isEnabled() and copy.confirm.isDefault()
+    with qtbot.waitSignal(copy.accepted):
+        QTest.keyClick(copy, Qt.Key.Key_Return)
+
+
 @pytest.fixture
 def decoration_settings(tmp_path, monkeypatch):
     settings = AppSettings(config_path=str(tmp_path / "config.json"))

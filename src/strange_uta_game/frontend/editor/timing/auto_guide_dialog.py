@@ -20,8 +20,6 @@ from qfluentwidgets import (
     ComboBox,
     DoubleSpinBox,
     LineEdit,
-    PrimaryPushButton,
-    PushButton,
     ScrollArea,
 )
 
@@ -29,7 +27,12 @@ from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.settings.app_settings import AppSettings
+from strange_uta_game.frontend.ui_motion import (
+    ActionButton as PushButton,
+    PrimaryActionButton as PrimaryPushButton,
+)
 from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend.workbench import ActionDialog, style_action_button
 
 from .auto_guide import (
     AutoGuideCandidate,
@@ -353,11 +356,13 @@ class AutoGuideDialog(AppDialog):
         root.addWidget(result_group, stretch=1)
 
         buttons = QHBoxLayout()
+        buttons.setSpacing(8)
         buttons.addStretch()
         self.execute_btn = PrimaryPushButton(self.tr("插入所选候选"), self)
         self.close_btn = PushButton(self.tr("关闭"), self)
-        buttons.addWidget(self.execute_btn)
-        buttons.addWidget(self.close_btn)
+        for button in (self.execute_btn, self.close_btn):
+            style_action_button(button)
+            buttons.addWidget(button)
         root.addLayout(buttons)
 
         self._debounce = QTimer(self)
@@ -549,26 +554,31 @@ def _format_ms(value: int) -> str:
     return f"{minute:02d}:{second:02d}.{millis:03d}"
 
 
-class AutoGuidePreflightDialog(AppDialog):
+class AutoGuidePreflightDialog(ActionDialog):
     """汇总所有可继续执行的风险；列表项可定位到目标字符。"""
 
     locate_requested = pyqtSignal(int, int)
 
     def __init__(self, project, items, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("自动导唱执行确认"))
-        fit_to_screen(self, 560, 440)
-        self.setFont(ui_font(10))
-        self._continue = False
-
-        root = QVBoxLayout(self)
+        super().__init__(
+            parent,
+            self.tr("自动导唱执行确认"),
+            (self.tr("仍然执行"), self.tr("返回修改")),
+            default=1,
+        )
+        fit_to_screen(self, 640, 420)
         intro = CaptionLabel(
             self.tr("以下项目需要确认。点击候选条目可定位对应字符。"), self
         )
         intro.setWordWrap(True)
-        root.addWidget(intro)
+        self.viewLayout.addWidget(intro)
         self.list = QListWidget(self)
-        root.addWidget(self.list, stretch=1)
+        self.list.setObjectName("warningList")
+        self.list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.list.setWordWrap(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.viewLayout.addWidget(self.list, stretch=1)
 
         stats = project.get_timing_statistics()
         total = stats.get("total_lines", 0)
@@ -604,22 +614,14 @@ class AutoGuidePreflightDialog(AppDialog):
                 )
             if not details:
                 continue
-            item = QListWidgetItem(prefix + "：" + "；".join(details))
+            item = QListWidgetItem("\n".join([prefix, *details]))
+            item.setToolTip(Qt.convertFromPlainText(item.text()))
             item.setData(
                 Qt.ItemDataRole.UserRole,
                 (candidate.sentence_idx, candidate.char_idx),
             )
             self.list.addItem(item)
 
-        buttons = QHBoxLayout()
-        buttons.addStretch()
-        back = PushButton(self.tr("返回修改"), self)
-        proceed = PrimaryPushButton(self.tr("仍然执行"), self)
-        buttons.addWidget(back)
-        buttons.addWidget(proceed)
-        root.addLayout(buttons)
-        back.clicked.connect(self.reject)
-        proceed.clicked.connect(self._accept_continue)
         self.list.itemClicked.connect(self._locate_item)
 
     @property
@@ -631,12 +633,8 @@ class AutoGuidePreflightDialog(AppDialog):
         if position:
             self.locate_requested.emit(*position)
 
-    def _accept_continue(self):
-        self._continue = True
-        self.accept()
-
     def should_continue(self) -> bool:
-        return self._continue
+        return self.chosen_index == 0
 
 
 def _candidate_location_text(project, candidate: AutoGuideCandidate) -> str:

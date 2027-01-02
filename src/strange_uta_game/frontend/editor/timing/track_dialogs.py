@@ -8,51 +8,37 @@ from qfluentwidgets import (
     CaptionLabel,
     CheckBox,
     ComboBox,
-    PrimaryPushButton,
-    PushButton,
     ScrollArea,
     StrongBodyLabel,
 )
 
 from strange_uta_game.backend.application.lyric_tracks import copy_line_times
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
-from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.workbench import ActionDialog, SourceLabel, separator
 
 
-class _TrackDialog(AppDialog):
-    def __init__(self, title, parent):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setMinimumWidth(390)
-        self.setStyleSheet(f"QDialog {{background: {theme.bg_primary.name()};}}")
-        self.panel = QVBoxLayout(self)
-        self.panel.setContentsMargins(22, 18, 22, 18)
-        self.panel.setSpacing(12)
-
-    def add_buttons(self, text):
-        footer = QHBoxLayout()
-        footer.addStretch()
-        cancel = PushButton(self.tr("取消"), self)
-        cancel.clicked.connect(self.reject)
-        footer.addWidget(cancel)
-        self.confirm = PrimaryPushButton(text, self)
-        self.confirm.clicked.connect(self.accept)
-        self.confirm.setDefault(True)
-        footer.addWidget(self.confirm)
-        self.panel.addLayout(footer)
+class _TrackDialog(ActionDialog):
+    def __init__(self, title, action, parent):
+        super().__init__(parent, title, (action, self.tr("取消")))
+        self.setMinimumWidth(440)
+        self.confirm = self.yesButton
 
 
 class ImportTracksDialog(_TrackDialog):
     def __init__(self, source, title, parent):
-        super().__init__(self.tr("从 SUG 工程导入歌词轴"), parent)
-        self.panel.addWidget(StrongBodyLabel(title))
-        self.panel.addWidget(
-            CaptionLabel(self.tr("仅导入所选歌词轴，保留当前工程的音频和歌曲信息。"))
+        super().__init__(self.tr("从 SUG 工程导入歌词轴"), self.tr("导入"), parent)
+        self.viewLayout.addWidget(SourceLabel(title))
+        hint = CaptionLabel(
+            self.tr("仅导入所选歌词轴，保留当前工程的音频和歌曲信息。")
         )
+        hint.setWordWrap(True)
+        self.viewLayout.addWidget(hint)
+        self.viewLayout.addWidget(separator())
         scroll = ScrollArea(self)
+        scroll.enableTransparentBackground()
         content = QWidget()
         rows = QVBoxLayout(content)
-        rows.setContentsMargins(8, 8, 8, 8)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(8)
         self.checks = {}
         for track in source.tracks:
             check = CheckBox(
@@ -65,17 +51,21 @@ class ImportTracksDialog(_TrackDialog):
             rows.addWidget(check)
             self.checks[track.id] = check
         scroll.setWidget(content)
+        content.setAutoFillBackground(False)
         scroll.setWidgetResizable(True)
-        scroll.setFixedHeight(min(300, 24 + 40 * len(source.tracks)))
-        self.panel.addWidget(scroll)
+        scroll.setFixedHeight(min(300, rows.sizeHint().height() + 8))
+        self.viewLayout.addWidget(scroll)
+        self.viewLayout.addWidget(separator())
         self.keep_groups = CheckBox(self.tr("保留演唱者分组"), self)
         self.keep_groups.setChecked(True)
-        self.panel.addWidget(self.keep_groups)
+        self.viewLayout.addWidget(self.keep_groups)
         self.reuse = CheckBox(
             self.tr("同名演唱者的设置不同时，使用当前工程的设置"), self
         )
-        self.panel.addWidget(self.reuse)
-        self.add_buttons(self.tr("导入"))
+        self.viewLayout.addWidget(self.reuse)
+        if self.checks:
+            next(iter(self.checks.values())).setFocus()
+        self.confirm.setEnabled(bool(self.selected()))
         for check in self.checks.values():
             check.toggled.connect(
                 lambda: self.confirm.setEnabled(bool(self.selected()))
@@ -87,10 +77,10 @@ class ImportTracksDialog(_TrackDialog):
 
 class CopyLineTimesDialog(_TrackDialog):
     def __init__(self, project, selection, parent, *, from_current=False):
-        super().__init__(self.tr("跨轴复制行时间戳"), parent)
+        super().__init__(self.tr("跨轴复制行时间戳"), self.tr("应用"), parent)
         self.project = project
         self.selection = selection
-        self.panel.addWidget(StrongBodyLabel(self.tr("按行号对应，保留空行位置")))
+        self.viewLayout.addWidget(StrongBodyLabel(self.tr("按行号对应，保留空行位置")))
         self.tracks = project.tracks
         line = QHBoxLayout()
         self.source = ComboBox(self)
@@ -107,14 +97,14 @@ class CopyLineTimesDialog(_TrackDialog):
         line.addWidget(self.source, 1)
         line.addWidget(BodyLabel(" → "))
         line.addWidget(self.target, 1)
-        self.panel.addLayout(line)
+        self.viewLayout.addLayout(line)
         self.start = CheckBox(self.tr("行首时间戳"), self)
         self.end = CheckBox(self.tr("行尾时间戳"), self)
         opts = QHBoxLayout()
         for box in (self.start, self.end):
             box.setChecked(True)
             opts.addWidget(box)
-        self.panel.addLayout(opts)
+        self.viewLayout.addLayout(opts)
         self.mode = ComboBox(self)
         self.mode.addItems(
             [
@@ -123,7 +113,7 @@ class CopyLineTimesDialog(_TrackDialog):
                 self.tr("清除匹配行的所有时间戳后复制"),
             ]
         )
-        self.panel.addWidget(self.mode)
+        self.viewLayout.addWidget(self.mode)
         self.only_selection = CheckBox(self.tr("仅处理选中行"), self)
         if selection:
             self.only_selection.setText(
@@ -133,25 +123,28 @@ class CopyLineTimesDialog(_TrackDialog):
             )
         else:
             self.only_selection.setEnabled(False)
-        self.panel.addWidget(self.only_selection)
+        self.viewLayout.addWidget(self.only_selection)
+        self.viewLayout.addWidget(separator())
         self.summary = CaptionLabel(self)
         self.summary.setWordWrap(True)
-        self.panel.addWidget(self.summary)
-        self.add_buttons(self.tr("应用"))
+        self.viewLayout.addWidget(self.summary)
         for combo in (self.source, self.target, self.mode):
+            combo.setAutoDefault(False)
             combo.currentIndexChanged.connect(self._update_summary)
         for box in (self.start, self.end, self.only_selection):
             box.toggled.connect(self._update_summary)
+        self.source.setFocus()
         self._update_summary()
 
     def _update_summary(self):
         self.source_track = self.tracks[self.source.currentIndex()]
         self.target_track = self.tracks[self.target.currentIndex()]
-        self.confirm.setEnabled(False)
         if self.source_track is self.target_track:
+            self.confirm.setEnabled(False)
             self.summary.setText(self.tr("请选择不同的来源轴和目标轴。"))
             return
         if not (self.start.isChecked() or self.end.isChecked()):
+            self.confirm.setEnabled(False)
             self.summary.setText(self.tr("请至少选择一种时间戳。"))
             return
         first, last = self.selection if self.only_selection.isChecked() else (0, None)

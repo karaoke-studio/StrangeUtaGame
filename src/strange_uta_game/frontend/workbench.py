@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QFont
+from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QBoxLayout,
     QFrame,
@@ -34,6 +34,17 @@ def workbench_style() -> str:
         QLabel#heading, QLabel#original, QLabel#glyph {{ color: {colors.workspace_text.name()}; }}
         QTextEdit#messageBody {{
             border: none; padding: 0; background: transparent; color: {colors.workspace_text.name()};
+        }}
+        QListWidget#warningList {{
+            background: transparent; border: none; outline: none; color: {colors.workspace_text.name()};
+        }}
+        QListWidget#warningList::item {{ padding: 7px 10px; border-radius: 6px; }}
+        QListWidget#warningList::item:hover {{
+            background: {colors.workspace_hover.name(QColor.NameFormat.HexArgb)};
+        }}
+        QListWidget#warningList::item:selected {{
+            background: {colors.workspace_selection.name(QColor.NameFormat.HexArgb)};
+            color: {colors.workspace_text.name()};
         }}
         QLabel#caption {{ color: {colors.workspace_secondary.name()}; }}
         QLabel#warning {{ color: {colors.workspace_warning.name()}; }}
@@ -169,6 +180,18 @@ class ActionDialog(EditorDialog):
         self.cancelButton = self.action_buttons[-1]
         self.action_buttons[default].setDefault(True)
         self.action_buttons[default].setFocus()
+
+    def fit_action_row(self, width_limit: int) -> int:
+        """Stack long translations in reading order if the row would overflow."""
+        self.buttonLayout.setDirection(QBoxLayout.Direction.LeftToRight)
+        margins = self.body.contentsMargins()
+        width = self.buttonLayout.sizeHint().width() + margins.left() + margins.right()
+        stacked = width > width_limit
+        if stacked:
+            self.buttonLayout.setDirection(QBoxLayout.Direction.TopToBottom)
+        self.footer.setStretch(0, int(not stacked))
+        self.footer.setStretch(1, int(stacked))
+        return min(width, width_limit)
 
     def _choose(self, index: int):
         self.chosen_index = index

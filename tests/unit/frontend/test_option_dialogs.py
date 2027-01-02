@@ -5,11 +5,21 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QSignalSpy, QTest
 from qfluentwidgets import FluentIcon
 
+from strange_uta_game.backend.domain import Project, Sentence
+from strange_uta_game.frontend.editor.timing.auto_guide import (
+    AutoGuideCandidate,
+    AutoGuideParams,
+)
+from strange_uta_game.frontend.editor.timing.auto_guide_dialog import (
+    AutoGuidePreflightDialog,
+)
 from strange_uta_game.frontend.editor.timing.dialogs import (
     SeparateSymbolTimestampDialog,
 )
+from strange_uta_game.frontend.export.export_interface import RubyMismatchDialog
 from strange_uta_game.frontend.settings import cards, font_picker_dialog
 from strange_uta_game.frontend.settings.app_settings import AppSettings
+from strange_uta_game.frontend.ui_motion import PrimaryActionButton
 from strange_uta_game.updater.manifest import LatestRelease
 from strange_uta_game.updater.ui.source_order_dialog import SourceOrderDialog
 from strange_uta_game.updater.ui.update_dialog import (
@@ -141,3 +151,61 @@ def test_update_failure_keeps_details_copyable(qtbot):
         & Qt.TextInteractionFlag.TextSelectableByMouse
     )
     assert "Timeout" in dialog.contentLabel.toPlainText()
+
+
+@pytest.mark.parametrize(
+    ("button", "action"),
+    [
+        ("btn_char", "char"),
+        ("btn_mora", "mora"),
+        ("btn_ignore", "ignore"),
+        ("btn_cancel", "cancel"),
+        (None, "cancel"),
+    ],
+)
+def test_export_mismatch_requires_explicit_action(qtbot, button, action):
+    raw = "<ruby>字</ruby>  &  音"
+    dialog = RubyMismatchDialog({"mismatch_lines": [raw]})
+    qtbot.addWidget(dialog)
+    dialog.show()
+    assert raw in dialog._preview.toPlainText()
+    assert dialog.btn_cancel.isDefault()
+    assert [
+        b for b in dialog.action_buttons if isinstance(b, PrimaryActionButton)
+    ] == [dialog.btn_cancel]
+    if button is None:
+        QTest.keyClick(dialog, Qt.Key.Key_Return)
+    else:
+        getattr(dialog, button).click()
+    assert not dialog.isVisible()
+    assert dialog.get_action() == action
+    assert bool(dialog.result()) is (action != "cancel")
+
+
+@pytest.mark.parametrize("proceed", [False, True])
+def test_guide_warning_locates_without_confirming(qtbot, proceed):
+    project = Project()
+    line = Sentence.from_text("星空列車", project.singers[0].id)
+    project.sentences.append(line)
+    candidate = AutoGuideCandidate(0, 1, line.characters[1], target_ms=400)
+    dialog = AutoGuidePreflightDialog(project, [(candidate, AutoGuideParams())])
+    qtbot.addWidget(dialog)
+    locations = QSignalSpy(dialog.locate_requested)
+    dialog.resize(400, 460)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    item = dialog.list.item(dialog.list.count() - 1)
+    rect = dialog.list.visualItemRect(item)
+    assert rect.height() >= dialog.list.fontMetrics().height() * 3
+    QTest.mouseClick(
+        dialog.list.viewport(), Qt.MouseButton.LeftButton, pos=rect.center()
+    )
+    assert len(locations) == 1 and locations[0] == [0, 1]
+    assert dialog.isVisible() and not dialog.should_continue()
+    if proceed:
+        dialog.yesButton.click()
+    else:
+        QTest.keyClick(dialog, Qt.Key.Key_Return)
+    assert not dialog.isVisible()
+    assert dialog.should_continue() is proceed
+    assert bool(dialog.result()) is proceed

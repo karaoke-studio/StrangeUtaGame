@@ -36,7 +36,6 @@ from PyQt6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainte
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QApplication,
-    QBoxLayout,
     QButtonGroup,
     QDialog,
     QHBoxLayout,
@@ -441,15 +440,7 @@ class FluentMessageBox(ActionDialog):
         if self._title_bar is not None:
             width = max(width, self._title_bar.preferred_width())
 
-        # 较长的译文按原顺序纵向排列，不截断按钮文字。
-        actions_width = (
-            self.buttonLayout.sizeHint().width()
-            + 2 * self.body.contentsMargins().left()
-        )
-        if actions_width > width_limit:
-            self.buttonLayout.setDirection(QBoxLayout.Direction.TopToBottom)
-            self.footer.setStretch(0, 0)
-            self.footer.setStretch(1, 1)
+        actions_width = self.fit_action_row(width_limit)
         width = min(
             width_limit, max(width, actions_width, self.body.minimumSize().width())
         )
