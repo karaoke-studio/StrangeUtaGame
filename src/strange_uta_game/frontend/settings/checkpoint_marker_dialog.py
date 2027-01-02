@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.messages import translate_noop
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -33,7 +33,7 @@ _LAYOUT = [
 ]
 
 
-class CheckpointMarkerDialog(QDialog):
+class CheckpointMarkerDialog(AppDialog):
     """自定义 checkpoint 标记字符的配置弹窗。"""
 
     def __init__(self, current: dict[str, str] | None = None, parent=None):

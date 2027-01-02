@@ -43,6 +43,8 @@ import re
 from strange_uta_game.backend.domain import Project, AxisGroup
 from strange_uta_game.backend.application.track_output import group_singer_ids, output_sources
 from strange_uta_game.backend.application.lyric_tracks import used_singers
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
+
 from .track_panel import TrackExportPanel
 from strange_uta_game.backend.application.export_service import (
     ExportService,
@@ -326,7 +328,7 @@ def run_export_jobs(
     )
 
 
-class RubyMismatchDialog(QDialog):
+class RubyMismatchDialog(AppDialog):
     """注音分段不匹配对话框 — 预览按字符/mora 均分结果并支持直接应用后导出。"""
 
     def __init__(self, detail: dict, parent=None):

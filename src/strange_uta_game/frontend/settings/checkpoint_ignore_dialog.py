@@ -4,10 +4,11 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QDialog, QGridLayout, QVBoxLayout
 from qfluentwidgets import CaptionLabel, CheckBox, SubtitleLabel, TransparentPushButton
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row
 
 
-class CheckpointIgnoreDialog(QDialog):
+class CheckpointIgnoreDialog(AppDialog):
     SETTINGS_KEY = "auto_check.ignored_checkpoint_types"
 
     def __init__(self, parent, selected: list[str]):

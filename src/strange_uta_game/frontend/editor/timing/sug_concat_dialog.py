@@ -15,7 +15,6 @@ from PyQt6.QtCore import Qt, QMimeData, QPoint, QTimer, pyqtSignal
 from PyQt6.QtGui import QDrag, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
-    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -37,6 +36,7 @@ from qfluentwidgets import (
     TransparentToolButton,
 )
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
 from strange_uta_game.frontend.window_sizing import fit_to_screen
@@ -421,7 +421,7 @@ class _DragContainer(QWidget):
 # ── 主对话框 ──
 
 
-class SugConcatDialog(QDialog):
+class SugConcatDialog(AppDialog):
     """多项目拼接对话框。"""
 
     def __init__(self, parent=None):

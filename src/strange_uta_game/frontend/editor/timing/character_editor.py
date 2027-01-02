@@ -5,7 +5,6 @@ from __future__ import annotations
 from PyQt6.QtCore import QCoreApplication, QEvent, QRect, QSignalBlocker, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIntValidator, QPainter, QPen
 from PyQt6.QtWidgets import (
-    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -34,11 +33,10 @@ from strange_uta_game.backend.domain.graphemes import grapheme_count, split_grap
 from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     split_ruby_segments,
 )
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import available_rect, fit_to_screen
-
-from .editor_title_bar import EditorTitleBar, use_editor_caption
 
 
 def _tr(text: str) -> str:
@@ -78,10 +76,8 @@ class SourceLabel(QLabel):
         )
 
 
-class EditorDialog(QDialog):
+class EditorDialog(AppDialog):
     """Local workbench surfaces, shared by the editors and their dictionary picker."""
-
-    _title_bar: EditorTitleBar | None = None
 
     def __init__(self, parent, title: str):
         super().__init__(parent)
@@ -89,9 +85,7 @@ class EditorDialog(QDialog):
         self.setObjectName("characterEditor")
         self.setFont(ui_font(10))
         self.body = QVBoxLayout(self)
-        if use_editor_caption():
-            self._title_bar = EditorTitleBar(self, _tr("关闭"))
-            self.body.setMenuBar(self._title_bar)
+        self._install_title_bar()
         self.body.setContentsMargins(24, 10 if self._title_bar else 20, 24, 20)
         self.body.setSpacing(14)
         self._apply_theme()
@@ -104,20 +98,6 @@ class EditorDialog(QDialog):
         else:
             fallback.addStretch()
             fallback.addWidget(widget)
-
-    def setVisible(self, visible: bool):  # noqa: N802
-        if visible and self._title_bar is not None and self.windowHandle() is None:
-            # Qt initially includes a system caption in the frame estimate.
-            # Resolve it before showing so the extra pixels don't grow the grid.
-            requested = self.size()
-            self.winId()
-            self.resize(requested)
-        super().setVisible(visible)
-
-    def nativeEvent(self, event_type, message):  # noqa: N802
-        if self._title_bar is not None:
-            return self._title_bar.native_event(message)
-        return False, 0
 
     def _apply_theme(self):
         dark = theme.is_dark

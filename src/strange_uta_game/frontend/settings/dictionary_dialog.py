@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.window_sizing import fit_min_size
 from PyQt6.QtWidgets import (
-    QDialog,
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -33,7 +33,7 @@ from strange_uta_game.backend.infrastructure.parsers.rl_dictionary import (
 )
 
 
-class DictionaryEditDialog(QDialog):
+class DictionaryEditDialog(AppDialog):
     """用户读音词典编辑对话框
 
     三列表格：启用 | 词 | 注音(annotated 行内格式)
@@ -55,10 +55,6 @@ class DictionaryEditDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-
-        title = QLabel(self.tr("读音词典"))
-        title.setFont(ui_font(14))
-        layout.addWidget(title)
 
         desc = QLabel(self.tr(
             "设置固定读音的词汇。词典中的词将以子串严格匹配方式覆盖自动注音（最高优先级）。\n"

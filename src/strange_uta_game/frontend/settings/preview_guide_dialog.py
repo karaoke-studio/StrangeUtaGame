@@ -6,13 +6,14 @@ from typing import Optional
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
 )
 from qfluentwidgets import PushButton, SpinBox, SwitchButton
+
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 
 DEFAULT_GUIDE: dict[str, float | bool] = {
     "prev_alpha": 80,
@@ -30,7 +31,7 @@ _ROWS = [
 ]
 
 
-class PreviewGuideDialog(QDialog):
+class PreviewGuideDialog(AppDialog):
     """打轴预览指引的不透明度与开关配置弹窗。"""
 
     def __init__(self, current: Optional[dict[str, float | bool]] = None, parent=None):

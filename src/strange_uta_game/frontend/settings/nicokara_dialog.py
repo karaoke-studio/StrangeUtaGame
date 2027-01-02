@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from PyQt6.QtWidgets import (
     QApplication,
-    QDialog,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import (
 from qfluentwidgets import LineEdit, PrimaryPushButton, PushButton, ScrollArea, SpinBox
 
 
-class NicokaraTagsDialog(QDialog):
+class NicokaraTagsDialog(AppDialog):
     """Nicokara 导出元数据标签设置对话框
 
     设置 @Title/@Artist/@Album/@TaggingBy/@SilencemSec/@Offset/@HeadOffset/@Custom 等标签。
@@ -34,10 +34,6 @@ class NicokaraTagsDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(14)
-
-        title = QLabel(self.tr("Nicokara 标签设置"))
-        title.setFont(ui_font(14))
-        layout.addWidget(title)
 
         scroll = ScrollArea()
         scroll.setWidgetResizable(True)

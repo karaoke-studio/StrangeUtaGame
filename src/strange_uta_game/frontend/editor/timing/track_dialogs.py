@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -15,10 +15,11 @@ from qfluentwidgets import (
 )
 
 from strange_uta_game.backend.application.lyric_tracks import copy_line_times
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.theme import theme
 
 
-class _TrackDialog(QDialog):
+class _TrackDialog(AppDialog):
     def __init__(self, title, parent):
         super().__init__(parent)
         self.setWindowTitle(title)

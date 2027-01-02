@@ -22,6 +22,7 @@ from typing import Any, Dict, List
 
 from PyQt6.QtCore import Qt, QThread, QTimer
 from PyQt6.QtGui import QFont
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from PyQt6.QtWidgets import (
     QDialog,
@@ -56,7 +57,7 @@ from .base import SubSettingInterface
 _LOCAL_ID = "local"
 
 
-class PriorityOrderDialog(QDialog):
+class PriorityOrderDialog(AppDialog):
     """字典源优先级编辑对话框。
 
     输入 ``sources`` 与 ``source_order``，UI 表现为可上下移的列表（含 sentinel
@@ -79,10 +80,6 @@ class PriorityOrderDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-
-        title = QLabel(self.tr("字典源优先级"))
-        title.setFont(ui_font(14))
-        layout.addWidget(title)
 
         desc = QLabel(self.tr(
             "lookup 时按下方顺序自顶向下遍历各字典源，每源内按 entries 自顶向下首个命中即停。\n"

@@ -25,7 +25,6 @@ from typing import List, Optional, Set, Tuple
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLayout,
     QSizePolicy,
@@ -48,6 +47,7 @@ from qfluentwidgets import (
 )
 
 from strange_uta_game.backend.domain import AxisGroup
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import message_warning
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import fit_min_size
@@ -325,7 +325,7 @@ class _AxisGroupCard(SimpleCardWidget):
         return self.edit_name.text().strip()
 
 
-class AxisGroupDialog(QDialog):
+class AxisGroupDialog(AppDialog):
     """轴分组编辑弹窗（嵌入式「进入下一步」前置步骤）。
 
     Args:

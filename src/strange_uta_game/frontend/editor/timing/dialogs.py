@@ -52,6 +52,7 @@ from strange_uta_game.backend.domain.graphemes import split_graphemes
 from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
     strip_variation_selectors,
 )
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.key_names import format_key_for_display
@@ -523,7 +524,7 @@ def insert_guide_before(
     }
 
 
-class InsertGuideSymbolDialog(QDialog):
+class InsertGuideSymbolDialog(AppDialog):
     """插入导唱符对话框 — 在选中字符前插入导唱用字符"""
 
     def __init__(self, sentence, char_idx, parent=None):
@@ -1101,7 +1102,7 @@ class CharEditDialog(CharacterEditorDialog):
 # ──────────────────────────────────────────────
 
 
-class SetSingerByLineDialog(QDialog):
+class SetSingerByLineDialog(AppDialog):
     """按行设置演唱者对话框 — 批量为多行设置演唱者。
 
     显示所有行（只读），用户可通过复选框选择多行，
@@ -1412,7 +1413,7 @@ class SetSingerByLineDialog(QDialog):
         return self._result_map
 
 
-class ApplySingerDialog(QDialog):
+class ApplySingerDialog(AppDialog):
     """应用演唱者对话框 — 为选中字符设置演唱者。
 
     显示当前选中字符内容、当前演唱者信息、过滤器和演唱者列表。
@@ -1546,7 +1547,7 @@ class ApplySingerDialog(QDialog):
         return self._selected_singer_id
 
 
-class CompleteTimestampDialog(QDialog):
+class CompleteTimestampDialog(AppDialog):
     """补全时间戳对话框 — 自动查找需要补轴点的字符并补全时间戳。
 
     本功能用于所有打轴过程完成后，自动查找需要补轴点的字符（仅无普通时间戳字符），
@@ -1717,7 +1718,7 @@ class CompleteTimestampDialog(QDialog):
             return 150
 
 
-class AdjustRawTimestampDialog(QDialog):
+class AdjustRawTimestampDialog(AppDialog):
     """调整原始时间戳对话框 — 非模态，应用后不关闭，允许边测试边调整。
 
     每次点击「应用」即执行一次偏移，结果可叠加。
@@ -1977,7 +1978,7 @@ class _GroupRow:
         return any(chk.isChecked() for chk in self._child_checkboxes.values())
 
 
-class SeparateSymbolTimestampDialog(QDialog):
+class SeparateSymbolTimestampDialog(AppDialog):
     """分离符号时间戳对话框 — 与补全时间戳类似的批量操作窗口。
 
     针对歌词中常见符号自动处理时间戳：
@@ -2480,7 +2481,7 @@ def execute_auto_interlude_guide(
     }
 
 
-class AutoGenerateInterludeGuideDialog(QDialog):
+class AutoGenerateInterludeGuideDialog(AppDialog):
     """自动生成间奏指引对话框。
 
     自动扫描整首歌中所有 is_sentence_end=True 的字符，根据前后时间戳间隔

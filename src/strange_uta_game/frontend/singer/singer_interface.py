@@ -50,6 +50,7 @@ from qfluentwidgets import (
 )
 
 from typing import Optional, List, Set
+from strange_uta_game.frontend.dialog_title_bar import AppDialog, WindowCaptionMixin
 from strange_uta_game.frontend.key_names import format_key_for_display
 
 from strange_uta_game.frontend.ui_motion import (
@@ -138,7 +139,7 @@ class _ColorSwatch(QLabel):
             self.clicked.emit(self._color)
 
 
-class SingerEditDialog(QDialog):
+class SingerEditDialog(AppDialog):
     """演唱者编辑对话框，支持单色与分色（最多5色）模式"""
 
     MAX_COLORS = 5
@@ -614,7 +615,7 @@ class SingerEditDialog(QDialog):
         }
 
 
-class BatchGroupDialog(QDialog):
+class BatchGroupDialog(AppDialog):
     """批量设置演唱者分组的对话框"""
 
     def __init__(self, existing_groups: List[str], parent=None):
@@ -654,7 +655,7 @@ class BatchGroupDialog(QDialog):
         return self.combo.text().strip()
 
 
-class TransferTargetDialog(QDialog):
+class TransferTargetDialog(AppDialog):
     """批量删除时选择转移目标的对话框"""
 
     def __init__(
@@ -693,7 +694,7 @@ class TransferTargetDialog(QDialog):
         return self.combo.currentData()
 
 
-class ChorusSymbolsDialog(QDialog):
+class ChorusSymbolsDialog(AppDialog):
     """「按符号自动识别和声」的识别符号设置弹窗。
 
     与「设置 → 打轴 → 和声识别」写同一组设置键，这里只是就近入口。
@@ -783,7 +784,7 @@ class _CheckableRowListWidget(ListWidget):
         super().mouseReleaseEvent(event)
 
 
-class SingerPresetLoadDialog(QDialog):
+class SingerPresetLoadDialog(AppDialog):
     """从软件预设加载演唱者的多选对话框（用 CheckState 驱动选中，避免 MultiSelection UI 刷新 BUG）"""
 
     def __init__(
@@ -1268,10 +1269,11 @@ class SingerManagerInterface(QWidget):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
 
-        # 标题
-        title = QLabel(self.tr("演唱者管理"))
-        title.setStyleSheet("font-size: 24px; font-weight: bold;")
-        layout.addWidget(title)
+        # 浮动的演唱者管理窗口已在标题栏显示名称。
+        if not isinstance(self.parentWidget(), WindowCaptionMixin):
+            title = QLabel(self.tr("演唱者管理"))
+            title.setStyleSheet("font-size: 24px; font-weight: bold;")
+            layout.addWidget(title)
 
         # 说明
         desc = CaptionLabel(

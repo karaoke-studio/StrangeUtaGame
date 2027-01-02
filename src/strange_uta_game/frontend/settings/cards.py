@@ -10,9 +10,10 @@ from typing import Optional
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QFont, QKeyEvent, QWheelEvent
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
-from PyQt6.QtWidgets import QDialog, QFileDialog, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFileDialog, QLabel, QVBoxLayout, QWidget
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row
@@ -724,7 +725,7 @@ class MultiCheckSettingCard(SettingCard):
 
     def _on_click(self):
         """点击按钮弹出多选对话框。"""
-        dlg = QDialog(self)
+        dlg = AppDialog(self)
         dlg.setWindowTitle(self._title_text)
         dlg.setMinimumWidth(300)
         dlg.setFont(self.font())
@@ -808,7 +809,7 @@ class MultiBoolSettingCard(SettingCard):
 
     def _on_click(self):
         """点击按钮弹出多选对话框。"""
-        dlg = QDialog(self)
+        dlg = AppDialog(self)
         dlg.setWindowTitle(self._title_text)
         dlg.setMinimumWidth(300)
         dlg.setFont(self.font())

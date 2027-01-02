@@ -6,7 +6,6 @@ from PyQt6.QtCore import QByteArray, QSignalBlocker, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QSizePolicy,
@@ -27,6 +26,7 @@ from strange_uta_game.backend.application.singer_decoration import (
     singer_spans,
 )
 from strange_uta_game.backend.domain import Project
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.settings.app_settings import AppSettings
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import ActionButton, PrimaryActionButton
@@ -34,7 +34,7 @@ from strange_uta_game.frontend.ui_motion import ActionButton, PrimaryActionButto
 from .dialogs import _make_singer_color_pixmap
 
 
-class SingerDecorationDialog(QDialog):
+class SingerDecorationDialog(AppDialog):
     execute_requested = pyqtSignal(object)
 
     def __init__(

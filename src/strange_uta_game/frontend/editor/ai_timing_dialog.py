@@ -30,7 +30,7 @@ from typing import Callable, List, Optional
 
 from PyQt6.QtCore import QObject, QThread, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     BodyLabel,
     CaptionLabel,
@@ -43,7 +43,6 @@ from qfluentwidgets import (
     PushButton,
     ScrollArea,
     StrongBodyLabel,
-    SubtitleLabel,
 )
 from qfluentwidgets import InfoBar, InfoBarPosition
 
@@ -80,6 +79,7 @@ from strange_uta_game.backend.application.ai_timing.settings import (
     resolve_model_root,
 )
 from strange_uta_game.backend.domain import Project
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.editor.timing.dialogs import (
     FONT_DIALOG_BASE,
     char_dialog_font,
@@ -204,7 +204,7 @@ class _StateRow(QWidget):
         return btn
 
 
-class AiTimingDialog(QDialog):
+class AiTimingDialog(AppDialog):
     """AI 打轴完整弹窗。
 
     与工具栏其他弹窗（批量变更等）同构：原生 QDialog（系统关闭按钮、
@@ -319,9 +319,6 @@ class AiTimingDialog(QDialog):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(4, 0, 4, 0)
         layout.setSpacing(6)
-
-        title = SubtitleLabel(self.tr("AI 打轴（Beta）"), content)
-        layout.addWidget(title)
 
         hint = BodyLabel(
             self.tr(

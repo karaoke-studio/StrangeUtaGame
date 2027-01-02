@@ -31,10 +31,10 @@ except Exception:  # pragma: no cover
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QFont
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from PyQt6.QtWidgets import (
     QApplication,
-    QDialog,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -51,7 +51,6 @@ from qfluentwidgets import (
     PrimaryPushButton,
     PushButton,
     ScrollArea,
-    SubtitleLabel,
     ToolButton,
     TransparentToolButton,
 )
@@ -222,7 +221,7 @@ def replace_emoji_tags(
             result.append(build_emoji_tag(trigger.strip(), params.strip()))
     return result
 
-class EmojiTagDialog(QDialog):
+class EmojiTagDialog(AppDialog):
     """分色标签设置助手弹窗
 
     按演唱者逐行配置 @Emoji 标签。每位演唱者一个分组卡片，包含：
@@ -268,9 +267,6 @@ class EmojiTagDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 16)
         layout.setSpacing(12)
-
-        title = SubtitleLabel(self.tr("分色标签设置助手"))
-        layout.addWidget(title)
 
         desc = CaptionLabel(self.tr(
             "为每位演唱者配置 @Emoji 标签。触发字符与正文中的【演唱者名】对应。\n"

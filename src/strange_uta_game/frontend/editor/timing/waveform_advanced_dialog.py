@@ -33,7 +33,6 @@ import numpy as np
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QIntValidator
 from PyQt6.QtWidgets import (
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QSizePolicy,
@@ -57,6 +56,7 @@ from strange_uta_game.backend.infrastructure.audio.spectrum import (
     SPECTRUM_COLORMAPS,
     first_sound_ms,
 )
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
 from strange_uta_game.frontend.fluent_widgets import (
     FluentGroupBox,
@@ -95,7 +95,7 @@ _COLORMAP_LABELS = {
 }
 
 
-class WaveformAdvancedDialog(QDialog):
+class WaveformAdvancedDialog(AppDialog):
     """波形图/声谱图显示设置（非模态）。initial 为 display_settings() 快照。"""
 
     applied = pyqtSignal(dict)  # 完整设置 dict（键同 timing.* 持久化键）

@@ -8,7 +8,6 @@ from copy import deepcopy
 from PyQt6.QtCore import QByteArray, QCoreApplication, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QIntValidator
 from PyQt6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QListWidget,
     QListWidgetItem,
@@ -26,6 +25,7 @@ from qfluentwidgets import (
     ScrollArea,
 )
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.settings.app_settings import AppSettings
@@ -249,7 +249,7 @@ class AutoGuideCandidateWidget(FluentGroupBox):
         self.warning.setText(" · ".join(warnings))
 
 
-class AutoGuideDialog(QDialog):
+class AutoGuideDialog(AppDialog):
     locate_requested = pyqtSignal(int, int)
     execute_requested = pyqtSignal(object)
 
@@ -549,7 +549,7 @@ def _format_ms(value: int) -> str:
     return f"{minute:02d}:{second:02d}.{millis:03d}"
 
 
-class AutoGuidePreflightDialog(QDialog):
+class AutoGuidePreflightDialog(AppDialog):
     """汇总所有可继续执行的风险；列表项可定位到目标字符。"""
 
     locate_requested = pyqtSignal(int, int)

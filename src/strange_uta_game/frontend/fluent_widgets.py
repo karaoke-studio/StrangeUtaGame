@@ -57,6 +57,7 @@ from qfluentwidgets import (
 from qfluentwidgets.components.widgets.menu import TextEditMenu
 
 from strange_uta_game.frontend.appearance import relative_luminance
+from strange_uta_game.frontend.dialog_title_bar import DialogTitleBar, use_dialog_caption
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import (
     ActionButton as PushButton,
@@ -340,9 +341,16 @@ class FluentMessageBox(Dialog):
 
     def __init__(self, title: str, content: str, parent: Optional[QWidget] = None):
         super().__init__(title, content, parent)
-        # Dialog 顶部的 windowTitleLabel 与内容区 titleLabel 会重复显示标题，
-        # 隐藏前者，外观与 MessageBox 一致。
+        # Fluent 已有无边框窗口，仅复用标题栏的外观和拖动，不接管原生消息。
+        self.setWindowTitle(title)
         self.setTitleBarVisible(False)
+        self._title_bar = None
+        if use_dialog_caption():
+            self.titleLabel.hide()
+            self._title_bar = DialogTitleBar(self)
+            self.vBoxLayout.setMenuBar(self._title_bar)
+            self.textLayout.setContentsMargins(24, 12, 24, 24)
+            self.vBoxLayout.addStrut(self._title_bar.preferred_width())
         self.setWindowModality(Qt.WindowModality.NonModal)
         self.setModal(False)
 
@@ -831,4 +839,6 @@ def message_busy(
     w = make_message_box(parent, title, content)
     w.hideYesButton()
     w.hideCancelButton()
+    if w._title_bar is not None:
+        w._title_bar.close_button.hide()
     return w

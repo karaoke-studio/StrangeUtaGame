@@ -5,7 +5,6 @@ from typing import Optional
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QButtonGroup,
-    QDialog,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -31,6 +30,7 @@ from strange_uta_game.backend.infrastructure.exporters.kasugamuki_romaji_exporte
     KirakaraPageOverrides,
     valid_page_overrides,
 )
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import fit_min_size, fit_to_screen
 
@@ -122,7 +122,7 @@ class _KirakaraPageCard(SimpleCardWidget):
             buttons[alignment[row]].setChecked(True)
 
 
-class KirakaraPageDialog(QDialog):
+class KirakaraPageDialog(AppDialog):
     def __init__(
         self,
         pages: list[KirakaraPage],

@@ -25,6 +25,7 @@ from typing import Any, Dict, List
 
 from PyQt6.QtCore import QObject, Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QFont
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from PyQt6.QtWidgets import (
     QDialog,
@@ -92,7 +93,7 @@ class _FetchWorker(QObject):
         self.finished.emit(results, ok_msgs, fail_msgs)
 
 
-class NetworkSourceEntriesDialog(QDialog):
+class NetworkSourceEntriesDialog(AppDialog):
     """查看 / 编辑单个网络源的 entries（与本地词典编辑器同型表格）。
 
     复用 :class:`DictionaryEditDialog` 的列结构与操作即可，但避免引入文件导入按钮，
@@ -108,10 +109,6 @@ class NetworkSourceEntriesDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-
-        title = QLabel(self.tr("网络词典条目（{name}）").format(name=source_name))
-        title.setFont(ui_font(14))
-        layout.addWidget(title)
 
         desc = QLabel(self.tr(
             "拉取后的 entries 在此处直接编辑。顺序自顶向下递减优先级；新增条目默认置顶。\n"
@@ -306,7 +303,7 @@ class NetworkSourceEntriesDialog(QDialog):
         return out
 
 
-class NetworkDictionaryDialog(QDialog):
+class NetworkDictionaryDialog(AppDialog):
     """编辑网络词典源的元数据 + 条目缓存。
 
     总开关（``enabled``）由外部 SwitchSettingCard 控制，这里只显示状态。
@@ -326,10 +323,6 @@ class NetworkDictionaryDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(12)
-
-        title = QLabel(self.tr("网络读音词典"))
-        title.setFont(ui_font(14))
-        layout.addWidget(title)
 
         if cache_path is None:
             cache_description = self.tr("条目缓存：由宿主管理")

@@ -27,6 +27,7 @@ from PyQt6.QtGui import (
     QTextFormat,
 )
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from qfluentwidgets import (
     CheckBox,
@@ -358,7 +359,7 @@ class _TimedFormatHighlighter(QSyntaxHighlighter):
                 self.setFormat(m.start(), m.end() - m.start(), fmt)
 
 
-class DeleteRubyByTypeDialog(QDialog):
+class DeleteRubyByTypeDialog(AppDialog):
     """按字符类型选择要删除注音的对话框。
 
     片假名拆分为两个子类型：
@@ -471,7 +472,7 @@ class DeleteRubyByTypeDialog(QDialog):
         return [self._TYPE_NAME_MAP[ct] for ct, cb in self._checkboxes if cb.isChecked()]
 
 
-class DeleteCheckpointByTypeDialog(QDialog):
+class DeleteCheckpointByTypeDialog(AppDialog):
     """按字符类型选择要删除节奏点的对话框。
 
     与 DeleteRubyByTypeDialog 的差异：节奏点删除与注音内容无关，因此没有
@@ -614,6 +615,8 @@ class RubyInterface(QWidget):
         # 标题（存为实例属性以便 retranslate）
         self._lbl_title = QLabel(self.tr("全文本编辑"))
         self._lbl_title.setStyleSheet("font-size: 22px; font-weight: bold;")
+        if isinstance(self.parentWidget(), AppDialog):
+            self._lbl_title.hide()
         self._lbl_title_tip = CaptionLabel(self.tr("（编辑后点「应用更改」写回；行号对应歌词行，时间轴随文本保留）"))
         title_layout = QHBoxLayout()
         title_layout.addWidget(self._lbl_title)
@@ -2071,7 +2074,7 @@ class RubyInterface(QWidget):
         )
 
 
-class FullTextEditDialog(QDialog):
+class FullTextEditDialog(AppDialog):
     """全文本编辑对话框。
 
     从打轴界面以对话框形式打开 :class:`RubyInterface`，
@@ -2089,15 +2092,16 @@ class FullTextEditDialog(QDialog):
             | Qt.WindowType.WindowMinimizeButtonHint
         )
         fit_to_screen(self, 1400, 900)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        # setWindowState 会提前创建原生窗口，先让 Qt 确定标题栏和还原尺寸。
+        self._install_title_bar()
         main_win = parent.window() if parent is not None else None
         if main_win is not None and main_win.isMaximized():
             self.setWindowState(Qt.WindowState.WindowMaximized)
         elif main_win is not None and main_win.windowState() & Qt.WindowState.WindowFullScreen:
             self.setWindowState(Qt.WindowState.WindowFullScreen)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
 
         self.interface = RubyInterface(self)
         self.interface.set_store(store)

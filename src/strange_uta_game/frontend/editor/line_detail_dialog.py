@@ -8,7 +8,6 @@ from PyQt6.QtCore import QCoreApplication, QEvent, Qt
 from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import (
     QAbstractItemView,
-    QDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -30,6 +29,7 @@ from strange_uta_game.backend.domain import (
     Sentence,
 )
 from strange_uta_game.backend.domain.models import RubyPart
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
@@ -180,7 +180,7 @@ def _parse_time(text: str) -> Optional[int]:
     return (int(m[1]) * 60 + int(m[2])) * 1000 + millis
 
 
-class LineDetailDialog(QDialog):
+class LineDetailDialog(AppDialog):
     """行详情对话框 - 允许编辑时间标签，连词合并显示，per-char 演唱者"""
 
     def __init__(self, sentence: Sentence, project=None, parent=None):

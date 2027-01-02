@@ -3,13 +3,12 @@
 import pytest
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QDialog, QLabel, QVBoxLayout
+from PyQt6.QtWidgets import QDialog, QLabel
 
 from strange_uta_game.backend.domain import Project, Sentence
 from strange_uta_game.frontend.editor.timing import dialogs
 from strange_uta_game.frontend.editor.timing import dict_candidate_dialog as candidates
 from strange_uta_game.frontend.editor.timing.bulk_change_dialog import BulkChangeDialog
-from strange_uta_game.frontend.editor.timing.editor_title_bar import EditorTitleBar
 from strange_uta_game.frontend.editor.timing.ruby_popup import RubyEditPopup
 
 
@@ -25,21 +24,6 @@ def _show(qtbot, dialog):
     dialog.activateWindow()
     qtbot.waitUntil(dialog.isActiveWindow)
     return dialog
-
-
-def test_caption_tracks_window_title_and_close_rejects(qtbot):
-    dialog = QDialog()
-    body = QVBoxLayout(dialog)
-    bar = EditorTitleBar(dialog, "关闭")
-    body.setMenuBar(bar)
-    dialog.setWindowTitle("修改所选字符")
-    _show(qtbot, dialog)
-    assert bar.title.text() == dialog.windowTitle()
-    assert bar.geometry().top() == 0
-    assert bar.width() == dialog.width()
-    assert bar.close_button.accessibleName() == "关闭"
-    with qtbot.waitSignal(dialog.rejected):
-        qtbot.mouseClick(bar.close_button, Qt.MouseButton.LeftButton)
 
 
 def test_title_action_switches_modes_without_a_second_body_title(qtbot):

@@ -14,8 +14,9 @@ import numpy as np
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtGui import QBrush, QColor, QFont, QKeyEvent, QPainter, QPaintEvent, QPen
 from strange_uta_game.frontend.background_throttle import background_throttle
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
-from PyQt6.QtWidgets import QDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 from qfluentwidgets import (
     InfoBar,
     InfoBarPosition,
@@ -78,7 +79,7 @@ class CalibrationCanvas(QWidget):
             painter.drawRoundedRect(rect_x, rect_y, rect_w, rect_h, 10, 10)
 
 
-class CalibrationDialog(QDialog):
+class CalibrationDialog(AppDialog):
     """Offset 校准弹窗。"""
 
     def __init__(self, parent: "SettingsInterface"):

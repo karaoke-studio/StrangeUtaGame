@@ -10,11 +10,12 @@ from PyQt6.QtCore import Qt, QPoint
 from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QWidget, QVBoxLayout
 
+from strange_uta_game.frontend.dialog_title_bar import WindowCaptionMixin
 from strange_uta_game.frontend.singer.singer_interface import SingerManagerInterface
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
 
-class MiniSingerManager(QWidget):
+class MiniSingerManager(WindowCaptionMixin, QWidget):
     """微型演唱者管理浮动窗口。
 
     复用 SingerManagerInterface 的全部功能，以独立浮动窗口呈现，
@@ -32,6 +33,7 @@ class MiniSingerManager(QWidget):
         # 屏幕放不下时由 fit_to_screen 收缩，页面内的按需滚动条接管。
         fit_to_screen(self, 1060, 660)
         self._init_ui()
+        self._install_title_bar()
         self._drag_pos = None
 
     def _init_ui(self):

@@ -7,7 +7,6 @@ import re
 from bisect import bisect_left
 
 from PyQt6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QVBoxLayout,
@@ -24,6 +23,7 @@ from qfluentwidgets import (
     SwitchButton,
 )
 
+from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.fluent_widgets import ThemedMenuLineEdit
 
@@ -91,7 +91,7 @@ def _build_stripped_mapping(text: str):
     return "".join(visual), mapping
 
 
-class FindDialog(QDialog):
+class FindDialog(AppDialog):
     """查找与替换对话框 —— 在 QPlainTextEdit 中全文本搜索/替换，支持标签过滤。"""
 
     def __init__(self, ruby_interface, parent=None):
