@@ -1,6 +1,6 @@
 """FindDialog 关闭后的僵尸连接清理（H6）。
 
-关闭后的 FindDialog 仍以父窗口存活；若 textChanged 连接不断开，
+关闭后的 FindDialog 仍以父窗口存活；若文档连接不断开，
 每次编辑都会在 250ms 防抖后重跑搜索、把已清掉的高亮"复活"。
 """
 
@@ -65,8 +65,8 @@ def test_closed_find_dialog_does_not_revive_highlights(qapp):
     dlg.close()
     assert w._find_highlights == []
 
-    # 模拟僵尸路径：关闭后编辑器发出 textChanged，越过 250ms 防抖窗口
-    w.text_edit.textChanged.emit()
+    # 关闭后真正修改文档，越过 250ms 防抖窗口。
+    w.text_edit.insertPlainText("大")
     QTest.qWait(320)
     qapp.processEvents()
     assert w._find_highlights == []

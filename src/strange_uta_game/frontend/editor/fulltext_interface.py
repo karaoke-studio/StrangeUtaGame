@@ -8,22 +8,22 @@
 from PyQt6.QtWidgets import (
     QWidget,
     QVBoxLayout,
+    QGridLayout,
+    QSizePolicy,
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
     QTextEdit,
     QDialog,
 )
-from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QRect, QSize, QEvent
+from PyQt6.QtCore import QCoreApplication, Qt, pyqtSignal, QSize, QEvent
 from PyQt6.QtGui import (
     QColor,
-    QFont,
     QKeySequence,
     QPainter,
     QShortcut,
     QSyntaxHighlighter,
     QTextCharFormat,
-    QTextCursor,
     QTextFormat,
 )
 
@@ -41,7 +41,8 @@ from qfluentwidgets import (
     InfoBar,
     InfoBarPosition,
     FluentIcon as FIF,
-    CaptionLabel,
+    TransparentPushButton,
+    TransparentTogglePushButton,
 )
 # TextEditMenu 未在 qfluentwidgets 包顶层导出，按库内部用法从子模块导入。
 from qfluentwidgets.components.widgets.menu import TextEditMenu
@@ -50,21 +51,20 @@ import re
 import difflib
 from typing import Optional, List
 
-from strange_uta_game.backend.domain import (
-    Project,
-    Sentence,
-    Character,
-    Ruby,
-    RubyPart,
-)
+from strange_uta_game.backend.domain import Project, Sentence
 from strange_uta_game.backend.application import AutoCheckService
 from strange_uta_game.backend.infrastructure.parsers.text_splitter import (
     CharType,
 )
+from strange_uta_game.frontend.editor.find_dialog import FindDialog, _qt_ranges
 from strange_uta_game.frontend.editor.trackpad import WheelSteps
 from strange_uta_game.frontend.fluent_widgets import message_choice
 from strange_uta_game.frontend.settings.checkpoint_ignore_dialog import CheckpointIgnoreDialog
+from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend.workbench import (
+    EditorDialog, editor_card, editor_label, separator, workbench_style,
+)
 
 
 # 剥离行内结构化标签的正则（按顺序应用）
@@ -147,24 +147,36 @@ class LineNumberPlainTextEdit(QPlainTextEdit):
         self._ch_width_fm = None
         self._line_number_area = _LineNumberArea(self)
         self._line_info_area = _LineInfoArea(self)
-        self.blockCountChanged.connect(lambda _=0: self._update_width())
+        theme.changed.connect(self._line_number_area.update)
+        for area in (self._line_number_area, self._line_info_area):
+            area.setFont(ui_font(9))
+        self.document().setDocumentMargin(10)
+        self.blockCountChanged.connect(self._update_width)
         self.updateRequest.connect(self._on_update_request)
         self._update_width()
 
     def line_number_area_width(self) -> int:
         digits = max(2, len(str(max(1, self.blockCount()))))
-        return 10 + self.fontMetrics().horizontalAdvance("9") * digits + 6
+        return 30 + self._line_number_area.fontMetrics().horizontalAdvance("9") * digits
 
     def line_info_area_width(self) -> int:
         if not self._show_ch_width:
             return 0
-        fm = self.fontMetrics()
-        return fm.horizontalAdvance("99.9ch") + 16
+        return self._line_info_area.fontMetrics().horizontalAdvance("999.9ch") + 24
 
     def _update_width(self):
         self.setViewportMargins(
             self.line_number_area_width(), 0, self.line_info_area_width(), 0
         )
+        self._place_gutters()
+
+    def _place_gutters(self):
+        # Anchor to the viewport so the right gutter never covers a scrollbar.
+        view = self.viewport().geometry()
+        left = self.line_number_area_width()
+        self._line_number_area.setGeometry(view.left() - left, view.top(), left, view.height())
+        self._line_info_area.setGeometry(view.right() + 1, view.top(),
+                                         self.line_info_area_width(), view.height())
 
     def set_show_ch_width(self, show: bool):
         if self._show_ch_width == show:
@@ -205,72 +217,47 @@ class LineNumberPlainTextEdit(QPlainTextEdit):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        cr = self.contentsRect()
-        self._line_number_area.setGeometry(
-            QRect(cr.left(), cr.top(), self.line_number_area_width(), cr.height())
-        )
-        info_w = self.line_info_area_width()
-        self._line_info_area.setGeometry(
-            QRect(cr.right() - info_w, cr.top(), info_w, cr.height())
-        )
+        self._place_gutters()
 
     def line_number_area_paint_event(self, event):
-        from strange_uta_game.frontend.theme import theme
-
-        painter = QPainter(self._line_number_area)
-        painter.fillRect(event.rect(), theme.editor_gutter_bg)
-        painter.setPen(theme.editor_gutter_fg)
-
-        block = self.firstVisibleBlock()
-        block_number = block.blockNumber()
-        top = round(
-            self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
-        )
-        bottom = top + round(self.blockBoundingRect(block).height())
-        line_h = self.fontMetrics().height()
-        width = self._line_number_area.width() - 4
-
-        while block.isValid() and top <= event.rect().bottom():
-            if block.isVisible() and bottom >= event.rect().top():
-                painter.drawText(
-                    0, top, width, line_h,
-                    Qt.AlignmentFlag.AlignRight, str(block_number + 1),
-                )
-            block = block.next()
-            top = bottom
-            bottom = top + round(self.blockBoundingRect(block).height())
-            block_number += 1
+        self._paint_gutter(event, self._line_number_area, numbers=True)
 
     def line_info_area_paint_event(self, event):
-        from strange_uta_game.frontend.theme import theme
+        self._paint_gutter(event, self._line_info_area, numbers=False)
 
-        painter = QPainter(self._line_info_area)
-        painter.fillRect(event.rect(), theme.editor_gutter_bg)
-        painter.setPen(theme.editor_gutter_fg)
-
+    def _paint_gutter(self, event, area, *, numbers: bool):
+        """Use the same block geometry on both sides, even for wrapped lyrics."""
+        active = self.textCursor().blockNumber()
         block = self.firstVisibleBlock()
-        top = round(
-            self.blockBoundingGeometry(block).translated(self.contentOffset()).top()
-        )
-        bottom = top + round(self.blockBoundingRect(block).height())
-        line_h = self.fontMetrics().height()
-        area_w = self._line_info_area.width()
-
-        # 字宽以卡拉OK主文字字体度量；标签文本仍用编辑器自身字体绘制。
-        fm = self._ch_width_metrics()
-        while block.isValid() and top <= event.rect().bottom():
-            if block.isVisible() and bottom >= event.rect().top():
-                stripped = _strip_line_tags(block.text())
-                ch = _calc_ch_width(stripped, fm)
-                ch_r = round(ch, 1)
-                label = f"{int(ch_r)}ch" if ch_r == int(ch_r) else f"{ch_r}ch"
-                painter.drawText(
-                    0, top, area_w - 6, line_h,
-                    Qt.AlignmentFlag.AlignRight, label,
-                )
-            block = block.next()
-            top = bottom
-            bottom = top + round(self.blockBoundingRect(block).height())
+        with QPainter(area) as painter:
+            painter.fillRect(event.rect(), theme.editor_gutter_bg)
+            while block.isValid():
+                top = round(self.blockBoundingGeometry(block).translated(self.contentOffset()).top())
+                if top > event.rect().bottom():
+                    break
+                height = round(self.blockBoundingRect(block).height())
+                if block.isVisible() and top + height >= event.rect().top():
+                    # 混用中日文时，回退字体会使实际行高大于默认字体的高度。
+                    layout = block.layout()
+                    first = layout.lineAt(0) if layout.lineCount() else None
+                    line_h = round(first.height()) if first else self.fontMetrics().height()
+                    current = active == block.blockNumber()
+                    if current:
+                        painter.fillRect(0, top, area.width(), line_h, theme.editor_current_line)
+                        if numbers:
+                            painter.fillRect(0, top, 3, line_h, theme.ui_accent)
+                    if numbers:
+                        label = str(block.blockNumber() + 1)
+                    else:
+                        stripped = _strip_line_tags(block.text())
+                        width = round(_calc_ch_width(stripped, self._ch_width_metrics()), 1)
+                        label = f"{int(width)}ch" if width == int(width) else f"{width}ch"
+                    painter.setPen(theme.workspace_text if current else theme.editor_gutter_fg)
+                    painter.drawText(
+                        0, top, area.width() - 12, line_h,
+                        Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight, label,
+                    )
+                block = block.next()
 
     def contextMenuEvent(self, event):
         """右键菜单用 qfluentwidgets 主题菜单，跟随明暗主题配色。
@@ -318,8 +305,6 @@ class _TimedFormatHighlighter(QSyntaxHighlighter):
 
     @staticmethod
     def _build_formats():
-        from strange_uta_game.frontend.theme import theme
-
         palette = {
             "sep": theme.syntax_separator,
             "singer": theme.syntax_singer,
@@ -342,24 +327,55 @@ class _TimedFormatHighlighter(QSyntaxHighlighter):
 
     def highlightBlock(self, text: str) -> None:
         # 分隔符着色仅限合规块内（不合规的 {..} 当普通文字，不着色）
-        sep_fmt = self._formats["sep"]
-        for block_m in self._VALID_BLOCK_RE.finditer(text):
-            block_start = block_m.start()
-            for sep_m in self._SEP_INNER_RE.finditer(block_m.group()):
-                self.setFormat(block_start + sep_m.start(), sep_m.end() - sep_m.start(), sep_fmt)
-
-        # 演唱者标签 / 时间戳：全局范围着色
+        spans = []
+        formats = []
+        for block in self._VALID_BLOCK_RE.finditer(text):
+            for sep in self._SEP_INNER_RE.finditer(text, block.start(), block.end()):
+                spans.append(sep.span())
+                formats.append(self._formats["sep"])
         for regex, key in (
             (self._SINGER_RE, "singer"),
             (self._START_TS_RE, "start"),
             (self._END_TS_RE, "end"),
         ):
-            fmt = self._formats[key]
-            for m in regex.finditer(text):
-                self.setFormat(m.start(), m.end() - m.start(), fmt)
+            for match in regex.finditer(text):
+                spans.append(match.span())
+                formats.append(self._formats[key])
+        # 与查找结果使用同一套 UTF-16 位置，避免表情或扩展汉字使后续标签错位。
+        for (start, end), fmt in zip(_qt_ranges(text, spans), formats):
+            self.setFormat(start, end - start, fmt)
 
 
-class DeleteRubyByTypeDialog(AppDialog):
+class _TypeSelectionDialog(EditorDialog):
+    """Shared layout. Subclasses own the type order, settings keys and translations."""
+
+    def _build_choices(self, hint, defaults, ok_text, cancel_text):
+        card, layout = editor_card(16, 12)
+        layout.addWidget(editor_label(hint, "heading", 11, True))
+        layout.addWidget(separator())
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(12)
+        rows = (len(self._TYPE_LABELS) + 1) // 2
+        self._checkboxes = []
+        for i, (kind, label) in enumerate(self._TYPE_LABELS):
+            box = CheckBox(self.tr(label), self)
+            box.setChecked(kind in defaults)
+            box.setMinimumWidth(box.sizeHint().width())
+            grid.addWidget(box, i % rows, i // rows)
+            self._checkboxes.append((kind, box))
+        layout.addLayout(grid)
+        self.body.addWidget(card)
+        ok = PrimaryPushButton(ok_text, self)
+        ok.setDefault(True)
+        ok.clicked.connect(self.accept)
+        cancel = PushButton(cancel_text, self)
+        cancel.clicked.connect(self.reject)
+        self.add_actions(QWidget(), ok, cancel)
+        self.setMinimumWidth(540)
+
+
+class DeleteRubyByTypeDialog(_TypeSelectionDialog):
     """按字符类型选择要删除注音的对话框。
 
     片假名拆分为两个子类型：
@@ -406,19 +422,7 @@ class DeleteRubyByTypeDialog(AppDialog):
             parent: 父组件
             initial_types: 初始选中的类型名称列表（config 格式），如 ["hiragana", "katakana_hiragana_ruby"]
         """
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("按类型删除注音"))
-        fit_to_screen(self, 320, 400)
-        self.setFont(ui_font(10))
-
-        layout = QVBoxLayout(self)
-        layout.setSpacing(8)
-
-        lbl = QLabel(self.tr("选择要删除注音的字符类型："))
-        lbl.setStyleSheet("font-weight: bold;")
-        layout.addWidget(lbl)
-
-        # 确定默认选中项（片假名两个子类型默认均不启用）
+        super().__init__(parent, self.tr("按类型删除注音"))
         if initial_types is not None:
             default_set = {self._NAME_TYPE_MAP[n] for n in initial_types if n in self._NAME_TYPE_MAP}
             # 兼容 1.4.5 预发布版本曾保存的独立全角空格选项。
@@ -443,25 +447,10 @@ class DeleteRubyByTypeDialog(AppDialog):
         self.tr("その他（♪等特殊符号）")
         self.tr("空格")
 
-        self._checkboxes: list[tuple] = []
-        for char_type, label in self._TYPE_LABELS:
-            cb = CheckBox(self.tr(label), self)
-            cb.setChecked(char_type in default_set)
-            layout.addWidget(cb)
-            self._checkboxes.append((char_type, cb))
-
-        layout.addStretch()
-
-        btn_layout = QHBoxLayout()
-        btn_ok = PrimaryPushButton(self.tr("删除选中类型"), self)
-        btn_ok.setDefault(True)
-        btn_ok.clicked.connect(self.accept)
-        btn_cancel = PushButton(self.tr("取消"), self)
-        btn_cancel.clicked.connect(self.reject)
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_ok)
-        btn_layout.addWidget(btn_cancel)
-        layout.addLayout(btn_layout)
+        self._build_choices(
+            self.tr("选择要删除注音的字符类型："), default_set,
+            self.tr("删除选中类型"), self.tr("取消"),
+        )
 
     def selected_types(self) -> list:
         """返回用户选中的类型键列表（CharType 或特殊字符串）。"""
@@ -472,7 +461,7 @@ class DeleteRubyByTypeDialog(AppDialog):
         return [self._TYPE_NAME_MAP[ct] for ct, cb in self._checkboxes if cb.isChecked()]
 
 
-class DeleteCheckpointByTypeDialog(AppDialog):
+class DeleteCheckpointByTypeDialog(_TypeSelectionDialog):
     """按字符类型选择要删除节奏点的对话框。
 
     与 DeleteRubyByTypeDialog 的差异：节奏点删除与注音内容无关，因此没有
@@ -518,18 +507,7 @@ class DeleteCheckpointByTypeDialog(AppDialog):
             parent: 父组件
             initial_types: 初始选中的类型名称列表（config 格式），如 ["hiragana", "kanji"]
         """
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("按类型删除节奏点"))
-        fit_to_screen(self, 320, 400)
-        self.setFont(ui_font(10))
-
-        layout = QVBoxLayout(self)
-        layout.setSpacing(8)
-
-        lbl = QLabel(self.tr("选择要删除节奏点的字符类型："))
-        lbl.setStyleSheet("font-weight: bold;")
-        layout.addWidget(lbl)
-
+        super().__init__(parent, self.tr("按类型删除节奏点"))
         if initial_types is not None:
             default_set = {self._NAME_TYPE_MAP[n] for n in initial_types if n in self._NAME_TYPE_MAP}
             # 兼容预发布版本的独立全角空格键。
@@ -554,25 +532,10 @@ class DeleteCheckpointByTypeDialog(AppDialog):
         self.tr("その他（♪等特殊符号）")
         self.tr("空格")
 
-        self._checkboxes: list[tuple] = []
-        for char_type, label in self._TYPE_LABELS:
-            cb = CheckBox(self.tr(label), self)
-            cb.setChecked(char_type in default_set)
-            layout.addWidget(cb)
-            self._checkboxes.append((char_type, cb))
-
-        layout.addStretch()
-
-        btn_layout = QHBoxLayout()
-        btn_ok = PrimaryPushButton(self.tr("删除选中类型"), self)
-        btn_ok.setDefault(True)
-        btn_ok.clicked.connect(self.accept)
-        btn_cancel = PushButton(self.tr("取消"), self)
-        btn_cancel.clicked.connect(self.reject)
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_ok)
-        btn_layout.addWidget(btn_cancel)
-        layout.addLayout(btn_layout)
+        self._build_choices(
+            self.tr("选择要删除节奏点的字符类型："), default_set,
+            self.tr("删除选中类型"), self.tr("取消"),
+        )
 
     def selected_types(self) -> list:
         """返回用户选中的类型键列表（CharType）。"""
@@ -582,7 +545,6 @@ class DeleteCheckpointByTypeDialog(AppDialog):
         """返回用户选中的类型名称列表（config 格式）。"""
         return [self._TYPE_NAME_MAP[ct] for ct, cb in self._checkboxes if cb.isChecked()]
 
-from strange_uta_game.frontend.editor.find_dialog import FindDialog
 
 class RubyInterface(QWidget):
     """注音编辑界面
@@ -607,57 +569,103 @@ class RubyInterface(QWidget):
         self._init_ui()
 
     def _init_ui(self):
-        """初始化界面"""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 16, 20, 16)
-        layout.setSpacing(8)
+        in_dialog = isinstance(self.parentWidget(), AppDialog)
+        bar = getattr(self.parentWidget(), "_title_bar", None) if in_dialog else None
+        layout.setContentsMargins(18, 8 if bar else 16, 18, 16)
+        layout.setSpacing(12)
+        self._lbl_title = editor_label(self.tr("全文本编辑"), "heading", 16, True)
+        layout.addWidget(self._lbl_title)
+        self._lbl_title.setVisible(not in_dialog)
 
-        # 标题（存为实例属性以便 retranslate）
-        self._lbl_title = QLabel(self.tr("全文本编辑"))
-        self._lbl_title.setStyleSheet("font-size: 22px; font-weight: bold;")
-        if isinstance(self.parentWidget(), AppDialog):
-            self._lbl_title.hide()
-        self._lbl_title_tip = CaptionLabel(self.tr("（编辑后点「应用更改」写回；行号对应歌词行，时间轴随文本保留）"))
-        title_layout = QHBoxLayout()
-        title_layout.addWidget(self._lbl_title)
-        title_layout.addWidget(self._lbl_title_tip)
-        title_layout.addStretch()
-        layout.addLayout(title_layout)
+        self.btn_format = TransparentTogglePushButton(self.tr("格式说明"), self)
+        self.btn_format.setIcon(FIF.HELP)
+        self.btn_format.setAutoDefault(False)
+        if bar is not None:
+            bar.actions.addWidget(self.btn_format)
+        self._build_toolbar(layout, show_format=bar is None)
+        self._format_card = self._build_format_help()
+        self._format_card.hide()
+        layout.addWidget(self._format_card)
+        self.btn_format.toggled.connect(self._format_card.setVisible)
 
-        # 说明（功能 + 格式，简洁）
-        self._lbl_desc = CaptionLabel(self.tr(
-            "逐行编辑整篇歌词。格式：{原文||读音} 为注音块，"
-            "注音块中`|` 分 RubyPart、`,` 分字；时间戳在字前 [分:秒.厘秒]（空=[T]），"
-            "停顿点 [>…] 贴在字后，演唱者切换用 【名】。"
+        card, page = editor_card(1, 0)
+        page.setContentsMargins(1, 1, 1, 9)
+        self._build_display_controls(page)
+        page.addWidget(separator())
+        self.text_edit = LineNumberPlainTextEdit()
+        self.text_edit.setFont(ui_font(self.spin_font.value()))
+        self.text_edit.setPlaceholderText(self.tr(
+            "加载项目后，歌词将以带时间戳的注音格式显示在此处...\n"
+            "示例: {大冒険||[00:01.00]だ|[00:01.20]い,...}"
         ))
-        self._lbl_desc.setWordWrap(True)
-        layout.addWidget(self._lbl_desc)
+        self.text_edit.setMinimumHeight(190)
+        self.text_edit.setAccessibleName(self.tr("全文本编辑"))
+        self._highlighter = _TimedFormatHighlighter(self.text_edit.document())
+        self.text_edit.cursorPositionChanged.connect(self._highlight_current_line)
+        self.text_edit.zoom_requested.connect(self._on_zoom_requested)
+        self._theme_refresh_pending = False
+        theme.editorColorsChanged.connect(self._on_theme_changed)
+        page.addWidget(self.text_edit, 1)
+        layout.addWidget(card, 1)
+        self._find_shortcut = QShortcut(QKeySequence.StandardKey.Find, self.text_edit)
+        self._find_shortcut.activated.connect(self._open_find)
+        self.text_edit.set_show_ch_width(self.switch_ch_width.isChecked())
+        effective = self.text_edit.set_ch_width_font(self._ch_width_font)
+        self._update_ch_font_label(effective)
 
-        # 窄窗口和较长译文下按控件组换行，避免把字号、字宽控件挤出窗口。
+        footer = QHBoxLayout()
+        footer.setSpacing(10)
+        self._position = editor_label("", "heading", 10, True)
+        footer.addWidget(self._position)
+        self.lbl_stats = editor_label("")
+        footer.addWidget(self.lbl_stats)
+        self._pending_label = editor_label(self.tr("尚未应用"), "warning")
+        self._pending_label.hide()
+        self.text_edit.document().modificationChanged.connect(self._pending_label.setVisible)
+        footer.addWidget(self._pending_label)
+        footer.addStretch()
+        self.btn_apply = PrimaryPushButton(self.tr("应用更改"), self)
+        self.btn_apply.setIcon(FIF.ACCEPT)
+        self.btn_apply.clicked.connect(self._on_apply_changes)
+        self.btn_apply.setEnabled(False)
+        self.btn_revert = PushButton(self.tr("还原"), self)
+        self.btn_revert.setIcon(FIF.CANCEL)
+        self.btn_revert.clicked.connect(self._on_revert)
+        self.btn_revert.setEnabled(False)
+        self.btn_close = PushButton(self.tr("关闭"), self)
+        self.btn_close.clicked.connect(self.close_requested.emit)
+        for button in (self.btn_apply, self.btn_revert, self.btn_close):
+            button.setAutoDefault(False)
+            button.setMinimumWidth(88)
+            footer.addWidget(button)
+        layout.addLayout(footer)
+        self._update_stats()
+        self._style_editor()
+        self._highlight_current_line()
+        self.setFocusProxy(self.text_edit)
+
+    def _build_toolbar(self, layout, *, show_format):
+        strip = QWidget(self)
+        toolbar = QHBoxLayout(strip)
+        toolbar.setContentsMargins(0, 0, 0, 0)
         batch_layout = FlowLayout()
+        # 先挂到工具栏，让 FlowLayout 把事件过滤器装在按钮的最终父控件上。
+        toolbar.addLayout(batch_layout, 1)
         batch_layout.setContentsMargins(0, 0, 0, 0)
         batch_layout.setHorizontalSpacing(8)
         batch_layout.setVerticalSpacing(6)
-
-        self.btn_auto_all = PushButton(self.tr("全部注音 · 含节奏点"), self)
+        self.btn_auto_all = PushButton(self.tr("全部注音 · 含节奏点"), strip)
         self.btn_auto_all.setIcon(FIF.SYNC)
-        self.btn_auto_all.clicked.connect(self._on_auto_analyze_all)
+        self.btn_auto_all.clicked.connect(lambda: self._on_auto_analyze_all(update_checkpoints=True))
         self.btn_auto_all.setEnabled(False)
         batch_layout.addWidget(self.btn_auto_all)
-
-        self.btn_auto_all_no_cp = PushButton(self.tr("全部注音 · 仅注音"), self)
-        self.btn_auto_all_no_cp.setIcon(FIF.SYNC)
+        self.btn_auto_all_no_cp = PushButton(self.tr("全部注音 · 仅注音"), strip)
+        self.btn_auto_all_no_cp.setIcon(FIF.FONT)
         self.btn_auto_all_no_cp.clicked.connect(self._on_auto_analyze_all_no_cp)
         self.btn_auto_all_no_cp.setEnabled(False)
         batch_layout.addWidget(self.btn_auto_all_no_cp)
-
-        self.btn_delete_by_type = PushButton(self.tr("按类型删除注音"), self)
-        self.btn_delete_by_type.setIcon(FIF.DELETE)
-        self.btn_delete_by_type.clicked.connect(self._on_delete_rubies_by_type)
-        self.btn_delete_by_type.setEnabled(False)
-        batch_layout.addWidget(self.btn_delete_by_type)
-
-        update = SplitPushButton(self.tr("更新节奏点"), self, FIF.UPDATE)
+        update = SplitPushButton(self.tr("更新节奏点"), strip, FIF.UPDATE)
         update.setDropIcon(FIF.FILTER)
         update.setDropIconSize(QSize(15, 15))
         self.btn_update_cp = update.button
@@ -670,110 +678,139 @@ class RubyInterface(QWidget):
         self.btn_cp_filter.clicked.connect(self._edit_checkpoint_ignored_types)
         self._refresh_checkpoint_filter_tip()
         batch_layout.addWidget(update)
-
-        self.btn_find = PushButton(self.tr("查找和替换"), self)
+        self.btn_delete_by_type = TransparentPushButton(self.tr("按类型删除注音"), strip)
+        self.btn_delete_by_type.setIcon(FIF.DELETE)
+        self.btn_delete_by_type.clicked.connect(self._on_delete_rubies_by_type)
+        self.btn_delete_by_type.setEnabled(False)
+        batch_layout.addWidget(self.btn_delete_by_type)
+        if show_format:
+            batch_layout.addWidget(self.btn_format)
+        self.btn_find = PushButton(self.tr("查找和替换"), strip)
         self.btn_find.setIcon(FIF.SEARCH)
+        self.btn_find.setToolTip(QKeySequence(QKeySequence.StandardKey.Find).toString(
+            QKeySequence.SequenceFormat.NativeText
+        ))
         self.btn_find.clicked.connect(self._open_find)
-        batch_layout.addWidget(self.btn_find)
+        toolbar.addWidget(self.btn_find, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addWidget(strip)
 
-        # 字号调整（与上面按钮同栏；也可用 Alt+滚轮）
-        display_options = QWidget(self)
-        display_layout = QHBoxLayout(display_options)
-        display_layout.setContentsMargins(0, 0, 0, 0)
-
+    def _build_display_controls(self, layout):
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
-        _settings = AppSettings()
-        _saved_font_size = _settings.get("fulltext_editor.font_size", 12)
-        _saved_show_ch = _settings.get("fulltext_editor.show_ch_width", True)
-        self._ch_width_font = _settings.get("ui.main_font", "Microsoft YaHei")
 
-        self._lbl_font_size = CaptionLabel(self.tr("字号"))
-        display_layout.addWidget(self._lbl_font_size)
+        settings = AppSettings()
+        self._ch_width_font = settings.get("ui.main_font", "Microsoft YaHei")
+        row = QHBoxLayout()
+        row.setSpacing(10)
+        row.setContentsMargins(16, 10, 16, 10)
+        self._legend = QWidget()
+        self._legend.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        legend = QHBoxLayout(self._legend)
+        legend.setContentsMargins(0, 0, 0, 0)
+        legend.setSpacing(6)
+        self._keys = []
+        for _ in range(4):
+            dot = QLabel()
+            dot.setFixedSize(8, 8)
+            label = editor_label("", size=9)
+            self._keys.append((dot, label))
+            legend.addWidget(dot)
+            legend.addWidget(label)
+            legend.addSpacing(9)
+        legend.addStretch()
+        row.addWidget(self._legend, 1)
+        row.addStretch()
+
+        self._lbl_font_size = editor_label(self.tr("字号"))
+        row.addWidget(self._lbl_font_size)
         self.spin_font = SpinBox(self)
         self.spin_font.setRange(8, 48)
-        self.spin_font.setValue(_saved_font_size)
-        self.spin_font.setMinimumWidth(130)
+        self.spin_font.setValue(settings.get("fulltext_editor.font_size", 12))
+        self.spin_font.setMinimumWidth(110)
+        self.spin_font.setAccessibleName(self._lbl_font_size.text())
         self.spin_font.valueChanged.connect(self._apply_font_size)
-        display_layout.addWidget(self.spin_font)
-
-        batch_layout.addWidget(display_options)
-
-        width_options = QWidget(self)
-        width_layout = QHBoxLayout(width_options)
-        width_layout.setContentsMargins(0, 0, 0, 0)
-        width_options.setMinimumHeight(self.spin_font.sizeHint().height())
-        self._lbl_ch_width = CaptionLabel(self.tr("字宽统计"))
-        width_layout.addWidget(self._lbl_ch_width)
+        row.addWidget(self.spin_font)
+        row.addSpacing(8)
+        self._width_options = QWidget(self)
+        self._width_options.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        width = QHBoxLayout(self._width_options)
+        width.setContentsMargins(0, 0, 0, 0)
+        width.setSpacing(9)
+        self._lbl_ch_width = editor_label(self.tr("字宽统计"))
+        width.addWidget(self._lbl_ch_width)
         self.switch_ch_width = SwitchButton(self)
-        self.switch_ch_width.setChecked(_saved_show_ch)
-        self.switch_ch_width.setMinimumWidth(50)
+        self.switch_ch_width.setChecked(settings.get("fulltext_editor.show_ch_width", True))
         self.switch_ch_width.setOnText(self.tr("开"))
         self.switch_ch_width.setOffText(self.tr("关"))
+        self.switch_ch_width.setAccessibleName(self._lbl_ch_width.text())
         self.switch_ch_width.checkedChanged.connect(self._on_ch_width_toggled)
-        width_layout.addWidget(self.switch_ch_width)
+        width.addWidget(self.switch_ch_width)
+        self.lbl_ch_font = editor_label("", size=9)
+        self.lbl_ch_font.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        self.lbl_ch_font.setVisible(self.switch_ch_width.isChecked())
+        width.addWidget(self.lbl_ch_font)
+        row.addWidget(self._width_options)
+        layout.addLayout(row)
+        self._translate_guide()
 
-        # 提示当前用于计算字宽的字体（跟随卡拉OK主文字字体）
-        self.lbl_ch_font = CaptionLabel("")
-        width_layout.addWidget(self.lbl_ch_font)
-        batch_layout.addWidget(width_options)
+    def _build_format_help(self):
+        card, layout = editor_card(14, 8)
+        self._lbl_title_tip = editor_label("", "heading", 10, True)
+        self._lbl_title_tip.setWordWrap(True)
+        layout.addWidget(self._lbl_title_tip)
+        self._examples = []
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(16)
+        grid.setVerticalSpacing(6)
+        for i, example in enumerate(("【澪】", "{星空||ほ|し,ぞ|ら}", "[00:01.20]", "[>00:01.80]")):
+            sample = editor_label(example, "heading", 10, True)
+            sample.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            description = editor_label("")
+            description.setWordWrap(True)
+            self._examples.append((sample, description))
+            grid.addWidget(sample, i, 0)
+            grid.addWidget(description, i, 1)
+        grid.setColumnStretch(1, 1)
+        layout.addLayout(grid)
+        return card
 
-        layout.addLayout(batch_layout)
+    def _translate_guide(self):
+        self.btn_format.setText(self.tr("格式说明"))
+        self._lbl_title_tip.setText(self.tr("每行对应一句歌词，点击「应用更改」写回项目。"))
+        descriptions = (
+            (self.tr("演唱者"), self.tr("用【名称】切换接下来的演唱者。")),
+            (self.tr("注音"), self.tr("用 || 分开原文和读音，逗号分隔各字，单个 | 分隔同一字的读音。")),
+            (self.tr("时间戳"), self.tr("起始时间放在字前，未设置时用 [T]。")),
+            (self.tr("停顿点"), self.tr("停顿时间跟在字后，未设置时用 [>T]。")),
+        )
+        for (_, key), (_, hint), (name, text) in zip(self._keys, self._examples, descriptions):
+            key.setText(name)
+            key.setToolTip(text)
+            hint.setText(text)
 
-        # 全文本编辑器（带行号栏 + 语法着色，Alt+滚轮缩放字体）
-        self.text_edit = LineNumberPlainTextEdit()
-        self.text_edit.setFont(ui_font(12))
-        self.text_edit.setPlaceholderText(self.tr(
-            "加载项目后，歌词将以带时间戳的注音格式显示在此处...\n"
-            "示例: {大冒険||[00:01.00]だ|[00:01.20]い,...}"
-        ))
-        self.text_edit.setMinimumHeight(300)
-        self._highlighter = _TimedFormatHighlighter(self.text_edit.document())
-        # 实时高亮光标所在行
-        self.text_edit.cursorPositionChanged.connect(self._highlight_current_line)
-        # Alt+滚轮缩放字体 → 同步到字号 SpinBox（由其驱动实际字号）
-        self.text_edit.zoom_requested.connect(self._on_zoom_requested)
-        # 主题切换时刷新着色 / 行号栏 / 当前行高亮颜色
-        from strange_uta_game.frontend.theme import theme
-        self._theme_refresh_pending = False
-        theme.editorColorsChanged.connect(self._on_theme_changed)
-        layout.addWidget(self.text_edit, stretch=1)
+    def _style_editor(self):
+        self.setStyleSheet(workbench_style())
+        self.text_edit.setStyleSheet(f"""
+            QPlainTextEdit {{
+                padding: 0; border: none; background: {theme.workspace_card.name()}; color: {theme.workspace_text.name()};
+            }}
+        """)
+        colors = (theme.syntax_singer, theme.syntax_separator, theme.syntax_timestamp, theme.syntax_timestamp_end)
+        for (dot, _), (sample, _), color in zip(self._keys, self._examples, colors):
+            dot.setStyleSheet(f"background: {color.name()}; border-radius: 4px;")
+            sample.setStyleSheet(f"color: {color.name()};")
 
-        self._find_shortcut = QShortcut(QKeySequence.StandardKey.Find, self.text_edit)
-        self._find_shortcut.activated.connect(self._open_find)
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_legend"):
+            self._fit_controls()
 
-        self.text_edit.set_show_ch_width(_saved_show_ch)
-        # 字宽统计跟随卡拉OK主文字字体（缺字回退微软雅黑测量），并提示实际字体
-        _effective_ch_font = self.text_edit.set_ch_width_font(self._ch_width_font)
-        self._update_ch_font_label(_effective_ch_font)
-
-        # 底部栏：左下角信息，右下角 应用更改 / 还原 / 关闭
-        action_layout = QHBoxLayout()
-
-        self.lbl_stats = CaptionLabel(self.tr("共 {lines} 行，{rubies} 个注音").format(lines=0, rubies=0))
-        action_layout.addWidget(self.lbl_stats)
-
-        action_layout.addStretch()
-
-        self.btn_apply = PrimaryPushButton(self.tr("应用更改"), self)
-        self.btn_apply.setIcon(FIF.ACCEPT)
-        self.btn_apply.clicked.connect(self._on_apply_changes)
-        self.btn_apply.setEnabled(False)
-        action_layout.addWidget(self.btn_apply)
-
-        self.btn_revert = PushButton(self.tr("还原"), self)
-        self.btn_revert.setIcon(FIF.CANCEL)
-        self.btn_revert.clicked.connect(self._on_revert)
-        self.btn_revert.setEnabled(False)
-        action_layout.addWidget(self.btn_revert)
-
-        self.btn_close = PushButton(self.tr("关闭"), self)
-        self.btn_close.setIcon(FIF.CLOSE)
-        self.btn_close.clicked.connect(self.close_requested.emit)
-        action_layout.addWidget(self.btn_close)
-
-        layout.addLayout(action_layout)
-
-    # ==================== 公共接口 ====================
+    def _fit_controls(self):
+        # Optional hints give way to the editable controls and the action buttons.
+        self.lbl_ch_font.setVisible(
+            self.switch_ch_width.isChecked() and self.width() >= 480 + self.lbl_ch_font.sizeHint().width()
+        )
+        room = self.width() - self._lbl_font_size.sizeHint().width() - self.spin_font.sizeHint().width() - 140
+        self._legend.setVisible(room >= self._width_options.sizeHint().width() + self._legend.sizeHint().width())
 
     def set_project(self, project: Project, line_idx: int = 0):
         """设置项目"""
@@ -913,18 +950,16 @@ class RubyInterface(QWidget):
         block = self.text_edit.textCursor().block()
         if not block.isValid():
             return
-        from strange_uta_game.frontend.theme import theme
-
+        if hasattr(self, "_position"):
+            self._position.setText(self.tr("第 {n} 行").format(n=block.blockNumber() + 1))
+            self.text_edit._line_number_area.update()
+            self.text_edit._line_info_area.update()
         selections: list = []
-
         sel = QTextEdit.ExtraSelection()
         sel.format.setBackground(theme.editor_current_line)
         sel.format.setProperty(QTextFormat.Property.FullWidthSelection, True)
-        cursor = QTextCursor(block)
-        cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
-        cursor.movePosition(
-            QTextCursor.MoveOperation.EndOfBlock, QTextCursor.MoveMode.KeepAnchor
-        )
+        cursor = self.text_edit.textCursor()
+        cursor.clearSelection()
         sel.cursor = cursor
         selections.append(sel)
 
@@ -948,10 +983,11 @@ class RubyInterface(QWidget):
             self._refresh_theme()
 
     def _refresh_theme(self):
+        self._style_editor()
         if hasattr(self, "_highlighter"):
             self._highlighter.rehighlight_with_theme()
-        self.text_edit._line_number_area.update()
-        self.text_edit._line_info_area.update()
+        if self._find_dialog is not None:
+            self._find_dialog._highlight_all_matches()
         self._highlight_current_line()
 
     def _refresh_highlight(self):
@@ -975,9 +1011,7 @@ class RubyInterface(QWidget):
     def _on_find_dialog_closed(self):
         self._find_highlights = []
         if self._find_dialog is not None:
-            # 关闭即销毁：对话框仍以主窗口为父，留着只会随 textChanged
-            # 残留连接反复重跑搜索、复活已清掉的高亮（僵尸）。textChanged
-            # 连接已在 FindDialog.closeEvent 内断开，这里回收对象本身。
+            # FindDialog.closeEvent 已断开文档监听，继续回收挂在主窗口下的对话框。
             self._find_dialog.deleteLater()
             self._find_dialog = None
         self._highlight_current_line()
@@ -1023,6 +1057,7 @@ class RubyInterface(QWidget):
 
     def _on_ch_width_toggled(self, checked: bool):
         self.text_edit.set_show_ch_width(checked)
+        self._fit_controls()
         from strange_uta_game.frontend.settings.settings_interface import AppSettings
         _settings = AppSettings()
         _settings.set("fulltext_editor.show_ch_width", checked)
@@ -1330,7 +1365,6 @@ class RubyInterface(QWidget):
         from PyQt6.QtCore import QThread
         from qfluentwidgets import StateToolTip
 
-        from strange_uta_game.frontend.theme import theme
         from strange_uta_game.frontend.workers import RubyAnalyzeWorker
 
         # AutoCheckService（含 WinRTAnalyzer / LLMRubyAnalyzer）在主线程创建，
@@ -1505,7 +1539,6 @@ class RubyInterface(QWidget):
         from strange_uta_game.backend.application.auto_check_service import (
             delete_rubies_by_type_names,
         )
-        from strange_uta_game.frontend.theme import theme
         from strange_uta_game.frontend.workers import ProjectTaskWorker
 
         project_copy = deepcopy(self._project)
@@ -1648,7 +1681,6 @@ class RubyInterface(QWidget):
         from PyQt6.QtCore import QThread
         from qfluentwidgets import StateToolTip
 
-        from strange_uta_game.frontend.theme import theme
         from strange_uta_game.frontend.workers import ProjectTaskWorker
 
         # AutoCheckService 在主线程创建（确保 WinRT STA apartment 正确）。
@@ -1982,6 +2014,7 @@ class RubyInterface(QWidget):
             self._store.notify("lyrics")
             self._store.notify("rubies")
         self._update_stats()
+        self.text_edit.document().setModified(False)
 
         InfoBar.success(
             title=self.tr("应用成功"),
@@ -2007,14 +2040,11 @@ class RubyInterface(QWidget):
         # 标题区
         if hasattr(self, "_lbl_title"):
             self._lbl_title.setText(self.tr("全文本编辑"))
-        if hasattr(self, "_lbl_title_tip"):
-            self._lbl_title_tip.setText(self.tr("（编辑后点「应用更改」写回；行号对应歌词行，时间轴随文本保留）"))
-        if hasattr(self, "_lbl_desc"):
-            self._lbl_desc.setText(self.tr(
-                "逐行编辑整篇歌词。格式：{原文||读音} 为注音块，"
-                "注音块中`|` 分 RubyPart、`,` 分字；时间戳在字前 [分:秒.厘秒]（空=[T]），"
-                "停顿点 [>…] 贴在字后，演唱者切换用 【名】。"
-            ))
+        if hasattr(self, "_keys"):
+            self._translate_guide()
+        if hasattr(self, "_pending_label"):
+            self._pending_label.setText(self.tr("尚未应用"))
+            self._highlight_current_line()
         if hasattr(self, "_lbl_font_size"):
             self._lbl_font_size.setText(self.tr("字号"))
         if hasattr(self, "_lbl_ch_width"):
@@ -2022,6 +2052,8 @@ class RubyInterface(QWidget):
         if hasattr(self, "switch_ch_width"):
             self.switch_ch_width.setOnText(self.tr("开"))
             self.switch_ch_width.setOffText(self.tr("关"))
+            self.switch_ch_width.setAccessibleName(self._lbl_ch_width.text())
+            self.spin_font.setAccessibleName(self._lbl_font_size.text())
         # 按钮
         if hasattr(self, "btn_auto_all"):
             self.btn_auto_all.setText(self.tr("全部注音 · 含节奏点"))
@@ -2056,6 +2088,7 @@ class RubyInterface(QWidget):
             if hasattr(self, "lbl_ch_font") and hasattr(self, "text_edit"):
                 effective = self.text_edit.set_ch_width_font(self._ch_width_font)
                 self._update_ch_font_label(effective)
+                self._fit_controls()
         except Exception:
             pass
 
@@ -2085,6 +2118,9 @@ class FullTextEditDialog(AppDialog):
     def __init__(self, store, parent=None, current_line: int = 0, current_char: int = 0):
         super().__init__(parent)
         self.setWindowTitle(self.tr("全文本编辑"))
+        self.setObjectName("workbenchWindow")
+        self._apply_theme()
+        theme.changed.connect(self._apply_theme)
         # 支持最大化/全屏（QDialog 默认无最大化按钮）
         self.setWindowFlags(
             self.windowFlags()
@@ -2112,6 +2148,9 @@ class FullTextEditDialog(AppDialog):
 
         # 进入时定位到当前行的当前字符（高亮该行、光标落在该字符），并滚到视口顶部
         self.interface.focus_line(current_line, current_char)
+
+    def _apply_theme(self):
+        self.setStyleSheet(workbench_style())
 
     def _ruby_task_busy(self) -> bool:
         """内嵌 RubyInterface 是否有后台注音任务（分析/删除/更新节奏点）在跑。"""

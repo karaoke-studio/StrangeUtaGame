@@ -1,29 +1,27 @@
 """AutoCheck 和全文本编辑器共用的节奏点类型选择窗口。"""
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QDialog, QGridLayout, QVBoxLayout
-from qfluentwidgets import CaptionLabel, CheckBox, SubtitleLabel, TransparentPushButton
+from PyQt6.QtWidgets import QDialog, QGridLayout
+from qfluentwidgets import CheckBox, TransparentPushButton
 
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
+from strange_uta_game.frontend.workbench import EditorDialog, editor_card, editor_label, separator
 from strange_uta_game.frontend.fluent_widgets import dialog_button_row
 
 
-class CheckpointIgnoreDialog(AppDialog):
+class CheckpointIgnoreDialog(EditorDialog):
     SETTINGS_KEY = "auto_check.ignored_checkpoint_types"
 
     def __init__(self, parent, selected: list[str]):
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("节奏点设置"))
+        super().__init__(parent, self.tr("节奏点设置"))
         self.setWindowFlag(Qt.WindowType.WindowContextHelpButtonHint, False)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(12)
-        layout.addWidget(SubtitleLabel(self.tr("忽略的字符类型"), self))
-        hint = CaptionLabel(
-            self.tr("勾选的类型不新增节奏点，保留已有时间戳和停顿规则。"), self
-        )
+        self.setMinimumWidth(540)
+        card, layout = editor_card(16, 10)
+        self.body.addWidget(card)
+        layout.addWidget(editor_label(self.tr("忽略的字符类型"), "heading", 11, True))
+        hint = editor_label(self.tr("勾选的类型不新增节奏点，保留已有时间戳和停顿规则。"))
         hint.setWordWrap(True)
         layout.addWidget(hint)
+        layout.addWidget(separator())
 
         options = [
             ("hiragana", self.tr("平假名（含っ）")),
@@ -53,15 +51,16 @@ class CheckpointIgnoreDialog(AppDialog):
             grid.addWidget(box, i // 2, i % 2)
         layout.addSpacing(4)
         layout.addLayout(grid)
-        layout.addSpacing(8)
 
-        row, save, _ = dialog_button_row(self, ok_text=self.tr("保存"))
+        row, save, cancel = dialog_button_row(self, ok_text=self.tr("保存"))
         save.setDefault(True)
         clear = TransparentPushButton(self.tr("全不选"), self)
         clear.setAutoDefault(False)
         clear.clicked.connect(self._clear)
         row.insertWidget(0, clear)
-        layout.addLayout(row)
+        for button in (save, cancel):
+            button.setMinimumWidth(max(88, button.sizeHint().width()))
+        self.body.addLayout(row)
 
     def _clear(self):
         for box in self.checkboxes.values():

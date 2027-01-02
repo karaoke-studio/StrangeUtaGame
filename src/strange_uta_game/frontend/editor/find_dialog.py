@@ -8,14 +8,12 @@ from bisect import bisect_left
 
 from PyQt6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
-    QVBoxLayout,
+    QGridLayout,
     QTextEdit,
 )
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QColor, QTextCursor
+from PyQt6.QtGui import QTextCursor
 from qfluentwidgets import (
-    CaptionLabel,
     InfoBar,
     InfoBarPosition,
     PrimaryPushButton,
@@ -23,8 +21,7 @@ from qfluentwidgets import (
     SwitchButton,
 )
 
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
-from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.workbench import EditorDialog, editor_card, editor_label
 from strange_uta_game.frontend.fluent_widgets import ThemedMenuLineEdit
 
 # 剥离行内结构化标签的正则（与 fulltext_interface 保持一致）
@@ -91,11 +88,11 @@ def _build_stripped_mapping(text: str):
     return "".join(visual), mapping
 
 
-class FindDialog(AppDialog):
+class FindDialog(EditorDialog):
     """查找与替换对话框 —— 在 QPlainTextEdit 中全文本搜索/替换，支持标签过滤。"""
 
     def __init__(self, ruby_interface, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, ruby_interface.tr("查找和替换"))
         self._ruby_interface = ruby_interface
         self._text_edit = ruby_interface.text_edit
         self._filter_tags = False
@@ -103,14 +100,12 @@ class FindDialog(AppDialog):
         self._match_body_positions: list[list[int]] = []  # per-match orig body char positions (filter_tags only)
         self._current_match_idx = -1
 
-        self.setWindowTitle(ruby_interface.tr("查找和替换"))
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.WindowCloseButtonHint
             | Qt.WindowType.WindowTitleHint
         )
-        self.setMinimumWidth(480)
-        self.setMinimumHeight(1)
+        self.setMinimumWidth(600)
 
         self._init_ui()
         self._connect_signals()
@@ -126,58 +121,47 @@ class FindDialog(AppDialog):
     def _init_ui(self):
         tr = self._ruby_interface.tr
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
-
-        # Row 1: "查找内容" + prev/next buttons
-        row1 = QHBoxLayout()
-        lbl1 = QLabel(tr("查找内容:"))
-        lbl1.setFont(ui_font(9))
-        row1.addWidget(lbl1)
+        card, layout = editor_card(14, 12)
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(10)
+        grid.setColumnStretch(1, 1)
         self._search_input = ThemedMenuLineEdit()
         self._search_input.setPlaceholderText(tr("输入要查找的文本"))
-        self._search_input.setFont(ui_font(10))
-        self._search_input.setMinimumWidth(180)
-        row1.addWidget(self._search_input, stretch=1)
-        self._btn_prev = PushButton(tr("上一个"))
-        self._btn_prev.setEnabled(False)
-        row1.addWidget(self._btn_prev)
-        self._btn_next = PrimaryPushButton(tr("下一个"))
-        self._btn_next.setEnabled(False)
-        row1.addWidget(self._btn_next)
-        layout.addLayout(row1)
-
-        # Row 2: "替换为" + replace / replace-all buttons
-        row2 = QHBoxLayout()
-        lbl2 = QLabel(tr("替换为:"))
-        lbl2.setFont(ui_font(9))
-        row2.addWidget(lbl2)
         self._replace_input = ThemedMenuLineEdit()
         self._replace_input.setPlaceholderText(tr("输入替换文本（留空则删除）"))
-        self._replace_input.setFont(ui_font(10))
-        self._replace_input.setMinimumWidth(180)
-        row2.addWidget(self._replace_input, stretch=1)
+        self._btn_prev = PushButton(tr("上一个"))
+        self._btn_next = PrimaryPushButton(tr("下一个"))
         self._btn_replace = PushButton(tr("替换"))
-        self._btn_replace.setEnabled(False)
-        row2.addWidget(self._btn_replace)
         self._btn_replace_all = PushButton(tr("全部替换"))
-        self._btn_replace_all.setEnabled(False)
-        row2.addWidget(self._btn_replace_all)
-        layout.addLayout(row2)
+        for i, (label, field, first, second) in enumerate((
+            (tr("查找内容:"), self._search_input, self._btn_prev, self._btn_next),
+            (tr("替换为:"), self._replace_input, self._btn_replace, self._btn_replace_all),
+        )):
+            field.setMinimumWidth(210)
+            field.setAccessibleName(label)
+            field.setClearButtonEnabled(True)
+            grid.addWidget(editor_label(label), i, 0)
+            grid.addWidget(field, i, 1)
+            for col, button in enumerate((first, second), 2):
+                button.setMinimumWidth(max(84, button.sizeHint().width()))
+                button.setEnabled(False)
+                button.setAutoDefault(False)
+                grid.addWidget(button, i, col)
+        layout.addLayout(grid)
+        self.body.addWidget(card)
 
-        # Row 3: "过滤标签" + match count
-        row3 = QHBoxLayout()
+        footer = QHBoxLayout()
         self._switch_filter = SwitchButton()
         self._switch_filter.setOnText(tr("开"))
         self._switch_filter.setOffText(tr("关"))
-        row3.addWidget(QLabel(tr("过滤标签")))
-        row3.addWidget(self._switch_filter)
-        row3.addSpacing(16)
-        self._lbl_count = CaptionLabel("")
-        row3.addWidget(self._lbl_count)
-        row3.addStretch()
-        layout.addLayout(row3)
+        self._switch_filter.setAccessibleName(tr("过滤标签"))
+        footer.addWidget(editor_label(tr("过滤标签")))
+        footer.addWidget(self._switch_filter)
+        footer.addStretch()
+        self._lbl_count = editor_label("", "heading", 10, True)
+        footer.addWidget(self._lbl_count)
+        self.body.addLayout(footer)
 
     def _connect_signals(self):
         self._search_input.textChanged.connect(self._on_search)
@@ -191,13 +175,15 @@ class FindDialog(AppDialog):
         # 连接具名槽而非 lambda：closeEvent 需要断开这条连接，
         # 否则对话框关闭后（对象仍挂在父窗口下）每次编辑都会
         # 重跑搜索并复活已清掉的高亮。
-        self._text_edit.textChanged.connect(self._on_text_edit_changed)
+        # textChanged 也会在语法配色刷新时发出，只有正文改动才需要重置当前匹配。
+        self._text_edit.document().contentsChange.connect(self._on_text_edit_changed)
         self._debounce_timer = QTimer(self)
         self._debounce_timer.setSingleShot(True)
         self._debounce_timer.timeout.connect(self._on_search)
 
-    def _on_text_edit_changed(self):
-        self._debounce_search()
+    def _on_text_edit_changed(self, _position, removed, added):
+        if removed or added:
+            self._debounce_search()
 
     def _debounce_search(self):
         self._debounce_timer.stop()
@@ -503,12 +489,11 @@ class FindDialog(AppDialog):
         from strange_uta_game.frontend.theme import theme
 
         selections: list = []
-        ts_color = QColor(theme.syntax_timestamp)
 
         if 0 <= self._current_match_idx < len(self._matches):
             sel = QTextEdit.ExtraSelection()
-            sel.format.setBackground(QColor("#FF9632"))
-            sel.format.setForeground(QColor("#000000"))
+            sel.format.setBackground(theme.editor_search_active)
+            sel.format.setForeground(theme.workspace_text)
             start, end = self._matches[self._current_match_idx]
             c = QTextCursor(self._text_edit.document())
             c.setPosition(start)
@@ -520,7 +505,7 @@ class FindDialog(AppDialog):
             if i == self._current_match_idx:
                 continue
             sel = QTextEdit.ExtraSelection()
-            sel.format.setBackground(ts_color.lighter(160))
+            sel.format.setBackground(theme.editor_search_match)
             c = QTextCursor(self._text_edit.document())
             c.setPosition(start)
             c.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
@@ -548,7 +533,7 @@ class FindDialog(AppDialog):
         # 断开对编辑器的监听并停掉防抖定时器：对话框关闭后对象仍以父窗口
         # 存活，残留连接会让每次编辑重跑搜索、把已清掉的高亮"复活"。
         try:
-            self._text_edit.textChanged.disconnect(self._on_text_edit_changed)
+            self._text_edit.document().contentsChange.disconnect(self._on_text_edit_changed)
         except TypeError:
             pass  # 未连接（重复关闭等）时忽略
         self._debounce_timer.stop()
