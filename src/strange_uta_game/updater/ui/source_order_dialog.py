@@ -3,42 +3,35 @@
 提供 :class:`SourceOrderDialog`：
 
 * 一个可拖动重排的 ``QListWidget``（也支持上移/下移按钮）。
-* 顶部用一行 BodyLabel 提示规则；底部默认的"确定 / 取消"按钮。
+* 卡片内说明排序规则，底部保留确定和取消操作。
 * 用户点确定后，:attr:`order` 暴露最终排序，调用方负责持久化。
 """
 
 from __future__ import annotations
 
-from typing import List, Optional
-
-from strange_uta_game.messages import ui_text
-from PyQt6.QtCore import Qt, QCoreApplication
-from strange_uta_game.frontend.font_utils import ui_font
-
-
-def _tr(s: str) -> str:
-    return QCoreApplication.translate("UpdaterUI", s)
+from PyQt6.QtCore import QCoreApplication, Qt
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
-    QListWidget,
     QListWidgetItem,
     QVBoxLayout,
     QWidget,
 )
-from qfluentwidgets import (
-    BodyLabel,
-    FluentIcon as FIF,
-    MessageBoxBase,
-    PushButton,
-    SubtitleLabel,
-    TitleLabel,
-)
+from qfluentwidgets import ListWidget
+
+from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
+from strange_uta_game.frontend.workbench import ActionDialog, editor_label
+from strange_uta_game.messages import ui_text
 
 from ..sources import SOURCE_IDS, SOURCE_LABELS, SourceId, normalize_order
 
 
-class SourceOrderDialog(MessageBoxBase):
+def _tr(s: str) -> str:
+    return QCoreApplication.translate("UpdaterUI", s)
+
+
+class SourceOrderDialog(ActionDialog):
     """让用户拖拽 / 上下移动编辑更新源优先级。
 
     使用方式：
@@ -50,10 +43,10 @@ class SourceOrderDialog(MessageBoxBase):
             new_order = dlg.order  # ["gh-proxy", "github"] 之类
     """
 
-    def __init__(self, current: List[str], parent: Optional[QWidget] = None):
-        super().__init__(parent)
-        self._initial: List[SourceId] = normalize_order(current)
-        self.order: List[SourceId] = list(self._initial)
+    def __init__(self, current: list[str], parent: QWidget | None = None):
+        super().__init__(parent, _tr("调整更新源优先级"), (_tr("确定"), _tr("取消")))
+        self._initial: list[SourceId] = normalize_order(current)
+        self.order: list[SourceId] = list(self._initial)
         self._build_ui()
 
     # ── 暴露给外部的最终选择 ──
@@ -66,16 +59,13 @@ class SourceOrderDialog(MessageBoxBase):
     # ── UI ──
 
     def _build_ui(self) -> None:
-        title = TitleLabel(_tr("调整更新源优先级"), self)
-        self.viewLayout.addWidget(title)
-
-        hint = BodyLabel(
-            _tr("按顺序尝试，前一项失败时自动降级到下一项。\n"
-                "你可以拖动条目，或选中条目后用右侧 ↑/↓ 按钮调整。"),
-            self,
+        hint = editor_label(
+            _tr(
+                "按顺序尝试，前一项失败时自动降级到下一项。\n"
+                "你可以拖动条目，或选中条目后用右侧 ↑/↓ 按钮调整。"
+            ),
         )
         hint.setWordWrap(True)
-        hint.setStyleSheet("color: #888;")
         self.viewLayout.addWidget(hint)
 
         body = QWidget(self)
@@ -84,14 +74,15 @@ class SourceOrderDialog(MessageBoxBase):
         body_layout.setSpacing(10)
 
         # 列表
-        self.list_widget = QListWidget(body)
+        self.list_widget = ListWidget(body)
         self.list_widget.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-        self.list_widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.list_widget.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
         self.list_widget.setDefaultDropAction(Qt.DropAction.MoveAction)
         self.list_widget.setFont(ui_font(10))
-        self.list_widget.setMinimumWidth(360)
+        self.list_widget.setMinimumWidth(275)
         self.list_widget.setMinimumHeight(180)
-        self.list_widget.setAlternatingRowColors(True)
         for sid in self._initial:
             item = QListWidgetItem(ui_text(SOURCE_LABELS.get(sid, sid)))
             item.setData(Qt.ItemDataRole.UserRole, sid)
@@ -120,9 +111,9 @@ class SourceOrderDialog(MessageBoxBase):
 
         self.viewLayout.addWidget(body)
 
-        # 底部 yes/cancel
-        self.yesButton.setText(_tr("确定"))
-        self.cancelButton.setText(_tr("取消"))
+        for button in (self.btn_up, self.btn_down, self.btn_reset):
+            button.setAutoDefault(False)
+        self.list_widget.setCurrentRow(0)
 
         self.setMinimumWidth(520)
 
@@ -164,8 +155,8 @@ class SourceOrderDialog(MessageBoxBase):
 
     # ── 读出最终顺序 ──
 
-    def _read_order(self) -> List[SourceId]:
-        out: List[SourceId] = []
+    def _read_order(self) -> list[SourceId]:
+        out: list[SourceId] = []
         for i in range(self.list_widget.count()):
             item = self.list_widget.item(i)
             if item is None:

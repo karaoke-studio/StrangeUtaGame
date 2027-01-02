@@ -3022,5 +3022,6 @@
   "用 || 分开原文和读音，逗号分隔各字，单个 | 分隔同一字的读音。": "Use || between text and ruby, commas between characters and | between sounds within a character.",
   "时间戳": "Timestamp",
   "起始时间放在字前，未设置时用 [T]。": "Place the start time before a character. Use [T] if unset.",
-  "停顿时间跟在字后，未设置时用 [>T]。": "Place the pause time after a character. Use [>T] if unset."
+  "停顿时间跟在字后，未设置时用 [>T]。": "Place the pause time after a character. Use [>T] if unset.",
+  "补偿说明": "Timing guide"
 }

@@ -115,10 +115,11 @@ class EditorDialog(AppDialog):
     def _apply_theme(self):
         self.setStyleSheet(workbench_style())
 
-    def add_actions(self, leading: QWidget, *buttons: PushButton):
+    def add_actions(self, leading: QWidget | None, *buttons: PushButton):
         row = QHBoxLayout()
         row.setSpacing(8)
-        row.addWidget(leading)
+        if leading is not None:
+            row.addWidget(leading)
         row.addStretch()
         for button in buttons:
             button.setAutoDefault(False)

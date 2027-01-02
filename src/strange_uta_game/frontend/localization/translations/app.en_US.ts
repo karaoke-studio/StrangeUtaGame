@@ -12164,184 +12164,188 @@ Choose an auto-even option to fix and continue, or ignore and continue exporting
 <context>
     <name>SeparateSymbolTimestampDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2618" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2095" />
         <source>ⓘ 悬停查看详情</source>
         <translation>ⓘ Hover for details</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2589" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2072" />
         <source>中点</source>
         <translation>Middle dot</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2612" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2025" />
         <source>全不选</source>
         <translation>Deselect all</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2610" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2023" />
         <source>全选</source>
         <translation>Select all</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2586" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2069" />
         <source>冒号</source>
         <translation>Colon</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2585" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2068" />
         <source>分号</source>
         <translation>Semicolon</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2500" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1967" />
         <source>分离符号时间戳</source>
         <translation>Separate symbol timestamps</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2650" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2122" />
         <source>前补偿（前移符号时间戳）:</source>
         <translation>Forward compensation (advance symbol timestamp):</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2619" />
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2630" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2096" />
         <source>前补偿：不考虑后方字符是否已有时间戳，前移符号时间戳并强制复制给后一字符
 后补偿：连续停顿点符号视为整体，符号组时间戳集中赋予前一字符，组内均匀分配</source>
         <translation>Pre-comp: move symbol timestamps forward and force-copy to next char regardless of existing timestamps
 Post-comp: treat consecutive pause-point symbols as a group, give all timestamps to previous char, distribute evenly within group</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2670" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2139" />
         <source>取消</source>
         <translation>Cancel</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2582" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2065" />
         <source>句号</source>
         <translation>Period</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2659" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2131" />
         <source>后补偿（后移停顿点时间戳）:</source>
         <translation>Backward compensation (delay pause-point timestamp):</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2572" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2055" />
         <source>圆括号</source>
         <translation>Parentheses</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2575" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2058" />
         <source>尖括号</source>
         <translation>Angle brackets</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2666" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2136" />
         <source>应用</source>
         <translation>Apply</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2578" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2061" />
         <source>弯引号</source>
         <translation>Curly quotes</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2627" />
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2628" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2104" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2105" />
         <source>强制复制</source>
         <translation>Force copy</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2574" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2057" />
         <source>感叹号</source>
         <translation>Exclamation</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2464" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1932" />
         <source>收起 ▾</source>
         <translation>Collapse ▾</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2573" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2056" />
         <source>方括号</source>
         <translation>Brackets</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2577" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2060" />
         <source>日文双引号</source>
         <translation>Japanese double quotes</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2576" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2059" />
         <source>日文引号</source>
         <translation>Japanese quotes</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2592" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2075" />
         <source>星形</source>
         <translation>Star</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2587" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2070" />
         <source>波浪号</source>
         <translation>Tilde</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2591" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2074" />
         <source>爱心</source>
         <translation>Heart</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2579" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2062" />
         <source>直引号</source>
         <translation>Straight quotes</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2581" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2064" />
         <source>省略号</source>
         <translation>Ellipsis</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2588" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2071" />
         <source>破折号</source>
         <translation>Dash</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2646" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2118" />
         <source>符号已有时间戳（cc=1）时，将其时间戳前移的量；
 同时将原始符号时间戳赋给紧跟的无时间戳非符号字符</source>
         <translation>If a symbol has a timestamp (cc=1), the amount to advance it,
 and transfer the original symbol timestamp to the immediately following non-symbol char without a timestamp</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2656" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2128" />
         <source>符号无普通时间戳（cc=0）但有停顿时，将停顿点时间戳后移的量</source>
         <translation>If a symbol has no regular timestamp (cc=0) but has a pause, the amount to delay the pause-point timestamp</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2638" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2093" />
         <source>补偿时间戳</source>
         <translation>Compensation timestamp</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2396" />
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2466" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2000" />
+        <source>补偿说明</source>
+        <translation>Timing guide</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1866" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1934" />
         <source>详情 ▸</source>
         <translation>Detail ▸</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2548" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2020" />
         <source>适用符号分组</source>
         <translation>Applicable symbol groups</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2583" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2066" />
         <source>逗号</source>
         <translation>Comma</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2536" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2004" />
         <source>针对选中的符号分组，自动处理时间戳：
 • 后补偿：符号无普通时间戳（cc=0）但有停顿标记时，将停顿时间提升为普通时间戳，并将停顿点时间戳后移「后补偿」值。
 • 前补偿：符号已有时间戳（cc=1）且紧跟的第一个非符号字符无时间戳（cc=0）时，将符号时间戳传递给该字符，并将符号时间戳前移「前补偿」值。
@@ -12354,17 +12358,17 @@ and transfer the original symbol timestamp to the immediately following non-symb
 Click "Detail" beside a group to select specific symbols within it.</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2580" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2063" />
         <source>问号</source>
         <translation>Question</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2590" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2073" />
         <source>音符</source>
         <translation>Music notes</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2584" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="2067" />
         <source>顿号</source>
         <translation>Enumeration comma</translation>
     </message>

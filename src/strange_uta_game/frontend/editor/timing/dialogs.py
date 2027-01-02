@@ -21,7 +21,6 @@ from PyQt6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QRadioButton,
     QStyledItemDelegate,
     QTableWidget,
@@ -33,6 +32,7 @@ from qfluentwidgets import (
     CaptionLabel,
     CheckBox,
     ComboBox,
+    FluentIcon,
     InfoBar,
     InfoBarPosition,
     LineEdit,
@@ -42,6 +42,7 @@ from qfluentwidgets import (
     SpinBox,
     SwitchButton,
     TransparentPushButton,
+    TransparentTogglePushButton,
     SmoothScrollDelegate,
 )
 
@@ -63,7 +64,7 @@ from strange_uta_game.frontend.key_names import format_key_for_display
 from strange_uta_game.frontend.singer.singer_rows import SingerRowDelegate, set_singer_row, singer_icon
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.workbench import (
-    EditorDialog, SourceLabel, editor_card, editor_label,
+    EditorDialog, SourceLabel, editor_card, editor_label, separator,
 )
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
@@ -1861,11 +1862,10 @@ class _GroupRow:
 
         row.addStretch()
 
-        self._detail_btn = QPushButton(QCoreApplication.translate("SeparateSymbolTimestampDialog", "详情 ▸"))
-        self._detail_btn.setFixedWidth(56)
-        self._detail_btn.setFixedHeight(22)
-        self._detail_btn.setFlat(True)
-        self._detail_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._detail_btn = TransparentPushButton(
+            QCoreApplication.translate("SeparateSymbolTimestampDialog", "详情 ▸"), parent_widget
+        )
+        self._detail_btn.setAutoDefault(False)
         self._detail_btn.clicked.connect(self._toggle_detail)
         row.addWidget(self._detail_btn)
         v.addLayout(row)
@@ -1951,7 +1951,7 @@ class _GroupRow:
         return any(chk.isChecked() for chk in self._child_checkboxes.values())
 
 
-class SeparateSymbolTimestampDialog(AppDialog):
+class SeparateSymbolTimestampDialog(EditorDialog):
     """分离符号时间戳对话框 — 与补全时间戳类似的批量操作窗口。
 
     针对歌词中常见符号自动处理时间戳：
@@ -1964,10 +1964,8 @@ class SeparateSymbolTimestampDialog(AppDialog):
     """
 
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("分离符号时间戳"))
-        fit_to_screen(self, 680, 700)
-        self.setFont(ui_font(10))
+        super().__init__(parent, self.tr("分离符号时间戳"))
+        fit_to_screen(self, 780, 760)
         self._apply_clicked = False
 
         # ── 读取上次设置 ──
@@ -1997,11 +1995,13 @@ class SeparateSymbolTimestampDialog(AppDialog):
                 self._saved_group_chars[gk] = None
             self._saved_force_copy = False
 
-        layout = QVBoxLayout(self)
-        layout.setSpacing(8)
-
-        # ── 说明文本 ──
-        desc = QLabel(self.tr(
+        layout = self.body
+        layout.setSpacing(12)
+        self.btn_help = TransparentTogglePushButton(self.tr("补偿说明"), self)
+        self.btn_help.setIcon(FluentIcon.HELP)
+        self.btn_help.setAutoDefault(False)
+        self.help_card, help_layout = editor_card(14)
+        desc = editor_label(self.tr(
             "针对选中的符号分组，自动处理时间戳：\n"
             "• 后补偿：符号无普通时间戳（cc=0）但有停顿标记时，将停顿时间提升为普通时间戳，"
             "并将停顿点时间戳后移「后补偿」值。\n"
@@ -2010,21 +2010,36 @@ class SeparateSymbolTimestampDialog(AppDialog):
             "点击分组旁的「详情」可细化选择组内具体符号。"
         ))
         desc.setWordWrap(True)
-        layout.addWidget(desc)
+        help_layout.addWidget(desc)
+        layout.addWidget(self.help_card)
+        self.help_card.hide()
+        self.btn_help.toggled.connect(self.help_card.setVisible)
 
-        # ── 符号分组选择（两列布局，可滚动） ──
-        group_box = FluentGroupBox(self.tr("适用符号分组"))
-        gbox_v = QVBoxLayout()
-        group_box.contentLayout.addLayout(gbox_v)
-        gbox_v.setContentsMargins(0, 0, 0, 0)
+        group_box, groups = editor_card(14, 8)
+        header = QHBoxLayout()
+        header.addWidget(editor_label(self.tr("适用符号分组"), "heading", 11, True))
+        self.add_title_action(self.btn_help, header)
+        header.addStretch()
+        btn_all = TransparentPushButton(self.tr("全选"), self)
+        btn_all.clicked.connect(self._select_all)
+        btn_none = TransparentPushButton(self.tr("全不选"), self)
+        btn_none.clicked.connect(self._deselect_all)
+        for button in (btn_all, btn_none):
+            button.setAutoDefault(False)
+            header.addWidget(button)
+        groups.addLayout(header)
+        groups.addWidget(separator())
 
         scroll = ScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll_w = QWidget()
         scroll.setWidget(scroll_w)
-        gbox_v.addWidget(scroll)
-        layout.addWidget(group_box)
+        scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
+        scroll.viewport().setAutoFillBackground(False)
+        scroll_w.setAutoFillBackground(False)
+        groups.addWidget(scroll)
+        layout.addWidget(group_box, 1)
 
         group_hlayout = QHBoxLayout(scroll_w)
         group_hlayout.setSpacing(12)
@@ -2073,17 +2088,11 @@ class SeparateSymbolTimestampDialog(AppDialog):
         group_hlayout.addLayout(left_col)
         group_hlayout.addLayout(right_col)
 
-        # ── 全选 / 全不选 ──
+        comp_box, compensation = editor_card(14, 8)
         sel_row = QHBoxLayout()
-        btn_all = PushButton(self.tr("全选"), self)
-        btn_all.clicked.connect(self._select_all)
-        btn_none = PushButton(self.tr("全不选"), self)
-        btn_none.clicked.connect(self._deselect_all)
-        sel_row.addWidget(btn_all)
-        sel_row.addWidget(btn_none)
+        sel_row.addWidget(editor_label(self.tr("补偿时间戳"), "heading", 11, True))
         sel_row.addStretch()
-
-        hint = QLabel(self.tr("ⓘ 悬停查看详情"))
+        hint = editor_label(self.tr("ⓘ 悬停查看详情"), size=9)
         hint.setToolTip(self.tr(
             "前补偿：不考虑后方字符是否已有时间戳，前移符号时间戳并强制复制给后一字符\n"
             "后补偿：连续停顿点符号视为整体，符号组时间戳集中赋予前一字符，组内均匀分配"
@@ -2095,17 +2104,12 @@ class SeparateSymbolTimestampDialog(AppDialog):
         self.sw_force_copy.setOnText(self.tr("强制复制"))
         self.sw_force_copy.setOffText(self.tr("强制复制"))
         self.sw_force_copy.setChecked(self._saved_force_copy)
-        self.sw_force_copy.setToolTip(self.tr(
-            "前补偿：不考虑后方字符是否已有时间戳，前移符号时间戳并强制复制给后一字符\n"
-            "后补偿：连续停顿点符号视为整体，符号组时间戳集中赋予前一字符，组内均匀分配"
-        ))
+        self.sw_force_copy.setToolTip(hint.toolTip())
         sel_row.addWidget(self.sw_force_copy)
-        layout.addLayout(sel_row)
-
-        # ── 补偿设置 ──
-        comp_box = FluentGroupBox(self.tr("补偿时间戳"))
+        compensation.addLayout(sel_row)
         comp_form = QFormLayout()
-        comp_box.contentLayout.addLayout(comp_form)
+        comp_form.setVerticalSpacing(8)
+        compensation.addLayout(comp_form)
 
         self.spin_pre_comp = SpinBox(self)
         self.spin_pre_comp.setRange(0, 99999)
@@ -2129,16 +2133,12 @@ class SeparateSymbolTimestampDialog(AppDialog):
         layout.addWidget(comp_box)
 
         # ── 按钮 ──
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
         btn_apply = PrimaryPushButton(self.tr("应用"), self)
         btn_apply.setDefault(True)
         btn_apply.clicked.connect(self._on_apply)
-        btn_layout.addWidget(btn_apply)
         btn_cancel = PushButton(self.tr("取消"), self)
         btn_cancel.clicked.connect(self.reject)
-        btn_layout.addWidget(btn_cancel)
-        layout.addLayout(btn_layout)
+        self.add_actions(None, btn_apply, btn_cancel)
 
     def _select_all(self):
         for row in self._group_rows.values():

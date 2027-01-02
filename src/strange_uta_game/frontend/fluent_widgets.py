@@ -343,7 +343,7 @@ class _MessageIcon(QWidget):
         color = theme.ui_accent
         if self._icon == FluentIcon.FLAG:
             color = theme.workspace_warning
-        elif self._icon == FluentIcon.CANCEL:
+        elif self._icon == FluentIcon.CLOSE:
             color = theme.status_error_text
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -877,7 +877,7 @@ def _show_notice(
 
 message_info = partial(_show_notice, icon=FluentIcon.INFO)
 message_warning = partial(_show_notice, icon=FluentIcon.FLAG)
-message_error = partial(_show_notice, icon=FluentIcon.CANCEL)
+message_error = partial(_show_notice, icon=FluentIcon.CLOSE)
 
 
 def message_question(

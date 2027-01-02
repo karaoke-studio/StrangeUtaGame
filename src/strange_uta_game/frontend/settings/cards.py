@@ -9,14 +9,13 @@ import sys
 from typing import Optional
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QKeyEvent, QWheelEvent
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
+from PyQt6.QtGui import QKeyEvent, QWheelEvent
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.key_names import format_key_for_display, qt_key_to_name
-from PyQt6.QtWidgets import QFileDialog, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFileDialog, QGridLayout, QLabel
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import ActionButton as PushButton
-from strange_uta_game.frontend.fluent_widgets import dialog_button_row
+from strange_uta_game.frontend.workbench import ActionDialog, editor_label, separator
 from qfluentwidgets import (
     CheckBox,
     ComboBox,
@@ -251,7 +250,6 @@ class FontSettingCard(SettingCard):
         self._allow_auto = allow_auto
         self._family = ""
         super().__init__(icon, title, content, parent)
-        self._title_text = title
         if allow_auto:
             self.btn_auto = PushButton(self.tr("自动"), self)
             self.btn_auto.setMinimumWidth(72)
@@ -265,26 +263,15 @@ class FontSettingCard(SettingCard):
 
     def _on_click(self):
         from strange_uta_game.frontend.settings.font_picker_dialog import FontPickerDialog
-        from qfluentwidgets import MSFluentWindow
 
-        # FontPickerDialog 是 MessageBoxBase（遮罩式伪模态对话框），它在 parent
-        # 上铺遮罩并拦截事件来实现"模态"。embedded 模式下 self.window() 是宿主
-        # （工作台）主窗口——一个普通 QMainWindow，遮罩伪模态在其上会卡死。
-        # 改用最近的 MSFluentWindow 祖先（即嵌入的 SUG 主窗口）作为 parent；
-        # standalone 下最近的 MSFluentWindow 就是顶层窗口，行为完全不变。
-        host = self
-        while host is not None and not isinstance(host, MSFluentWindow):
-            host = host.parentWidget()
-        if host is None:
-            host = self.window()
-
-        dlg = FontPickerDialog(self._family, title=self._title_text, parent=host)
+        dlg = FontPickerDialog(self._family, title=self.titleLabel.text(), parent=self.window())
         if dlg.exec():
             family = dlg.selected_family()
             if family and family != self._family:
                 self._family = family
                 self.btn.setText(self._label_for(family))
                 self.value_changed.emit(family)
+        dlg.deleteLater()
 
     def _on_auto(self):
         if self._family:
@@ -688,6 +675,34 @@ class ShortcutSettingCard(SettingCard):
             self.btn_key2.setToolTip("")
 
 
+class _ChecklistDialog(ActionDialog):
+    """两类多选设置共享同一份布局，确认后再将选择交给设置卡片。"""
+
+    def __init__(self, card, options, selected, actions):
+        super().__init__(card.window(), card.titleLabel.text(), actions)
+        self.setMinimumWidth(380)
+        if card.contentLabel.text():
+            hint = editor_label(card.contentLabel.text())
+            hint.setWordWrap(True)
+            self.viewLayout.addWidget(hint)
+            self.viewLayout.addWidget(separator())
+
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(28)
+        grid.setVerticalSpacing(10)
+        self.boxes = {}
+        rows = (len(options) + 1) // 2 if len(options) >= 6 else len(options)
+        for index, (key, text) in enumerate(options):
+            box = CheckBox(text, self)
+            box.setChecked(key in selected)
+            box.setMinimumWidth(box.sizeHint().width())
+            grid.addWidget(box, index % rows, index // rows)
+            self.boxes[key] = box
+        self.viewLayout.addLayout(grid)
+        self.viewLayout.activate()
+        self.setMinimumWidth(max(self.minimumWidth(), self.body.minimumSize().width()))
+
+
 class MultiCheckSettingCard(SettingCard):
     """多选设定卡片 — 点击按钮弹出对话框进行多选。"""
 
@@ -710,8 +725,6 @@ class MultiCheckSettingCard(SettingCard):
             parent: 父组件
         """
         super().__init__(icon, title, content, parent)
-        self._title_text = title
-        self._content_text = content
         self._options = options
         self._selected: list[str] = []
 
@@ -725,31 +738,14 @@ class MultiCheckSettingCard(SettingCard):
 
     def _on_click(self):
         """点击按钮弹出多选对话框。"""
-        dlg = AppDialog(self)
-        dlg.setWindowTitle(self._title_text)
-        dlg.setMinimumWidth(300)
-        dlg.setFont(self.font())
-
-        layout = QVBoxLayout(dlg)
-        layout.setSpacing(8)
-
-        checkboxes: list[tuple[str, CheckBox]] = []
-        for value, label in self._options:
-            cb = CheckBox(label, dlg)
-            cb.setChecked(value in self._selected)
-            layout.addWidget(cb)
-            checkboxes.append((value, cb))
-
-        btn_row, _, _ = dialog_button_row(
-            dlg, ok_text=self.tr("确定"), cancel_text=self.tr("取消")
+        dlg = _ChecklistDialog(
+            self, self._options, self._selected, (self.tr("确定"), self.tr("取消"))
         )
-        layout.addLayout(btn_row)
-
         if dlg.exec():
-            new_selected = [value for value, cb in checkboxes if cb.isChecked()]
-            self._selected = new_selected
+            self._selected = [key for key, box in dlg.boxes.items() if box.isChecked()]
             self._update_button_text()
             self.selection_changed.emit(self._selected)
+        dlg.deleteLater()
 
     def _update_button_text(self):
         """更新按钮显示文本。"""
@@ -797,7 +793,6 @@ class MultiBoolSettingCard(SettingCard):
             parent: 父组件
         """
         super().__init__(icon, title, content, parent)
-        self._title_text = title
         self._items = items
         self._values: dict[str, bool] = {key: False for key, _ in items}
 
@@ -809,30 +804,14 @@ class MultiBoolSettingCard(SettingCard):
 
     def _on_click(self):
         """点击按钮弹出多选对话框。"""
-        dlg = AppDialog(self)
-        dlg.setWindowTitle(self._title_text)
-        dlg.setMinimumWidth(300)
-        dlg.setFont(self.font())
-
-        layout = QVBoxLayout(dlg)
-        layout.setSpacing(8)
-
-        checkboxes: list[tuple[str, CheckBox]] = []
-        for key, label in self._items:
-            cb = CheckBox(label, dlg)
-            cb.setChecked(self._values.get(key, False))
-            layout.addWidget(cb)
-            checkboxes.append((key, cb))
-
-        btn_row, _, _ = dialog_button_row(
-            dlg, ok_text=self.tr("确定"), cancel_text=self.tr("取消")
+        selected = {key for key, checked in self._values.items() if checked}
+        dlg = _ChecklistDialog(
+            self, self._items, selected, (self.tr("确定"), self.tr("取消"))
         )
-        layout.addLayout(btn_row)
-
         if dlg.exec():
-            new_values = {key: cb.isChecked() for key, cb in checkboxes}
-            self._values = new_values
+            self._values = {key: box.isChecked() for key, box in dlg.boxes.items()}
             self.selection_changed.emit(self._values)
+        dlg.deleteLater()
 
     def changeEvent(self, event):
         from PyQt6.QtCore import QEvent as _QEvent

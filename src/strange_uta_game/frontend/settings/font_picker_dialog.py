@@ -1,6 +1,6 @@
 """字体选择弹窗 — 带过滤器的 Fluent 风格字体选择器。
 
-系统字体可能很多，下拉菜单不便查找；改用遮罩弹窗 + 搜索过滤 + 列表，
+系统字体可能很多，下拉菜单不便查找；使用独立窗口、搜索过滤和字体预览列表，
 支持双击直接选用。每个列表项以该字体自身渲染，便于预览。
 
 显示与搜索均支持字体的本地化名称（如日文「HG教科書体」、中文「微软雅黑」），
@@ -16,16 +16,18 @@ from __future__ import annotations
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QListWidgetItem
-from qfluentwidgets import BodyLabel, ListWidget, MessageBoxBase, SearchLineEdit, SubtitleLabel
+from qfluentwidgets import ListWidget, SearchLineEdit
 
 from strange_uta_game.frontend.font_cache import font_picker_entries
+from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend.workbench import ActionDialog
 
 _FAMILY_ROLE = Qt.ItemDataRole.UserRole
 _SEARCH_ROLE = Qt.ItemDataRole.UserRole + 1
 
 
-class FontPickerDialog(MessageBoxBase):
-    """以遮罩对话框形式选择系统字体。
+class FontPickerDialog(ActionDialog):
+    """选择系统字体。
 
     用法::
 
@@ -35,35 +37,31 @@ class FontPickerDialog(MessageBoxBase):
     """
 
     def __init__(self, current: str = "", title: str = "", parent=None):
-        super().__init__(parent)
+        super().__init__(
+            parent, title or self.tr("选择字体"), (self.tr("选用"), self.tr("取消"))
+        )
+        fit_to_screen(self, 520, 620)
+        self.setMinimumWidth(400)
         self._selected = current or ""
         self._entries = font_picker_entries()  # [(family, display, search)]，进程级缓存
 
-        # title 默认走 tr("选择字体")——参数为空时取本地化默认；调用方传入自定义
-        # 标题（如带前缀）时使用原值。
-        self.titleLabel = SubtitleLabel(title or self.tr("选择字体"), self)
         self.searchEdit = SearchLineEdit(self)
-        self.searchEdit.setPlaceholderText(self.tr("输入字体名称过滤（支持中/日/韩文名）…"))
+        self.searchEdit.setPlaceholderText(
+            self.tr("输入字体名称过滤（支持中/日/韩文名）…")
+        )
         self.searchEdit.setClearButtonEnabled(True)
         self.listWidget = ListWidget(self)
         # All rows use the same point size. Let the view measure one row
         # and load each actual font face only when its preview is painted.
         self.listWidget.setUniformItemSizes(True)
-        self.listWidget.setMinimumHeight(380)
-        self.hintLabel = BodyLabel("", self)
-        self.hintLabel.setWordWrap(True)
-
-        self.viewLayout.addWidget(self.titleLabel)
+        self.listWidget.setMinimumHeight(216)
         self.viewLayout.addWidget(self.searchEdit)
-        self.viewLayout.addWidget(self.listWidget)
-        self.viewLayout.addWidget(self.hintLabel)
-        self.widget.setMinimumWidth(460)
-
-        self.yesButton.setText(self.tr("选用"))
-        self.cancelButton.setText(self.tr("取消"))
+        self.viewLayout.addWidget(self.listWidget, 1)
+        self.searchEdit.setFocus()
 
         self._populate(self._entries)
         self._select_family(self._selected)
+        self.yesButton.setEnabled(self.listWidget.currentItem() is not None)
 
         self.searchEdit.textChanged.connect(self._on_filter)
         self.listWidget.currentItemChanged.connect(self._on_current_changed)
@@ -100,6 +98,7 @@ class FontPickerDialog(MessageBoxBase):
         self._select_family(self._selected)
 
     def _on_current_changed(self, current, _previous=None):
+        self.yesButton.setEnabled(current is not None)
         if current is not None:
             fam = current.data(_FAMILY_ROLE)
             if fam:
