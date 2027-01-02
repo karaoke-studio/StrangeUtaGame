@@ -15,7 +15,6 @@ from PyQt6.QtWidgets import QApplication, QFileDialog
 from qfluentwidgets import (
     NavigationItemPosition,
     MSFluentWindow,
-    NavigationBarPushButton,
     FluentIcon as FIF,
 )
 from qfluentwidgets import InfoBar, InfoBarPosition, StateToolTip
@@ -29,6 +28,14 @@ from strange_uta_game.frontend.project_store import ProjectStore
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import sync_indicator, transition
 from strange_uta_game.frontend.dialog_policy import install_non_modal_dialog_policy
+from strange_uta_game.frontend.dialog_title_bar import DialogTitleBar, use_dialog_caption
+from strange_uta_game.frontend.window_shell import (
+    SHELL_DARK,
+    SHELL_LIGHT,
+    WORKSPACE_STYLE,
+    WorkspaceCaption,
+    WorkspaceNavigation,
+)
 from strange_uta_game.frontend.crash_guard import install_crash_guard
 from strange_uta_game.frontend.fluent_widgets import message_choice, message_question
 from strange_uta_game.frontend.window_sizing import (
@@ -37,6 +44,10 @@ from strange_uta_game.frontend.window_sizing import (
     fit_min_size,
     fit_to_screen,
 )
+
+
+if sys.platform == "win32":
+    from qframelesswindow import AcrylicWindow, FramelessWindow
 
 
 # 原生标题栏高 28 点，按钮高 16 点。中心放在距顶 20 点处，按钮底部仍可点击。
@@ -230,6 +241,7 @@ class MainWindow(MSFluentWindow):
     # self._embedded 实例属性写入前就访问它，会落到这个 False，保留
     # standalone 行为。
     _embedded: bool = False
+    _workspace_caption: Optional[WorkspaceCaption] = None
     _pending_ttml_import: bool = False
     export_to_next_requested = pyqtSignal()
     project_save_finished = pyqtSignal(str)
@@ -458,11 +470,10 @@ class MainWindow(MSFluentWindow):
             self._apply_win10_fallback_bg()
             return
 
-        # Win10 兜底：Mica 材质不可用时，强制设置纯深色背景
-        # 避免白底白字的灾难性渲染
+        self._init_workspace()
         self._apply_win10_fallback_bg()
 
-        self.setWindowTitle(self.tr("StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc"))
+        self._update_title()
         if sys.platform == "darwin":
             # 无边框库直接改 NSWindow 样式，Qt 并不知情。QTabBar 移动或显示时 Qt 会
             # 重设样式，系统标题栏短暂恢复，贴近菜单栏的窗口随之被下推。
@@ -494,6 +505,41 @@ class MainWindow(MSFluentWindow):
 
         # 应用用户上次的窗口大小/最大化习惯（覆盖上面的默认尺寸）
         self._restore_window_geometry()
+
+    def _init_workspace(self):
+        """Install the standalone frame before creating pages or binding routes."""
+        self.setMicaEffectEnabled(False)
+        self.setCustomBackgroundColor(SHELL_LIGHT, SHELL_DARK)
+        caption = self._workspace_caption = WorkspaceCaption(self)
+        if use_dialog_caption():
+            self.setTitleBar(DialogTitleBar(self, content=caption))
+        else:
+            # Retain the platform's Fluent frame, including macOS traffic lights.
+            bar = self.titleBar
+            bar.hBoxLayout.replaceWidget(bar.titleLabel, caption)
+            bar.titleLabel.hide()
+            bar.hBoxLayout.setStretch(bar.hBoxLayout.indexOf(caption), 1)
+            bar.setFixedHeight(42)
+            self.windowTitleChanged.connect(caption.setAccessibleName)
+
+        nav = self.navigationInterface
+        self.navigationInterface = WorkspaceNavigation(self)
+        self.hBoxLayout.replaceWidget(nav, self.navigationInterface)
+        nav.hide()
+        nav.deleteLater()
+        self.hBoxLayout.setContentsMargins(0, self.titleBar.height(), 12, 12)
+
+    if sys.platform == "win32":
+        def nativeEvent(self, event_type, message):
+            bar = getattr(self, "titleBar", None)
+            if not isinstance(bar, DialogTitleBar):
+                return super().nativeEvent(event_type, message)
+            # Fluent's Win11 handler requires its own titleBar.maxBtn. Keep
+            # the underlying frame (edges, DWM and Alt+F4) and let our caption
+            # own all Snap Layouts messages, including mouse release.
+            frame = AcrylicWindow if isinstance(self, AcrylicWindow) else FramelessWindow
+            result = frame.nativeEvent(self, event_type, message)
+            return result if result[0] else bar.native_event(message, handle_frame=False)
 
     def systemTitleBarRect(self, size: QSize) -> QRect:
         rect = super().systemTitleBarRect(size)
@@ -634,7 +680,8 @@ class MainWindow(MSFluentWindow):
             # 切语言时（installTranslator 自动派发），刷新窗口标题；导航条 label
             # 走 _refresh_navigation_labels（NavigationItem 持有的是 setText 后的
             # 静态字符串，必须显式重设）。
-            self.setWindowTitle(self.tr("StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc"))
+            if not self._embedded and hasattr(self, "_store"):
+                self._update_title()
             self._refresh_navigation_labels()
 
     def hideEvent(self, event):
@@ -774,11 +821,14 @@ class MainWindow(MSFluentWindow):
         from qfluentwidgets.common.style_sheet import styleSheetManager
 
         # Fluent 默认在整个页面栈上替换 FLUENT_WINDOW，所有隐藏界面都会
-        # 被重算。这里只有栈的边框和底色需要随主题变，标题栏仍交给 Fluent。
+        # 被重算。这里只让窗口外框和页面栈随主题更新。
         styleSheetManager.deregister(self.stackedWidget)
         self.stackedWidget.setProperty("dirty-qss", False)
         self.stackedWidget.setStyleSheet("")
         self.setProperty("sugDark", theme.is_dark)
+        if not self._embedded:
+            self.setStyleSheet(WORKSPACE_STYLE)
+            return
         self.setStyleSheet("""
             MSFluentWindow { background-color: #F9F9F9; }
             MSFluentWindow[sugDark="true"] { background-color: #1E1E1E; }
@@ -981,6 +1031,8 @@ class MainWindow(MSFluentWindow):
         project = self._store.project if self._store else None
         if not project:
             self.setWindowTitle(self.tr("StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc"))
+            if self._workspace_caption is not None:
+                self._workspace_caption.set_context(self.tr("歌词打轴工具"))
             return
         save_path = self._store.save_path if self._store else None
         if save_path and not self._store.is_temp_save_path(save_path):
@@ -991,6 +1043,8 @@ class MainWindow(MSFluentWindow):
         self.setWindowTitle(self.tr(
             "StrangeUtaGame - {name}{dirty_mark} //Bilibili@不会说话的呆轩cc"
         ).format(name=name, dirty_mark=dirty_mark))
+        if self._workspace_caption is not None:
+            self._workspace_caption.set_context(name, self.tr("未保存") if dirty_mark else "")
 
     def _on_data_changed(self, change_type: str):
         """响应 store 的数据变更 — 同步非 UI 组件。"""

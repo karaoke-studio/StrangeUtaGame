@@ -10596,399 +10596,407 @@ Checkpoint数：每字符一项（如 2,2,1），累加为本行节奏点总数 
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="986" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1037" />
         <source>StrangeUtaGame - {name}{dirty_mark} //Bilibili@不会说话的呆轩cc</source>
         <translation>StrangeUtaGame - {name}{dirty_mark} //Bilibili@不会说话的呆轩cc</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="460" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="610" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="978" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1027" />
         <source>StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc</source>
         <translation>StrangeUtaGame - 歌词打轴工具 Bilibili@不会说话的呆轩cc</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1769" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1819" />
         <source>StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)</source>
         <translation>StrangeUtaGame 项目 (*.sug);;所有文件 (*.*)</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2154" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2198" />
         <source>TTML 中没有可导入的歌词行</source>
         <translation>TTML 中没有可导入的歌词行</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2142" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2186" />
         <source>TTML 内容为空</source>
         <translation>TTML 内容为空</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="985" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1036" />
         <source>[未保存]</source>
         <translation>[未保存]</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1418" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1468" />
         <source>macOS 暂不支持自动更新，已在浏览器打开最新版本下载页。</source>
         <translation>macOS 暂不支持自动更新，已在浏览器打开最新版本下载页。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="957" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1006" />
         <source>上次关联的媒体文件不存在：{name}</source>
         <translation>上次关联的媒体文件不存在：{name}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1637" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1687" />
         <source>不支持的文件类型</source>
         <translation>不支持的文件类型</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="711" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="779" />
         <source>主题切换异常</source>
         <translation>主题切换异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1638" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1688" />
         <source>仅支持 .sug 项目、歌词（LRC/TXT/KRA/KRL/SRT/ASS/TTML）及音频/视频文件</source>
         <translation>仅支持 .sug 项目、歌词（LRC/TXT/KRA/KRL/SRT/ASS/TTML）及音频/视频文件</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1942" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1992" />
         <source>保存</source>
         <translation>保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1872" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1922" />
         <source>保存失败</source>
         <translation>保存失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1848" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1898" />
         <source>保存完成</source>
         <translation>保存完成</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1855" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1905" />
         <source>保存成功</source>
         <translation>保存成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1767" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1817" />
         <source>保存项目</source>
         <translation>保存项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1726" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1776" />
         <source>共 {n} 行歌词</source>
         <translation>共 {n} 行歌词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="407" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="420" />
         <source>准备就绪</source>
         <translation>准备就绪</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1516" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1566" />
         <source>即将退出应用，由 Updater 完成替换并自动重启…</source>
         <translation>即将退出应用，由 Updater 完成替换并自动重启…</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1942" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1992" />
         <source>取消</source>
         <translation>取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1234" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1285" />
         <source>否</source>
         <translation>否</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1503" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1553" />
         <source>启动 Updater 失败</source>
         <translation>启动 Updater 失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1035" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1086" />
         <source>命令状态异常</source>
         <translation>命令状态异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="956" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1005" />
         <source>媒体文件未找到</source>
         <translation>媒体文件未找到</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="688" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="842" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="756" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="913" />
         <source>导出</source>
         <translation>导出</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1148" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1199" />
         <source>已关闭高质量变速（实时变速，可能爆音）</source>
         <translation>已关闭高质量变速（实时变速，可能爆音）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1147" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1198" />
         <source>已启用高质量变速（离线预渲染）</source>
         <translation>已启用高质量变速（离线预渲染）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1246" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1296" />
         <source>已恢复 {n} 行歌词</source>
         <translation>已恢复 {n} 行歌词</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1417" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1467" />
         <source>已打开下载页面</source>
         <translation>已打开下载页面</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2176" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2220" />
         <source>当前项目有未保存歌词。请先保存，或传 force=True 强制替换。</source>
         <translation>当前项目有未保存歌词。请先保存，或传 force=True 强制替换。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1259" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1309" />
         <source>恢复失败</source>
         <translation>恢复失败</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1245" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1295" />
         <source>恢复成功</source>
         <translation>恢复成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1231" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1282" />
         <source>恢复未保存的项目</source>
         <translation>恢复未保存的项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1491" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1541" />
         <source>您可以稍后在设置中重新检查更新</source>
         <translation>您可以稍后在设置中重新检查更新</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="687" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="841" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="755" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="912" />
         <source>打轴</source>
         <translation>打轴</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2161" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2267" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2308" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2205" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2357" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2398" />
         <source>打轴编辑器尚未准备好</source>
         <translation>打轴编辑器尚未准备好</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1942" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1992" />
         <source>放弃</source>
         <translation>放弃</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1024" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1075" />
         <source>数据刷新异常</source>
         <translation>数据刷新异常</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1619" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1709" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1669" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1759" />
         <source>文件不存在: {path}</source>
         <translation>文件不存在: {path}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2307" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2397" />
         <source>无法导入</source>
         <translation>无法导入</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2233" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2277" />
         <source>无法导入 TTML（Beta）</source>
         <translation>无法导入 TTML（Beta）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1618" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1708" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1668" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1758" />
         <source>无法打开文件</source>
         <translation>无法打开文件</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1260" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1310" />
         <source>无法读取恢复文件，文件可能已损坏</source>
         <translation>无法读取恢复文件，文件可能已损坏</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1749" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1799" />
         <source>无项目</source>
         <translation>无项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1233" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1284" />
         <source>是</source>
         <translation>是</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1429" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1479" />
         <source>更新器未就绪</source>
         <translation>更新器未就绪</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1490" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1540" />
         <source>更新已取消</source>
         <translation>更新已取消</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1515" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1565" />
         <source>更新已启动</source>
         <translation>更新已启动</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1940" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1041" />
+        <source>未保存</source>
+        <translation>未保存</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1990" />
         <source>未保存的更改</source>
         <translation>未保存的更改</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="984" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1035" />
         <source>未命名</source>
         <translation>未命名</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1430" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1480" />
         <source>未找到 Updater.exe。请到 GitHub 手动下载完整安装包。</source>
         <translation>未找到 Updater.exe。请到 GitHub 手动下载完整安装包。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1504" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1554" />
         <source>未知错误</source>
         <translation>未知错误</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1232" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1283" />
         <source>检测到上次异常退出时的未保存项目数据。
 是否加载恢复？</source>
         <translation>检测到上次异常退出时的未保存项目数据。
 是否加载恢复？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2294" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2384" />
         <source>歌词为空</source>
         <translation>歌词为空</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1820" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1029" />
+        <source>歌词打轴工具</source>
+        <translation>歌词打轴工具</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1870" />
         <source>正在保存</source>
         <translation>正在保存</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="311" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="324" />
         <source>正在初始化核心服务...</source>
         <translation>正在初始化核心服务...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="338" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="351" />
         <source>正在初始化窗口...</source>
         <translation>正在初始化窗口...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="296" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="309" />
         <source>正在初始化窗口框架...</source>
         <translation>正在初始化窗口框架...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="295" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="308" />
         <source>正在初始化翻译器...</source>
         <translation>正在初始化翻译器...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="303" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="316" />
         <source>正在初始化音频引擎...</source>
         <translation>正在初始化音频引擎...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="792" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="863" />
         <source>正在加载导出界面...</source>
         <translation>正在加载导出界面...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="805" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="876" />
         <source>正在加载注音界面...</source>
         <translation>正在加载注音界面...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="800" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="871" />
         <source>正在加载演唱者管理...</source>
         <translation>正在加载演唱者管理...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="345" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="358" />
         <source>正在加载界面组件...</source>
         <translation>正在加载界面组件...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="785" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="856" />
         <source>正在加载编辑器...</source>
         <translation>正在加载编辑器...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="811" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="882" />
         <source>正在加载设置界面...</source>
         <translation>正在加载设置界面...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="384" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="397" />
         <source>正在完成初始化...</source>
         <translation>正在完成初始化...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2164" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2208" />
         <source>正在解析另一份歌词，请稍后再试</source>
         <translation>正在解析另一份歌词，请稍后再试</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="825" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="896" />
         <source>正在连接数据存储...</source>
         <translation>正在连接数据存储...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="348" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="361" />
         <source>正在配置导航栏...</source>
         <translation>正在配置导航栏...</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="2295" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="2385" />
         <source>没有可导入的歌词内容</source>
         <translation>没有可导入的歌词内容</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="689" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="843" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="757" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="914" />
         <source>演唱者</source>
         <translation>演唱者</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="690" />
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="849" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="758" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="920" />
         <source>设置</source>
         <translation>设置</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1750" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1800" />
         <source>请先创建或打开项目</source>
         <translation>请先创建或打开项目</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1146" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1197" />
         <source>音频引擎已切换</source>
         <translation>音频引擎已切换</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1725" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1775" />
         <source>项目打开成功</source>
         <translation>项目打开成功</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/main_window.py" line="1941" />
+        <location filename="src/strange_uta_game/frontend/main_window.py" line="1991" />
         <source>项目有未保存的更改，是否在退出前保存？</source>
         <translation>项目有未保存的更改，是否在退出前保存？</translation>
     </message>

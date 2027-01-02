@@ -78,19 +78,25 @@ class _CaptionButton(QAbstractButton):
 
 
 class DialogTitleBar(QWidget):
-    """Draw the caption in the dialog, leaving the system frame and shadow intact."""
+    """Shared window controls, with either a dialog title or workspace content."""
 
     _ICON = QRect(24, 10, 20, 20)
 
-    def __init__(self, dialog: QWidget):
+    def __init__(self, dialog: QWidget, *, content: QWidget | None = None):
         super().__init__(dialog)
-        self.setFixedHeight(40)
+        self._custom_title = content is not None
+        if self._custom_title:
+            self._ICON = QRect(24, 9, 24, 24)
+        self.setFixedHeight(42 if self._custom_title else 40)
         layout = QHBoxLayout(self)
         layout.setSpacing(0)
-        self.title = QLabel(self)
-        self.title.setTextFormat(Qt.TextFormat.PlainText)
-        self.title.setObjectName("heading")
-        self.title.setFont(ui_font(11, QFont.Weight.DemiBold))
+        if content is None:
+            self.title = QLabel(self)
+            self.title.setTextFormat(Qt.TextFormat.PlainText)
+            self.title.setObjectName("heading")
+            self.title.setFont(ui_font(11, QFont.Weight.DemiBold))
+        else:
+            self.title = content
         self.title.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
         )
@@ -124,8 +130,9 @@ class DialogTitleBar(QWidget):
         self._sync_buttons()
 
     def _sync_theme(self):
-        ink = "#eaebf0" if theme.is_dark else "#21242c"
-        self.title.setStyleSheet(f"color: {ink};")
+        if not self._custom_title:
+            ink = "#eaebf0" if theme.is_dark else "#21242c"
+            self.title.setStyleSheet(f"color: {ink};")
         self.update()
 
     def mousePressEvent(self, event):  # noqa: N802
@@ -145,6 +152,9 @@ class DialogTitleBar(QWidget):
     def _sync_title(self):
         text = self.window().windowTitle()
         self.title.setAccessibleName(text)
+        if self._custom_title:
+            self.title.update()
+            return
         elided = self.title.fontMetrics().elidedText(
             text, Qt.TextElideMode.ElideRight, self.title.width()
         )
@@ -190,8 +200,11 @@ class DialogTitleBar(QWidget):
 
     def _sync_icon(self):
         self._has_icon = not self.window().windowIcon().isNull()
-        self._wave_x = self._ICON.x() + (32 if self._has_icon else 0)
-        self.layout().setContentsMargins(self._wave_x + 26, 0, 3, 0)
+        left = self._ICON.x()
+        if self._has_icon:
+            left += self._ICON.width() + (10 if self._custom_title else 12)
+        self._wave_x = left
+        self.layout().setContentsMargins(left if self._custom_title else left + 26, 0, 3, 0)
         self.update()
 
     def paintEvent(self, event):  # noqa: N802
@@ -215,6 +228,8 @@ class DialogTitleBar(QWidget):
             painter.restore()
             if self._has_icon:
                 self.window().windowIcon().paint(painter, self._ICON)
+            if self._custom_title:
+                return
             painter.setPen(QPen(accent, 2, cap=Qt.PenCapStyle.RoundCap))
             for i, h in enumerate((1, 3, 6, 2, 1)):
                 x = self._wave_x + i * 4
@@ -245,7 +260,7 @@ class DialogTitleBar(QWidget):
             button.setDown(False)
         return False, 0
 
-    def native_event(self, message):
+    def native_event(self, message, *, handle_frame: bool = True):
         """Extend just the top edge. Windows still owns the three other borders."""
         msg = MSG.from_address(int(message))
         if msg.message not in (0x0083, 0x0084):
@@ -254,7 +269,7 @@ class DialogTitleBar(QWidget):
             return False, 0
         user32 = ctypes.windll.user32
         hwnd = HWND(msg.hWnd)
-        if msg.message == 0x0083 and msg.wParam:  # WM_NCCALCSIZE
+        if handle_frame and msg.message == 0x0083 and msg.wParam:  # WM_NCCALCSIZE
             rect = RECT.from_address(msg.lParam)
             top, left = rect.top, rect.left
             user32.DefWindowProcW(

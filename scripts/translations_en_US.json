@@ -2990,5 +2990,6 @@
   "词典注音": "Dictionary reading",
   "词典中没有完全匹配的条目": "No exact matches in the dictionary.",
   "这条注音与原文不匹配，无法应用。": "This reading does not match the original text and cannot be applied.",
-  "{n} 条候补": "Candidates {n}"
+  "{n} 条候补": "Candidates {n}",
+  "未保存": "Unsaved"
 }

@@ -7,6 +7,7 @@ from PyQt6.QtWidgets import QDialog, QLabel, QVBoxLayout
 from strange_uta_game.frontend import dialog_title_bar as captions
 from strange_uta_game.frontend import fluent_widgets
 from strange_uta_game.frontend.dialog_title_bar import AppDialog, DialogTitleBar
+from strange_uta_game.frontend.window_shell import WorkspaceCaption
 
 
 def _window(qtbot):
@@ -119,3 +120,25 @@ def test_caption_tracks_window_title_and_close_rejects(qtbot):
     assert bar.close_button.accessibleName() == bar.tr("关闭")
     with qtbot.waitSignal(dialog.rejected):
         qtbot.mouseClick(bar.close_button, Qt.MouseButton.LeftButton)
+
+
+def test_workspace_caption_keeps_file_extension_and_accessible_title(qtbot):
+    window = QDialog()
+    qtbot.addWidget(window)
+    window.setWindowFlag(Qt.WindowType.WindowMinMaxButtonsHint)
+    window.resize(820, 300)
+    caption = WorkspaceCaption(window)
+    bar = DialogTitleBar(window, content=caption)
+    QVBoxLayout(window).setMenuBar(bar)
+    name = "Star" * 80 + ".sug"
+    window.setWindowTitle(f"StrangeUtaGame - {name} [Unsaved]")
+    caption.set_context(name, "Unsaved")
+    window.show()
+    assert caption.accessibleName() == window.windowTitle()
+    assert "…" in caption.display_name and caption.display_name.endswith(".sug")
+    assert name in caption.toolTip()
+    assert bar.maximize_button.isVisible()
+    assert caption.geometry().right() < bar.minimize_button.x()
+    caption.set_context("Short.sug")
+    assert caption.display_name == "Short.sug"
+    assert not caption.toolTip()
