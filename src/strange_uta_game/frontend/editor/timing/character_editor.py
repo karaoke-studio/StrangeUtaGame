@@ -10,7 +10,6 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QRadioButton,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -33,104 +32,14 @@ from strange_uta_game.backend.domain.graphemes import grapheme_count, split_grap
 from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     split_ruby_segments,
 )
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import available_rect, fit_to_screen
+from strange_uta_game.frontend.workbench import EditorDialog, SourceLabel, editor_label
 
 
 def _tr(text: str) -> str:
     return QCoreApplication.translate("CharacterEditor", text)
-
-
-def editor_label(
-    text: str, role: str = "caption", size: int = 10, bold: bool = False
-) -> QLabel:
-    label = QLabel()
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    label.setText(text)
-    label.setObjectName(role)
-    label.setFont(ui_font(size, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
-    return label
-
-
-class SourceLabel(QLabel):
-    """Long selections must not dictate the minimum width of the dialog."""
-
-    def __init__(self, source: str):
-        super().__init__()
-        self.setObjectName("original")
-        self.setTextFormat(Qt.TextFormat.PlainText)
-        self.setFont(ui_font(14, QFont.Weight.DemiBold))
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
-        self.setAccessibleName(source)
-        self.setToolTip(Qt.convertFromPlainText(source))
-        self.setText(source)
-
-    def resizeEvent(self, event):  # noqa: N802
-        super().resizeEvent(event)
-        self.setText(
-            self.fontMetrics().elidedText(
-                self.accessibleName(), Qt.TextElideMode.ElideRight, self.width()
-            )
-        )
-
-
-class EditorDialog(AppDialog):
-    """Local workbench surfaces, shared by the editors and their dictionary picker."""
-
-    def __init__(self, parent, title: str):
-        super().__init__(parent)
-        self.setWindowTitle(title)
-        self.setObjectName("characterEditor")
-        self.setFont(ui_font(10))
-        self.body = QVBoxLayout(self)
-        self._install_title_bar()
-        self.body.setContentsMargins(24, 10 if self._title_bar else 20, 24, 20)
-        self.body.setSpacing(14)
-        self._apply_theme()
-        theme.changed.connect(self._apply_theme)
-
-    def add_title_action(self, widget: QWidget, fallback: QHBoxLayout):
-        """Use the first content row when the OS draws its own caption."""
-        if self._title_bar is not None:
-            self._title_bar.actions.addWidget(widget)
-        else:
-            fallback.addStretch()
-            fallback.addWidget(widget)
-
-    def _apply_theme(self):
-        dark = theme.is_dark
-        shell = "#131418" if dark else "#eef0f4"
-        card = "#1e2025" if dark else "#fcfdfe"
-        edge = "#33363d" if dark else "#dfe3ea"
-        ink = "#eaebf0" if dark else "#21242c"
-        secondary = "#b0b3be" if dark else "#5d6473"
-        warning = "#ffbe77" if dark else "#a34a00"
-        self.setStyleSheet(f"""
-            QDialog#characterEditor {{ background: {shell}; }}
-            QFrame#editorCard {{
-                background: {card}; border: 1px solid {edge}; border-radius: 10px;
-            }}
-            QFrame#separator {{ background: {edge}; border: none; }}
-            QLabel#heading, QLabel#original, QLabel#glyph {{ color: {ink}; }}
-            QLabel#caption {{ color: {secondary}; }}
-            QLabel#warning {{ color: {warning}; }}
-        """)
-
-    def add_actions(self, leading: QWidget, *buttons: PushButton):
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        row.addWidget(leading)
-        row.addStretch()
-        for button in buttons:
-            button.setAutoDefault(False)
-            button.setMinimumWidth(max(88, button.sizeHint().width()))
-            row.addWidget(button)
-        self.body.addLayout(row)
-        # Fluent resets checkbox minimums when the theme changes. Reserve the
-        # footer's natural width without overriding longer translated content.
-        self.body.addStrut(row.sizeHint().width())
 
 
 class _RubyStrip(QWidget):

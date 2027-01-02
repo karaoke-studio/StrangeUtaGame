@@ -12,7 +12,9 @@ from PyQt6.QtWidgets import QWidget, QVBoxLayout
 
 from strange_uta_game.frontend.dialog_title_bar import WindowCaptionMixin
 from strange_uta_game.frontend.singer.singer_interface import SingerManagerInterface
+from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.window_sizing import fit_to_screen
+from strange_uta_game.frontend.workbench import workbench_style
 
 
 class MiniSingerManager(WindowCaptionMixin, QWidget):
@@ -29,16 +31,20 @@ class MiniSingerManager(WindowCaptionMixin, QWidget):
             Qt.WindowType.Window
             | Qt.WindowType.WindowCloseButtonHint
         )
-        # 默认打开得足够大，完整展示底部操作排（含目标下拉/齿轮）；
-        # 屏幕放不下时由 fit_to_screen 收缩，页面内的按需滚动条接管。
-        fit_to_screen(self, 1060, 660)
+        self.setObjectName("workbenchWindow")
+        self._apply_theme()
+        theme.changed.connect(self._apply_theme)
+        fit_to_screen(self, 940, 622)
         self._init_ui()
         self._install_title_bar()
         self._drag_pos = None
 
+    def _apply_theme(self):
+        self.setStyleSheet(workbench_style())
+
     def _init_ui(self):
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
         self._singer_ui = SingerManagerInterface(self)

@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QByteArray, QSignalBlocker, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (
     QApplication,
     QGridLayout,
     QHBoxLayout,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 from qfluentwidgets import (
     BodyLabel,
-    CaptionLabel,
     ComboBox,
     LineEdit,
-    StrongBodyLabel,
     SwitchButton,
 )
 
@@ -26,49 +22,48 @@ from strange_uta_game.backend.application.singer_decoration import (
     singer_spans,
 )
 from strange_uta_game.backend.domain import Project
-from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.settings.app_settings import AppSettings
-from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.singer.singer_rows import singer_icon
 from strange_uta_game.frontend.ui_motion import ActionButton, PrimaryActionButton
+from strange_uta_game.frontend.workbench import (
+    EditorDialog,
+    editor_card,
+    editor_label,
+    separator,
+)
 
-from .dialogs import _make_singer_color_pixmap
 
-
-class SingerDecorationDialog(AppDialog):
+class SingerDecorationDialog(EditorDialog):
     execute_requested = pyqtSignal(object)
 
     def __init__(
         self, project: Project, parent: QWidget | None = None, *, singer_id: str = ""
     ) -> None:
-        super().__init__(parent)
-        self.setWindowTitle(self.tr("插入演唱者装饰文本"))
-        self.setStyleSheet(f"QDialog {{background: {theme.bg_primary.name()};}}")
-        self.setMinimumWidth(550)
+        super().__init__(parent, self.tr("插入演唱者装饰文本"))
+        self.setMinimumWidth(596)
         self.project = project
         self._settings = AppSettings()
         self._sample = ""
         self.options: SingerDecoration | None = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(22, 20, 22, 18)
-        layout.setSpacing(14)
-
+        layout = self.body
         header = QHBoxLayout()
         header.setSpacing(12)
-        header.addWidget(StrongBodyLabel(self.tr("演唱者"), self))
+        header.addWidget(editor_label(self.tr("演唱者"), "heading", 11, True))
         self.singer = ComboBox(self)
         self.singer.setAccessibleName(self.tr("演唱者"))
         self.singer.setIconSize(QSize(20, 12))
         self.singer.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         header.addWidget(self.singer, 1)
-        self.summary = CaptionLabel(self)
+        self.summary = editor_label("")
         header.addWidget(self.summary)
         layout.addLayout(header)
 
+        card, body = editor_card(16, 12)
         fields = QGridLayout()
         fields.setHorizontalSpacing(12)
         fields.setVerticalSpacing(10)
         fields.setColumnStretch(1, 1)
-        layout.addLayout(fields)
+        body.addLayout(fields)
         defaults = SingerDecoration(singer_id)
         self.use_prefix, self.prefix, self.advance = self._add_side(
             fields, 0, self.tr("前装饰符号"), defaults.prefix, self.tr("提前时间 (ms)")
@@ -76,19 +71,20 @@ class SingerDecorationDialog(AppDialog):
         self.use_suffix, self.suffix, self.delay = self._add_side(
             fields, 1, self.tr("后装饰符号"), defaults.suffix, self.tr("延后时间 (ms)")
         )
-        self.hint = CaptionLabel(self)
+        self.hint = editor_label("")
         self.hint.setWordWrap(True)
-        layout.addWidget(self.hint)
+        body.addWidget(self.hint)
+        body.addWidget(separator())
 
         preview_row = QHBoxLayout()
-        self.preview_label = CaptionLabel(self.tr("预览"), self)
+        self.preview_label = editor_label(self.tr("预览"))
         preview_row.addWidget(self.preview_label)
-        self.preview = StrongBodyLabel(self)
+        self.preview = editor_label("", "heading", 14, True)
         self.preview.setTextFormat(Qt.TextFormat.PlainText)
         self.preview.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         preview_row.addWidget(self.preview, 1)
-        layout.addLayout(preview_row)
-        layout.addStretch()
+        body.addLayout(preview_row)
+        layout.addWidget(card, 1)
 
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -195,7 +191,7 @@ class SingerDecorationDialog(AppDialog):
             self.singer.clear()
             for item in self.project.singers:
                 name = self.tr("未命名") if item.name == "未命名" else item.name
-                icon = QIcon(_make_singer_color_pixmap(item.get_all_colors(), 20, 12))
+                icon = singer_icon(item.get_all_colors(), 20, 12)
                 self.singer.addItem(name, icon, userData=item.id)
             self.singer.setCurrentIndex(max(0, self.singer.findData(singer_id)))
         self.refresh_matches()
@@ -255,6 +251,7 @@ class SingerDecorationDialog(AppDialog):
         self._show_sample(prefix + self._sample + suffix if self._sample else "—")
 
     def _show_sample(self, sample: str) -> None:
+        self.preview.setToolTip(Qt.convertFromPlainText(sample))
         self.preview.setText(
             self.preview.fontMetrics().elidedText(
                 sample, Qt.TextElideMode.ElideMiddle, self.minimumWidth() - 130

@@ -9,13 +9,14 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
+from PyQt6.QtCore import QCoreApplication, QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
     QDialog,
     QFormLayout,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -39,6 +40,9 @@ from qfluentwidgets import (
     ScrollArea,
     SpinBox,
     SwitchButton,
+    TransparentPushButton,
+    SmoothScrollDelegate,
+    themeColor,
 )
 
 from strange_uta_game.backend.domain import (
@@ -56,30 +60,17 @@ from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.key_names import format_key_for_display
+from strange_uta_game.frontend.singer.singer_rows import SingerRowDelegate, set_singer_row, singer_icon
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.workbench import (
+    EditorDialog, SourceLabel, editor_card, editor_label, ink, muted, panel_color,
+)
 from strange_uta_game.frontend.window_sizing import fit_to_screen
 
 from .character_editor import CharacterEditorDialog
 from .character_editor import radio_split_mode as _radio_split_mode
 from .guide_bpm import GuideBpmControl
 from .guide_timing import beat_duration_ms, guide_times, previous_lyric_boundary
-
-
-def _make_singer_color_pixmap(colors: list, w: int = 32, h: int = 18) -> QPixmap:
-    """生成演唱者颜色预览 pixmap（支持分色，从上到下均分色带）"""
-    pixmap = QPixmap(w, h)
-    p = QPainter(pixmap)
-    n = len(colors) if colors else 1
-    base = colors[0] if colors else "#CCCCCC"
-    if n == 1:
-        p.fillRect(QRect(0, 0, w, h), QColor(base))
-    else:
-        for i, c in enumerate(colors):
-            y0 = int(i * h / n)
-            y1 = int((i + 1) * h / n)
-            p.fillRect(QRect(0, y0, w, y1 - y0), QColor(c))
-    p.end()
-    return pixmap
 
 
 def _get_ruby_split_mode() -> str:
@@ -1102,11 +1093,11 @@ class CharEditDialog(CharacterEditorDialog):
 # ──────────────────────────────────────────────
 
 
-class SetSingerByLineDialog(AppDialog):
+class SetSingerByLineDialog(EditorDialog):
     """按行设置演唱者对话框 — 批量为多行设置演唱者。
 
     显示所有行（只读），用户可通过复选框选择多行，
-    然后从下拉列表中选择演唱者来批量设置。
+    然后从右侧列表中选择演唱者来批量设置。
     点击"应用"按钮后不关闭对话框，方便继续设置其他行。
     """
 
@@ -1115,7 +1106,7 @@ class SetSingerByLineDialog(AppDialog):
 
     def __init__(self, sentences: list[Sentence], singers: list[Singer], parent=None,
                  focus_line_idx: int = -1):
-        super().__init__(parent)
+        super().__init__(parent, self.tr("按行设置演唱者"))
         self._sentences = sentences
         self._singers = singers
         self._modified = False
@@ -1126,130 +1117,154 @@ class SetSingerByLineDialog(AppDialog):
         # 构建 singer_id -> Singer 映射
         self._singer_map = {s.id: s for s in singers}
 
-        self.setWindowTitle(self.tr("按行设置演唱者"))
-        fit_to_screen(self, 1200, 900)
-        self.setFont(ui_font(10))
+        fit_to_screen(self, 1120, 754)
+        self._checked_rows: set[int] = set()
+        self._highlighted_row = -1
+        self._last_clicked_row = self._focus_line_idx if 0 <= self._focus_line_idx < len(sentences) else -1
 
-        layout = QVBoxLayout(self)
-
-        # 提示标签
-        hint = CaptionLabel(self.tr(
-            "选择要设置演唱者的行：点击切换选择，{shift}+点击范围选择，然后从下方选择演唱者，点击「应用」执行："
-        ).format(shift=format_key_for_display("Shift")))
-        layout.addWidget(hint)
-
-        # 行列表表格
+        columns = QHBoxLayout()
+        columns.setSpacing(14)
+        lines, layout = editor_card(14)
+        toolbar = QHBoxLayout()
+        toolbar.addWidget(editor_label(self.tr("歌词行"), "heading", 11, True))
+        self._selection_count = editor_label("")
+        toolbar.addWidget(self._selection_count)
+        toolbar.addStretch()
+        select_all = TransparentPushButton(self.tr("全选"), self)
+        select_all.clicked.connect(self._select_all)
+        clear = TransparentPushButton(self.tr("全不选"), self)
+        clear.clicked.connect(self._deselect_all)
+        toolbar.addWidget(select_all)
+        toolbar.addWidget(clear)
+        layout.addLayout(toolbar)
         self.table = QTableWidget(len(sentences), 4, self)
         self.table.setHorizontalHeaderLabels([
             self.tr("选择"), self.tr("行号"), self.tr("歌词内容"), self.tr("当前演唱者"),
         ])
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 50)
-        self.table.setColumnWidth(1, 60)
-        self.table.setColumnWidth(2, 500)
+        self.table.setShowGrid(False)
+        self._scroll = SmoothScrollDelegate(self.table)
+        self.table.setIconSize(QSize(24, 16))
+        self.table.setMinimumWidth(392)
+        header = self.table.horizontalHeader()
+        header.setHighlightSections(False)
+        for col in (2, 3):
+            self.table.horizontalHeaderItem(col).setTextAlignment(
+                Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
+            )
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        for col, width in ((0, 54), (1, 54), (3, 154)):
+            label = self.table.horizontalHeaderItem(col).text()
+            self.table.setColumnWidth(col, max(width, header.fontMetrics().horizontalAdvance(label) + 18))
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(40)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
-
-        self._last_clicked_row = self._focus_line_idx if 0 <= self._focus_line_idx < len(sentences) else -1
         self.table.viewport().installEventFilter(self)
-
         for idx, sentence in enumerate(sentences):
-            # 复选框
             chk = CheckBox()
+            chk.setAccessibleName(str(idx + 1))
+            chk.setFixedWidth(24)
+            chk.toggled.connect(lambda checked, row=idx: self._on_line_checked(row, checked))
             chk_widget = QWidget()
             chk_layout = QHBoxLayout(chk_widget)
             chk_layout.addWidget(chk)
             chk_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
             chk_layout.setContentsMargins(0, 0, 0, 0)
             self.table.setCellWidget(idx, 0, chk_widget)
-
-            # 行号
             line_num_item = QTableWidgetItem(str(idx + 1))
             line_num_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(idx, 1, line_num_item)
-
-            # 歌词内容（只读）
             text = sentence.text if sentence.characters else self.tr("(空行)")
             text_item = QTableWidgetItem(text)
+            text_item.setToolTip(Qt.convertFromPlainText(text))
             self.table.setItem(idx, 2, text_item)
-
-            # 当前演唱者（只读）- 显示行内所有不同的演唱者
-            singer_names = self._get_singer_names_for_sentence(sentence)
-            singer_item = QTableWidgetItem(singer_names)
-            singer_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            singer_item = QTableWidgetItem(self._get_singer_names_for_sentence(sentence))
+            singer_item.setToolTip(Qt.convertFromPlainText(singer_item.text()))
+            ids = {ch.singer_id for ch in sentence.characters if ch.singer_id}
+            if len(ids) == 1:
+                singer = self._singer_map.get(next(iter(ids)))
+                if singer:
+                    singer_item.setIcon(singer_icon(singer.get_all_colors(), 24, 16))
             self.table.setItem(idx, 3, singer_item)
 
-        layout.addWidget(self.table, stretch=1)
-
-        if 0 <= self._last_clicked_row < len(sentences):
+        layout.addWidget(self.table, 1)
+        self._style_table()
+        theme.changed.connect(self._style_table)
+        if self._last_clicked_row >= 0:
             self._highlight_row(self._last_clicked_row)
+        columns.addWidget(lines, 2)
 
-        # 全选/全不选按钮
-        select_layout = QHBoxLayout()
-        btn_select_all = PushButton(self.tr("全选"), self)
-        btn_select_all.clicked.connect(self._select_all)
-        btn_deselect_all = PushButton(self.tr("全不选"), self)
-        btn_deselect_all.clicked.connect(self._deselect_all)
-        select_layout.addWidget(btn_select_all)
-        select_layout.addWidget(btn_deselect_all)
-        select_layout.addStretch()
-        layout.addLayout(select_layout)
-
-        # 演唱者选择区（名称过滤 + 分组过滤 + 列表预览）
-        singer_group = FluentGroupBox(self.tr("设置演唱者为"), self)
-        sg_layout = singer_group.contentLayout
-        sg_layout.setSpacing(4)
-
-        # 过滤行
-        sg_filter_row = QHBoxLayout()
-        sg_filter_row.addWidget(QLabel(self.tr("名称:")))
+        target, choices = editor_card(14)
+        target.setMinimumWidth(295)
+        choices.addWidget(editor_label(self.tr("设置演唱者为"), "heading", 11, True))
+        filters = QHBoxLayout()
         self.singer_name_filter = LineEdit(self)
+        self.singer_name_filter.setClearButtonEnabled(True)
         self.singer_name_filter.setPlaceholderText(self.tr("过滤名称..."))
         self.singer_name_filter.textChanged.connect(self._apply_singer_filter)
-        sg_filter_row.addWidget(self.singer_name_filter, stretch=1)
-
-        sg_filter_row.addWidget(QLabel(self.tr("分组:")))
+        filters.addWidget(self.singer_name_filter, 1)
         self.singer_group_filter = ComboBox(self)
-        self.singer_group_filter.addItem(self.tr("全部"), userData="")
-        _groups = sorted({s.group for s in singers if s.group})
+        self.singer_group_filter.setFixedWidth(120)
+        self.singer_group_filter.setAccessibleName(self.tr("分组"))
+        self.singer_group_filter.addItem(self.tr("全部分组"), userData="")
         if any(not s.group for s in singers):
             self.singer_group_filter.addItem(self.tr("（无分组）"), userData="\x00nogroup")
-        for _g in _groups:
-            self.singer_group_filter.addItem(_g, userData=_g)
+        for group in sorted({s.group for s in singers if s.group}):
+            self.singer_group_filter.addItem(group, userData=group)
         self.singer_group_filter.currentIndexChanged.connect(self._apply_singer_filter)
-        sg_filter_row.addWidget(self.singer_group_filter)
-        sg_layout.addLayout(sg_filter_row)
-
-        # 演唱者列表（带颜色图标预览）
+        filters.addWidget(self.singer_group_filter)
+        choices.addLayout(filters)
         self.singer_list = QListWidget(self)
-        self.singer_list.setFixedHeight(160)
-        self.singer_list.setIconSize(QSize(36, 18))
+        SingerRowDelegate(self.singer_list)
         for singer in singers:
-            item = QListWidgetItem()
-            label = singer.name
-            if singer.group:
-                label += f"  [{singer.group}]"
-            item.setText(label)
-            item.setIcon(QIcon(_make_singer_color_pixmap(singer.get_all_colors(), 36, 18)))
+            label = singer.name + (f"  [{singer.group}]" if singer.group else "")
+            item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, singer.id)
             item.setData(Qt.ItemDataRole.UserRole + 1, singer.group)
+            set_singer_row(item, singer)
             self.singer_list.addItem(item)
-        sg_layout.addWidget(self.singer_list)
+        choices.addWidget(self.singer_list, 1)
+        columns.addWidget(target, 1)
+        self.body.addLayout(columns, 1)
 
-        layout.addWidget(singer_group)
-
-        # 按钮
-        btn_layout = QHBoxLayout()
-        btn_apply = PrimaryPushButton(self.tr("应用"), self)
-        btn_apply.setDefault(True)
-        btn_apply.clicked.connect(self._on_apply)
+        hint = editor_label(self.tr("点击歌词可试听，按住 {shift} 连选多行。").format(
+            shift=format_key_for_display("Shift")
+        ))
+        self.btn_apply = PrimaryPushButton(self.tr("应用"), self)
+        self.btn_apply.setDefault(True)
+        self.btn_apply.clicked.connect(self._on_apply)
         btn_close = PushButton(self.tr("关闭"), self)
         btn_close.clicked.connect(self.reject)
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_apply)
-        btn_layout.addWidget(btn_close)
-        layout.addLayout(btn_layout)
+        self.add_actions(hint, self.btn_apply, btn_close)
+        self.singer_list.itemSelectionChanged.connect(self._update_selection)
+        self._update_selection()
+
+    def _style_table(self):
+        self.table.setStyleSheet(f"""
+            QTableWidget {{ background: {panel_color()}; color: {ink().name()}; border: none; }}
+            QHeaderView::section {{
+                background: {theme.bg_secondary.name()}; color: {muted().name()};
+                border: none; padding: 7px 3px;
+            }}
+        """)
+        if self._highlighted_row >= 0:
+            self._highlight_row(self._highlighted_row)
+
+    def _on_line_checked(self, row: int, checked: bool):
+        if checked:
+            self._checked_rows.add(row)
+        else:
+            self._checked_rows.discard(row)
+        self._update_selection()
+
+    def _update_selection(self):
+        self._selection_count.setText(self.tr("已选 {n} / {total} 行").format(
+            n=len(self._checked_rows), total=self.table.rowCount()
+        ))
+        target = self.singer_list.currentItem()
+        self.btn_apply.setEnabled(bool(
+            self._checked_rows and target and target.isSelected() and not target.isHidden()
+        ))
 
     def _get_singer_names_for_sentence(self, sentence: Sentence) -> str:
         """获取句子内所有不同的演唱者名称，用逗号分隔"""
@@ -1330,13 +1345,17 @@ class SetSingerByLineDialog(AppDialog):
         self._highlight_row(row)
 
     def _highlight_row(self, row: int):
-        normal_bg = QColor(0, 0, 0, 0)
-        highlight_bg = theme.bg_selected
-        for r in range(self.table.rowCount()):
-            for c in range(self.table.columnCount()):
+        for r in {self._highlighted_row, row}:
+            if r < 0:
+                continue
+            color = themeColor() if r == row else QColor(0, 0, 0, 0)
+            if r == row:
+                color.setAlpha(38 if theme.is_dark else 20)
+            for c in range(1, self.table.columnCount()):
                 item = self.table.item(r, c)
                 if item:
-                    item.setBackground(highlight_bg if r == row else normal_bg)
+                    item.setBackground(color)
+        self._highlighted_row = row
         focus_item = self.table.item(row, 2)
         if focus_item:
             self.table.scrollToItem(focus_item, QTableWidget.ScrollHint.EnsureVisible)
@@ -1357,26 +1376,20 @@ class SetSingerByLineDialog(AppDialog):
             else:
                 group_ok = True
             item.setHidden(not (name_ok and group_ok))
+        self._update_selection()
 
     def _on_apply(self):
         """应用按钮点击处理 - 不关闭对话框"""
         # 获取列表中当前选中的演唱者
         sel_items = self.singer_list.selectedItems()
-        if not sel_items:
+        if not sel_items or sel_items[0].isHidden():
             return
         singer_id = sel_items[0].data(Qt.ItemDataRole.UserRole)
         if not singer_id:
             return
 
         # 收集选中的行
-        selected_lines = []
-        for idx in range(self.table.rowCount()):
-            widget = self.table.cellWidget(idx, 0)
-            if widget:
-                chk = widget.findChild(QCheckBox)
-                if chk and chk.isChecked():
-                    selected_lines.append(idx)
-
+        selected_lines = sorted(self._checked_rows)
         if not selected_lines:
             return
 
@@ -1394,8 +1407,9 @@ class SetSingerByLineDialog(AppDialog):
             item = self.table.item(line_idx, 3)
             if item:
                 item.setText(singer_name)
+                item.setToolTip(Qt.convertFromPlainText(singer_name))
                 if singer:
-                    item.setForeground(QColor(singer.color))
+                    item.setIcon(singer_icon(singer.get_all_colors(), 24, 16))
 
         # 取消已应用行的复选框选中状态
         for idx in selected_lines:
@@ -1413,7 +1427,7 @@ class SetSingerByLineDialog(AppDialog):
         return self._result_map
 
 
-class ApplySingerDialog(AppDialog):
+class ApplySingerDialog(EditorDialog):
     """应用演唱者对话框 — 为选中字符设置演唱者。
 
     显示当前选中字符内容、当前演唱者信息、过滤器和演唱者列表。
@@ -1423,87 +1437,59 @@ class ApplySingerDialog(AppDialog):
     apply_requested = pyqtSignal(str)  # singer_id
 
     def __init__(self, char_text: str, current_singers: list[Singer], all_singers: list[Singer], parent=None, selection_note: str = ""):
-        super().__init__(parent)
+        super().__init__(parent, self.tr("应用演唱者"))
         self._current_singers = current_singers
         self._all_singers = all_singers
         self._selected_singer_id = None
 
-        self.setWindowTitle(self.tr("应用演唱者"))
-        fit_to_screen(self, 400, 560 if selection_note else 500)
-        self.setFont(ui_font(10))
-
-        layout = QVBoxLayout(self)
-
-        # 第一行：当前选中的字符内容（不可编辑）
-        form = QFormLayout()
-        lbl_char = QLabel(char_text)
-        lbl_char.setStyleSheet("font-size: 16px; font-weight: bold;")
-        form.addRow(self.tr("选中字符:"), lbl_char)
-
-        # Ctrl 跨字符多选：补充选区范围说明（单段选区保持原对话框不变）
+        fit_to_screen(self, 530, 626 if selection_note else 592)
+        scope, detail = editor_card(16, 6)
+        detail.addWidget(editor_label(self.tr("选中字符")))
+        detail.addWidget(SourceLabel(char_text))
         if selection_note:
-            lbl_scope = QLabel(selection_note)
-            lbl_scope.setStyleSheet("font-size: 11px;")
-            lbl_scope.setWordWrap(True)
-            form.addRow(self.tr("选区:"), lbl_scope)
-
-        # 第二行：当前演唱者信息
-        if current_singers:
-            singer_names = ", ".join(s.name for s in current_singers)
-        else:
-            singer_names = self.tr("无")
-        lbl_current_singer = QLabel(singer_names)
-        lbl_current_singer.setStyleSheet("font-size: 14px;")
-        form.addRow(self.tr("当前演唱者:"), lbl_current_singer)
-        layout.addLayout(form)
-
-        # 第三行：过滤器
-        filter_layout = QHBoxLayout()
-        filter_layout.addWidget(QLabel(self.tr("过滤:")))
+            note = editor_label(selection_note, size=9)
+            note.setWordWrap(True)
+            detail.addWidget(note)
+        singer_names = ", ".join(s.name for s in current_singers) or self.tr("无")
+        current = editor_label(self.tr("当前演唱者：{names}").format(names=singer_names))
+        current.setWordWrap(True)
+        detail.addWidget(current)
+        self.body.addWidget(scope)
+        card, layout = editor_card(14)
         self.edit_filter = LineEdit(self)
+        self.edit_filter.setClearButtonEnabled(True)
         self.edit_filter.setPlaceholderText(self.tr("输入演唱者名称进行过滤"))
         self.edit_filter.textChanged.connect(self._on_filter_changed)
-        filter_layout.addWidget(self.edit_filter, stretch=1)
-        layout.addLayout(filter_layout)
-
-        # 第四行：演唱者列表
-        self.list_singers = QTableWidget(len(all_singers), 2, self)
-        self.list_singers.setHorizontalHeaderLabels([self.tr("演唱者"), self.tr("颜色预览")])
+        layout.addWidget(self.edit_filter)
+        self.list_singers = QTableWidget(len(all_singers), 1, self)
+        self.list_singers.setAccessibleName(self.tr("演唱者"))
+        self.list_singers.horizontalHeader().hide()
         self.list_singers.horizontalHeader().setStretchLastSection(True)
-        self.list_singers.setColumnWidth(1, 64)
         self.list_singers.verticalHeader().setVisible(False)
+        self.list_singers.verticalHeader().setDefaultSectionSize(46)
+        self.list_singers.setShowGrid(False)
         self.list_singers.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.list_singers.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.list_singers.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.list_singers.setIconSize(QSize(48, 20))
+        SingerRowDelegate(self.list_singers)
+        for idx, singer in enumerate(all_singers):
+            item = QTableWidgetItem(singer.name)
+            item.setData(Qt.ItemDataRole.UserRole, singer.id)
+            set_singer_row(item, singer)
+            self.list_singers.setItem(idx, 0, item)
         self.list_singers.itemSelectionChanged.connect(self._on_selection_changed)
         self.list_singers.cellDoubleClicked.connect(self._on_double_click)
-
-        # 填充列表
-        for idx, singer in enumerate(all_singers):
-            name_item = QTableWidgetItem(singer.name)
-            name_item.setData(Qt.ItemDataRole.UserRole, singer.id)
-            self.list_singers.setItem(idx, 0, name_item)
-
-            color_item = QTableWidgetItem()
-            color_item.setIcon(QIcon(_make_singer_color_pixmap(singer.get_all_colors(), 48, 20)))
-            color_item.setFlags(color_item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
-            self.list_singers.setItem(idx, 1, color_item)
-
-        layout.addWidget(self.list_singers, stretch=1)
-
-        # 底部按钮
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
+        layout.addWidget(self.list_singers, 1)
+        self.body.addWidget(card, 1)
         self.btn_apply = PrimaryPushButton(self.tr("应用"), self)
         self.btn_apply.setDefault(True)
         self.btn_apply.clicked.connect(self._on_apply)
         self.btn_apply.setEnabled(False)
-        btn_layout.addWidget(self.btn_apply)
         btn_cancel = PushButton(self.tr("取消"), self)
         btn_cancel.clicked.connect(self.reject)
-        btn_layout.addWidget(btn_cancel)
-        layout.addLayout(btn_layout)
+        self.add_actions(editor_label(self.tr("双击演唱者即可应用"), size=9),
+                         self.btn_apply, btn_cancel)
+        self.edit_filter.setFocus()
 
     def _on_filter_changed(self, text: str):
         """过滤器文本变化时更新列表显示"""
@@ -1513,6 +1499,7 @@ class ApplySingerDialog(AppDialog):
             if name_item:
                 singer_name = name_item.text().lower()
                 self.list_singers.setRowHidden(row, filter_text not in singer_name)
+        self._on_selection_changed()
 
     def _on_selection_changed(self):
         """列表选择变化时更新应用按钮状态"""

@@ -15,13 +15,16 @@ from qfluentwidgets import (
 
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
-
-SHELL_LIGHT = "#eef0f4"
-SHELL_DARK = "#131418"
-PANEL_LIGHT = "#fcfdfe"
-PANEL_DARK = "#1e2025"
-EDGE_LIGHT = "#dfe3ea"
-EDGE_DARK = "#33363d"
+from strange_uta_game.frontend.workbench import (
+    EDGE_DARK,
+    EDGE_LIGHT,
+    PANEL_DARK,
+    PANEL_LIGHT,
+    SHELL_DARK,
+    SHELL_LIGHT,
+    ink,
+    muted,
+)
 
 WORKSPACE_STYLE = f"""
     MSFluentWindow {{ background-color: {SHELL_LIGHT}; }}
@@ -40,14 +43,6 @@ WORKSPACE_STYLE = f"""
         border: none;
     }}
 """
-
-
-def _ink() -> QColor:
-    return QColor("#eaebf0" if theme.is_dark else "#21242c")
-
-
-def _muted() -> QColor:
-    return QColor("#b0b3be" if theme.is_dark else "#5d6473")
 
 
 class WorkspaceCaption(QWidget):
@@ -117,14 +112,14 @@ class WorkspaceCaption(QWidget):
             middle = self.height() // 2
             left = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
             painter.setFont(self._brand_font)
-            painter.setPen(_ink())
+            painter.setPen(ink())
             painter.drawText(self.rect(), left, self._APP)
             accent = themeColor()
             painter.setPen(QPen(accent, 2.2, cap=Qt.PenCapStyle.RoundCap))
             for i, amplitude in enumerate((1, 4, 7, 3, 1)):
                 x = self._wave_x + 4 * i
                 painter.drawLine(x, middle - amplitude, x, middle + amplitude)
-            painter.setPen(_muted())
+            painter.setPen(muted())
             painter.setFont(self._context_font)
             painter.drawText(
                 self.rect().adjusted(self._start_x, 0, 0, 0), left, self.display_name
@@ -139,10 +134,10 @@ class WorkspaceCaption(QWidget):
                 painter.drawRoundedRect(rect, 11, 11)
                 painter.setBrush(accent)
                 painter.drawEllipse(self._badge_x + 8, middle - 3, 6, 6)
-                painter.setPen(_ink())
+                painter.setPen(ink())
                 painter.drawText(rect.adjusted(18, 0, 0, 0), left, self._unsaved)
             if self._show_credit:
-                painter.setPen(_muted())
+                painter.setPen(muted())
                 painter.drawText(
                     self.rect().adjusted(0, 0, -14, 0),
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -177,7 +172,7 @@ class _WorkspaceItem(NavigationBarPushButton):
             accent = themeColor()
             painter.setPen(Qt.PenStyle.NoPen)
             if active or self.isPressed or self.isEnter:
-                fill = QColor(accent if active else _ink())
+                fill = QColor(accent if active else ink())
                 fill.setAlpha((39 if theme.is_dark else 22) if active else 16)
                 if self.isPressed:
                     fill.setAlpha(fill.alpha() + 12)
@@ -188,13 +183,13 @@ class _WorkspaceItem(NavigationBarPushButton):
                 painter.drawRoundedRect(self.indicatorRect(), 1.5, 1.5)
             if not self.isEnabled():
                 painter.setOpacity(0.45)
-            ink = _ink() if active or self.isEnter else _muted()
+            color = ink() if active or self.isEnter else muted()
             icon = (self._selectedIcon or self._icon) if active else self._icon
             if isinstance(icon, FluentIconBase):
                 icon.render(
                     painter,
                     QRectF(22, 10, 20, 20),
-                    fill=(accent if active else ink).name(),
+                    fill=(accent if active else color).name(),
                 )
             else:
                 self._drawIcon(painter)
@@ -202,7 +197,7 @@ class _WorkspaceItem(NavigationBarPushButton):
             if active:
                 font.setWeight(QFont.Weight.DemiBold)
             painter.setFont(font)
-            painter.setPen(ink)
+            painter.setPen(color)
             painter.drawText(
                 QRect(0, 32, self.width(), 22),
                 Qt.AlignmentFlag.AlignCenter,
