@@ -15,7 +15,6 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QWidget,
 )
-from qfluentwidgets import themeColor
 
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
@@ -50,12 +49,12 @@ class _CaptionButton(QAbstractButton):
     def paintEvent(self, event):  # noqa: N802
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            ink = QColor("#eaebf0" if theme.is_dark else "#21242c")
+            ink = theme.workspace_text
             if self.underMouse() or self.isDown() or self.native_hover:
                 painter.setPen(Qt.PenStyle.NoPen)
                 if self.action == "close":
-                    painter.setBrush(QColor("#aa2331" if self.isDown() else "#c42b3b"))
-                    ink = QColor("white")
+                    painter.setBrush(theme.close_button_bg(self.isDown()))
+                    ink = theme.close_button_text
                 else:
                     tint = QColor(ink)
                     tint.setAlpha(40 if self.isDown() else 22)
@@ -131,7 +130,7 @@ class DialogTitleBar(QWidget):
 
     def _sync_theme(self):
         if not self._custom_title:
-            ink = "#eaebf0" if theme.is_dark else "#21242c"
+            ink = theme.workspace_text.name()
             self.title.setStyleSheet(f"color: {ink};")
         self.update()
 
@@ -204,7 +203,9 @@ class DialogTitleBar(QWidget):
         if self._has_icon:
             left += self._ICON.width() + (10 if self._custom_title else 12)
         self._wave_x = left
-        self.layout().setContentsMargins(left if self._custom_title else left + 26, 0, 3, 0)
+        self.layout().setContentsMargins(
+            left if self._custom_title else left + 26, 0, 3, 0
+        )
         self.update()
 
     def paintEvent(self, event):  # noqa: N802
@@ -215,9 +216,8 @@ class DialogTitleBar(QWidget):
             )
             if not self.isActiveWindow():
                 painter.setOpacity(0.72)
-            accent = themeColor()
-            tint = QColor(accent)
-            tint.setAlpha(30 if theme.is_dark else 22)
+            accent = theme.ui_accent
+            tint = theme.workspace_selection
             glow = QRadialGradient(18, -6, 46)
             glow.setColorAt(0, tint)
             tint.setAlpha(0)

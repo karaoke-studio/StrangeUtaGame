@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QCoreApplication, QEvent, QRect, QSignalBlocker, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIntValidator, QPainter, QPen
+from PyQt6.QtGui import QFont, QFontMetrics, QIntValidator, QPainter, QPen
 from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -25,7 +25,6 @@ from qfluentwidgets import (
     SingleDirectionScrollArea,
     TransparentPushButton,
     setCustomStyleSheet,
-    themeColor,
 )
 
 from strange_uta_game.backend.domain.graphemes import grapheme_count, split_graphemes
@@ -33,7 +32,7 @@ from strange_uta_game.backend.infrastructure.parsers.inline_format import (
     split_ruby_segments,
 )
 from strange_uta_game.frontend.font_utils import ui_font
-from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.theme import ThemeColors, theme
 from strange_uta_game.frontend.window_sizing import available_rect, fit_to_screen
 from strange_uta_game.frontend.workbench import EditorDialog, SourceLabel, editor_label
 
@@ -80,11 +79,10 @@ class _RubyStrip(QWidget):
     def paintEvent(self, event):  # noqa: N802
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        ink = QColor("#eaebf0" if theme.is_dark else "#21242c")
-        secondary = QColor("#b0b3be" if theme.is_dark else "#5d6473")
-        accent = themeColor()
-        tint = QColor(accent)
-        tint.setAlpha(36 if theme.is_dark else 22)
+        ink = theme.workspace_text
+        secondary = theme.workspace_secondary
+        accent = theme.ui_accent
+        tint = theme.workspace_selection
         previous = False
         for i, (rect, char, reading, linked) in enumerate(self._cells):
             if rect.intersects(event.rect()):
@@ -163,19 +161,20 @@ class RubyPreview(QFrame):
 def _field(parent):
     edit = LineEdit(parent)
 
-    def rules(bg, border, hover, focus):
+    def rules(colors: ThemeColors):
         return f"""
             LineEdit {{
-                background: {bg}; border: 1px solid {border}; border-radius: 5px;
+                background: {colors.field_bg.name()};
+                border: 1px solid {colors.field_border.name()}; border-radius: 5px;
             }}
-            LineEdit:hover {{ border-color: {hover}; }}
-            LineEdit:focus {{ background: {focus}; border-color: {hover}; }}
+            LineEdit:hover {{ border-color: {colors.field_border_hover.name()}; }}
+            LineEdit:focus {{ background: {colors.field_focus.name()}; border-color: {colors.field_border_hover.name()}; }}
         """
 
     setCustomStyleSheet(
         edit,
-        rules("#f2f4f7", "#d8dce4", "#adb5c4", "#ffffff"),
-        rules("#17181d", "#383b45", "#575d6a", "#15161a"),
+        rules(ThemeColors(is_dark=False)),
+        rules(ThemeColors(is_dark=True)),
     )
     return edit
 

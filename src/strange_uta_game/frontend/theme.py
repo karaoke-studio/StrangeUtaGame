@@ -124,6 +124,88 @@ class ThemeColors:
         """警告色（时间标签、高亮）"""
         return QColor("#FF6B6B")
 
+    # ── 主窗口和编辑工具 ──
+    # 这些颜色供标题栏、导航、表单、列表及弹窗共用。强调色取当前 Fluent
+    # 配置，不能在构造 ThemeColors 时缓存，用户可以仅切换强调色。
+
+    @property
+    def ui_accent(self) -> QColor:
+        from qfluentwidgets import themeColor
+
+        return QColor(themeColor())
+
+    @property
+    def embedded_bg(self) -> QColor:
+        """嵌入宿主时沿用 Fluent 原本的底色和半透明页面。"""
+        return self.bg_primary if self._is_dark else QColor("#f9f9f9")
+
+    @property
+    def embedded_panel(self) -> QColor:
+        return QColor(255, 255, 255, 8 if self._is_dark else 128)
+
+    @property
+    def embedded_border(self) -> QColor:
+        return QColor(0, 0, 0, 46 if self._is_dark else 17)
+
+    @property
+    def workspace_bg(self) -> QColor:
+        return QColor("#131418" if self._is_dark else "#eef0f4")
+
+    @property
+    def workspace_card(self) -> QColor:
+        return QColor("#1e2025" if self._is_dark else "#fcfdfe")
+
+    @property
+    def workspace_border(self) -> QColor:
+        return QColor("#33363d" if self._is_dark else "#dfe3ea")
+
+    @property
+    def workspace_text(self) -> QColor:
+        return QColor("#eaebf0" if self._is_dark else "#21242c")
+
+    @property
+    def workspace_secondary(self) -> QColor:
+        return QColor("#b0b3be" if self._is_dark else "#5d6473")
+
+    @property
+    def workspace_warning(self) -> QColor:
+        return QColor("#ffbe77" if self._is_dark else "#a34a00")
+
+    @property
+    def workspace_selection(self) -> QColor:
+        color = self.ui_accent
+        color.setAlpha(38 if self._is_dark else 22)
+        return color
+
+    @property
+    def workspace_hover(self) -> QColor:
+        color = self.workspace_text
+        color.setAlpha(16)
+        return color
+
+    @property
+    def field_bg(self) -> QColor:
+        return QColor("#17181d" if self._is_dark else "#f2f4f7")
+
+    @property
+    def field_border(self) -> QColor:
+        return QColor("#383b45" if self._is_dark else "#d8dce4")
+
+    @property
+    def field_border_hover(self) -> QColor:
+        return QColor("#575d6a" if self._is_dark else "#adb5c4")
+
+    @property
+    def field_focus(self) -> QColor:
+        return QColor("#15161a" if self._is_dark else "#ffffff")
+
+    def close_button_bg(self, pressed: bool) -> QColor:
+        return QColor("#aa2331" if pressed else "#c42b3b")
+
+    @property
+    def close_button_text(self) -> QColor:
+        return QColor(Qt.GlobalColor.white)
+
     @property
     def mode_edit_bg(self) -> QColor:
         """编辑模式指示器背景色"""
@@ -220,39 +302,57 @@ class ThemeColors:
     @property
     def editor_gutter_bg(self) -> QColor:
         """行号栏背景"""
-        return QColor("#2B2B2B" if self._is_dark else "#F0F0F0")
+        return QColor("#24262c" if self._is_dark else "#f3f5f9")
 
     @property
     def editor_gutter_fg(self) -> QColor:
         """行号栏文字"""
-        return QColor("#9B9B9B" if self._is_dark else "#888888")
+        return QColor("#a5adbd" if self._is_dark else "#667183")
 
     @property
     def editor_current_line(self) -> QColor:
         """当前光标行整行高亮背景"""
-        return QColor("#323539" if self._is_dark else "#FFF8C4")
+        return QColor("#303540" if self._is_dark else "#e9eff9")
 
     @property
     def syntax_separator(self) -> QColor:
         """语法着色：花括号/分隔符 { } || | ,（偏绿的靛蓝/青蓝色，醒目）"""
-        return QColor("#4EC9B0" if self._is_dark else "#0E8C7A")
+        return QColor("#6cceb5" if self._is_dark else "#157765")
 
     @property
     def syntax_singer(self) -> QColor:
         """语法着色：演唱者标签 【名】"""
-        return QColor("#C586C0" if self._is_dark else "#AF00DB")
+        return QColor("#d8a2f1" if self._is_dark else "#8744a8")
 
     @property
     def syntax_timestamp(self) -> QColor:
         """语法着色：起始时间戳 [..]"""
-        return QColor("#4FC1FF" if self._is_dark else "#0070C1")
+        return QColor("#86bafa" if self._is_dark else "#2b64aa")
 
     @property
     def syntax_timestamp_end(self) -> QColor:
         """语法着色：停顿点时间戳 [>..]"""
-        return QColor("#CE9178" if self._is_dark else "#A31515")
+        return QColor("#eda58d" if self._is_dark else "#ad462e")
+
+    @property
+    def editor_search_match(self) -> QColor:
+        color = self.syntax_timestamp
+        color.setAlpha(56 if self._is_dark else 40)
+        return color
+
+    @property
+    def editor_search_active(self) -> QColor:
+        return QColor("#825226" if self._is_dark else "#ffd397")
 
     # ── 进度状态色 ──
+
+    @property
+    def status_success_text(self) -> QColor:
+        return QColor("#80d6a3" if self._is_dark else "#2d7d46")
+
+    @property
+    def status_error_text(self) -> QColor:
+        return QColor("#ffa49c" if self._is_dark else "#b93325")
 
     @property
     def status_complete(self) -> QColor:

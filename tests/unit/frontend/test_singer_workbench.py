@@ -2,7 +2,7 @@
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QSignalSpy
+from PyQt6.QtTest import QSignalSpy, QTest
 
 from strange_uta_game.backend.domain import Project, Sentence, Singer
 from strange_uta_game.frontend.editor.timing.dialogs import (
@@ -79,8 +79,11 @@ def test_assignment_uses_visible_target_and_does_not_close_after_apply(qtbot):
     group = dialog.singer_group_filter
     group.setCurrentIndex(group.findData("Other"))
     assert not dialog.btn_apply.isEnabled()
-    dialog.singer_list.setCurrentRow(2)
-    dialog.btn_apply.click()
+    view = dialog.singer_list
+    point = view.visualItemRect(view.item(2)).center()
+    QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton, pos=point)
+    assert len(results) == 1
     assert results[0][0] == {1: "c", 2: "c"}
     assert dialog.isVisible() and not dialog.btn_apply.isEnabled()
     assert dialog.table.item(1, 3).text() == "C"
@@ -92,11 +95,23 @@ def test_filtered_single_assignment_does_not_apply_an_invisible_singer(qtbot):
     singers = _project().singers
     dialog = ApplySingerDialog("Selection", singers[:1], singers)
     qtbot.addWidget(dialog)
-    dialog.list_singers.selectRow(0)
+    dialog.list_singers.setCurrentRow(0)
     assert dialog.get_selected_singer_id() == "a"
     dialog.edit_filter.setText("B")
     assert not dialog.btn_apply.isEnabled()
-    dialog.list_singers.selectRow(1)
+    dialog.list_singers.setCurrentRow(1)
     with qtbot.waitSignal(dialog.apply_requested) as result:
         dialog.btn_apply.click()
     assert result.args == ["b"]
+
+
+def test_both_add_buttons_open_the_same_editor(qtbot, monkeypatch):
+    opened = []
+    monkeypatch.setattr(SingerEditDialog, "exec", lambda dialog: opened.append(dialog))
+    page = SingerManagerInterface()
+    qtbot.addWidget(page)
+    page.set_project(_project())
+    page.btn_add.click()
+    page.btn_add_bottom.click()
+    assert len(opened) == 2
+    assert all(dialog._singer is None for dialog in opened)

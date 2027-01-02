@@ -10,33 +10,47 @@ from qfluentwidgets import (
     NavigationBar,
     NavigationBarPushButton,
     NavigationItemPosition,
-    themeColor,
 )
 
 from strange_uta_game.frontend.font_utils import ui_font
-from strange_uta_game.frontend.theme import theme
-from strange_uta_game.frontend.workbench import (
-    EDGE_DARK,
-    EDGE_LIGHT,
-    PANEL_DARK,
-    PANEL_LIGHT,
-    SHELL_DARK,
-    SHELL_LIGHT,
-    ink,
-    muted,
-)
+from strange_uta_game.frontend.theme import ThemeColors, theme
+
+# Fluent expects both variants at registration time.
+_LIGHT = ThemeColors(is_dark=False)
+_DARK = ThemeColors(is_dark=True)
 
 WORKSPACE_STYLE = f"""
-    MSFluentWindow {{ background-color: {SHELL_LIGHT}; }}
-    MSFluentWindow[sugDark="true"] {{ background-color: {SHELL_DARK}; }}
+    MSFluentWindow {{ background-color: {_LIGHT.workspace_bg.name()}; }}
+    MSFluentWindow[sugDark="true"] {{ background-color: {_DARK.workspace_bg.name()}; }}
     MSFluentWindow > StackedWidget {{
-        border: 1px solid {EDGE_LIGHT};
+        border: 1px solid {_LIGHT.workspace_border.name()};
         border-radius: 10px;
-        background-color: {PANEL_LIGHT};
+        background-color: {_LIGHT.workspace_card.name()};
     }}
     MSFluentWindow[sugDark="true"] > StackedWidget {{
-        background-color: {PANEL_DARK};
-        border-color: {EDGE_DARK};
+        background-color: {_DARK.workspace_card.name()};
+        border-color: {_DARK.workspace_border.name()};
+    }}
+    MSFluentWindow > StackedWidget[isTransparent=true] {{
+        background-color: transparent;
+        border: none;
+    }}
+"""
+
+
+EMBEDDED_STYLE = f"""
+    MSFluentWindow {{ background-color: {_LIGHT.embedded_bg.name()}; }}
+    MSFluentWindow[sugDark="true"] {{ background-color: {_DARK.embedded_bg.name()}; }}
+    MSFluentWindow > StackedWidget {{
+        border: 1px solid {_LIGHT.embedded_border.name(QColor.NameFormat.HexArgb)};
+        border-right: none;
+        border-bottom: none;
+        border-top-left-radius: 10px;
+        background-color: {_LIGHT.embedded_panel.name(QColor.NameFormat.HexArgb)};
+    }}
+    MSFluentWindow[sugDark="true"] > StackedWidget {{
+        border-color: {_DARK.embedded_border.name(QColor.NameFormat.HexArgb)};
+        background-color: {_DARK.embedded_panel.name(QColor.NameFormat.HexArgb)};
     }}
     MSFluentWindow > StackedWidget[isTransparent=true] {{
         background-color: transparent;
@@ -112,14 +126,14 @@ class WorkspaceCaption(QWidget):
             middle = self.height() // 2
             left = Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft
             painter.setFont(self._brand_font)
-            painter.setPen(ink())
+            painter.setPen(theme.workspace_text)
             painter.drawText(self.rect(), left, self._APP)
-            accent = themeColor()
+            accent = theme.ui_accent
             painter.setPen(QPen(accent, 2.2, cap=Qt.PenCapStyle.RoundCap))
             for i, amplitude in enumerate((1, 4, 7, 3, 1)):
                 x = self._wave_x + 4 * i
                 painter.drawLine(x, middle - amplitude, x, middle + amplitude)
-            painter.setPen(muted())
+            painter.setPen(theme.workspace_secondary)
             painter.setFont(self._context_font)
             painter.drawText(
                 self.rect().adjusted(self._start_x, 0, 0, 0), left, self.display_name
@@ -127,17 +141,16 @@ class WorkspaceCaption(QWidget):
             painter.setFont(self._detail_font)
             if self._unsaved:
                 rect = QRect(self._badge_x, middle - 11, self._badge_width, 22)
-                tint = QColor(accent)
-                tint.setAlpha(36 if theme.is_dark else 22)
+                tint = theme.workspace_selection
                 painter.setPen(Qt.PenStyle.NoPen)
                 painter.setBrush(tint)
                 painter.drawRoundedRect(rect, 11, 11)
                 painter.setBrush(accent)
                 painter.drawEllipse(self._badge_x + 8, middle - 3, 6, 6)
-                painter.setPen(ink())
+                painter.setPen(theme.workspace_text)
                 painter.drawText(rect.adjusted(18, 0, 0, 0), left, self._unsaved)
             if self._show_credit:
-                painter.setPen(muted())
+                painter.setPen(theme.workspace_secondary)
                 painter.drawText(
                     self.rect().adjusted(0, 0, -14, 0),
                     Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight,
@@ -169,11 +182,10 @@ class _WorkspaceItem(NavigationBarPushButton):
                 | QPainter.RenderHint.SmoothPixmapTransform
             )
             active = self.isSelected or self.isAboutSelected
-            accent = themeColor()
+            accent = theme.ui_accent
             painter.setPen(Qt.PenStyle.NoPen)
             if active or self.isPressed or self.isEnter:
-                fill = QColor(accent if active else ink())
-                fill.setAlpha((39 if theme.is_dark else 22) if active else 16)
+                fill = theme.workspace_selection if active else theme.workspace_hover
                 if self.isPressed:
                     fill.setAlpha(fill.alpha() + 12)
                 painter.setBrush(fill)
@@ -183,7 +195,11 @@ class _WorkspaceItem(NavigationBarPushButton):
                 painter.drawRoundedRect(self.indicatorRect(), 1.5, 1.5)
             if not self.isEnabled():
                 painter.setOpacity(0.45)
-            color = ink() if active or self.isEnter else muted()
+            color = (
+                theme.workspace_text
+                if active or self.isEnter
+                else theme.workspace_secondary
+            )
             icon = (self._selectedIcon or self._icon) if active else self._icon
             if isinstance(icon, FluentIconBase):
                 icon.render(

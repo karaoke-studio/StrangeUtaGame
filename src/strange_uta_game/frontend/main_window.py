@@ -25,13 +25,12 @@ from strange_uta_game.backend.application import CommandManager, TimingService
 from strange_uta_game.backend.domain import Project
 from strange_uta_game.frontend.background_throttle import set_visibility_override
 from strange_uta_game.frontend.project_store import ProjectStore
-from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.theme import ThemeColors, theme
 from strange_uta_game.frontend.ui_motion import sync_indicator, transition
 from strange_uta_game.frontend.dialog_policy import install_non_modal_dialog_policy
 from strange_uta_game.frontend.dialog_title_bar import DialogTitleBar, use_dialog_caption
 from strange_uta_game.frontend.window_shell import (
-    SHELL_DARK,
-    SHELL_LIGHT,
+    EMBEDDED_STYLE,
     WORKSPACE_STYLE,
     WorkspaceCaption,
     WorkspaceNavigation,
@@ -509,7 +508,9 @@ class MainWindow(MSFluentWindow):
     def _init_workspace(self):
         """Install the standalone frame before creating pages or binding routes."""
         self.setMicaEffectEnabled(False)
-        self.setCustomBackgroundColor(SHELL_LIGHT, SHELL_DARK)
+        self.setCustomBackgroundColor(
+            ThemeColors(False).workspace_bg, ThemeColors(True).workspace_bg
+        )
         caption = self._workspace_caption = WorkspaceCaption(self)
         if use_dialog_caption():
             self.setTitleBar(DialogTitleBar(self, content=caption))
@@ -826,28 +827,7 @@ class MainWindow(MSFluentWindow):
         self.stackedWidget.setProperty("dirty-qss", False)
         self.stackedWidget.setStyleSheet("")
         self.setProperty("sugDark", theme.is_dark)
-        if not self._embedded:
-            self.setStyleSheet(WORKSPACE_STYLE)
-            return
-        self.setStyleSheet("""
-            MSFluentWindow { background-color: #F9F9F9; }
-            MSFluentWindow[sugDark="true"] { background-color: #1E1E1E; }
-            MSFluentWindow > StackedWidget {
-                border: 1px solid rgba(0, 0, 0, 0.068);
-                border-right: none;
-                border-bottom: none;
-                border-top-left-radius: 10px;
-                background-color: rgba(255, 255, 255, 0.5);
-            }
-            MSFluentWindow[sugDark="true"] > StackedWidget {
-                border-color: rgba(0, 0, 0, 0.18);
-                background-color: rgba(255, 255, 255, 0.0314);
-            }
-            MSFluentWindow > StackedWidget[isTransparent=true] {
-                background-color: transparent;
-                border: none;
-            }
-        """)
+        self.setStyleSheet(EMBEDDED_STYLE if self._embedded else WORKSPACE_STYLE)
 
     def _init_interfaces(self):
         """在界面之间交还事件循环，未完成前不公开窗口。"""

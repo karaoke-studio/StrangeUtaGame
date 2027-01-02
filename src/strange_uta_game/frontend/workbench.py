@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -18,42 +18,18 @@ from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
 
-SHELL_LIGHT = "#eef0f4"
-SHELL_DARK = "#131418"
-PANEL_LIGHT = "#fcfdfe"
-PANEL_DARK = "#1e2025"
-EDGE_LIGHT = "#dfe3ea"
-EDGE_DARK = "#33363d"
-
-
-def ink() -> QColor:
-    return QColor("#eaebf0" if theme.is_dark else "#21242c")
-
-
-def muted() -> QColor:
-    return QColor("#b0b3be" if theme.is_dark else "#5d6473")
-
-
-def panel_color() -> str:
-    return PANEL_DARK if theme.is_dark else PANEL_LIGHT
-
-
-def edge_color() -> str:
-    return EDGE_DARK if theme.is_dark else EDGE_LIGHT
-
 
 def workbench_style() -> str:
-    shell = SHELL_DARK if theme.is_dark else SHELL_LIGHT
-    warning = "#ffbe77" if theme.is_dark else "#a34a00"
+    colors = theme.colors
     return f"""
-        QWidget#workbenchWindow {{ background: {shell}; }}
+        QWidget#workbenchWindow {{ background: {colors.workspace_bg.name()}; }}
         QFrame#editorCard {{
-            background: {panel_color()}; border: 1px solid {edge_color()}; border-radius: 10px;
+            background: {colors.workspace_card.name()}; border: 1px solid {colors.workspace_border.name()}; border-radius: 10px;
         }}
-        QFrame#separator {{ background: {edge_color()}; border: none; }}
-        QLabel#heading, QLabel#original, QLabel#glyph {{ color: {ink().name()}; }}
-        QLabel#caption {{ color: {muted().name()}; }}
-        QLabel#warning {{ color: {warning}; }}
+        QFrame#separator {{ background: {colors.workspace_border.name()}; border: none; }}
+        QLabel#heading, QLabel#original, QLabel#glyph {{ color: {colors.workspace_text.name()}; }}
+        QLabel#caption {{ color: {colors.workspace_secondary.name()}; }}
+        QLabel#warning {{ color: {colors.workspace_warning.name()}; }}
     """
 
 

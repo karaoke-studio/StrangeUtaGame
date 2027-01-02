@@ -40,7 +40,6 @@ from qfluentwidgets import (
     LineEdit,
     ListWidget,
     ScrollArea,
-    themeColor,
     TransparentPushButton,
     TransparentToolButton,
     InfoBar,
@@ -120,7 +119,7 @@ class _ColorSwatch(QAbstractButton):
             paint_colors(painter, self.rect().adjusted(3, 3, -3, -3), [self._color])
             if self._active or self.hasFocus() or self.underMouse():
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                painter.setPen(QPen(themeColor(), 2 if self._active else 1))
+                painter.setPen(QPen(theme.ui_accent, 2 if self._active else 1))
                 painter.drawRoundedRect(self.rect().adjusted(1, 1, -1, -1), 8, 8)
 
 
@@ -153,7 +152,7 @@ class SingerEditDialog(EditorDialog):
     ):
         super().__init__(parent, self.tr("编辑演唱者") if singer else self.tr("添加演唱者"))
         self._singer = singer
-        self._color = singer.color if singer else "#FF6B6B"
+        self._color = singer.color if singer else Singer.color
         self._color_mode = singer.color_mode if singer else "solid"
         self._split_colors: List[str] = list(singer.split_colors) if singer else []
         self._existing_groups = existing_groups or []
@@ -358,7 +357,7 @@ class SingerEditDialog(EditorDialog):
     def _on_pick_split_color(self, idx: int):
         self._set_active_split_idx(idx)
         all_colors = self._all_split_colors()
-        current = all_colors[idx] if idx < len(all_colors) else "#FFFFFF"
+        current = all_colors[idx] if idx < len(all_colors) else self._color
         color = QColorDialog.getColor(QColor(current), self, self.tr("选择颜色 {n}").format(n=idx + 1))
         if not color.isValid():
             return
@@ -842,7 +841,7 @@ class SingerPresetLoadDialog(EditorDialog):
                 continue
 
             is_existing = name in self._existing_names
-            color = preset.get("color", "#FF6B6B")
+            color = preset.get("color", Singer.color)
             split_colors = preset.get("split_colors", [])
             group = preset.get("group", "")
 
@@ -859,7 +858,6 @@ class SingerPresetLoadDialog(EditorDialog):
             item.setToolTip(Qt.convertFromPlainText(item.text() + "\n" + " / ".join(all_colors)))
 
             if is_existing:
-                item.setForeground(QColor("gray"))
                 item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 item.setCheckState(Qt.CheckState.Unchecked)
             else:
@@ -1180,9 +1178,7 @@ class SingerManagerInterface(QWidget):
         ))
         hint.setWordWrap(True)
         top.addWidget(hint, 1)
-        self.btn_add = PrimaryPushButton(self.tr("添加演唱者"), self)
-        self.btn_add.setIcon(FIF.ADD)
-        self.btn_add.clicked.connect(self._on_add_singer)
+        self.btn_add = self._make_add_button()
         top.addWidget(self.btn_add)
         layout.addLayout(top)
 
@@ -1203,6 +1199,12 @@ class SingerManagerInterface(QWidget):
         self._refresh_auto_chorus_targets()
         self._refresh_auto_chorus_controls_enabled()
         self._sync_selection()
+
+    def _make_add_button(self):
+        button = PrimaryPushButton(self.tr("添加演唱者"), self)
+        button.setIcon(FIF.ADD)
+        button.clicked.connect(self._on_add_singer)
+        return button
 
     def _build_singer_list(self):
         card, layout = editor_card(14)
@@ -1258,6 +1260,8 @@ class SingerManagerInterface(QWidget):
 
         presets = QHBoxLayout()
         presets.setSpacing(8)
+        self.btn_add_bottom = self._make_add_button()
+        presets.addWidget(self.btn_add_bottom)
         self.btn_load_preset = PushButton(self.tr("加载预设"), self)
         self.btn_load_preset.setIcon(FIF.DOWNLOAD)
         self.btn_load_preset.setToolTip(self.tr("从软件设置中加载已保存的演唱者预设到当前项目"))
@@ -2036,7 +2040,7 @@ class SingerManagerInterface(QWidget):
                 )
                 singer = self._singer_service.add_singer(
                     name=name,
-                    color=preset.get("color", "#FF6B6B"),
+                    color=preset.get("color", Singer.color),
                     color_mode=color_mode,
                     split_colors=split_colors,
                     group=preset.get("group", ""),
