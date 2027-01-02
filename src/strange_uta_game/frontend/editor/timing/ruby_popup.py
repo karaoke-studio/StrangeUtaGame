@@ -6,11 +6,13 @@ import sys
 from collections.abc import Callable, Collection
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QApplication, QDialog, QHBoxLayout
-from qfluentwidgets import LineEdit, PushButton
+from PyQt6.QtGui import QColor, QFont, QKeyEvent, QPainter
+from PyQt6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel
+from qfluentwidgets import LineEdit, ToggleButton
 
 from strange_uta_game.backend.domain import Character
+from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.theme import theme
 
 from . import dialogs as ruby_dialogs
 
@@ -84,14 +86,27 @@ class RubyEditPopup(QDialog):
             | Qt.WindowType.NoDropShadowWindowHint
         )
         self.setObjectName("rubyEditPopup")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(6, 6, 6, 6)
-        layout.setSpacing(5)
+        layout.setContentsMargins(10, 7, 7, 7)
+        layout.setSpacing(8)
+
+        # Keep the base glyph visible even when the floating input covers
+        # the reading above the lyric, or moves to the next character.
+        self._glyph = QLabel(self)
+        self._glyph.setTextFormat(Qt.TextFormat.PlainText)
+        self._glyph.setText(character.char)
+        self._glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._glyph.setFont(ui_font(13, QFont.Weight.DemiBold))
+        self._glyph.setMinimumWidth(22)
+        layout.addWidget(self._glyph)
 
         self.edit_ruby = LineEdit(self)
+        self.edit_ruby.setFont(ui_font(11))
         self.edit_ruby.setText(self._original_ruby)
         self.edit_ruby.setPlaceholderText(self.tr("注音"))
+        self.edit_ruby.setAccessibleName(self.tr("注音"))
         self.edit_ruby.setToolTip(self.tr("回车保存，Esc 取消"))
         self.edit_ruby.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         self.edit_ruby.setInputMethodHints(Qt.InputMethodHint.ImhNone)
@@ -102,8 +117,8 @@ class RubyEditPopup(QDialog):
         self.edit_ruby.textChanged.connect(self._resize_for_text)
         layout.addWidget(self.edit_ruby)
 
-        self.btn_link_next = PushButton(self)
-        self.btn_link_next.setCheckable(True)
+        self.btn_link_next = ToggleButton(self)
+        self.btn_link_next.setAutoDefault(False)
         self.btn_link_next.setFixedWidth(self._LINK_BUTTON_MIN_WIDTH)
         self.btn_link_next.setEnabled(can_link_next)
         self.btn_link_next.installEventFilter(self)
@@ -112,6 +127,13 @@ class RubyEditPopup(QDialog):
         layout.addWidget(self.btn_link_next)
 
         self._resize_for_text(self.edit_ruby.text())
+
+    def paintEvent(self, event):  # noqa: N802
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QColor("#4b505c" if theme.is_dark else "#c5cad5"))
+        painter.setBrush(QColor("#1e2025" if theme.is_dark else "#fcfdfe"))
+        painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 9, 9)
 
     @staticmethod
     def _ruby_input_text(character: Character, mode: str) -> str:
@@ -167,7 +189,7 @@ class RubyEditPopup(QDialog):
         )
         input_width = max(
             self._INPUT_MIN_WIDTH,
-            min(self._INPUT_MAX_WIDTH, text_width + 42),
+            min(self._INPUT_MAX_WIDTH, text_width + 58),
         )
         self.edit_ruby.setFixedWidth(input_width)
         self.setFixedSize(self.sizeHint())

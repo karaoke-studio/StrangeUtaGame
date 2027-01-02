@@ -9,10 +9,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QCoreApplication, QEvent, Qt, QRect, QSize, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QEvent, QRect, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
-from strange_uta_game.frontend.font_utils import ui_font
-from strange_uta_game.frontend.key_names import format_key_for_display
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -20,7 +18,6 @@ from PyQt6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QLabel,
-    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -29,8 +26,42 @@ from PyQt6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
-    QButtonGroup,
 )
+from qfluentwidgets import (
+    CaptionLabel,
+    CheckBox,
+    ComboBox,
+    InfoBar,
+    InfoBarPosition,
+    LineEdit,
+    PrimaryPushButton,
+    PushButton,
+    ScrollArea,
+    SpinBox,
+    SwitchButton,
+)
+
+from strange_uta_game.backend.domain import (
+    Character,
+    Ruby,
+    RubyPart,
+    Sentence,
+    Singer,
+)
+from strange_uta_game.backend.domain.graphemes import split_graphemes
+from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
+    strip_variation_selectors,
+)
+from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
+from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.key_names import format_key_for_display
+from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.window_sizing import fit_to_screen
+
+from .character_editor import CharacterEditorDialog
+from .character_editor import radio_split_mode as _radio_split_mode
+from .guide_bpm import GuideBpmControl
+from .guide_timing import beat_duration_ms, guide_times, previous_lyric_boundary
 
 
 def _make_singer_color_pixmap(colors: list, w: int = 32, h: int = 18) -> QPixmap:
@@ -48,43 +79,6 @@ def _make_singer_color_pixmap(colors: list, w: int = 32, h: int = 18) -> QPixmap
             p.fillRect(QRect(0, y0, w, y1 - y0), QColor(c))
     p.end()
     return pixmap
-from qfluentwidgets import (
-    CheckBox,
-    ComboBox,
-    InfoBar,
-    InfoBarPosition,
-    PrimaryPushButton,
-    PushButton,
-    CaptionLabel,
-    BodyLabel,
-    StrongBodyLabel,
-    LineEdit,
-    RadioButton,
-    ScrollArea,
-    SpinBox,
-    SwitchButton,
-    setCustomStyleSheet,
-)
-
-
-from strange_uta_game.frontend.theme import theme, ThemeColors
-from strange_uta_game.frontend.fluent_widgets import FluentGroupBox
-from strange_uta_game.frontend.window_sizing import fit_to_screen
-
-from strange_uta_game.backend.infrastructure.exporters.nicokara_exporter import (
-    strip_variation_selectors,
-)
-from strange_uta_game.backend.domain import (
-    Character,
-    Ruby,
-    RubyPart,
-    Sentence,
-    Singer,
-)
-from strange_uta_game.backend.domain.graphemes import split_graphemes
-
-from .guide_bpm import GuideBpmControl
-from .guide_timing import beat_duration_ms, guide_times, previous_lyric_boundary
 
 
 def _get_ruby_split_mode() -> str:
@@ -108,107 +102,17 @@ def _set_ruby_split_mode(mode: str) -> None:
         pass
 
 
-def _create_ruby_split_group(parent: QWidget) -> tuple[QRadioButton, QRadioButton, QRadioButton, FluentGroupBox]:
-    """创建注音分段方式选择组
-
-    Returns:
-        (radio_direct, radio_by_char, radio_by_mora, group_box)
-    """
-    from PyQt6.QtCore import QCoreApplication
-    # 显式 QCoreApplication.translate 让 .ts 抽取器以 "RubySplit" 为上下文
-    # 收录源串（lambda 包装时抽取器无法跟踪到内嵌上下文名）。
-    group_box = FluentGroupBox(
-        QCoreApplication.translate("RubySplit", "注音分段方式")
-    )
-    group_layout = group_box.contentLayout
-
-    radio_direct = RadioButton(QCoreApplication.translate(
-        "RubySplit", "直接应用（用逗号手动分段，无逗号则不分段）"
-    ))
-    radio_by_char = RadioButton(QCoreApplication.translate(
-        "RubySplit", "按字符均分"
-    ))
-    radio_by_mora = RadioButton(QCoreApplication.translate(
-        "RubySplit", "按 mora 均分（推荐）"
-    ))
-
-    # 读取配置值
-    mode = _get_ruby_split_mode()
-    if mode == "direct":
-        radio_direct.setChecked(True)
-    elif mode == "char":
-        radio_by_char.setChecked(True)
-    else:
-        radio_by_mora.setChecked(True)
-
-    group_layout.addWidget(radio_direct)
-    group_layout.addWidget(radio_by_char)
-    group_layout.addWidget(radio_by_mora)
-
-    return radio_direct, radio_by_char, radio_by_mora, group_box
-
-
 def _save_ruby_split_mode(radio_direct: QRadioButton, radio_by_char: QRadioButton, radio_by_mora: QRadioButton) -> None:
     """保存注音分段方式配置值"""
     _set_ruby_split_mode(_radio_split_mode(radio_direct, radio_by_char))
 
 
-def _radio_split_mode(radio_direct: QRadioButton, radio_by_char: QRadioButton) -> str:
-    """读取分段方式单选组的当前选择。
-
-    解析写回必须用本函数取 radio 实时值并显式传给 parse_ruby_text，
-    不能依赖落盘配置——配置在 _save_ruby_split_mode 之前还是旧值，
-    会造成预览与写回分段方式不一致。
-    """
-    if radio_direct.isChecked():
-        return "direct"
-    if radio_by_char.isChecked():
-        return "char"
-    return "mora"
-
-
-# ── 字符编辑类对话框（修改所选字符 / 编辑字符(F2) / 批量变更）统一外观 ──
-# 三窗口共用同一默认尺寸与字体层级，保证视觉一致、信息区分度高。
-CHAR_DIALOG_SIZE = (600, 700)
-# 字体层级（pt）：显示值 > 字符字形 > 主输入 > 字段标签/行内输入 > 说明
-FONT_DIALOG_BASE = 10      # 对话框基础字体
-FONT_VALUE_DISPLAY = 16    # 顶部只读"当前字符"显示值（最醒目，加粗）
-FONT_CHAR_GLYPH = 14       # 每字符行的字形标签（加粗）
-FONT_MAIN_INPUT = 12       # 顶部"新字符/替换为"主输入框
-FONT_FIELD_LABEL = 11      # 表单字段标签（当前字符: / 新字符: / 搜索词:）
-FONT_ROW_INPUT = 11        # 每字符行的注音/节奏点输入框
+FONT_DIALOG_BASE = 10
 
 
 def char_dialog_font(size: int, bold: bool = False) -> QFont:
     """构造字符编辑类对话框统一字体。"""
     return ui_font(size, QFont.Weight.Bold if bold else QFont.Weight.Normal)
-
-
-def style_quick_link_button(btn: PushButton) -> None:
-    """为"快速连词/取消连词"按钮应用主题感知配色。
-
-    沿用 timing_interface 的 setCustomStyleSheet 方案：同时传入浅色 / 深色两套
-    QSS，qfluentwidgets 在主题切换时自动选用对应版本，无需手动监听 theme.changed。
-    用 accent_secondary（蓝）作为底色，使其与普通"执行/关闭"按钮区分开。
-    """
-    name = btn.objectName() or "btnQuickLink"
-    btn.setObjectName(name)
-
-    def make_qss(tc: ThemeColors) -> str:
-        bg = tc.accent_secondary
-        lum = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue()
-        fg = "#1a1a1a" if lum > 150 else "#ffffff"
-        return (
-            f"#{name} {{ background-color: {bg.name()}; color: {fg}; border: none; }}"
-            f" #{name}:hover {{ background-color: {bg.lighter(115).name()}; color: {fg}; }}"
-            f" #{name}:pressed {{ background-color: {bg.darker(110).name()}; color: {fg}; }}"
-            f" #{name}:disabled {{ background-color: {tc.bg_hover.name()};"
-            f" color: {tc.text_disabled.name()}; }}"
-        )
-
-    setCustomStyleSheet(
-        btn, make_qss(ThemeColors(is_dark=False)), make_qss(ThemeColors(is_dark=True))
-    )
 
 
 def collect_char_dialog_state(dialog, search_word: str = "") -> dict:
@@ -229,13 +133,7 @@ def apply_char_dialog_state(dialog, state: dict | None) -> None:
     """Restore fields when switching between normal and bulk modes."""
     if not state:
         return
-    dialog.edit_new_chars.setText(state.get("new_text", dialog.edit_new_chars.text()))
-    for row, values in zip(dialog._char_rows, state.get("rows", [])):
-        _, edit_ruby, edit_check, check_linked = row
-        ruby_text, check_text, linked = values
-        edit_ruby.setText(ruby_text)
-        edit_check.setText(check_text)
-        check_linked.setChecked(bool(linked))
+    dialog.set_draft(state.get("new_text", dialog.edit_new_chars.text()), state.get("rows"))
     mode = state.get("split_mode")
     if mode == "direct":
         dialog._radio_direct.setChecked(True)
@@ -244,7 +142,6 @@ def apply_char_dialog_state(dialog, state: dict | None) -> None:
     elif mode == "mora":
         dialog._radio_by_mora.setChecked(True)
     dialog.chk_register.setChecked(bool(state.get("register", False)))
-    dialog._update_preview()
 
 
 def parse_ruby_text(
@@ -315,7 +212,7 @@ def apply_linked_with_validation(
             ch.linked_to_next = req_linked
 
 
-class ModifyCharacterDialog(QDialog):
+class ModifyCharacterDialog(CharacterEditorDialog):
     """修改所选字符对话框 — 替换选中区间的文本、注音、节奏点、连词。
 
     字符级独立输入框方案（批 18 #1/#2/#3）：
@@ -332,122 +229,23 @@ class ModifyCharacterDialog(QDialog):
     def __init__(
         self, sentence, start_idx, end_idx, parent=None, initial_state=None
     ):
-        super().__init__(parent)
+        chars = sentence.characters[start_idx : end_idx + 1]
+        super().__init__(
+            parent, QCoreApplication.translate("ModifyCharacterDialog", "修改所选字符"),
+            "".join(c.char for c in chars), _get_ruby_split_mode(),
+        )
         self._sentence = sentence
         self._start_idx = start_idx
         self._end_idx = end_idx
         self._modified = False
         self._switch_to_bulk = False
         self._linked_failures: list[tuple[int, str, str]] = []
-        # (pos, char, reason) 列表，执行后由调用方读取弹窗汇总
-        self._char_rows: list[tuple[QLabel, QLineEdit, QLineEdit, QCheckBox]] = []
-
-        self.setWindowTitle(self.tr("修改所选字符"))
-        fit_to_screen(self, *CHAR_DIALOG_SIZE)
-        self.setFont(char_dialog_font(FONT_DIALOG_BASE))
-
-        layout = QVBoxLayout(self)
-
-        # 原字符显示 + 新字符输入
-        chars = sentence.characters[start_idx : end_idx + 1]
-        current_text = "".join(c.char for c in chars)
-
-        top_form = QFormLayout()
-        lbl_current = StrongBodyLabel(current_text)
-        lbl_current.setFont(char_dialog_font(FONT_VALUE_DISPLAY, bold=True))
-        lbl_cur_label = BodyLabel(self.tr("当前选中字符:"))
-        lbl_cur_label.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        current_row = QWidget(self)
-        current_row_layout = QHBoxLayout(current_row)
-        current_row_layout.setContentsMargins(0, 0, 0, 0)
-        current_row_layout.addWidget(lbl_current)
-        current_row_layout.addStretch()
-        self.btn_switch_bulk = PushButton(self.tr("转为批量"), self)
         self.btn_switch_bulk.clicked.connect(self._on_switch_to_bulk)
-        current_row_layout.addWidget(self.btn_switch_bulk)
-        top_form.addRow(lbl_cur_label, current_row)
-        self.edit_new_chars = LineEdit(self)
-        self.edit_new_chars.setText(current_text)
-        self.edit_new_chars.setPlaceholderText(self.tr("输入新字符"))
-        self.edit_new_chars.setFont(char_dialog_font(FONT_MAIN_INPUT))
-        lbl_new_label = BodyLabel(self.tr("新字符:"))
-        lbl_new_label.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        top_form.addRow(lbl_new_label, self.edit_new_chars)
-        layout.addLayout(top_form)
-
-        # 字符级编辑区标题
-        hint = CaptionLabel(self.tr("按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）:"))
-        layout.addWidget(hint)
-
-        # Scroll area with per-char rows
-        scroll = ScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
-        self._rows_container = QWidget()
-        self._rows_layout = QVBoxLayout(self._rows_container)
-        self._rows_layout.setContentsMargins(4, 4, 4, 4)
-        self._rows_layout.setSpacing(4)
-        scroll.setWidget(self._rows_container)
-        layout.addWidget(scroll, stretch=1)
-
-        # 初始按当前字符填充
-        for c in chars:
-            ruby_str = (
-                ",".join(p.text for p in c.ruby.parts) if c.ruby and c.ruby.parts else ""
-            )
-            self._append_char_row(c.char, ruby_str, str(c.check_count), c.linked_to_next)
-
-        # 文本变更 → 重建行，保留已输入值
-        self.edit_new_chars.textChanged.connect(self._rebuild_rows_on_text_change)
-
-        # 注册词典 + 快速连词
-        register_row = QHBoxLayout()
-        self.chk_register = CheckBox(self.tr("将此词注册到读音词典"))
-        register_row.addWidget(self.chk_register)
-        register_row.addStretch()
-        self.btn_toggle_linked = PushButton(self.tr("快速连词/取消连词"), self)
-        self.btn_toggle_linked.setToolTip(self.tr(
-            "若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词"
-        ))
-        self.btn_toggle_linked.clicked.connect(self._on_toggle_all_linked)
-        style_quick_link_button(self.btn_toggle_linked)
-        register_row.addWidget(self.btn_toggle_linked)
-        layout.addLayout(register_row)
-
-        # 注音分段方式选择
-        self._radio_direct, self._radio_by_char, self._radio_by_mora, ruby_split_group = _create_ruby_split_group(self)
-        layout.addWidget(ruby_split_group)
-
-        # 预览区域
-        self.preview_label = CaptionLabel(self.tr("预览: "))
-        self.preview_label.setWordWrap(True)
-        layout.addWidget(self.preview_label)
-
-        # 连接信号更新预览
-        self.edit_new_chars.textChanged.connect(self._update_preview)
-        self._radio_direct.toggled.connect(self._update_preview)
-        self._radio_by_char.toggled.connect(self._update_preview)
-        self._radio_by_mora.toggled.connect(self._update_preview)
-
-        # 初始预览
-        self._update_preview()
-        self._update_toggle_linked_enabled()
+        self.btn_query.clicked.connect(self._on_query_dict_candidates)
+        self.btn_exec.clicked.connect(self._on_execute)
+        self._fill_from_characters(chars)
         apply_char_dialog_state(self, initial_state)
-
-        # Buttons
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        btn_exec = PrimaryPushButton(self.tr("执行"), self)
-        btn_exec.setDefault(True)
-        btn_exec.clicked.connect(self._on_execute)
-        btn_layout.addWidget(btn_exec)
-        btn_query = PushButton(self.tr("查询候补字典"), self)
-        btn_query.clicked.connect(self._on_query_dict_candidates)
-        btn_layout.addWidget(btn_query)
-        btn_close = PushButton(self.tr("关闭"), self)
-        btn_close.clicked.connect(self.reject)
-        btn_layout.addWidget(btn_close)
-        layout.addLayout(btn_layout)
+        self._finish_setup(self.edit_new_chars)
 
     def _on_switch_to_bulk(self) -> None:
         self._switch_to_bulk = True
@@ -478,99 +276,6 @@ class ModifyCharacterDialog(QDialog):
         if apply_entry_to_dialog_rows(self, entry["word"], entry["reading"]):
             # 执行原对话框的应用逻辑（_on_execute 内部会 accept() 关闭本窗口）
             self._on_execute()
-
-    def _append_char_row(
-        self, char_str: str, ruby_str: str, check_str: str, linked: bool = False
-    ):
-        row_widget = QWidget()
-        row_layout = QHBoxLayout(row_widget)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(6)
-        lbl = StrongBodyLabel(char_str)
-        lbl.setFixedWidth(32)
-        lbl.setFont(char_dialog_font(FONT_CHAR_GLYPH, bold=True))
-        edit_ruby = LineEdit(row_widget)
-        edit_ruby.setText(ruby_str)
-        edit_ruby.setPlaceholderText(self.tr("注音（逗号分隔多 RubyPart）"))
-        edit_ruby.setFont(char_dialog_font(FONT_ROW_INPUT))
-        edit_check = LineEdit(row_widget)
-        edit_check.setText(check_str)
-        edit_check.setPlaceholderText(self.tr("节奏点"))
-        edit_check.setFixedWidth(64)
-        edit_check.setFont(char_dialog_font(FONT_ROW_INPUT))
-        chk_linked = CheckBox(self.tr("向后连词"))
-        chk_linked.setChecked(bool(linked))
-        chk_linked.setToolTip(self.tr(
-            "连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）"
-        ))
-        # 监控用户手动编辑
-        edit_ruby.textEdited.connect(self._on_row_user_edited)
-        edit_check.textEdited.connect(self._on_row_user_edited)
-        row_layout.addWidget(lbl)
-        row_layout.addWidget(edit_ruby, stretch=1)
-        row_layout.addWidget(edit_check)
-        row_layout.addWidget(chk_linked)
-        self._rows_layout.addWidget(row_widget)
-        self._char_rows.append((lbl, edit_ruby, edit_check, chk_linked))
-
-    def _rebuild_rows_on_text_change(self, new_text: str):
-        # 保留旧输入值按索引对齐
-        old_vals = [
-            (e_r.text(), e_c.text(), chk.isChecked())
-            for _, e_r, e_c, chk in self._char_rows
-        ]
-        # 清空现有行
-        while self._rows_layout.count():
-            item = self._rows_layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-        self._char_rows.clear()
-        for i, ch in enumerate(split_graphemes(new_text)):
-            if i < len(old_vals):
-                r_val, c_val, l_val = old_vals[i]
-            else:
-                r_val, c_val, l_val = "", "1", False
-            self._append_char_row(ch, r_val, c_val, l_val)
-        # 更新预览
-        self._update_preview()
-        self._update_toggle_linked_enabled()
-
-    def _on_row_user_edited(self, _text: str):
-        """用户手动编辑行时更新预览"""
-        self._update_preview()
-
-    def _update_toggle_linked_enabled(self):
-        """字符数 <= 1 时禁用快速连词按钮。"""
-        self.btn_toggle_linked.setEnabled(len(self._char_rows) > 1)
-
-    def _on_toggle_all_linked(self):
-        """快速连词/取消连词：全部未连词→除末字外全部连词；否则→全部取消连词。"""
-        rows = self._char_rows
-        if len(rows) <= 1:
-            return
-        all_unlinked = all(not row[3].isChecked() for row in rows)
-        for i, row in enumerate(rows):
-            row[3].setChecked(all_unlinked and i < len(rows) - 1)
-        self._update_preview()
-
-    def _update_preview(self):
-        """更新预览区域（与写回共用 split_ruby_segments，所见即所得）"""
-        from strange_uta_game.backend.infrastructure.parsers.inline_format import (
-            split_ruby_segments,
-        )
-
-        mode = _radio_split_mode(self._radio_direct, self._radio_by_char)
-        preview_items = []
-        for _, edit_ruby, edit_check, _ in self._char_rows:
-            try:
-                check_count = max(1, int(edit_check.text().strip()))
-            except ValueError:
-                check_count = 1
-            parts = split_ruby_segments(edit_ruby.text(), check_count, mode)
-            preview_items.append(f"[{','.join(parts)}]")
-
-        self.preview_label.setText(self.tr("预览: {items}").format(items=' '.join(preview_items)))
 
     def _parse_ruby(self, raw: str, check_count: int = 1):
         """解析 ruby 文本，根据 check_count 自动分段（用 radio 实时模式）"""
@@ -675,11 +380,11 @@ class ModifyCharacterDialog(QDialog):
     def _register_to_dictionary(self, word: str, per_char_ruby: list, per_char_linked: list | None = None):
         """将词注册到用户词典，完整保留用户设定的 Ruby parts（mora）与连词信息。"""
         try:
-            from strange_uta_game.frontend.settings.settings_interface import (
-                AppSettings,
-            )
             from strange_uta_game.frontend.settings.app_settings import (
                 build_annotated_reading,
+            )
+            from strange_uta_game.frontend.settings.settings_interface import (
+                AppSettings,
             )
 
             reading = build_annotated_reading(word, per_char_ruby, per_char_linked)
@@ -1205,156 +910,40 @@ class InsertGuideSymbolDialog(QDialog):
         return self._modified
 
 
-class CharEditDialog(QDialog):
+class CharEditDialog(CharacterEditorDialog):
     """注音编辑对话框 — 支持连词（Ruby 合并/拆分）和 CheckCount 编辑
 
     与 ModifyCharacterDialog 类似，但用于 F2 快捷键触发：
     - 直接获取对应字符的整个连词情况
     - 支持全文件替换功能
 
-    UI 布局：
-    - 当前字符显示（只读）
-    - 新字符输入
-    - 每字符一行：[字符] [注音] [节奏点] [向后连词]
-    - 处理方式选择（直接应用/按字符均分/按 mora 均分）
-    - 预览区域
-    - 全文件替换选项
-    - 确定/取消按钮
+    以连词组为编辑范围，默认聚焦当前字符的注音。
     """
 
     def __init__(
         self, sentence: "Sentence", char_idx: int, parent=None, initial_state=None
     ):
-        super().__init__(parent)
+        word_start, word_end = sentence.get_word_char_range(char_idx)
+        chars = sentence.characters[word_start:word_end]
+        super().__init__(
+            parent, QCoreApplication.translate("CharEditDialog", "编辑字符"),
+            "".join(c.char for c in chars), _get_ruby_split_mode(),
+        )
         self._sentence = sentence
         self._char_idx = char_idx
+        self._word_start = word_start
+        self._word_end = word_end
         self._modified = False
         self._switch_to_bulk = False
         self._linked_failures: list[tuple[int, str, str]] = []
-        self._char_rows: list[tuple[QLabel, QLineEdit, QLineEdit, QCheckBox]] = []
-
-        self.setWindowTitle(self.tr("编辑字符"))
-        fit_to_screen(self, *CHAR_DIALOG_SIZE)
-        self.setFont(char_dialog_font(FONT_DIALOG_BASE))
-
-        layout = QVBoxLayout(self)
-
-        # 当前字符（只读）— 显示连词组内所有字符
-        ch = sentence.characters[char_idx]
-        # 查找连词组范围
-        word_start, word_end = sentence.get_word_char_range(char_idx)
-        word_len = word_end - word_start
-
-        if word_len > 1:
-            display = " + ".join(
-                sentence.characters[i].char for i in range(word_start, word_end)
-            )
-        else:
-            display = ch.char
-
-        top_form = QFormLayout()
-        lbl_current = StrongBodyLabel(display)
-        lbl_current.setFont(char_dialog_font(FONT_VALUE_DISPLAY, bold=True))
-        lbl_cur_label = BodyLabel(self.tr("当前字符:"))
-        lbl_cur_label.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        current_row = QWidget(self)
-        current_row_layout = QHBoxLayout(current_row)
-        current_row_layout.setContentsMargins(0, 0, 0, 0)
-        current_row_layout.addWidget(lbl_current)
-        current_row_layout.addStretch()
-        self.btn_switch_bulk = PushButton(self.tr("转为批量"), self)
         self.btn_switch_bulk.clicked.connect(self._on_switch_to_bulk)
-        current_row_layout.addWidget(self.btn_switch_bulk)
-        top_form.addRow(lbl_cur_label, current_row)
-        # 新字符输入框只包含字符本身，不包含 " + "
-        self.edit_new_chars = LineEdit(self)
-        self.edit_new_chars.setText("".join(
-            sentence.characters[i].char for i in range(word_start, word_end)
-        ))
-        self.edit_new_chars.setPlaceholderText(self.tr("输入新字符"))
-        self.edit_new_chars.setFont(char_dialog_font(FONT_MAIN_INPUT))
-        lbl_new_label = BodyLabel(self.tr("新字符:"))
-        lbl_new_label.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        top_form.addRow(lbl_new_label, self.edit_new_chars)
-        layout.addLayout(top_form)
-
-        # 字符级编辑区标题
-        hint = CaptionLabel(self.tr("按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）:"))
-        layout.addWidget(hint)
-
-        # Scroll area with per-char rows
-        scroll = ScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
-        self._rows_container = QWidget()
-        self._rows_layout = QVBoxLayout(self._rows_container)
-        self._rows_layout.setContentsMargins(4, 4, 4, 4)
-        self._rows_layout.setSpacing(4)
-        scroll.setWidget(self._rows_container)
-        layout.addWidget(scroll, stretch=1)
-
-        # 初始按当前字符填充
-        for i in range(word_start, word_end):
-            c = sentence.characters[i]
-            ruby_str = (
-                ",".join(p.text for p in c.ruby.parts) if c.ruby and c.ruby.parts else ""
-            )
-            self._append_char_row(c.char, ruby_str, str(c.check_count), c.linked_to_next)
-
-        # 文本变更 → 重建行，保留已输入值
-        self.edit_new_chars.textChanged.connect(self._rebuild_rows_on_text_change)
-
-        # 注册词典 + 快速连词
-        register_row = QHBoxLayout()
-        self.chk_register = CheckBox(self.tr("将此词注册到读音词典"))
-        register_row.addWidget(self.chk_register)
-        register_row.addStretch()
-        self.btn_toggle_linked = PushButton(self.tr("快速连词/取消连词"), self)
-        self.btn_toggle_linked.setToolTip(self.tr(
-            "若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词"
-        ))
-        self.btn_toggle_linked.clicked.connect(self._on_toggle_all_linked)
-        style_quick_link_button(self.btn_toggle_linked)
-        register_row.addWidget(self.btn_toggle_linked)
-        layout.addLayout(register_row)
-
-        # 注音分段方式选择
-        self._radio_direct, self._radio_by_char, self._radio_by_mora, ruby_split_group = _create_ruby_split_group(self)
-        layout.addWidget(ruby_split_group)
-
-        # 预览区域
-        self.preview_label = CaptionLabel(self.tr("预览: "))
-        self.preview_label.setWordWrap(True)
-        layout.addWidget(self.preview_label)
-
-        # 连接信号更新预览
-        self.edit_new_chars.textChanged.connect(self._update_preview)
-        self._radio_direct.toggled.connect(self._update_preview)
-        self._radio_by_char.toggled.connect(self._update_preview)
-        self._radio_by_mora.toggled.connect(self._update_preview)
-
-        self._word_start = word_start
-        self._word_end = word_end
-
-        # 初始预览
-        self._update_preview()
-        self._update_toggle_linked_enabled()
+        self.btn_query.clicked.connect(self._on_query_dict_candidates)
+        self.btn_exec.clicked.connect(self._on_accept)
+        self._fill_from_characters(chars)
         apply_char_dialog_state(self, initial_state)
-
-        # 按钮
-        btn_layout = QHBoxLayout()
-        btn_ok = PrimaryPushButton(self.tr("确定"), self)
-        btn_ok.setDefault(True)
-        btn_ok.clicked.connect(self._on_accept)
-        btn_query = PushButton(self.tr("查询候补字典"), self)
-        btn_query.clicked.connect(self._on_query_dict_candidates)
-        btn_cancel = PushButton(self.tr("取消"), self)
-        btn_cancel.clicked.connect(self.reject)
-        btn_layout.addStretch()
-        btn_layout.addWidget(btn_ok)
-        btn_layout.addWidget(btn_query)
-        btn_layout.addWidget(btn_cancel)
-        layout.addLayout(btn_layout)
+        index = char_idx - word_start
+        focus = self._char_rows[index][1] if index < len(self._char_rows) else self.edit_new_chars
+        self._finish_setup(focus)
 
     def _on_switch_to_bulk(self) -> None:
         self._switch_to_bulk = True
@@ -1364,8 +953,6 @@ class CharEditDialog(QDialog):
         return self._switch_to_bulk
 
     def get_switch_state(self) -> dict:
-        # ``display`` uses " + " only as a visual linked-word separator.  The
-        # bulk search must receive the actual contiguous characters.
         word = "".join(
             self._sentence.characters[i].char
             for i in range(self._word_start, self._word_end)
@@ -1389,99 +976,6 @@ class CharEditDialog(QDialog):
         if apply_entry_to_dialog_rows(self, entry["word"], entry["reading"]):
             # _on_accept 内部会 accept() 关闭本窗口
             self._on_accept()
-
-    def _append_char_row(
-        self, char_str: str, ruby_str: str, check_str: str, linked: bool = False
-    ):
-        row_widget = QWidget()
-        row_layout = QHBoxLayout(row_widget)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(6)
-        lbl = StrongBodyLabel(char_str)
-        lbl.setFixedWidth(32)
-        lbl.setFont(char_dialog_font(FONT_CHAR_GLYPH, bold=True))
-        edit_ruby = LineEdit(row_widget)
-        edit_ruby.setText(ruby_str)
-        edit_ruby.setPlaceholderText(self.tr("注音（逗号分隔多 RubyPart）"))
-        edit_ruby.setFont(char_dialog_font(FONT_ROW_INPUT))
-        edit_check = LineEdit(row_widget)
-        edit_check.setText(check_str)
-        edit_check.setPlaceholderText(self.tr("节奏点"))
-        edit_check.setFixedWidth(64)
-        edit_check.setFont(char_dialog_font(FONT_ROW_INPUT))
-        chk_linked = CheckBox(self.tr("向后连词"))
-        chk_linked.setChecked(bool(linked))
-        chk_linked.setToolTip(self.tr(
-            "连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）"
-        ))
-        # 监控用户手动编辑
-        edit_ruby.textEdited.connect(self._on_row_user_edited)
-        edit_check.textEdited.connect(self._on_row_user_edited)
-        row_layout.addWidget(lbl)
-        row_layout.addWidget(edit_ruby, stretch=1)
-        row_layout.addWidget(edit_check)
-        row_layout.addWidget(chk_linked)
-        self._rows_layout.addWidget(row_widget)
-        self._char_rows.append((lbl, edit_ruby, edit_check, chk_linked))
-
-    def _rebuild_rows_on_text_change(self, new_text: str):
-        # 保留旧输入值按索引对齐
-        old_vals = [
-            (e_r.text(), e_c.text(), chk.isChecked())
-            for _, e_r, e_c, chk in self._char_rows
-        ]
-        # 清空现有行
-        while self._rows_layout.count():
-            item = self._rows_layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-        self._char_rows.clear()
-        for i, ch in enumerate(split_graphemes(new_text)):
-            if i < len(old_vals):
-                r_val, c_val, l_val = old_vals[i]
-            else:
-                r_val, c_val, l_val = "", "1", False
-            self._append_char_row(ch, r_val, c_val, l_val)
-        # 更新预览
-        self._update_preview()
-        self._update_toggle_linked_enabled()
-
-    def _on_row_user_edited(self, _text: str):
-        """用户手动编辑行时更新预览"""
-        self._update_preview()
-
-    def _update_toggle_linked_enabled(self):
-        """字符数 <= 1 时禁用快速连词按钮。"""
-        self.btn_toggle_linked.setEnabled(len(self._char_rows) > 1)
-
-    def _on_toggle_all_linked(self):
-        """快速连词/取消连词：全部未连词→除末字外全部连词；否则→全部取消连词。"""
-        rows = self._char_rows
-        if len(rows) <= 1:
-            return
-        all_unlinked = all(not row[3].isChecked() for row in rows)
-        for i, row in enumerate(rows):
-            row[3].setChecked(all_unlinked and i < len(rows) - 1)
-        self._update_preview()
-
-    def _update_preview(self):
-        """更新预览区域（与写回共用 split_ruby_segments，所见即所得）"""
-        from strange_uta_game.backend.infrastructure.parsers.inline_format import (
-            split_ruby_segments,
-        )
-
-        mode = _radio_split_mode(self._radio_direct, self._radio_by_char)
-        preview_items = []
-        for _, edit_ruby, edit_check, _ in self._char_rows:
-            try:
-                check_count = max(1, int(edit_check.text().strip()))
-            except ValueError:
-                check_count = 1
-            parts = split_ruby_segments(edit_ruby.text(), check_count, mode)
-            preview_items.append(f"[{','.join(parts)}]")
-
-        self.preview_label.setText(self.tr("预览: {items}").format(items=' '.join(preview_items)))
 
     def _on_accept(self):
         # 写回保留原文：.strip() 会吞掉有义空格，且把同长度原地改
@@ -1589,11 +1083,11 @@ class CharEditDialog(QDialog):
     def _register_to_dictionary(self, word: str, per_char_ruby: list, per_char_linked: list | None = None):
         """将词注册到用户词典，完整保留用户设定的 Ruby parts（mora）与连词信息。"""
         try:
-            from strange_uta_game.frontend.settings.settings_interface import (
-                AppSettings,
-            )
             from strange_uta_game.frontend.settings.app_settings import (
                 build_annotated_reading,
+            )
+            from strange_uta_game.frontend.settings.settings_interface import (
+                AppSettings,
             )
 
             reading = build_annotated_reading(word, per_char_ruby, per_char_linked)

@@ -10,29 +10,11 @@
 - 执行后不关闭对话框，显示"已修改 N 处"
 """
 
-from PyQt6.QtWidgets import (
-    QDialog,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QCheckBox,
-    QFormLayout,
-    QLineEdit,
-    QScrollArea,
-    QWidget,
-)
-from qfluentwidgets import (
-    PushButton,
-    PrimaryPushButton,
-    CaptionLabel,
-    BodyLabel,
-    StrongBodyLabel,
-    LineEdit,
-    CheckBox,
-    ScrollArea,
-)
-from typing import Optional, List, Tuple
 from copy import deepcopy
+from typing import List, Optional, Tuple
+
+from PyQt6.QtCore import QCoreApplication, QSignalBlocker
+from PyQt6.QtWidgets import QDialog
 
 from strange_uta_game.backend.domain import Project
 from strange_uta_game.backend.domain.graphemes import (
@@ -43,10 +25,11 @@ from strange_uta_game.backend.domain.graphemes import (
 )
 from strange_uta_game.backend.domain.models import Character, Ruby, RubyPart
 from strange_uta_game.frontend.fluent_widgets import message_info, message_question
-from strange_uta_game.frontend.window_sizing import fit_to_screen
+
+from .character_editor import CharacterEditorDialog
 
 
-class BulkChangeDialog(QDialog):
+class BulkChangeDialog(CharacterEditorDialog):
     """批量变更对话框 — 搜索词 + 字符级编辑，批量应用到所有匹配处。
 
     构造参数：
@@ -64,138 +47,25 @@ class BulkChangeDialog(QDialog):
         initial_reading: str = "",
         initial_state: Optional[dict] = None,
     ):
-        super().__init__(parent)
+        from .dialogs import _get_ruby_split_mode, apply_char_dialog_state
+
+        super().__init__(
+            parent, QCoreApplication.translate("BulkChangeDialog", "批量变更"),
+            initial_word, _get_ruby_split_mode(), bulk=True,
+        )
         self._project = project
-        self._char_rows: List[Tuple[QLabel, QLineEdit, QLineEdit, QCheckBox]] = []
-        # 用户是否已手动编辑过 rows / 新字符框；一旦手动编辑，搜索词变化不再覆盖
-        self._rows_user_edited = False
-        self._new_chars_user_edited = False
-        # 抑制程序性 textChanged 触发的标志
-        self._suppress_row_signals = False
-        self._suppress_new_chars_signal = False
-        # 执行后的失败项汇总：(sentence_index, abs_char_idx, char, reason)
         self._linked_failures: List[Tuple[int, int, str, str]] = []
         self._switch_to_normal = False
-
-        from strange_uta_game.frontend.editor.timing.dialogs import (
-            CHAR_DIALOG_SIZE,
-            char_dialog_font,
-            FONT_DIALOG_BASE,
-            FONT_MAIN_INPUT,
-            FONT_FIELD_LABEL,
-        )
-
-        self.setWindowTitle(self.tr("批量变更"))
-        fit_to_screen(self, *CHAR_DIALOG_SIZE)
-        self.setFont(char_dialog_font(FONT_DIALOG_BASE))
-
-        layout = QVBoxLayout(self)
-
-        # 搜索词行
-        search_row = QHBoxLayout()
-        self.edit_word = LineEdit(self)
-        self.edit_word.setText(initial_word)
-        self.edit_word.setPlaceholderText(self.tr("输入要搜索的词"))
-        self.edit_word.setFont(char_dialog_font(FONT_MAIN_INPUT))
-        self.lbl_match = CaptionLabel("")
-        lbl_search = BodyLabel(self.tr("搜索词:"))
-        lbl_search.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        search_row.addWidget(lbl_search)
-        search_row.addWidget(self.edit_word, stretch=1)
-        search_row.addWidget(self.lbl_match)
-        self.btn_switch_normal = PushButton(self.tr("切换为普通"), self)
         self.btn_switch_normal.clicked.connect(self._on_switch_to_normal)
-        search_row.addWidget(self.btn_switch_normal)
-        layout.addLayout(search_row)
-
-        # 新字符行
-        top_form = QFormLayout()
-        self.edit_new_chars = LineEdit(self)
-        self.edit_new_chars.setText(initial_word)
-        self.edit_new_chars.setPlaceholderText(self.tr("输入替换后的字符（默认=搜索词）"))
-        self.edit_new_chars.setFont(char_dialog_font(FONT_MAIN_INPUT))
-        lbl_replace = BodyLabel(self.tr("替换为:"))
-        lbl_replace.setFont(char_dialog_font(FONT_FIELD_LABEL))
-        top_form.addRow(lbl_replace, self.edit_new_chars)
-        layout.addLayout(top_form)
-
-        hint = CaptionLabel(self.tr(
-            "按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）。\n"
-            "字符数与搜索词相同 → 保留时间戳；不同 → 丢失所有匹配处时间戳。"
-        ))
-        hint.setWordWrap(True)
-        layout.addWidget(hint)
-
-        # Scroll area with per-char rows
-        scroll = ScrollArea(self)
-        scroll.setWidgetResizable(True)
-        scroll.enableTransparentBackground()
-        self._rows_container = QWidget()
-        self._rows_layout = QVBoxLayout(self._rows_container)
-        self._rows_layout.setContentsMargins(4, 4, 4, 4)
-        self._rows_layout.setSpacing(4)
-        scroll.setWidget(self._rows_container)
-        layout.addWidget(scroll, stretch=1)
-
-        # 注册到词典 + 快速连词
-        register_row = QHBoxLayout()
-        self.chk_register = CheckBox(self.tr("将此词注册到读音词典"))
-        register_row.addWidget(self.chk_register)
-        register_row.addStretch()
-        self.btn_toggle_linked = PushButton(self.tr("快速连词/取消连词"), self)
-        self.btn_toggle_linked.setToolTip(self.tr(
-            "若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词"
-        ))
-        self.btn_toggle_linked.clicked.connect(self._on_toggle_all_linked)
-        from strange_uta_game.frontend.editor.timing.dialogs import style_quick_link_button
-        style_quick_link_button(self.btn_toggle_linked)
-        register_row.addWidget(self.btn_toggle_linked)
-        layout.addLayout(register_row)
-
-        # 注音分段方式选择
-        from strange_uta_game.frontend.editor.timing.dialogs import _create_ruby_split_group, _save_ruby_split_mode, parse_ruby_text
-        self._radio_direct, self._radio_by_char, self._radio_by_mora, ruby_split_group = _create_ruby_split_group(self)
-        layout.addWidget(ruby_split_group)
-
-        # 预览区域
-        self.preview_label = CaptionLabel(self.tr("预览: "))
-        self.preview_label.setWordWrap(True)
-        layout.addWidget(self.preview_label)
-
-        # 连接信号更新预览
-        self._radio_direct.toggled.connect(self._update_preview)
-        self._radio_by_char.toggled.connect(self._update_preview)
-        self._radio_by_mora.toggled.connect(self._update_preview)
-
-        # 按钮
-        btn_row = QHBoxLayout()
-        btn_row.addStretch()
-        self.btn_exec = PrimaryPushButton(self.tr("执行"), self)
-        self.btn_exec.setDefault(True)
         self.btn_exec.clicked.connect(self._on_execute)
-        btn_row.addWidget(self.btn_exec)
-        self.btn_query = PushButton(self.tr("查询候补字典"), self)
         self.btn_query.clicked.connect(self._on_query_dict_candidates)
-        btn_row.addWidget(self.btn_query)
-        btn_close = PushButton(self.tr("关闭"), self)
-        btn_close.clicked.connect(self.reject)
-        btn_row.addWidget(btn_close)
-        layout.addLayout(btn_row)
-
-        # 信号连接
         self.edit_word.textChanged.connect(self._on_word_changed)
-        self.edit_new_chars.textChanged.connect(self._on_new_chars_changed)
 
-        # 首次填充：按初始搜索词首匹配
         self._refresh_match_count()
         self._refill_from_first_match(initial_reading)
         if initial_state:
-            from strange_uta_game.frontend.editor.timing.dialogs import (
-                apply_char_dialog_state,
-            )
             apply_char_dialog_state(self, initial_state)
-            self._rows_user_edited = True
-            self._new_chars_user_edited = True
+        self._finish_setup(self.edit_word)
 
     def _on_switch_to_normal(self) -> None:
         self._switch_to_normal = True
@@ -225,154 +95,19 @@ class BulkChangeDialog(QDialog):
         if not entry:
             return
         # 标记 rows 已被外部填充，避免后续搜索词变化覆盖
-        self._rows_user_edited = True
-        self._new_chars_user_edited = True
+        self._draft_edited = True
         if apply_entry_to_dialog_rows(self, entry["word"], entry["reading"]):
             # 批量执行（_on_execute 不关闭对话框）后，主动关闭本窗口
             self._on_execute()
             self.accept()
 
-    # ---------- 行管理 ----------
-
-    def _append_char_row(
-        self, char_str: str, ruby_str: str, check_str: str, linked: bool = False
-    ):
-        """追加一行：[字符] [注音] [节奏点] [向后连词]。"""
-        row_widget = QWidget()
-        row_layout = QHBoxLayout(row_widget)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(6)
-        from strange_uta_game.frontend.editor.timing.dialogs import (
-            char_dialog_font,
-            FONT_CHAR_GLYPH,
-            FONT_ROW_INPUT,
-        )
-        lbl = StrongBodyLabel(char_str)
-        lbl.setFixedWidth(32)
-        lbl.setFont(char_dialog_font(FONT_CHAR_GLYPH, bold=True))
-        edit_ruby = LineEdit(row_widget)
-        edit_ruby.setText(ruby_str)
-        edit_ruby.setPlaceholderText(self.tr("注音（逗号分隔多 RubyPart）"))
-        edit_ruby.setFont(char_dialog_font(FONT_ROW_INPUT))
-        edit_check = LineEdit(row_widget)
-        edit_check.setText(check_str)
-        edit_check.setPlaceholderText(self.tr("节奏点"))
-        edit_check.setFixedWidth(64)
-        edit_check.setFont(char_dialog_font(FONT_ROW_INPUT))
-        chk_linked = CheckBox(self.tr("向后连词"))
-        chk_linked.setChecked(bool(linked))
-        chk_linked.setToolTip(self.tr(
-            "连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）"
-        ))
-        # 监控用户手动编辑
-        edit_ruby.textEdited.connect(self._on_row_user_edited)
-        edit_check.textEdited.connect(self._on_row_user_edited)
-        chk_linked.stateChanged.connect(self._on_row_checkbox_edited)
-        row_layout.addWidget(lbl)
-        row_layout.addWidget(edit_ruby, stretch=1)
-        row_layout.addWidget(edit_check)
-        row_layout.addWidget(chk_linked)
-        self._rows_layout.addWidget(row_widget)
-        self._char_rows.append((lbl, edit_ruby, edit_check, chk_linked))
-
-    def _clear_rows(self):
-        while self._rows_layout.count():
-            item = self._rows_layout.takeAt(0)
-            w = item.widget()
-            if w is not None:
-                w.deleteLater()
-        self._char_rows.clear()
-
-    def _rebuild_rows_for_text(
-        self,
-        new_text: str,
-        ruby_list: Optional[List[str]] = None,
-        check_list: Optional[List[str]] = None,
-        linked_list: Optional[List[bool]] = None,
-    ):
-        """按 new_text 重建行；ruby_list/check_list/linked_list 为初始值（按索引对齐）。"""
-        # 若未传初始值，尝试保留现有 rows 的输入值
-        if ruby_list is None or check_list is None:
-            old_vals = [
-                (e_r.text(), e_c.text(), chk.isChecked())
-                for _, e_r, e_c, chk in self._char_rows
-            ]
-        else:
-            linked_list = linked_list or [False] * len(ruby_list)
-            old_vals = list(zip(ruby_list, check_list, linked_list))
-        self._suppress_row_signals = True
-        try:
-            self._clear_rows()
-            for i, ch in enumerate(split_graphemes(new_text)):
-                if i < len(old_vals):
-                    r_val, c_val, l_val = old_vals[i]
-                else:
-                    r_val, c_val, l_val = "", "1", False
-                self._append_char_row(ch, r_val, c_val, l_val)
-        finally:
-            self._suppress_row_signals = False
-        # 更新预览
-        self._update_preview()
-        self._update_toggle_linked_enabled()
-
-    def _update_toggle_linked_enabled(self):
-        """字符数 <= 1 时禁用快速连词按钮。"""
-        self.btn_toggle_linked.setEnabled(len(self._char_rows) > 1)
-
-    def _on_toggle_all_linked(self):
-        """快速连词/取消连词：全部未连词→除末字外全部连词；否则→全部取消连词。"""
-        rows = self._char_rows
-        if len(rows) <= 1:
-            return
-        all_unlinked = all(not row[3].isChecked() for row in rows)
-        for i, row in enumerate(rows):
-            row[3].setChecked(all_unlinked and i < len(rows) - 1)
-        self._update_preview()
-
-    def _update_preview(self):
-        """更新预览区域（与写回共用 split_ruby_segments，所见即所得）"""
-        from strange_uta_game.backend.infrastructure.parsers.inline_format import (
-            split_ruby_segments,
-        )
-        from strange_uta_game.frontend.editor.timing.dialogs import _radio_split_mode
-
-        mode = _radio_split_mode(self._radio_direct, self._radio_by_char)
-        preview_items = []
-        for _, edit_ruby, edit_check, _ in self._char_rows:
-            try:
-                check_count = max(1, int(edit_check.text().strip()))
-            except ValueError:
-                check_count = 1
-            parts = split_ruby_segments(edit_ruby.text(), check_count, mode)
-            preview_items.append(f"[{','.join(parts)}]")
-
-        self.preview_label.setText(self.tr("预览: {items}").format(items=' '.join(preview_items)))
-
-    # ---------- 信号处理 ----------
-
-    def _on_row_user_edited(self, _text: str):
-        if self._suppress_row_signals:
-            return
-        self._rows_user_edited = True
-        # 更新预览
-        self._update_preview()
-
-    def _on_row_checkbox_edited(self, _state: int):
-        if self._suppress_row_signals:
-            return
-        self._rows_user_edited = True
-
-    def _on_new_chars_changed(self, new_text: str):
-        if not self._suppress_new_chars_signal:
-            self._new_chars_user_edited = True
-        # 文本变化 → 按新长度重建行，保留现有输入
-        self._rebuild_rows_for_text(new_text)
-
     def _on_word_changed(self, _word: str):
         self._refresh_match_count()
-        # 若用户未手动改过 rows 和新字符框 → 用新搜索词首匹配覆盖
-        if not self._rows_user_edited and not self._new_chars_user_edited:
+        # 只在用户尚未编辑替换文本或逐字内容时，跟随首个匹配自动填充。
+        if not self._draft_edited:
             self._refill_from_first_match("")
+        else:
+            self._update_actions()
 
     # ---------- 匹配扫描 ----------
 
@@ -400,69 +135,33 @@ class BulkChangeDialog(QDialog):
 
     def _refresh_match_count(self):
         word = self.edit_word.text().strip()
-        if not word:
-            self.lbl_match.setText("")
-            return
-        count = sum(1 for _ in self._iter_matches(word))
-        self.lbl_match.setText(self.tr("找到 {n} 处").format(n=count))
+        self._source_count = grapheme_count(word)
+        self._match_count = sum(1 for _ in self._iter_matches(word))
+        self.lbl_match.setText(self.tr("找到 {n} 处").format(n=self._match_count) if word else "")
 
     def _refill_from_first_match(self, fallback_reading: str):
-        """用首个匹配的字符/注音/节奏点填充新字符框和 rows。
-
-        若无匹配：用搜索词填新字符框，rows 用搜索词字符 + fallback_reading 拆分。
-        """
+        """自动填入首个匹配；未命中时保留调用方提供的逐字读音。"""
         word = self.edit_word.text().strip()
-        if not word:
-            self._suppress_new_chars_signal = True
-            try:
-                self.edit_new_chars.setText("")
-            finally:
-                self._suppress_new_chars_signal = False
-            self._rebuild_rows_for_text("")
-            return
-
-        first = next(iter(self._iter_matches(word)), None)
+        with QSignalBlocker(self.edit_new_chars):
+            self.edit_new_chars.setText(word)
+        first = next(self._iter_matches(word), None) if self._match_count else None
         if first is not None:
             sentence, pos, n_chars = first
-            chars = sentence.characters[pos : pos + n_chars]
-            new_text = "".join(c.char for c in chars)
-            ruby_list = [
-                ",".join(p.text for p in c.ruby.parts)
-                if c.ruby and c.ruby.parts
-                else ""
-                for c in chars
-            ]
-            check_list = [str(c.check_count) for c in chars]
-            linked_list = [bool(c.linked_to_next) for c in chars]
+            self._fill_from_characters(sentence.characters[pos : pos + n_chars])
         else:
-            # 无匹配：用搜索词 + fallback reading
-            new_text = word
-            n_units = grapheme_count(word)
-            if fallback_reading:
-                # 逐段保留头尾空格（实义注音字符），不做 strip。
-                parts = fallback_reading.split(",")
-                ruby_list = [
-                    parts[i] if i < len(parts) else "" for i in range(n_units)
-                ]
-            else:
-                ruby_list = ["" for _ in range(n_units)]
-            check_list = ["1" for _ in range(n_units)]
-            linked_list = [False for _ in range(n_units)]
-
-        self._suppress_new_chars_signal = True
-        try:
-            self.edit_new_chars.setText(new_text)
-        finally:
-            self._suppress_new_chars_signal = False
-        self._rebuild_rows_for_text(new_text, ruby_list, check_list, linked_list)
+            parts = fallback_reading.split(",") if fallback_reading else []
+            glyphs = split_graphemes(word)
+            self._set_rows(glyphs, [
+                (parts[i] if i < len(parts) else "", "1", False) for i in range(len(glyphs))
+            ])
 
     # ---------- 解析 ----------
 
     def _parse_ruby(self, raw: str, check_count: int = 1) -> Optional[Ruby]:
         """解析 ruby 文本，根据 check_count 自动分段（用 radio 实时模式）"""
         from strange_uta_game.frontend.editor.timing.dialogs import (
-            parse_ruby_text,
             _radio_split_mode,
+            parse_ruby_text,
         )
         return parse_ruby_text(
             raw, check_count, _radio_split_mode(self._radio_direct, self._radio_by_char)
@@ -516,6 +215,8 @@ class BulkChangeDialog(QDialog):
             )
         total_matches = sum(len(v[1]) for v in matches_by_sentence.values())
         if total_matches == 0:
+            self._match_count = 0
+            self._update_actions()
             self.lbl_match.setText(self.tr("找到 0 处（无改动）"))
             return
 
@@ -646,7 +347,9 @@ class BulkChangeDialog(QDialog):
             self._register_to_dictionary(new_text, per_char_ruby, per_char_linked_req)
 
         # 保存注音分段方式配置
-        from strange_uta_game.frontend.editor.timing.dialogs import _save_ruby_split_mode
+        from strange_uta_game.frontend.editor.timing.dialogs import (
+            _save_ruby_split_mode,
+        )
         _save_ruby_split_mode(self._radio_direct, self._radio_by_char, self._radio_by_mora)
 
         # 将本次批量变更登记为一次 CommandManager 快照命令（支持撤销/重做）
@@ -683,9 +386,11 @@ class BulkChangeDialog(QDialog):
         if self._linked_failures:
             self._show_linked_failures_popup()
 
+        self._refresh_match_count()
+        self._update_actions()
         self.lbl_match.setText(self.tr("已修改 {n} 处").format(n=changed))
         # 一次执行后，后续搜索词变化不应再覆盖 rows（用户已 commit 过）
-        self._rows_user_edited = True
+        self._draft_edited = True
 
     def _register_snapshot_command(self, before_sentences, changed: int) -> None:
         """将批量变更包成 SentenceSnapshotCommand 放进 CommandManager。"""
@@ -741,11 +446,11 @@ class BulkChangeDialog(QDialog):
     ):
         """将词注册到用户词典，完整保留用户设定的 Ruby parts（mora）与连词信息。"""
         try:
-            from strange_uta_game.frontend.settings.settings_interface import (
-                AppSettings,
-            )
             from strange_uta_game.frontend.settings.app_settings import (
                 build_annotated_reading,
+            )
+            from strange_uta_game.frontend.settings.settings_interface import (
+                AppSettings,
             )
 
             reading = build_annotated_reading(word, per_char_ruby, per_char_linked)

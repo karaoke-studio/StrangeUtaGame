@@ -5092,19 +5092,19 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>BulkChangeDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="726" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="431" />
         <source>
 ...（还有 {n} 项未显示）</source>
         <translation>
 ...（残り {n} 件は表示されません）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="722" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="427" />
         <source>  第 {s} 句 第 {c} 字「{ch}」：{reason}</source>
         <translation>  {s} 行目 {c} 文字目「{ch}」：{reason}</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="731" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="436" />
         <source>以下位置为末字/行尾，不能设置连词，已自动跳过：
 
 </source>
@@ -5113,160 +5113,68 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 </translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="180" />
-        <source>关闭</source>
-        <translation>閉じる</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="106" />
-        <source>切换为普通</source>
-        <translation>通常モードに切り替え</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="262" />
-        <source>向后连词</source>
-        <translation>後方へ連結</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="537" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="238" />
         <source>否</source>
         <translation>いいえ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="142" />
-        <source>将此词注册到读音词典</source>
-        <translation>この語を読み辞書に登録</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="686" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="391" />
         <source>已修改 {n} 处</source>
         <translation>{n} 件を変更しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="145" />
-        <source>快速连词/取消连词</source>
-        <translation>高速連結/解除</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="173" />
-        <source>执行</source>
-        <translation>実行</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="88" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="53" />
         <source>批量变更</source>
         <translation>一括変更</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="710" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="415" />
         <source>批量变更「{word}」（{n} 处）</source>
         <translation>一括変更「{word}」（{n} 件）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="519" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="220" />
         <source>找到 0 处（无改动）</source>
         <translation>0 件ヒット（変更なし）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="407" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="140" />
         <source>找到 {n} 处</source>
         <translation>{n} 件ヒット</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="122" />
-        <source>按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）。
-字符数与搜索词相同 → 保留时间戳；不同 → 丢失所有匹配处时间戳。</source>
-        <translation>文字単位で編集（ルビは半角カンマで RubyPart を区切り、リズム点は非負整数）。
-文字数が検索語と同じ → タイムスタンプ維持。異なる → 該当箇所のタイムスタンプはすべて失われます。</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="101" />
-        <source>搜索词:</source>
-        <translation>検索語:</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="536" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="237" />
         <source>是</source>
         <translation>はい</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="117" />
-        <source>替换为:</source>
-        <translation>置換後:</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="528" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="229" />
         <source>替换后字符数 ({new}) 与搜索词 ({word}) 不同，
 将丢失全部 {n} 处匹配的时间戳。是否继续？</source>
         <translation>置換後の文字数 ({new}) が検索語 ({word}) と異なります。
 該当 {n} 件のタイムスタンプがすべて失われます。続行しますか？</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="575" />
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="631" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="276" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="332" />
         <source>最后一个字符</source>
         <translation>最後の文字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="177" />
-        <source>查询候补字典</source>
-        <translation>候補辞書を検索</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="255" />
-        <source>注音（逗号分隔多 RubyPart）</source>
-        <translation>ルビ（カンマ区切りで複数 RubyPart）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="527" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="228" />
         <source>确认批量替换</source>
         <translation>一括置換の確認</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="259" />
-        <source>节奏点</source>
-        <translation>リズム点</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="146" />
-        <source>若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词</source>
-        <translation>すべて未連結なら最終文字以外の後方連結をすべて選択。それ以外なら連結をすべて解除</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="577" />
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="633" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="278" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="334" />
         <source>行尾</source>
         <translation>行末</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="115" />
-        <source>输入替换后的字符（默认=搜索词）</source>
-        <translation>置換後の文字を入力（既定=検索語）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="98" />
-        <source>输入要搜索的词</source>
-        <translation>検索する語を入力</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="264" />
-        <source>连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）</source>
-        <translation>次の文字へ連結（末尾文字/行末は連結不可、送信時にスキップし通知。停止点は連結可）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="730" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="435" />
         <source>部分连词设置未应用</source>
         <translation>一部の連結設定が適用されませんでした</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="161" />
-        <source>预览: </source>
-        <translation>プレビュー: </translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/bulk_change_dialog.py" line="349" />
-        <source>预览: {items}</source>
-        <translation>プレビュー: {items}</translation>
     </message>
 </context>
 <context>
@@ -5330,94 +5238,219 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>CharEditDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1351" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="929" />
+        <source>编辑字符</source>
+        <translation>文字を編集</translation>
+    </message>
+</context>
+<context>
+    <name>CharacterEditor</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="675" />
+        <source>{n} 字 · {beats} 个节奏点</source>
+        <translation>{n} 文字 · リズム点 {beats} 個</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="355" />
+        <source>全部替换</source>
+        <translation>すべて置換</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="434" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="682" />
+        <source>全部连词</source>
+        <translation>すべて連結</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="93" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="358" />
+        <source>关闭</source>
+        <translation>閉じる</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="366" />
+        <source>切换为普通</source>
+        <translation>通常モードに切り替え</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="352" />
+        <source>加入读音词典</source>
+        <translation>読み辞書に登録</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="382" />
+        <source>原文</source>
+        <translation>元の文字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="358" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1412" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="682" />
+        <source>取消连词</source>
+        <translation>文字の連結を解除</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="453" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="619" />
         <source>向后连词</source>
-        <translation>後方へ連結</translation>
+        <translation>次と連結</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1309" />
-        <source>将此词注册到读音词典</source>
-        <translation>この語を読み辞書に登録</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="429" />
+        <source>字数变化，原时间戳将丢失</source>
+        <translation>文字数変更でタイムタグが消えます</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1258" />
-        <source>当前字符:</source>
-        <translation>現在の文字:</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="450" />
+        <source>字符</source>
+        <translation>文字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1312" />
-        <source>快速连词/取消连词</source>
-        <translation>高速連結/解除</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="489" />
+        <source>忽略逗号，将注音按字符分配到节奏点</source>
+        <translation>カンマを無視し、文字単位でルビを各リズム点に振り分けます。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1282" />
-        <source>按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）:</source>
-        <translation>文字単位で編集（ルビは半角カンマで RubyPart を区切り、リズム点は非負整数）:</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="486" />
+        <source>手动分段</source>
+        <translation>手動</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1276" />
-        <source>新字符:</source>
-        <translation>新しい文字:</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="556" />
+        <source>手动分段时，用半角逗号分隔注音</source>
+        <translation>手動分割では、ルビを半角カンマで区切ります。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1349" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="491" />
+        <source>按 mora 均分（推荐）</source>
+        <translation>モーラ単位で均等に分ける（推奨）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="488" />
+        <source>按字符均分</source>
+        <translation>文字で均等分割</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="490" />
+        <source>按音拍均分</source>
+        <translation>モーラで均等分割</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="382" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="389" />
+        <source>搜索词</source>
+        <translation>検索語</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="402" />
+        <source>新字符</source>
+        <translation>新しい文字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="402" />
+        <source>替换为</source>
+        <translation>置換後</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="353" />
         <source>查询候补字典</source>
         <translation>候補辞書を検索</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1405" />
-        <source>注音（逗号分隔多 RubyPart）</source>
-        <translation>ルビ（カンマ区切りで複数 RubyPart）</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="447" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="617" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="660" />
+        <source>注音</source>
+        <translation>ルビ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1346" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="484" />
+        <source>注音分段</source>
+        <translation>ルビの分割</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="249" />
+        <source>注音预览</source>
+        <translation>ルビのプレビュー</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="660" />
+        <source>注音（用半角逗号分段）</source>
+        <translation>ルビ（半角カンマ区切り）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="348" />
+        <source>点击字符，编辑对应的注音。下划线表示连词。</source>
+        <translation>文字をクリックすると、その文字のルビを編集できます。下線は文字の連結を示します。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="487" />
+        <source>用半角逗号分段，例如「ほ,し」</source>
+        <translation>半角カンマで区切ります（例「ほ,し」）</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="355" />
         <source>确定</source>
         <translation>OK</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1236" />
-        <source>编辑字符</source>
-        <translation>文字を編集</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1409" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="452" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="618" />
         <source>节奏点</source>
         <translation>リズム点</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1313" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="560" />
+        <source>节奏点为非负整数</source>
+        <translation>リズム点の数は 0 以上の整数です。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="437" />
         <source>若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词</source>
         <translation>すべて未連結なら最終文字以外の後方連結をすべて選択。それ以外なら連結をすべて解除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1265" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="371" />
         <source>转为批量</source>
         <translation>一括モードに切り替え</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1274" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="696" />
+        <source>输入搜索词后，可逐字设置注音和节奏点</source>
+        <translation>検索語を入力すると、文字ごとにルビとリズム点を設定できます。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="411" />
         <source>输入新字符</source>
         <translation>新しい文字を入力</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1414" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="698" />
+        <source>输入新字符后，可逐字设置注音和节奏点</source>
+        <translation>新しい文字を入力すると、文字ごとにルビとリズム点を設定できます。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="555" />
+        <source>输入注音</source>
+        <translation>ルビを入力</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="390" />
+        <source>输入要搜索的词</source>
+        <translation>検索する語を入力</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="567" />
         <source>连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）</source>
         <translation>次の文字へ連結（末尾文字/行末は連結不可、送信時にスキップし通知。停止点は連結可）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1326" />
-        <source>预览: </source>
-        <translation>プレビュー: </translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="1484" />
-        <source>预览: {items}</source>
-        <translation>プレビュー: {items}</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/character_editor.py" line="426" />
+        <source>逐字编辑</source>
+        <translation>文字ごとの編集</translation>
     </message>
 </context>
 <context>
@@ -5982,88 +6015,91 @@ Windows Update から数十 MB をダウンロードします。インターネ�
 <context>
     <name>DictCandidateDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="263" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="255" />
+        <source>{n} 条候补</source>
+        <translation>候補 {n} 件</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="303" />
         <source>从本地词典及所有网络源缓存中删除条目「{word}」→「{reading}」？
 （网络源条目下次更新时会被重新拉回。）</source>
         <translation>ローカル辞書とすべてのネット辞書ソースのキャッシュから項目「{word}」→「{reading}」を削除しますか？
 （ネット辞書ソースの項目は次回の更新時に再取得されます。）</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="167" />
-        <source>候补字典 — 「{word}」</source>
-        <translation>候補辞書 — 「{word}」</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="171" />
-        <source>列出词典中与所选原文**完全匹配**的条目（本地 + 启用网络源，按优先级）。
-双击条目或选中后点「应用」，将按该条目的格式（RubyPart / 节奏点 / 连词）填充并执行。</source>
-        <translation>辞書内で選択原文と**完全一致**する項目を一覧表示（ローカル + 有効ネットワークソース、優先順）。
-項目をダブルクリックまたは選択後「適用」で、当該項目の形式（RubyPart / リズム点 / 連結）で実行します。</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="198" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="220" />
         <source>删除条目</source>
         <translation>項目を削除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="206" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="195" />
+        <source>原文</source>
+        <translation>元の文字</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="180" />
+        <source>双击条目或点击「应用」，立即写入注音、节奏点和连词。</source>
+        <translation>行をダブルクリックするか「適用」を押すと、ルビ、リズム点、文字の連結がすぐに反映されます。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="226" />
         <source>取消</source>
         <translation>キャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="278" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="318" />
         <source>已删除</source>
         <translation>削除しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="279" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="319" />
         <source>已删除 {n} 条匹配条目</source>
         <translation>一致する項目を {n} 件削除しました</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="202" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="223" />
         <source>应用</source>
         <translation>適用</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="284" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="328" />
         <source>未删除</source>
         <translation>削除なし</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="157" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="172" />
         <source>查询候补字典</source>
         <translation>候補辞書を検索</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="285" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="329" />
         <source>没有可删除的本地 / 网络缓存条目</source>
         <translation>削除できるローカル / ネットキャッシュ項目はありません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="180" />
-        <source>注音(annotated)</source>
-        <translation>ルビ(annotated)</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="262" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="302" />
         <source>确认删除</source>
         <translation>削除確認</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="180" />
-        <source>词</source>
-        <translation>語</translation>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="209" />
+        <source>词典中没有完全匹配的条目</source>
+        <translation>辞書に完全一致する項目がありません。</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="266" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="195" />
+        <source>词典注音</source>
+        <translation>辞書の読み</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="216" />
+        <source>这条注音与原文不匹配，无法应用。</source>
+        <translation>ルビが元の文字と一致しないため適用できません。</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="306" />
         <source>（空）</source>
         <translation>（空）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dict_candidate_dialog.py" line="192" />
-        <source>（词典中没有完全匹配的条目）</source>
-        <translation>（辞書に完全一致する項目はありません）</translation>
     </message>
 </context>
 <context>
@@ -10948,104 +10984,19 @@ Checkpoint数：每字符一项（如 2,2,1），累加为本行节奏点总数 
 <context>
     <name>ModifyCharacterDialog</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="345" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="234" />
         <source>修改所选字符</source>
         <translation>選択文字を変更</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="447" />
-        <source>关闭</source>
-        <translation>閉じる</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="501" />
-        <source>向后连词</source>
-        <translation>後方へ連結</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="405" />
-        <source>将此词注册到读音词典</source>
-        <translation>この語を読み辞書に登録</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="358" />
-        <source>当前选中字符:</source>
-        <translation>現在選択中の文字:</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="408" />
-        <source>快速连词/取消连词</source>
-        <translation>高速連結/解除</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="440" />
-        <source>执行</source>
-        <translation>実行</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="379" />
-        <source>按字符编辑（注音用半角逗号分隔 RubyPart；节奏点为非负整数）:</source>
-        <translation>文字単位で編集（ルビは半角カンマで RubyPart を区切り、リズム点は非負整数）:</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="373" />
-        <source>新字符:</source>
-        <translation>新しい文字:</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="309" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="206" />
         <source>最后一个字符</source>
         <translation>最後の文字</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="444" />
-        <source>查询候补字典</source>
-        <translation>候補辞書を検索</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="494" />
-        <source>注音（逗号分隔多 RubyPart）</source>
-        <translation>ルビ（カンマ区切りで複数 RubyPart）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="498" />
-        <source>节奏点</source>
-        <translation>リズム点</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="409" />
-        <source>若全部未连词，则将除最后一个字符外的向后连词全部勾选；否则全部取消连词</source>
-        <translation>すべて未連結なら最終文字以外の後方連結をすべて選択。それ以外なら連結をすべて解除</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="310" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="207" />
         <source>行尾</source>
         <translation>行末</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="365" />
-        <source>转为批量</source>
-        <translation>一括モードに切り替え</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="371" />
-        <source>输入新字符</source>
-        <translation>新しい文字を入力</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="503" />
-        <source>连接到下一字符（末字/行尾不可连词，提交时将跳过并提示；停顿点允许连词）</source>
-        <translation>次の文字へ連結（末尾文字/行末は連結不可、送信時にスキップし通知。停止点は連結可）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="422" />
-        <source>预览: </source>
-        <translation>プレビュー: </translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="573" />
-        <source>预览: {items}</source>
-        <translation>プレビュー: {items}</translation>
     </message>
 </context>
 <context>
@@ -11694,32 +11645,33 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
 <context>
     <name>RubyEditPopup</name>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="95" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="110" />
         <source>回车保存，Esc 取消</source>
         <translation>Enterで保存、Escでキャンセル</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="94" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="108" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="109" />
         <source>注音</source>
         <translation>ルビ</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="147" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="169" />
         <source>点击取消与下一个字的链接</source>
         <translation>クリックして次の文字とのリンクを解除</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="149" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="171" />
         <source>点击链接下一个字</source>
         <translation>クリックして次の文字をリンク</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="144" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="166" />
         <source>行末字符不能链接下一字</source>
         <translation>行末の文字は次の文字にリンクできません</translation>
     </message>
     <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="141" />
+        <location filename="src/strange_uta_game/frontend/editor/timing/ruby_popup.py" line="163" />
         <source>链接</source>
         <translation>リンク</translation>
     </message>
@@ -12141,29 +12093,6 @@ OFF にすると .cache 占有が小さく、切替も即時ですが、音割�
         <location filename="src/strange_uta_game/frontend/export/export_interface.py" line="330" />
         <source>注音分段不匹配</source>
         <translation>ルビの区切りが一致しません</translation>
-    </message>
-</context>
-<context>
-    <name>RubySplit</name>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="131" />
-        <source>按 mora 均分（推荐）</source>
-        <translation>モーラ単位で均等に分ける（推奨）</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="128" />
-        <source>按字符均分</source>
-        <translation>文字均等分割</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="121" />
-        <source>注音分段方式</source>
-        <translation>ルビの区切り方</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/dialogs.py" line="125" />
-        <source>直接应用（用逗号手动分段，无逗号则不分段）</source>
-        <translation>そのまま適用（カンマで手動分割。カンマがなければ分割しません）</translation>
     </message>
 </context>
 <context>
@@ -17910,19 +17839,6 @@ KS側の設定が優先されます。</translation>
     </message>
 </context>
 <context>
-    <name>_SingerLabelsButton</name>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="98" />
-        <source>演唱者显示</source>
-        <translation>歌手表示</translation>
-    </message>
-    <message>
-        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="99" />
-        <source>切换当前歌词轴的演唱者标签显示</source>
-        <translation>現在の歌詞トラックの歌手ラベル表示を切り替えます</translation>
-    </message>
-</context>
-<context>
     <name>_FetchWorker</name>
     <message>
         <location filename="src/strange_uta_game/frontend/settings/network_dictionary_dialog.py" line="89" />
@@ -17966,6 +17882,19 @@ KS側の設定が優先されます。</translation>
         <location filename="src/strange_uta_game/frontend/export/kirakara_page_dialog.py" line="67" />
         <source>第 {page} 页 · {count} 行</source>
         <translation>第 {page} ページ · {count} 行</translation>
+    </message>
+</context>
+<context>
+    <name>_SingerLabelsButton</name>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="98" />
+        <source>演唱者显示</source>
+        <translation>歌手表示</translation>
+    </message>
+    <message>
+        <location filename="src/strange_uta_game/frontend/editor/timing/track_bar.py" line="99" />
+        <source>切换当前歌词轴的演唱者标签显示</source>
+        <translation>現在の歌詞トラックの歌手ラベル表示を切り替えます</translation>
     </message>
 </context>
 <context>
