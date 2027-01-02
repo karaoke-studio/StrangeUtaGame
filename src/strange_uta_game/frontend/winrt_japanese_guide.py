@@ -15,9 +15,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from PyQt6.QtCore import QCoreApplication, Qt, QThread, pyqtSignal
+from PyQt6.QtCore import QCoreApplication, QThread, pyqtSignal
 from PyQt6.QtWidgets import QApplication, QWidget
-from qfluentwidgets import PushButton
+from qfluentwidgets import FluentIcon, TransparentPushButton
 
 
 # 翻译统一走显式 QCoreApplication.translate 直呼（pylupdate6 只认直呼
@@ -62,13 +62,16 @@ def _show_guidance(parent: Optional[QWidget], extra: str = "") -> None:
     box.yesButton.setText(QCoreApplication.translate("WinRTJapaneseGuide", "我知道了"))
     box.hideCancelButton()
     # 额外加一个「复制命令」按钮：点击仅复制到剪贴板，不关闭对话框
-    copy_btn = PushButton(QCoreApplication.translate("WinRTJapaneseGuide", "复制命令"), box.buttonGroup)
-    copy_btn.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+    copy_btn = TransparentPushButton(
+        FluentIcon.COPY, QCoreApplication.translate("WinRTJapaneseGuide", "复制命令"), box,
+    )
+    copy_btn.setAutoDefault(False)
     copy_btn.clicked.connect(
         lambda: QApplication.clipboard().setText(_INSTALL_CMD)
     )
-    box.buttonLayout.insertWidget(0, copy_btn, 1, Qt.AlignmentFlag.AlignVCenter)
+    box.footer.insertWidget(0, copy_btn)
     box.exec()
+    box.deleteLater()
 
 
 def _run_install_blocking(parent: Optional[QWidget]) -> bool:
@@ -92,6 +95,7 @@ def _run_install_blocking(parent: Optional[QWidget]) -> bool:
     worker.start()
     busy.exec()  # 阻塞直到 _on_done 调 accept
     worker.wait()
+    busy.deleteLater()
     return bool(result.get("ok"))
 
 

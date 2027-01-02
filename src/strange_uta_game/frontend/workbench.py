@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
+    QBoxLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -17,6 +20,7 @@ from qfluentwidgets import PushButton
 from strange_uta_game.frontend.dialog_title_bar import AppDialog
 from strange_uta_game.frontend.font_utils import ui_font
 from strange_uta_game.frontend.theme import theme
+from strange_uta_game.frontend.ui_motion import ActionButton, PrimaryActionButton
 
 
 def workbench_style() -> str:
@@ -28,6 +32,9 @@ def workbench_style() -> str:
         }}
         QFrame#separator {{ background: {colors.workspace_border.name()}; border: none; }}
         QLabel#heading, QLabel#original, QLabel#glyph {{ color: {colors.workspace_text.name()}; }}
+        QTextEdit#messageBody {{
+            border: none; padding: 0; background: transparent; color: {colors.workspace_text.name()};
+        }}
         QLabel#caption {{ color: {colors.workspace_secondary.name()}; }}
         QLabel#warning {{ color: {colors.workspace_warning.name()}; }}
     """
@@ -115,9 +122,56 @@ class EditorDialog(AppDialog):
         row.addStretch()
         for button in buttons:
             button.setAutoDefault(False)
-            button.setMinimumWidth(max(88, button.sizeHint().width()))
+            style_action_button(button)
             row.addWidget(button)
         self.body.addLayout(row)
         # Fluent resets checkbox minimums when the theme changes. Reserve the
         # footer's natural width without overriding longer translated content.
         self.body.addStrut(row.sizeHint().width())
+
+
+def style_action_button(button: PushButton):
+    """Keep translated dialog actions at their natural width with a shared minimum."""
+    button.setMinimumWidth(max(88, button.sizeHint().width()))
+    button.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
+
+
+class ActionDialog(EditorDialog):
+    """Shared content card and footer for prompts, selectors and update dialogs."""
+
+    def __init__(self, parent, title: str, actions: Sequence[str], default: int = 0):
+        super().__init__(parent, title)
+        self.card, self.viewLayout = editor_card(16, 12)
+        self.body.addWidget(self.card, 1)
+        self.footer = QHBoxLayout()
+        self.footer.setSpacing(8)
+        self.footer.addStretch(1)
+        self.buttonLayout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.buttonLayout.setSpacing(8)
+        self.footer.addLayout(self.buttonLayout)
+        self.body.addLayout(self.footer)
+
+        if not actions:
+            raise ValueError("A dialog needs at least one action")
+        self.chosen_index = -1
+        self.action_buttons = []
+        if not 0 <= default < len(actions):
+            default = 0
+        for i, text in enumerate(actions):
+            button_type = PrimaryActionButton if i == default else ActionButton
+            button = button_type(text, self)
+            style_action_button(button)
+            button.clicked.connect(lambda _checked=False, index=i: self._choose(index))
+            self.buttonLayout.addWidget(button)
+            self.action_buttons.append(button)
+        self.yesButton = self.action_buttons[0]
+        self.cancelButton = self.action_buttons[-1]
+        self.action_buttons[default].setDefault(True)
+        self.action_buttons[default].setFocus()
+
+    def _choose(self, index: int):
+        self.chosen_index = index
+        if len(self.action_buttons) > 1 and index == len(self.action_buttons) - 1:
+            self.reject()
+        else:
+            self.accept()

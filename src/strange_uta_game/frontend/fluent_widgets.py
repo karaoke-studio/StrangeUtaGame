@@ -10,12 +10,13 @@
   ``QTextEdit`` 换用 qfluentwidgets 主题右键菜单（原生菜单不跟主题，
   深色模式下仍是系统白色弹窗）。
 - ``message_info`` / ``message_warning`` / ``message_error`` / ``message_question``：
-  替代 ``QMessageBox`` 的常见用法，内部使用 qfluentwidgets ``MessageBox``。
+  替代 ``QMessageBox`` 的常见用法，与编辑工作区使用相同的卡片和操作栏。
 """
 
 from __future__ import annotations
 
 import math
+from functools import partial
 from typing import Callable, Optional, Sequence
 
 from PyQt6.QtCore import (
@@ -35,6 +36,7 @@ from PyQt6.QtGui import QColor, QFont, QIcon, QLinearGradient, QPainter, QPainte
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QApplication,
+    QBoxLayout,
     QButtonGroup,
     QDialog,
     QHBoxLayout,
@@ -45,7 +47,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from qfluentwidgets import (
-    Dialog,
+    FluentIcon,
+    IndeterminateProgressRing,
     LineEditMenu,
     SimpleCardWidget,
     StrongBodyLabel,
@@ -57,7 +60,9 @@ from qfluentwidgets import (
 from qfluentwidgets.components.widgets.menu import TextEditMenu
 
 from strange_uta_game.frontend.appearance import relative_luminance
-from strange_uta_game.frontend.dialog_title_bar import DialogTitleBar, use_dialog_caption
+from strange_uta_game.frontend.font_utils import ui_font
+from strange_uta_game.frontend.window_sizing import clamp_size
+from strange_uta_game.frontend.workbench import ActionDialog, style_action_button
 from strange_uta_game.frontend.theme import theme
 from strange_uta_game.frontend.ui_motion import (
     ActionButton as PushButton,
@@ -325,46 +330,162 @@ class WorkspaceSwitcher(QWidget):
             painter.drawRoundedRect(thumb, radius, radius)
 
 
-class FluentMessageBox(Dialog):
-    """嵌入式兼容的 Fluent 消息对话框。
+class _MessageIcon(QWidget):
+    """A small cue beside the message, independent of its title or language."""
 
-    改用 qfluentwidgets ``Dialog``（``FramelessDialog``，独立带框普通窗口），而非
-    ``MessageBox``（``MaskDialogBase`` 遮罩式）：后者在嵌入式（SUG 作为子 widget
-    挂在宿主里）下"对话框可见但点不动、点击只发系统禁止音"——遮罩 + 半透明顶层
-    窗口拿不到前台 / 被宿主盖住，点击落到被模态屏蔽的宿主上；其遮罩定位在非最大化
-    窗口下也会错位。``Dialog`` 是普通顶层窗口，且原生按父窗口居中。
+    def __init__(self, icon: FluentIcon, parent):
+        super().__init__(parent)
+        self._icon = icon
+        self.setFixedSize(36, 36)
+        theme.changed.connect(self.update)
 
-    与 ``MessageBox`` 共享同一套 ``Ui_MessageBox`` 接口（yesButton / cancelButton /
-    hideYesButton / hideCancelButton / setContentCopyable / buttonGroup /
-    buttonLayout），故各 ``message_*`` 封装无需改动。
-    """
+    def paintEvent(self, event):
+        color = theme.ui_accent
+        if self._icon == FluentIcon.FLAG:
+            color = theme.workspace_warning
+        elif self._icon == FluentIcon.CANCEL:
+            color = theme.status_error_text
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(Qt.PenStyle.NoPen)
+            tint = QColor(color)
+            tint.setAlpha(theme.workspace_selection.alpha())
+            painter.setBrush(tint)
+            painter.drawEllipse(self.rect())
+            self._icon.render(painter, QRectF(9, 9, 18, 18), fill=color.name())
 
-    def __init__(self, title: str, content: str, parent: Optional[QWidget] = None):
-        super().__init__(title, content, parent)
-        # Fluent 已有无边框窗口，仅复用标题栏的外观和拖动，不接管原生消息。
-        self.setWindowTitle(title)
-        self.setTitleBarVisible(False)
-        self._title_bar = None
-        if use_dialog_caption():
-            self.titleLabel.hide()
-            self._title_bar = DialogTitleBar(self)
-            self.vBoxLayout.setMenuBar(self._title_bar)
-            self.textLayout.setContentsMargins(24, 12, 24, 24)
-            self.vBoxLayout.addStrut(self._title_bar.preferred_width())
+
+class FluentMessageBox(ActionDialog):
+    """独立消息窗口，沿用项目标题栏，嵌入宿主时也不覆盖宿主的操作区。"""
+
+    def __init__(
+        self,
+        title: str,
+        content: str,
+        parent: Optional[QWidget] = None,
+        *,
+        buttons: Sequence[str] | None = None,
+        default: int = 0,
+        icon: FluentIcon | None = FluentIcon.INFO,
+    ):
+        if buttons is None:
+            buttons = (
+                QCoreApplication.translate("FluentDialogs", "确定"),
+                QCoreApplication.translate("FluentDialogs", "取消"),
+            )
+        super().__init__(parent, title, buttons, default)
+        self.content = content
+        row = QHBoxLayout()
+        row.setSpacing(12)
+        if icon is None:
+            self.symbol = IndeterminateProgressRing(self, start=False)
+            self.symbol.setFixedSize(32, 32)
+            self.symbol.setStrokeWidth(3)
+            self.finished.connect(self.symbol.stop)
+        else:
+            self.symbol = _MessageIcon(icon, self)
+        row.addWidget(self.symbol, 0, Qt.AlignmentFlag.AlignTop)
+
+        # 保留原文的换行和命令。长路径可在行内折行，超长详情只滚动正文。
+        self.contentLabel = ThemedMenuTextEdit(self)
+        self.contentLabel.setObjectName("messageBody")
+        self.contentLabel.setReadOnly(True)
+        self.contentLabel.setTabChangesFocus(True)
+        self.contentLabel.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        self.contentLabel.setFont(ui_font(11))
+        self.contentLabel.document().setDocumentMargin(0)
+        self.contentLabel.setPlainText(content)
+        self.contentLabel.setAccessibleName(title)
+        self.setContentCopyable(False)
+        self.setAccessibleDescription(content)
+        row.addWidget(self.contentLabel, 1, Qt.AlignmentFlag.AlignVCenter)
+        self.viewLayout.addLayout(row)
         self.setWindowModality(Qt.WindowModality.NonModal)
-        self.setModal(False)
+
+    def setContentCopyable(self, copyable: bool):
+        flags = Qt.TextInteractionFlag
+        self.contentLabel.setTextInteractionFlags(
+            flags.TextSelectableByMouse | flags.TextSelectableByKeyboard
+            if copyable
+            else flags.NoTextInteraction
+        )
+        self.contentLabel.setFocusPolicy(
+            Qt.FocusPolicy.ClickFocus if copyable else Qt.FocusPolicy.NoFocus
+        )
+        self.contentLabel.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.DefaultContextMenu
+            if copyable
+            else Qt.ContextMenuPolicy.NoContextMenu
+        )
+
+    def hideYesButton(self):
+        self.yesButton.hide()
+
+    def hideCancelButton(self):
+        self.cancelButton.hide()
+
+    def _fit_message(self):
+        self.ensurePolished()
+        width_limit, height_limit = clamp_size(self, 680, 600)
+        text = self.contentLabel
+        metrics = text.fontMetrics()
+        longest = max(
+            (metrics.horizontalAdvance(line) for line in self.content.splitlines()),
+            default=0,
+        )
+        margins = self.body.contentsMargins() + self.viewLayout.contentsMargins()
+        padding = margins.left() + margins.right() + self.symbol.width() + 12 + 4
+        width = max(390, longest + padding)
+        if self._title_bar is not None:
+            width = max(width, self._title_bar.preferred_width())
+
+        # 较长的译文按原顺序纵向排列，不截断按钮文字。
+        actions_width = (
+            self.buttonLayout.sizeHint().width()
+            + 2 * self.body.contentsMargins().left()
+        )
+        if actions_width > width_limit:
+            self.buttonLayout.setDirection(QBoxLayout.Direction.TopToBottom)
+            self.footer.setStretch(0, 0)
+            self.footer.setStretch(1, 1)
+        width = min(
+            width_limit, max(width, actions_width, self.body.minimumSize().width())
+        )
+        # QTextEdit 显示前的文档宽度取决于尚未布局的视口，独立测量可避免错行。
+        document = text.document().clone()
+        document.setTextWidth(max(1, width - padding))
+        text.setFixedHeight(math.ceil(document.size().height()) + 2)
+        self.viewLayout.activate()
+        self.body.activate()
+        height = self.body.totalSizeHint().height()
+        if height > height_limit:
+            text.setFixedHeight(
+                max(metrics.height() * 2, text.height() - (height - height_limit))
+            )
+            self.viewLayout.activate()
+            self.body.activate()
+            height = self.body.totalSizeHint().height()
+        self.setFixedSize(width, height)
+
+    def setVisible(self, visible: bool):
+        if visible and not self.isVisible():
+            self._fit_message()
+            if isinstance(self.symbol, IndeterminateProgressRing):
+                self.symbol.start()
+        super().setVisible(visible)
 
     def _ensure_active(self) -> None:
-        self.raise_()
-        self.activateWindow()
+        if self.isVisible():
+            self.raise_()
+            self.activateWindow()
 
     def showEvent(self, e):
-        # QDialog.exec() 会在显示前临时恢复应用级模态，所以在 Show 事件中
-        # 再次清除，保证该控件脱离 SUGApplication 使用时也不会屏蔽其他窗口。
+        # QDialog.exec() 会在显示前临时恢复应用级模态，嵌入宿主时同样要清除。
         self.setWindowModality(Qt.WindowModality.NonModal)
         self.setModal(False)
         super().showEvent(e)
-        # 只在首次显示时将新窗口带到前台，不持续争抢焦点。
         self._ensure_active()
         QTimer.singleShot(0, self._ensure_active)
 
@@ -614,10 +735,23 @@ class RangeSlider(QWidget):
 
 
 def make_message_box(
-    parent: Optional[QWidget], title: str, content: str
+    parent: Optional[QWidget],
+    title: str,
+    content: str,
+    *,
+    buttons: Sequence[str] | None = None,
+    default: int = 0,
+    icon: FluentIcon | None = FluentIcon.INFO,
 ) -> FluentMessageBox:
     """构建 Fluent 消息对话框（供各 message_* 封装与 winrt 引导复用）。"""
-    return FluentMessageBox(title, content, _resolve_window(parent))
+    return FluentMessageBox(
+        title,
+        content,
+        _resolve_window(parent),
+        buttons=buttons,
+        default=default,
+        icon=icon,
+    )
 
 
 class FluentGroupBox(SimpleCardWidget):
@@ -678,6 +812,7 @@ def dialog_button_row(
         ``dialog.accept`` / ``dialog.reject``，调用方把布局加入对话框即可。
     """
     row = QHBoxLayout()
+    row.setSpacing(8)
     row.addStretch(1)
     # 默认按钮在创建时翻译，调用方显式传入的文字保持原样。
     if ok_text is None:
@@ -686,6 +821,8 @@ def dialog_button_row(
         cancel_text = QCoreApplication.translate("FluentDialogs", "取消")
     ok_btn = PrimaryPushButton(ok_text)
     cancel_btn = PushButton(cancel_text)
+    style_action_button(ok_btn)
+    style_action_button(cancel_btn)
     ok_btn.clicked.connect(dialog.accept)
     cancel_btn.clicked.connect(dialog.reject)
     row.addWidget(ok_btn)
@@ -720,27 +857,27 @@ def _resolve_window(parent: Optional[QWidget]) -> Optional[QWidget]:
     return parent
 
 
-def message_info(
+def _show_notice(
     parent: Optional[QWidget],
     title: str,
     content: str,
     *,
     ok_text: Optional[str] = None,
     copyable: bool = False,
+    icon: FluentIcon,
 ) -> None:
-    """信息提示（单个"确定"按钮）。替代 ``QMessageBox.information``。"""
-    w = make_message_box(parent, title, content)
-    w.yesButton.setText(QCoreApplication.translate("FluentDialogs", "确定") if ok_text is None else ok_text)
+    w = make_message_box(parent, title, content, icon=icon)
+    if ok_text is not None:
+        w.yesButton.setText(ok_text)
     w.hideCancelButton()
-    if copyable:
-        w.setContentCopyable(True)
+    w.setContentCopyable(copyable)
     w.exec()
+    w.deleteLater()
 
 
-# Fluent MessageBox 无 information/warning/critical 图标区分，三者外观一致；
-# 保留独立函数名以表达语义并便于将来差异化。
-message_warning = message_info
-message_error = message_info
+message_info = partial(_show_notice, icon=FluentIcon.INFO)
+message_warning = partial(_show_notice, icon=FluentIcon.FLAG)
+message_error = partial(_show_notice, icon=FluentIcon.CANCEL)
 
 
 def message_question(
@@ -762,14 +899,21 @@ def message_question(
     Returns:
         True 表示用户点击了"是/确定"，False 表示取消或关闭。
     """
-    w = make_message_box(parent, title, content)
-    w.yesButton.setText(QCoreApplication.translate("FluentDialogs", "确定") if yes_text is None else yes_text)
-    w.cancelButton.setText(QCoreApplication.translate("FluentDialogs", "取消") if no_text is None else no_text)
-    if copyable:
-        w.setContentCopyable(True)
-    if default_cancel:
-        w.cancelButton.setFocus()
-    return bool(w.exec())
+    w = make_message_box(
+        parent,
+        title,
+        content,
+        default=int(default_cancel),
+        icon=FluentIcon.QUESTION,
+    )
+    if yes_text is not None:
+        w.yesButton.setText(yes_text)
+    if no_text is not None:
+        w.cancelButton.setText(no_text)
+    w.setContentCopyable(copyable)
+    accepted = bool(w.exec())
+    w.deleteLater()
+    return accepted
 
 
 def message_choice(
@@ -780,49 +924,21 @@ def message_choice(
     *,
     default: int = 0,
 ) -> int:
-    """多选项（≥3 个按钮）对话框。替代带多个 ``addButton`` 的 ``QMessageBox``。
+    """按传入顺序显示选项。主题色按钮与默认焦点指向同一项。
 
-    第一个按钮使用主按钮样式；最后一个按钮作为取消/次要按钮。点击任意按钮都会
-    关闭对话框。
-
-    Args:
-        buttons: 按钮文案列表（按显示顺序）。
-        default: 默认获得焦点的按钮索引。
-
-    Returns:
-        被点击按钮的索引；若通过窗口关闭按钮/Esc 关闭而未点击任何按钮，返回 -1。
+    返回被点击按钮的原始索引，关闭窗口或按 Esc 返回 -1。
     """
-    w = make_message_box(parent, title, content)
-    state = {"index": -1}
-
-    def _pick(idx: int) -> None:
-        state["index"] = idx
-
-    ordered: list = [w.yesButton]
-    w.yesButton.setText(buttons[0])
-    w.yesButton.clicked.connect(lambda: _pick(0))
-
-    # 中间按钮：插入到取消按钮之前，保持顺序
-    for i in range(1, len(buttons) - 1):
-        btn = PushButton(buttons[i], w.buttonGroup)
-        btn.setAttribute(Qt.WidgetAttribute.WA_LayoutUsesWidgetRect)
-        btn.clicked.connect(lambda _=False, idx=i: (_pick(idx), w.accept()))
-        w.buttonLayout.insertWidget(
-            w.buttonLayout.count() - 1, btn, 1, Qt.AlignmentFlag.AlignVCenter
-        )
-        ordered.append(btn)
-
-    last = len(buttons) - 1
-    w.cancelButton.setText(buttons[last])
-    # cancelButton 基类已连 reject；这里仅追加记录索引（同步执行，先后无碍）
-    w.cancelButton.clicked.connect(lambda: _pick(last))
-    ordered.append(w.cancelButton)
-
-    if 0 <= default < len(ordered):
-        ordered[default].setFocus()
-
+    w = make_message_box(
+        parent,
+        title,
+        content,
+        buttons=buttons,
+        default=default,
+        icon=FluentIcon.QUESTION,
+    )
     w.exec()
-    return state["index"]
+    w.deleteLater()
+    return w.chosen_index
 
 
 def message_busy(
@@ -836,7 +952,7 @@ def message_busy(
     返回的弹窗后自行 ``exec()`` 等待，并在后台完成时调用其 ``accept()`` 关闭；
     等待期间其他窗口仍可正常操作。
     """
-    w = make_message_box(parent, title, content)
+    w = make_message_box(parent, title, content, icon=None)
     w.hideYesButton()
     w.hideCancelButton()
     if w._title_bar is not None:

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Iterable, List, Optional
 
-from PyQt6.QtCore import Qt
-from qfluentwidgets import BodyLabel, CheckBox
+from qfluentwidgets import CheckBox, FluentIcon
 
 from strange_uta_game.frontend.fluent_widgets import FluentMessageBox
 from strange_uta_game.frontend.settings.app_settings import AppSettings
@@ -40,34 +39,15 @@ class TtmlDroppedFeaturesDialog(FluentMessageBox):
             self.tr(
                 "AMLL/TTML 文件的以下内容无法在 SUG 中修改，"
                 "导出为 TTML 时将被丢弃："
-            ),
+            ) + "\n\n" + "\n".join(f"• {feature}" for feature in features),
             parent,
+            icon=FluentIcon.FLAG,
         )
         self.hideCancelButton()
         self.yesButton.setText(self.tr("知道了"))
         self.setContentCopyable(True)
-        self.contentLabel.setMinimumWidth(480)
-
-        for feature in features:
-            item = BodyLabel(f"• {feature}", self)
-            item.setWordWrap(True)
-            item.setMinimumWidth(480)
-            item.setTextInteractionFlags(
-                Qt.TextInteractionFlag.TextSelectableByMouse
-            )
-            self.textLayout.addWidget(item)
-
         self.check_suppress = CheckBox(self.tr("不再提示"), self)
-        self.textLayout.addWidget(self.check_suppress)
-
-        self.textLayout.activate()
-        self.vBoxLayout.activate()
-        height = (
-            self.textLayout.sizeHint().height()
-            + self.buttonGroup.height()
-            + 24
-        )
-        self.setFixedSize(560, max(220, min(680, height)))
+        self.footer.insertWidget(0, self.check_suppress)
 
     @property
     def suppress_future(self) -> bool:
@@ -110,7 +90,9 @@ def show_ttml_dropped_features(
 
     dialog = TtmlDroppedFeaturesDialog(dialog_parent, values)
     dialog.exec()
-    if dialog.suppress_future:
+    suppressed = dialog.suppress_future
+    dialog.deleteLater()
+    if suppressed:
         settings.set(DROPPED_FEATURES_SUPPRESSED_KEY, True)
         settings.save()
     return True

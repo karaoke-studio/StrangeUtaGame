@@ -83,13 +83,17 @@ def test_fulltext_window_actions_follow_flags_and_state(qtbot, monkeypatch):
 def test_fluent_messages_use_one_title_and_keep_busy_controls_hidden(
     qtbot, monkeypatch
 ):
-    monkeypatch.setattr(fluent_widgets, "use_dialog_caption", lambda: True)
+    monkeypatch.setattr(captions, "use_dialog_caption", lambda: True)
     message = fluent_widgets.make_message_box(None, "确认批量替换", "继续替换？")
     qtbot.addWidget(message)
     message.show()
     assert message._title_bar.title.text() == message.windowTitle()
-    assert not message.titleLabel.isVisible()
-    assert not message.windowTitleLabel.isVisible()
+    titles = [
+        label
+        for label in message.findChildren(QLabel)
+        if label.isVisible() and label.text() == message.windowTitle()
+    ]
+    assert titles == [message._title_bar.title]
     with qtbot.waitSignal(message.rejected):
         message._title_bar.close_button.click()
     busy = fluent_widgets.message_busy(None, "任务执行中", "请稍候")
